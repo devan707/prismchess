@@ -27,6 +27,13 @@ export interface Piece {
   frozen?: number;
   /** How many more of its owner's turns nothing can touch it. Left out while something can. */
   shield?: number;
+  /** The way it faces, for a piece that turns: see WAYS in facing.ts. Left out while it faces the
+   *  other side, as every other piece always does. */
+  face?: number;
+  /** Which square of a piece on more than one square this is: see big.ts. Left out for any other piece. */
+  part?: number;
+  /** Its armor broke, on every side and for good. Left out for any other piece. */
+  cracked?: true;
 }
 
 /** Persistent record of a piece that died on a specific square. Used by
@@ -66,12 +73,13 @@ export interface SlideDir extends Offset {
    *  hop, that is where it lands and the piece it hops over may stand anywhere on the way. */
   exact?: boolean;
   /** Goes only over the first piece in its way: to the square right behind it, on from there as far as
-   *  it likes, or right behind an enemy that it takes by jumping over it. */
+   *  it likes, or right behind an enemy that it takes by jumping over it. Or it doesn't stop at the first
+   *  one and takes every enemy in its way. */
   hop?: Hop;
   /** Only over a piece of its own side, or of the other. */
   whose?: "mine" | "foes";
 }
-export type Hop = "behind" | "past" | "take";
+export type Hop = "behind" | "past" | "take" | "run";
 
 export interface MovementSpec {
   slides?: SlideDir[];
@@ -116,6 +124,11 @@ export interface PieceDef {
    *  White and Black alike. Pieces saved before version 1.2 don't have this and
    *  keep moving the way they always did, so older games don't change. */
   facesForward?: true;
+  /** How it turns, for one that doesn't always face the other side. See facing.ts. */
+  faces?: import("./facing").Faces;
+  /** How many squares it stands on, for one with more than one: two side by side, two in a line, or four in
+   *  a square. See big.ts. */
+  size?: import("./big").Size;
   /** Something it can do instead of moving, such as take any piece once a game. See powers.ts. */
   power?: import("./powers").Power;
   /** What it can do besides moving, as the piece maker saves it now. See `abilitiesOf` in powers.ts,
@@ -138,6 +151,8 @@ export interface PieceDef {
   canBePromoted?: boolean;
   /** Default reserves (drops) per side when placed in the designer's drop tray. */
   defaultReserve?: number;
+  /** From beside the board it goes only right in front of one of its own side's pieces, as a Barricade does. */
+  inFront?: true;
   /** Tooltip / explanation. */
   description?: string;
   /** AI-generated technical summary of movement and attacks. Set on save/update. */
@@ -165,8 +180,17 @@ export type MoveKind =
   /** Turns into something by choice, and turns what it takes instead of going there. */
   | "powerBecome" | "bite"
   | "teamCastle" | "teamThrow"
+  /** Turns to face another way (`face`) where it stands. */
+  | "rotate"
+  /** Attacks from where it stands to break the armor of what's on `to`, and takes nothing: see `cracks`. */
+  | "crack"
   /** Lands behind the enemy it takes, which stood on `epCapture`. */
-  | "jumpTake";
+  | "jumpTake"
+  /** Takes enemies that it goes through on its way: the first is `captured`, the others are in `took`. */
+  | "run"
+  /** One of two that share one life goes, and the other makes the same move in a mirror (`mate`). What either
+   *  of them takes is in `captured` and `took`. */
+  | "pair";
 
 export interface Move {
   /** Null only for drops. */
@@ -177,7 +201,8 @@ export interface Move {
   kind?: MoveKind;
   /** Pawn promotion target id (must be canBePromoted). */
   promotion?: PieceId;
-  /** Where the taken piece stood, when that isn't `to`: in passing, or jumped over. */
+  /** Where the taken piece stood, when that isn't `to`: in passing, jumped over, or under another square of a
+   *  big piece. */
   epCapture?: Square;
   /** Drop piece id (drops only). */
   dropPieceId?: PieceId;
@@ -209,12 +234,24 @@ export interface Move {
   swappedWith?: Piece;
   /** The piece that a power froze, shielded, turned, threw or traded places with, as it stood before. */
   target?: Piece;
+  /** The others that it froze or shielded at the same time. */
+  also?: { square: Square; piece: Piece }[];
   /** How many turns a freeze or a shield lasts, when that isn't the usual two. */
   turns?: number;
   /** Which of the piece's abilities was used: its place in `abilitiesOf`. With a plain move, it went
    *  a way that rests, and `rest` is what that ability then waits, as in `Piece.wait`. */
   ability?: number;
   rest?: number;
+  /** A piece on more than one square: all the squares it stands on after this move, in the order of `Piece.part`.
+   *  `to` is where the square of it on `from` went, or for a train the end that led. */
+  cells?: Square[];
+  /** What else it landed on or went through, besides `captured`. */
+  took?: { square: Square; piece: Piece }[];
+  /** The pieces whose armor breaks with this attack, in place of being taken. */
+  cracks?: { square: Square; piece: Piece }[];
+  /** The way a piece faces after this move: the one that moved or turned, or the one that changed sides. Left
+   *  out for whatever always faces the other side. */
+  face?: number;
   /** A piece that moves along with this one: a castle, a throw, a piece that comes along. */
   mate?: { from: Square; to: Square };
   /** The others that come along with it at the same time: see `matesOf`. */
@@ -222,8 +259,8 @@ export interface Move {
   /** What a taken piece leaves behind. */
   leaves?: { square: Square; piece: Piece }[];
   /** Everything that went in a blast, the piece itself first. With an attack, what it hit besides
-   *  the piece on `to`. */
-  blown?: { square: Square; piece: Piece }[];
+   *  the piece on `to`. `falls` is for one that goes only because it shares its life with another. */
+  blown?: { square: Square; piece: Piece; falls?: true }[];
   /** The pieces a Prism turned to the other side as this move was played, on their new side.
    *  Filled in there as well. */
   turned?: { square: Square; piece: Piece }[];
@@ -268,8 +305,8 @@ export interface GameState {
    *  King-step with that same piece (or pass if no legal step exists)
    *  before the turn flips. */
   pendingHand?: Square | null;
-  /** For a player's piece between two steps: which of its abilities may be used now, or -1 when it
-   *  may still move. Left out for a King's Hand. */
+  /** For a player's piece between two steps: which of its abilities may be used now, -1 when it may
+   *  still move, or TURN in moves.ts when it may only turn. Left out for a King's Hand. */
   pendingUse?: number;
   /** Piece ids that appeared on the board OR in either side's starting
    *  reserves when the game began. Pawn promotion is restricted to this

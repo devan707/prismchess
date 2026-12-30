@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
-import { mirrorSquare, undoMirrored, writeSquare } from "../src/game/placing";
-import type { Placement } from "../src/game/types";
+import { buildDefaultDesign } from "../src/game/design";
+import { buildRegistry } from "../src/game/pieces";
+import { mirrorSquare, pieceCount, refit, undoMirrored, writeSquare } from "../src/game/placing";
+import { build, START_WAYS } from "../src/game/sentences";
+import { putBack, slotsOf, swapPiece } from "../src/game/templates";
+import type { PieceDef, Placement } from "../src/game/types";
 
 const p = (r: number, c: number, pieceId: string, color: "w" | "b"): Placement => ({ r, c, pieceId, color });
 const sorted = (l: Placement[]) => [...l].sort((a, b) => a.r - b.r || a.c - b.c);
@@ -65,4 +69,56 @@ test("a Juggernaut is copied as a pair, and needs room beside it", () => {
 
 test("a Juggernaut on the middle row stays one pair in one color", () => {
   expect(write([], 3, 3, "J", "w", true, 7, 7).placements).toEqual([p(3, 3, "J", "w"), p(3, 4, "J", "w")]);
+});
+
+// ── Pieces on more than one square ─────────────────────────────────────────
+
+const big = (size: PieceDef["size"]): PieceDef => ({ id: "u:truck", name: "Truck", glyph: "T", facesForward: true, options: START_MOVES, ...(size ? { size } : {}) });
+const START_MOVES = build(START_WAYS.R, false).options;
+const at = (l: Placement[], id = "u:truck") => sorted(l.filter((x) => x.pieceId === id)).map((x) => `${x.color}${x.r}${x.c}`).join(" ");
+const writeBig = (l: Placement[], size: PieceDef["size"], r: number, c: number, mirror = true, gone?: (r: number, c: number) => boolean) => writeSquare(l, 8, 8, { r, c }, "u:truck", "w", mirror, gone, buildRegistry([big(size)]));
+
+test("a big piece is put down on all of its squares, and mirrored whole", () => {
+  expect(at(writeBig([], "wide", 0, 2)!.placements)).toBe("w02 w03 b72 b73");
+  expect(at(writeBig([], "long", 0, 2)!.placements)).toBe("w02 w12 b62 b72");
+  expect(at(writeBig([], "square", 0, 2)!.placements)).toBe("w02 w03 w12 w13 b62 b63 b72 b73");
+  // Where there's no room to the right, it goes to the left.
+  expect(at(writeBig([], "wide", 0, 7)!.placements)).toBe("w06 w07 b76 b77");
+  expect(at(writeBig([p(0, 3, "N", "w")], "wide", 0, 2, false)!.placements)).toBe("w01 w02");
+  expect(writeBig([p(0, 3, "N", "w"), p(0, 1, "N", "w")], "wide", 0, 2, false)).toBeNull();
+  expect(writeBig([], "long", 0, 2, false, (r) => r === 1)).toBeNull();
+});
+test("taking one square of it away takes all of it", () => {
+  const on = writeBig([], "square", 0, 2)!.placements;
+  expect(writeSquare(on, 8, 8, { r: 1, c: 3 }, null, "w", false, undefined, buildRegistry([big("square")]))!.placements.filter((x) => x.color === "w")).toEqual([]);
+  const over = writeSquare(on, 8, 8, { r: 1, c: 3 }, "N", "w", true, undefined, buildRegistry([big("square")]))!.placements;
+  expect(sorted(over)).toEqual([p(1, 3, "N", "w"), p(6, 3, "N", "b")]);
+});
+
+const chess = () => buildDefaultDesign(8, 8, "classic");
+test("in the place of the Knights, it takes what's worth least beside them, and never a king", () => {
+  const next = swapPiece(chess(), "N", big("wide"), chess());
+  expect(at(next.placements)).toBe("w01 w02 w05 w06 b71 b72 b75 b76");
+  expect(slotsOf(next, chess()).find((s) => s.id === "u:truck")!.each).toBe(2);
+  // Everything that made room comes back with them.
+  expect(sorted(putBack(next, "u:truck", chess()).placements)).toEqual(sorted(chess().placements));
+  expect(at(swapPiece(chess(), "N", big("long"), chess()).placements)).toBe("w01 w06 w11 w16 b61 b66 b71 b76");
+  expect(at(swapPiece(chess(), "Q", big("wide"), chess()).placements)).toBe("w02 w03 b72 b73");
+  // Something small in its place again: the Bishops are back too.
+  const small = swapPiece(next, "u:truck", { ...big(undefined), id: "u:small" }, chess());
+  expect(at(small.placements, "u:small")).toBe("w01 w06 b71 b76");
+  expect(at(small.placements, "B")).toBe("w02 w05 b72 b75");
+});
+test("a piece that becomes bigger or smaller stays on the board, once", () => {
+  const with1 = swapPiece(chess(), "N", big(undefined)), with2 = refit({ ...with1, customPieces: [big("wide")] }, with1.customPieces);
+  expect(at(with2.placements)).toBe("w01 w02 w05 w06 b71 b72 b75 b76");
+  const back = refit({ ...with2, customPieces: [big(undefined)] }, with2.customPieces);
+  expect(at(back.placements)).toBe("w01 w05 b71 b75");
+  expect(refit(with2)).toBe(with2);
+  expect(pieceCount(with2)).toBe(28);
+});
+test("half of one that lost its board moves over, or is gone", () => {
+  const d = { ...chess(), placements: [p(3, 6, "u:truck", "w"), p(3, 5, "K", "w")], customPieces: [big("wide")] };
+  expect(at(refit(d).placements)).toBe("w36 w37");
+  expect(at(refit({ ...d, cols: 7 }).placements)).toBe("");
 });

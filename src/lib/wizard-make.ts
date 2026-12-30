@@ -5,6 +5,8 @@ import type { Line } from "@/game/sentences";
 import { stepsSaid } from "@/game/spell-extras";
 import type { Design } from "@/game/types";
 import { againAsk, alike, doubts, fairOnes, gameInWords, judge, judgeAsk, keepOwn, lookedOver, pieceInWords, putBack, reader, STANDS, truthful, saysLittle, readerAsk, theirsOnly, wrongFrom, type Wrong } from "@/game/wish-check";
+import { OUR_LINES, oursIn } from "@/game/ours";
+import { PIECE_LIBRARY } from "@/game/pieces";
 import { blasts, checkSpell, plainChess, type Spell } from "@/game/wish";
 import { asking, sayFrom, talkSoFar, type PieceThen, type Turn } from "@/game/wizard-talk";
 
@@ -53,7 +55,10 @@ export async function makePiece({ text, was, past = [], fix }: PieceWish, askHim
   const said = allSaid(text, past, fix), ask: Ask = async (p) => theirsOnly(await askHim(p), said, look);
   const then = past.map((t) => ({ ...t, made: t.made && sayable(t.made.lines) ? { ...t.made, lines: hisWay(t.made.lines) } : undefined }));
   const asHis = (p: PieceNow) => JSON.stringify({ name: p.name, structure: p.structure, lines: hisWay(p.lines), ...(p.fx ? { fx: p.fx } : {}) });
-  const wish = `${talkSoFar(then, "piece")}${!fix || !was ? `${was ? `The piece now: ${asHis(was)}\n` : ""}The player's wish: ${JSON.stringify(text)}` : `${fix.before && sayable(fix.before.lines) ? `The piece before: ${asHis(fix.before)}\n` : ""}The player's wish: ${JSON.stringify(fix.wish)}
+  // What one of our own pieces does, when they name it.
+  const like = oursIn(both(text, fix)), its = like && OUR_LINES[like]();
+  const known = its && sayable(its) ? `The ${PIECE_LIBRARY[like].name} of this game is: ${JSON.stringify(hisWay(its))}\n` : "";
+  const wish = `${talkSoFar(then, "piece")}${known}${!fix || !was ? `${was ? `The piece now: ${asHis(was)}\n` : ""}The player's wish: ${JSON.stringify(text)}` : `${fix.before && sayable(fix.before.lines) ? `The piece before: ${asHis(fix.before)}\n` : ""}The player's wish: ${JSON.stringify(fix.wish)}
 You answered with this piece: ${asHis(was)}
 That's not what they meant. What they say about it: ${JSON.stringify(text)}
 Find what you got wrong, and send the whole piece again, put right.`}`;

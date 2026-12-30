@@ -89,6 +89,7 @@ function moveScore(state: GameState, m: Move): number {
   let s = 0;
   const pb = loadPlaybook();
   if (m.captured) s += valueFor(m.captured.id, state.registry[m.captured.id]) + pb.aggressionBonus;
+  for (const { piece } of m.took ?? []) s += valueFor(piece.id, state.registry[piece.id]);
   if (m.promotion) s += valueFor(m.promotion, state.registry[m.promotion]) - 100;
   if (m.shapeshiftTo) s += valueFor(m.shapeshiftTo, state.registry[m.shapeshiftTo]) - 140;
   if (m.resurrectPieceId) {

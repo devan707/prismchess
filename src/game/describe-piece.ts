@@ -1,8 +1,9 @@
 /** Says in words how a piece moves, worked out from its rules, for the few pieces that
  *  `pieceLines` in explain.ts has no exact words for. */
-import { compileOption } from "./customMovement";
-import { giftsInWords } from "./explain";
-import type { Leap, MovementSpec, Offset, PieceDef } from "./types";
+import { compileOption, straightOnly } from "./customMovement";
+import { isTrain } from "./big";
+import { facingInWords, giftsInWords } from "./explain";
+import type { Hop, Leap, MovementSpec, Offset, PieceDef } from "./types";
 
 const STRAIGHT = ["1,0", "0,1", "-1,0", "0,-1"];
 const DIAGONAL = ["1,1", "1,-1", "-1,1", "-1,-1"];
@@ -13,6 +14,14 @@ function list(items: string[]): string {
     ? items.join("")
     : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
+
+/** What it does about pieces in its way: see `Hop`. */
+const HOPS: Record<Hop, string> = {
+  behind: "only over the first piece in its way, to the square right behind it",
+  past: "only over the first piece in its way, to any square behind it",
+  take: "only over an enemy, which it takes, to the square right behind it",
+  run: "taking every enemy in its way",
+};
 
 /** `dr` counts squares ahead and `dc` squares to the right. */
 function way(o: Offset, faces: boolean): string {
@@ -28,9 +37,9 @@ function describeSpec(spec: MovementSpec, faces: boolean): string {
   // In the builder, up is -1. For older pieces it means down the board for both sides.
   const turn = <T extends Offset>(o: T): T => (faces ? { ...o, dr: -o.dr || 0 } : o);
   const slides = (spec.slides ?? []).map(turn);
-  const kinds = new Map(slides.map((s) => [`${s.max ?? 0}${s.exact ? "!" : ""}`, s]));
-  for (const { max = 0, exact } of kinds.values()) {
-    const at = new Set(slides.filter((s) => (s.max ?? 0) === max && !s.exact === !exact).map(key));
+  const kinds = new Map(slides.map((s) => [`${s.max ?? 0}${s.exact ? "!" : ""}${s.hop ?? ""}`, s]));
+  for (const { max = 0, exact, hop } of kinds.values()) {
+    const at = new Set(slides.filter((s) => (s.max ?? 0) === max && !s.exact === !exact && s.hop === hop).map(key));
     const all = (keys: string[]) => keys.every((k) => at.has(k));
     const ways: string[] = [];
     if (all(STRAIGHT)) {
@@ -47,7 +56,7 @@ function describeSpec(spec: MovementSpec, faces: boolean): string {
       ways.push(unit ? way({ dr, dc }, faces).replace(/\d+ /g, "") : `in repeated jumps of ${way({ dr, dc }, faces)}`);
     }
     said.push(
-      `slides ${max ? `${exact ? "exactly" : "up to"} ${max} squares` : "any distance"} ${list(ways)}, ${spec.slidersJump ? "jumping over pieces" : exact ? "only if nothing is in between" : "stopping at the first piece"}`,
+      `slides ${max ? `${exact ? "exactly" : "up to"} ${max} squares` : "any distance"} ${list(ways)}, ${hop ? HOPS[hop] : spec.slidersJump ? "jumping over pieces" : exact ? "only if nothing is in between" : "stopping at the first piece"}`,
     );
   }
   const hops = (spec.leaps ?? []).filter((o) => o.over).map(turn);
@@ -99,7 +108,7 @@ export function describePiece(def: PieceDef): string {
   const said: string[] = [];
   if (def.immobile) said.push("Never moves.");
   else if (def.options?.length) {
-    for (const o of def.options) {
+    for (const o of isTrain(def) ? straightOnly(def.options) : def.options) {
       const c = compileOption(o);
       const how = c.error ? "" : describeSpec(c.spec, faces);
       if (!how) continue;
@@ -119,6 +128,7 @@ export function describePiece(def: PieceDef): string {
     if (capture === null) said.push(move && `To move or capture: ${move}.`);
     else said.push(move && `To move only: ${move}.`, capture && `To capture only: ${capture}.`);
   }
+  said.push(...facingInWords(def));
   if (def.rangedCapture)
     said.push(
       `It can also capture without moving, on squares it shoots at: ${describeSpec(def.rangedCapture.spec, faces)}.`,

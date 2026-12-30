@@ -5,6 +5,7 @@
  */
 import type { SoundName } from "@/audio/sounds";
 import type { GameState, Move, Piece, Square } from "@/game/types";
+import { bodyAt, broad, cellsOf, firstOf, isFirst, tall } from "@/game/big";
 import { matesOf } from "@/game/moves";
 import { isPowerMove } from "@/game/powers";
 import {
@@ -76,6 +77,8 @@ export type Cue =
 /** How a piece on the new board arrives on its square. */
 export type Motion =
   | { kind: "slide" | "leap"; from: Square; delay: number; ms: number }
+  /** Goes most of the way to a square and back again. */
+  | { kind: "bump"; from: Square; delay: number; ms: number }
   | { kind: "grow" | "rise" | "toss"; delay: number; ms: number };
 
 /** One sound, timed from the same numbers as the picture it belongs to. */
@@ -106,6 +109,10 @@ const PACE = 90;
 
 export const squareKey = (s: Square) => `${s.r},${s.c}`;
 const same = (a: Square, b: Square) => a.r === b.r && a.c === b.c;
+/** The middle of some squares, which can lie between two of them. */
+const middle = (all: Square[]): Square => ({ r: (all[0].r + all[all.length - 1].r) / 2, c: (all[0].c + all[all.length - 1].c) / 2 });
+/** Whether a piece that's gone stood on that square. A big one is listed by its middle. */
+const stoodOn = ({ at: q, piece: { part } }: Lost, s: Square) => (part ? Math.abs(s.r - q.r) < tall(part >> 2) / 2 && Math.abs(s.c - q.c) < broad(part >> 2) / 2 : same(q, s));
 const at = (s: GameState, q: Square): Piece | null => s.board[q.r]?.[q.c] ?? null;
 
 /** Null when `next` isn't one move after `prev`: a new game, an undo, a jump in
@@ -132,11 +139,28 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
   const thud = lost.length ? captureSound(def) : undefined;
   let leaving: Exit | undefined;
 
-  if (move.kind === "powerTake") {
+  if (move.kind === "rotate") {
+    // Two squares swing round to where they lie then.
+    const was = middle(bodyAt(prev.board, from)), now = middle(bodyAt(next.board, from));
+    plan.motion[squareKey(from)] = same(was, now) ? { kind: "toss", delay: 0, ms: 260 } : { kind: "slide", from: { r: from.r + was.r - now.r, c: from.c + was.c - now.c }, delay: 0, ms: 260 };
+    plan.sounds.push({ name: "move", delay: 120 });
+  } else if (move.kind === "crack") {
+    // It runs into the armor and goes back to where it was, or shoots at it from there.
+    const far = Math.max(Math.abs(to.r - from.r), Math.abs(to.c - from.c)) > 1 && (def?.special === "archer" || def?.special === "dragon" || !!def?.rangedCapture);
+    let hit = far ? attack(plan, shotFx(def), from, to, [], undefined, undefined) : 0;
+    if (!hit) {
+      const ms = 2 * slideMs(from, to), short = Math.max(0.35, 1 - 0.6 / Math.hypot(to.r - from.r, to.c - from.c));
+      plan.motion[squareKey(from)] = { kind: "bump", from: { r: from.r + (to.r - from.r) * short, c: from.c + (to.c - from.c) * short }, delay: 0, ms };
+      hit = Math.round(ms * 0.4);
+    }
+    breaks(plan, prev, move, hit);
+  } else if (move.kind === "powerTake") {
     // A power reaches over anything, so it strikes from above unless the maker gave the piece a shot.
     const pick = def?.fx?.shot ? shotFx(def) : "lightning";
     const how = pickOr(FX[pick].exit);
-    if (attack(plan, pick, from, to, lost, how, thud)) leaving = how;
+    const lands = attack(plan, pick, from, to, lost, how, thud);
+    if (lands) leaving = how;
+    breaks(plan, prev, move, lands);
   } else if (move.kind === "archerShoot" || move.kind === "dragonAttack") {
     const pick = shotFx(def);
     const how = pickOr(FX[pick].exit);
@@ -145,7 +169,7 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
     // One shot flies, and everything else it hits goes as it lands.
     const pick = shotFx(def);
     const how = pickOr(FX[pick].exit);
-    const own = lost.filter((l) => same(l.at, to) || (l.also && same(l.also, to)));
+    const own = lost.filter((l) => stoodOn(l, to) || (l.also && same(l.also, to)));
     const lands = attack(plan, pick, from, to, own, how, thud);
     leaving = how;
     for (const l of lost) {
@@ -154,6 +178,7 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
       if (FX[pick].hit) plan.cues.push(sprite(FX[pick].hit!.sheet, l.at, Math.max(0, late - FX[pick].hit!.gone)));
       leave(plan, [l], how, from, Math.max(1, late));
     }
+    breaks(plan, prev, move, lands);
   } else if (move.kind === "bite") {
     const pick = def?.fx?.capture && def.fx.capture !== "none" ? captureFx(def) : "bolt";
     const lands = attack(plan, pick, from, to, [], undefined, thud);
@@ -176,20 +201,22 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
     swap(plan, prev, from, to);
   } else if (move.kind === "powerFreeze") {
     attack(plan, "ice", from, to, [], undefined, "frost");
+    for (const { square } of move.also ?? []) attack(plan, "ice", from, square, [], undefined, "frost");
+    if (move.also) plan.sounds.length = Math.min(plan.sounds.length, 2);
   } else if (move.kind === "powerTurn") {
     // It stands there as it was until the magic reaches it.
     const lands = attack(plan, "bolt", from, to, [], undefined, undefined);
     if (move.target) plan.cues.push({ t: "ghost", piece: move.target, at: to, ms: lands, shrink: true });
     plan.motion[squareKey(to)] = { kind: "grow", delay: lands, ms: 220 };
   } else if (move.kind === "powerShield") {
-    plan.cues.push(sprite("sparkle", to));
+    for (const q of [to, ...(move.also ?? []).map((x) => x.square)]) plan.cues.push(sprite("sparkle", q));
     plan.sounds.push({ name: "sparkle", delay: 0 });
   } else if (move.kind === "powerBlast") {
     leaving = pickOr("shatter");
-    const own = lost.filter((l) => same(l.at, from));
+    const own = lost.filter((l) => stoodOn(l, from));
     attack(plan, "explosion", from, from, own, leaving, thud);
     for (const l of lost) {
-      if (same(l.at, from)) continue;
+      if (stoodOn(l, from)) continue;
       plan.cues.push(sprite("explosion", l.at, 90));
       leave(plan, [l], leaving, from, 90 + FX.explosion.hit!.gone);
     }
@@ -221,18 +248,26 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
     const { seen = 0, early = 0 } = (chosen && leaving && EXITS[leaving]) || {};
     const wait = lost.length && seen ? Math.max(0, seen + (lands ? 0 : 40) - touch(ms)) : 0;
     const sets = lands + wait;
+    // All of a big piece goes by as much as its middle does.
+    const was = move.cells && middle(cellsOf(firstOf(from, move.piece.part), move.piece.part! >> 2)), now = move.cells && middle(move.cells);
+    const start = was && now ? { r: to.r + was.r - now.r, c: to.c + was.c - now.c } : from;
     plan.motion[squareKey(to)] = FX[pick].leap
-      ? { kind: "leap", from, delay: Math.max(0, lands - 400), ms: 400 }
-      : { kind: "slide", from, delay: sets, ms };
-    if (!lands) {
+      ? { kind: "leap", from: start, delay: Math.max(0, lands - 400), ms: 400 }
+      : { kind: "slide", from: start, delay: sets, ms };
+    if (!lands && move.kind === "run" && !seen) {
+      // Each of them goes as it's reached.
+      const n = Math.max(1, Math.hypot(to.r - from.r, to.c - from.c));
+      for (const l of lost) leave(plan, [l], leaving, from, Math.max(40, (ms * Math.min(n, Math.hypot(l.at.r - from.r, l.at.c - from.c))) / n - 40), true);
+    } else if (!lands) {
       const clear = seen ? wait + touch(ms) - seen + early : touch(ms) - 40;
       leave(plan, lost, leaving, from, clear, true);
     }
     // What it took blows up as it lands.
-    if (move.blown?.length && !isPowerMove(move)) {
+    const blows = move.blown?.filter((b) => !b.falls);
+    if (blows?.length && !isPowerMove(move)) {
       const boom = touch(ms) + sets;
       plan.sounds.push({ name: "explosion", delay: boom });
-      for (const q of [{ square: move.epCapture && move.kind === "jumpTake" ? move.epCapture : to }, ...move.blown]) plan.cues.push(sprite("explosion", q.square, boom));
+      for (const q of [{ square: move.epCapture && (move.kind === "jumpTake" || move.kind === "run" || move.kind === "pair") ? move.epCapture : to }, ...blows]) plan.cues.push(sprite("explosion", q.square, boom));
     }
     if (move.kind === "castle" && move.rookFrom && move.rookTo) {
       plan.motion[squareKey(move.rookTo)] = { kind: "slide", from: move.rookFrom, delay: 0, ms };
@@ -311,6 +346,13 @@ export function soundsOf(
 
 function sprite(sheet: Sheet, square: Square, delay = 0, under = false): Cue {
   return { t: "sprite", sheet, at: square, delay, ms: SHEETS[sheet].ms, under };
+}
+
+/** The armor that an attack breaks: bits of it fly off what stays there. */
+function breaks(plan: MovePlan, prev: GameState, { cracks }: Move, delay: number): void {
+  if (!cracks?.length) return;
+  for (const { square } of cracks) plan.cues.push(sprite("glass", middle(bodyAt(prev.board, square)), delay));
+  plan.sounds.push({ name: "shatter", delay });
 }
 
 /** Adds one attack. Returns when the target square is clear. With `movesIn` the attacker
@@ -463,8 +505,16 @@ function lostPieces(prev: GameState, next: GameState, move: Move): Lost[] {
       const was = at(prev, sq);
       if (!was) continue;
       const now = at(next, sq);
+      if (was.part) {
+        // All of a big one is one drawing, over the middle of its squares.
+        if (!isFirst(was)) continue;
+        const all = bodyAt(prev.board, sq), still = !move.blown?.some((b) => all.some((q) => same(q, b.square)))
+          && (was.color === mine || (all.every((q) => at(next, q)?.id === was.id && at(next, q)?.part) && !move.cells?.some((c) => all.some((q) => same(q, c)))));
+        if (!still) out.push({ piece: was, at: middle(all) });
+        continue;
+      }
       const hit = move.blown?.some((b) => same(b.square, sq)) || (move.kind !== "powerBlast" && (
-        (!!move.captured && move.kind !== "ep" && same(sq, move.to)) ||
+        (!!move.captured && !move.cells && move.kind !== "ep" && same(sq, move.to)) ||
         (!!move.partnerCaptured && !!move.partnerTo && same(sq, move.partnerTo)) ||
         (was.color !== mine && (!now || (now.id !== was.id && now.color === mine)))));
       if (!hit) continue;

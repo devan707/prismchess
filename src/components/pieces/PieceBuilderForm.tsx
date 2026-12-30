@@ -1,3 +1,4 @@
+import { isTrain } from "@/game/big";
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
@@ -22,8 +23,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Textarea } from "@/components/ui/textarea";
 import type { PieceFx } from "@/fx/types";
 import { ideaFor } from "@/game/ideas";
+import { OUR_LINES } from "@/game/ours";
 import { PIECE_LIBRARY, rememberNames } from "@/game/pieces";
-import { estimatePiecePoints } from "@/game/pieceValue";
+import { estimatePiecePoints, facingMatters } from "@/game/pieceValue";
 import { MAX_ABILITIES } from "@/game/powers";
 import {
   abilityCount, build, FAR_END, isAbility, isWay, KIND, line as newLine, linesOf, MAX_WAYS, partOf, plainLine, problemWith, setPart, START_WAYS, stillLike, STRUCTURE_KINDS,
@@ -281,7 +283,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   // ── What's open, and every change ──
   const [open, setOpen] = useState<{ i: number; part: string } | null>(null);
   /** A new piece that moves like none of the six: how far it goes is asked next. */
-  const [unlike, setUnlike] = useState(false);
+  const [unlike, setUnlike] = useState(false), [showOurs, setShowOurs] = useState(false);
   const [adding, setAdding] = useState(false);
   const [addingWay, setAddingWay] = useState(false);
   const [sheet, setSheet] = useState<"look" | "save" | "try" | null>(null);
@@ -342,17 +344,28 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     set({ lines: next });
     heSays(left.length ? { title: "", asks: left, log } : { title: "That's all I wanted to know", line: "Try it. Change anything you like, or tell me what else it does.", log }, left);
   };
-  const setLine = (i: number, l: Line) => change(lines.map((x, k) => (k === i ? l : x)));
+  const setLine = (i: number, l: Line) => change(i === lines.length ? [...lines, l] : lines.map((x, k) => (k === i ? l : x)));
   const drop = (i: number) => { setOpen(null); change(lines.filter((_, k) => k !== i)); };
-  const ways = lines.flatMap((l, i) => (isWay(l) ? [i] : [])), others = lines.flatMap((l, i) => (isWay(l) ? [] : [i]));
+  const ways = lines.flatMap((l, i) => (isWay(l) ? [i] : [])), others = lines.flatMap((l, i) => (isWay(l) || l.k === "body" ? [] : [i]));
+  /** Which way it faces has a card of its own. Until it's changed it's in none of its lines. */
+  const bodyAt = lines.findIndex((l) => l.k === "body"), body = lines[bodyAt] ?? newLine("body"), atBody = bodyAt < 0 ? lines.length : bodyAt;
   const used = abilityCount(lines);
 
   /** Fills in the moves of a normal piece. Moves of the player's own stay, unless they say so. */
   const startFrom = async (from: string) => {
-    if (ways.length && (!like || f.from === SCRATCH) && !(await ask({
+    // One of ours that nobody has changed yet is nothing of the player's own.
+    const ours = OUR_LINES[from]?.(), untouched = !!f.from && !!OUR_LINES[f.from] && same(lines, OUR_LINES[f.from]());
+    if (ours && !untouched && lines.some((l) => !isWay(l) && !same(l, FAR_END())) && !(await ask({ title: `Start from the ${PIECE_LIBRARY[from].name}?`, line: "What your piece does now goes away.", yes: "Start from it", danger: true }))) return;
+    if (!ours && !untouched && ways.length && (!like || f.from === SCRATCH) && !(await ask({
       title: from === SCRATCH ? "Start with no moves?" : `Start from the ${PIECE_LIBRARY[from].name}?`, line: "The moves you set go away. Everything else you made stays.", yes: "Replace my moves", danger: true,
     }))) return;
-    const rest = lines.filter((l) => !isWay(l) && !(f.from === "P" && same(l, FAR_END())));
+    if (ours) {
+      set({ structure: false, from, lines: ours });
+      setOpen(null); heSays(null); setBefore(null); setShowOurs(false);
+      if (!begun) window.scrollTo({ top: 0 });
+      return;
+    }
+    const rest = untouched ? [] : lines.filter((l) => !isWay(l) && !(f.from === "P" && same(l, FAR_END())));
     // With nothing left of it, it isn't the Wizard's piece any more.
     set({ structure: false, from, ...(from === SCRATCH && !rest.length ? { wizard: false, wish: undefined } : {}), lines: [...(START_WAYS[from] ?? []), ...rest, ...(from === "P" && rest.filter(isAbility).length < MAX_ABILITIES ? [FAR_END()] : [])] });
     setOpen(null); heSays(null); setBefore(null);
@@ -648,7 +661,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     else if (what === "tell") document.getElementById("tell-wizard")?.focus();
     else if (what === "ability") setAdding(true);
     else if (what === "way") setAddingWay(true);
-    else if (what === "word" && lines[+more[0]] && more[1]) openAt(+more[0], more[1]);
+    else if (what === "word" && +more[0] <= lines.length && more[1]) openAt(+more[0], more[1]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guest, ready]);
 
@@ -668,6 +681,18 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           {called}
         </button>
       ))}
+      {fresh && <button type="button" aria-expanded={showOurs} aria-pressed={!!on && !!OUR_LINES[on]} onClick={() => setShowOurs((x) => !x)} className="pick col-span-6 mt-0.5 text-[0.95rem]">{on && OUR_LINES[on] ? `Our ${PIECE_LIBRARY[on].name}` : "One of our own pieces"} <ChevronDown aria-hidden className={cn("h-4 w-4 text-muted-foreground transition-transform", showOurs && "rotate-180")} /></button>}
+      {fresh && showOurs && (
+        <div role="group" aria-label="Our own pieces" className="col-span-6 grid grid-cols-5 gap-1.5">
+          {Object.keys(OUR_LINES).map((p) => (
+            <button key={p} type="button" aria-pressed={on === p} onClick={() => pick(p)} className="pick min-w-0 flex-col justify-start gap-1 px-0.5 py-1.5 text-xs leading-tight">
+              <span aria-hidden className="flex h-10 w-[85%] max-w-10 items-center justify-center rounded-sm bg-piece-tile text-[1.8rem]"><PieceById id={p} color="w" def={PIECE_LIBRARY[p]} /></span>
+              {PIECE_LIBRARY[p].name}
+            </button>
+          ))}
+          <p className="col-span-5 text-sm text-muted-foreground">Your piece starts with everything it can do. Change anything next.</p>
+        </div>
+      )}
       {fresh && <button type="button" aria-pressed={on === SCRATCH} onClick={() => pick(SCRATCH)} className="pick col-span-6 mt-0.5 text-[0.95rem]">Nothing like these</button>}
     </div>
   );
@@ -732,14 +757,15 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   const withHim = f.wizard || asked;
   const tell = <div data-then="tell"><WizardLine onWish={(t) => void wish(t)} busy={busy} price={price} asking={asks.length > 0} fixing={!!said?.fix} /></div>;
 
-  const card = (i: number): ReactNode => (
+  const card = (i: number, it = lines[i], note?: string): ReactNode => (
     <div key={i} data-then={`word:${i}`}><AbilityCard
-      line={lines[i]}
+      line={it}
+      note={note}
       open={open?.i === i}
       part={open?.i === i ? open.part : null}
       onOpen={(part) => openAt(i, part)}
       onChange={(l) => setLine(i, l)}
-      onRemove={isAbility(lines[i]) ? () => (structure ? (setOpen(null), change([])) : drop(i)) : undefined}
+      onRemove={isAbility(it) ? () => (structure ? (setOpen(null), change([])) : drop(i)) : undefined}
       me={def}
       own={own}
     /></div>
@@ -786,14 +812,14 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         {!structure && !said && (
           <section className="space-y-2">
             {startHeading}
-            {startRow((p) => void startFrom(p), f.from === SCRATCH || !ways.length ? SCRATCH : like)}
+            {startRow((p) => void startFrom(p), f.from === SCRATCH || !ways.length ? SCRATCH : f.from && OUR_LINES[f.from] ? f.from : like)}
             {f.from !== SCRATCH && like && LIMITS[like] && <p className="text-sm text-muted-foreground">{LIMITS[like]}</p>}
           </section>
         )}
 
         {!structure && !ways.length && howFar}
         {!structure && ways.length > 0 && (
-          <section data-open={(open && isWay(lines[open.i])) || undefined} className={cn(CARD, UNDER_BOARD, open && isWay(lines[open.i]) && "prism-edge")}>
+          <section data-open={(open && ways.includes(open.i)) || undefined} className={cn(CARD, UNDER_BOARD, open && ways.includes(open.i) && "prism-edge")}>
             <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> {withHim ? "How it moves" : "Set how it moves"}</h2>
             <div className="divide-y [&>*]:py-1.5">
               {ways.map((i) => (
@@ -822,7 +848,8 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           </section>
         )}
 
-        {others.map(card)}
+        {!structure && ways.length > 0 && card(atBody, body, isTrain(def) ? "It moves only straight, like a train." : def.faces && !facingMatters(def) ? "All it does so far goes the same every way, so this changes nothing yet." : undefined)}
+        {others.map((i) => card(i))}
 
         {!structure && (adding ? (
           <section className="space-y-2" id="ability-kinds">

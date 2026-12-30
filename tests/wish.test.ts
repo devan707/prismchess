@@ -170,10 +170,89 @@ test("a bomb he calls a structure still goes off when it's taken", () => {
   expect(s.lines.map((l) => l.k)).toEqual(["own", "attack"]);
 });
 
+describe("how big it is", () => {
+  const body = (t: string, was?: Parameters<typeof readWish>[1]) => { const v = readWish(t, was)!.lines.find((l) => l.k === "body")?.v; return v && `${v.size} ${v.how}`; };
+  test("is read from plain words, and never as a way to move", () => {
+    expect(body("a dragon that takes up 2 squares and moves like a queen")).toBe("wide ahead");
+    expect(readWish("a dragon that takes up 2 squares and moves like a queen")!.lines).toHaveLength(2);
+    expect(body("a tank that is 2 by 2 and moves 2 squares")).toBe("square ahead");
+    expect(body("a train that takes up two squares in a line and faces the way it moves")).toBe("long moved");
+    expect(body("a cart 2 squares wide that can rotate a quarter")).toBe("wide turn");
+    expect(body("a mage that moves like a king and freezes enemies in a 2 by 2 radius")).toBeUndefined();
+    expect(body("a runner that moves 2 squares")).toBeUndefined();
+  });
+  test("changes by itself, and how it faces stays", () => {
+    const was = { structure: false, lines: readWish("a cart 2 squares long that can rotate a quarter")!.lines };
+    expect(body("make it take up 4 squares", was)).toBe("square turn");
+    expect(body("make it stand on one square", was)).toBe("one turn");
+    expect(body("it always faces the same way", was)).toBe("long ahead");
+  });
+  test("two side by side that face the way they go stand in a line, and what can't go with it is named", () => {
+    const own = { k: "own", v: { far: "1", dir: "all" } }, s = checkSpell({ lines: [own, { k: "body", v: { size: "wide", how: "moved" } }] })!;
+    expect(s.lines.find((l) => l.k === "body")!.v.size).toBe("long");
+    const t = checkSpell({ lines: [own, { k: "magic", v: { does: "port" } }, { k: "body", v: { size: "square" } }], parts: [] })!;
+    expect(problemWith(t.lines, false)).toBeNull();
+    expect(t.missing).toContain("four squares");
+  });
+});
+
+test("armor that breaks, in a player's words", () => {
+  const ALL = "It can't be taken from any side. Its armor breaks after one hit, and that hit takes nothing.";
+  for (const t of ["A knight with armor that breaks after one hit", "A tank that moves like a king and takes two hits to kill", "A turtle whose shell breaks when it is hit", "A rook that survives the first hit"]) expect(says(t)).toEndWith(ALL);
+  expect(says("A knight in armor whose front armor breaks after one hit")).toEndWith("It can't be taken from the front. Its armor breaks after one hit, and that hit takes nothing.");
+  // Taking twice in a turn is something else.
+  expect(says("A knight that takes twice")).not.toContain("armor");
+  const got = checkSpell({ name: "Turtle", lines: [{ k: "own", v: { far: "1" } }, { k: "guard", v: { who: "self", gain: "front", strong: "once", sides: "F,R,B,L" } }] });
+  expect(got?.lines.map((l) => plainLine(l)).join(" ")).toEndWith(ALL);
+});
+
+test("going through armor, and staying on its side beside a Prism, in a player's words", () => {
+  expect(says("A lancer that moves like a rook and goes through armor")).toEndWith("It goes through armor.");
+  expect(says("A monk that can't be turned by a prism")).toEndWith("It can't be turned by a Prism.");
+});
+
+test("taking everything in its way, in a player's words", () => {
+  const ON = "It takes every enemy in its way and goes on.";
+  expect(says("A tank that moves like a rook and tramples everything in its way")).toBe(`It moves or takes any distance, straight. ${ON}`);
+  expect(says("A bulldozer that moves 4 squares forward and takes every piece in its way")).toBe(`It moves or takes up to 4 squares, forward. ${ON}`);
+  expect(says("an elephant that moves like a king and tramples enemies diagonally")).toBe(`It moves or takes 1 square, any way. It moves or takes any distance, diagonally. ${ON}`);
+  expect(says("A dragon that burns every enemy in the line")).not.toContain(ON);
+});
+
+test("a portal for the King as well, and a wall right in front of your own", () => {
+  expect(says("A portal that swaps places with my pieces, even my king")).toContain("Your King can trade places too.");
+  expect(says("A portal that swaps places with my pieces")).not.toContain("King");
+  expect(says("A wall that blocks everyone and goes right in front of my pieces")).toContain("Putting one down is your turn, right in front of one of your pieces.");
+});
+
+test("magic on everyone in reach, in a player's words", () => {
+  expect(says("A frost giant that stuns all enemies within 4 squares")).toEndWith("Instead of moving, it freezes every enemy for 2 turns, up to 4 squares away, every 5 turns.");
+  expect(says("A priest that shields all my pieces beside it every 5 turns")).toEndWith("it shields itself and every friend for 2 turns, next to it, every 5 turns.");
+  expect(says("A witch that freezes an enemy every other turn")).toContain("freezes an enemy");
+});
+
 test("the plain reader takes an ability off only when that's what they say", () => {
   const was = { structure: false, name: "Car", lines: checkSpell({ name: "Car", lines: [{ k: "own", v: { does: "both", far: "any", dir: "straight" } }, { k: "team", v: { then: "along", who: "Q,R,B,N", room: "near" } }] })!.lines };
   for (const text of ["Bring all of them, and let those without room get off close by", "Drop them off close by when there's no room", "don't leave anyone behind"])
     expect([text, readWish(text, was)?.lines.some((l) => l.k === "team") ?? true]).toEqual([text, true]);
   for (const text of ["drop it", "remove the last ability", "it doesn't carry pieces along", "without carrying anyone along"])
     expect([text, readWish(text, was)?.lines.some((l) => l.k === "team")]).toEqual([text, false]);
+});
+
+test("two that share one life, in a player's words", () => {
+  const life = (t: string) => readWish(t)?.lines.find((l) => l.k === "team")?.v;
+  for (const t of ["Twins that move like rooks and share one life", "A twin that moves like a bishop. When one dies, both die", "Twins that move like a knight, and if one is captured the other is captured too", "A mirrored rook linked to its twin: if one falls, the other falls"])
+    expect([t, life(t)]).toEqual([t, expect.objectContaining({ then: "mirror", life: "one" })]);
+  // Without a word about it, each of them has its own.
+  expect(life("A rook with a twin that mirrors its moves")).toMatchObject({ then: "mirror" });
+  expect(life("A rook with a twin that mirrors its moves")!.life).toBeUndefined();
+});
+
+test("whose lost piece comes back, and where, in a player's words", () => {
+  const back = (t: string) => { const v = readWish(t)?.lines.find((l) => l.k === "place")?.v; return v && [v.from, v.at ?? "free", v.what].join(" ").trim(); };
+  expect(back("A witch that raises a fallen enemy next to it on the square where it died")).toBe("theirs fell");
+  expect(back("A priest that brings back my queen, once a game")).toBe("lost free Q");
+  expect(back("A shaman that revives any fallen piece, yours or theirs")).toBe("any free");
+  expect(back("A lich that moves like a king and raises the dead like a Necromancer")).toBe("any fell");
+  expect(back("A healer that resurrects friends where they fell")).toBe("lost fell");
 });

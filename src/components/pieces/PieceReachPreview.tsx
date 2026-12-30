@@ -7,7 +7,7 @@ import { squareStyle, useLooks } from "@/looks/context";
 import { cn } from "@/lib/utils";
 import { often } from "@/game/explain";
 import { dashesOf } from "@/game/powers";
-import { powerRoom, powersOn, reachOf, sizeFor, turnedOver, type Hurdle, type PowerKey, type Slide } from "./reach";
+import { footprint, powerRoom, powersOn, reachOf, sizeFor, turnedOver, type Hurdle, type PowerKey, type Slide } from "./reach";
 
 interface Props {
   /** Preferred: pass the full def so legacy built-ins (movement/capture
@@ -157,14 +157,15 @@ function useReach({ def, options, rangedSpec, least, tiny }: Omit<Props, "size" 
     effOptions.length === 0 ? (def?.capture ?? special?.capture) : undefined;
 
   return useMemo(() => {
+    const body = footprint(def);
     const at = (most: number) => {
       const size = sizeFor([...[...effOptions, ...resting].map((o) => compileOption(o).spec), legacyMovement, legacyCapture, effRanged, powerRoom(options ? undefined : def)], least, most, tiny);
-      const moves = reachOf({ options: effOptions, resting, movement: legacyMovement, capture: legacyCapture, ranged: effRanged }, size);
+      const moves = reachOf({ options: effOptions, resting, movement: legacyMovement, capture: legacyCapture, ranged: effRanged }, size, def);
       // A piece from before 1.2 goes the same way on the board for both sides. White looks at it from the other end.
       const seen = def && !options && !def.facesForward && !def.special ? turnedOver(moves, size) : moves;
       const powers = powersOn(options ? undefined : def, size);
       const shots = new Set([...seen.shots, ...powers.shots]);
-      return { size, center: Math.floor(size / 2), ...seen, ...powers, shots, slow: new Set([...powers.slow].filter((k) => !shots.has(k))) };
+      return { size, center: Math.floor(size / 2), body, ...seen, ...powers, shots, slow: new Set([...powers.slow].filter((k) => !shots.has(k))) };
     };
     const small = tiny ? at(TINY) : undefined;
     return small && anything(small) ? small : at(LARGEST);
@@ -174,11 +175,11 @@ function useReach({ def, options, rangedSpec, least, tiny }: Omit<Props, "size" 
 /** The lines a piece slides along: off the edge where it goes on past the picture, else to the middle
  *  of its last square. In an svg where a square is 1 wide. */
 function SlideLines({ slides, center, bold = 1 }: { slides: Slide[]; center: number; bold?: number }) {
-  return slides.map(({ dr, dc, n, endless }) => {
-    const far = endless ? n + 0.5 : n, at = center + 0.5;
-    const ends = { x1: at, y1: at, x2: at + dc * far, y2: at + dr * far };
+  return slides.map(({ dr, dc, n, endless, from: [r, c] }) => {
+    const far = endless ? n + 0.5 : n, x = center + c + 0.5, y = center + r + 0.5;
+    const ends = { x1: x, y1: y, x2: x + dc * far, y2: y + dr * far };
     return (
-      <g key={`${dr},${dc}`} strokeLinecap="round">
+      <g key={`${r},${c},${dr},${dc}`} strokeLinecap="round">
         <line {...ends} stroke="rgb(20 12 24 / 0.55)" strokeWidth={0.13 * bold} />
         <line {...ends} stroke="rgb(255 255 255 / 0.85)" strokeWidth={0.06 * bold} />
       </g>
@@ -190,7 +191,7 @@ function SlideLines({ slides, center, bold = 1 }: { slides: Slide[]; center: num
  *  words, and a button to see more. Nothing for a piece that can't be drawn, or never moves and does nothing to the squares round it. */
 export function TinyReach({ def, className, label, onOpen }: { def: PieceDef; className?: string; label: string; onOpen: (button: HTMLElement) => void }) {
   const reach = useReach({ def, least: 7, tiny: true });
-  const { size, center, map, shots, slow, area, aura, keys, hurdles, slides, conditional, rests, error } = reach;
+  const { size, center, body, map, shots, slow, area, aura, keys, hurdles, slides, conditional, rests, error } = reach;
   const { board: theme } = useLooks();
   const id = useId();
   if (error || !anything(reach)) return null;
@@ -233,7 +234,9 @@ export function TinyReach({ def, className, label, onOpen }: { def: PieceDef; cl
             <circle {...at} r={0.36} stroke={shots.has(key) ? MARK_COLOR.shoot : MARK_COLOR.magic} strokeWidth={0.15} />
           </g>
         ))}
-        <circle cx={center + 0.5} cy={center + 0.5} r={0.36} fill="#1c1917" stroke={hidden(keys) ? MARK_COLOR.magic : "white"} strokeWidth={hidden(keys) ? 0.2 : 0.12} />
+        {/* A big one is one shape over all its squares. */}
+        <rect x={center + Math.min(...body.map(([, c]) => c)) + 0.14} y={center + 0.14} rx={0.36} fill="#1c1917" stroke={hidden(keys) ? MARK_COLOR.magic : "white"} strokeWidth={hidden(keys) ? 0.2 : 0.12}
+          width={new Set(body.map(([, c]) => c)).size - 0.28} height={new Set(body.map(([r]) => r)).size - 0.28} />
       </svg>
       {/* Says that a tap makes it bigger. It hangs off the corner, so the mark on the last square still shows. */}
       <span aria-hidden className="absolute -bottom-2.5 -right-2.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-sm">
@@ -255,7 +258,7 @@ const POWER_KEY: Record<PowerKey["mark"], ReactNode> = {
 };
 
 export function PieceReachPreview({ def, options, rangedSpec, size: least = 9, width = 220 }: Props) {
-  const { size, center, map, shots, slow, area, aura, keys, hurdles, landings, slides, conditional, rests, error } = useReach({ def, options, rangedSpec, least });
+  const { size, center, body, map, shots, slow, area, aura, keys, hurdles, landings, slides, conditional, rests, error } = useReach({ def, options, rangedSpec, least });
   // The key says how often it can go the ways that rest.
   const rest = new Set((options ? [] : dashesOf(def)).map(({ p }) => often(p)));
   const { board: theme } = useLooks();
@@ -274,7 +277,7 @@ export function PieceReachPreview({ def, options, rangedSpec, size: least = 9, w
       >
         {Array.from({ length: size * size }).map((_, i) => {
           const r = Math.floor(i / size), c = i % size;
-          const isCenter = r === center && c === center;
+          const isCenter = body.some(([dr, dc]) => r === center + dr && c === center + dc);
           const key = `${r},${c}`;
           const kind = map.get(key);
           const shot = shots.has(key) || slow.has(key), hurdle = hurdles.get(key);

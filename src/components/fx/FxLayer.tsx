@@ -1,7 +1,9 @@
 import { memo, useEffect, type CSSProperties } from "react";
 import { JuggernautGlyph } from "@/components/chess/JuggernautGlyph";
+import { BigGlyph } from "@/components/chess/BigGlyph";
 import { juggernautPose } from "@/components/chess/juggernautPose";
 import { PieceGlyph } from "@/components/chess/PieceGlyph";
+import { broad, tall } from "@/game/big";
 import { SHEETS, type Sheet } from "@/fx/catalog";
 import { picture } from "@/fx/pictures";
 import type { Cue } from "@/fx/plan";
@@ -112,6 +114,7 @@ function CueView({ cue, place, registry, turned, rows, cols }: ViewProps) {
         cue={cue}
         place={place}
         registry={registry}
+        turned={turned}
         juggernaut={juggernautPose(rows, cols, cue.piece.color, turned)}
       />
     );
@@ -140,6 +143,10 @@ function CueView({ cue, place, registry, turned, rows, cols }: ViewProps) {
           />
         </div>
       );
+    }
+    if (cue.piece.part) {
+      const w = broad(cue.piece.part >> 2), h = tall(cue.piece.part >> 2);
+      return <div style={{ ...box, left: sq(x - w / 2), top: sq(y - h / 2), width: sq(w), height: sq(h) }}><BigGlyph piece={cue.piece} def={registry[cue.piece.id]} turned={turned} /></div>;
     }
     return (
       <div className="flex items-center justify-center" style={box}>

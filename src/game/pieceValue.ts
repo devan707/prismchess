@@ -7,9 +7,11 @@
  * Values are in classical "pawn points" (P=1, N=B=3, R=5, Q=9). The AI
  * search converts to centipawns by multiplying by 100.
  */
-import { compileOption, type MoveOption } from "./customMovement";
-import type { Color, GameState, PieceDef, PieceId } from "./types";
-import { abilitiesOf, aroundPlaces, isAction, isSteady, POWERS, powerPieces, TOOK, type Action, type Power, type PowerAction } from "./powers";
+import { compileOption, straightOnly, type MoveOption } from "./customMovement";
+import { isFirst, isTrain, sizeOf } from "./big";
+import { facesOf, turned, type Faces } from "./facing";
+import type { Color, GameState, Offset, PieceDef, PieceId } from "./types";
+import { abilitiesOf, aroundPlaces, everyWay, hasSides, isAction, isSteady, POWERS, powerPieces, sidesOf, TOOK, type Action, type Power, type PowerAction } from "./powers";
 
 export const FIXED_PIECE_POINTS: Record<string, number> = {
   P: 1,
@@ -67,6 +69,21 @@ const plain = (def: PieceDef): PieceDef => ({ ...def, power: undefined, abilitie
 /** What a piece is worth that an ability names. */
 const named = (def: PieceDef, id: PieceId) => (id === def.id ? estimatePiecePoints(plain(def)) : (FIXED_PIECE_POINTS[id] ?? 3));
 
+/** Whether it makes a difference which way a piece faces: something it does goes only some ways, or its
+ *  armor is in front. */
+export function facingMatters(def: PieceDef, faces: Faces = facesOf(def) ?? { how: "moved" }): boolean {
+  // Two squares lie another way once they turn.
+  if (sizeOf(def) && sizeOf(def) !== "square") return true;
+  const list = abilitiesOf(def), by = faces.by === 2 ? 2 : 1;
+  if (list.some((p) => (p.does === "boost" && hasSides(p.gain) && p.whose === "self" && sidesOf(p).length < 4) || (p.dir && !["all", "any", ...(by === 2 ? ["orth", "diag"] : [])].includes(p.dir)))) return true;
+  const same = (all: Offset[]) => { const has = new Set(all.map((q) => `${q.dr},${q.dc}`)); return all.every((q) => { const t = turned(q, by); return has.has(`${t.dr},${t.dc}`); }); };
+  const specs = [...everyWay(def).map((o) => [`${o.kind} ${o.condition} ${JSON.stringify({ ...o.steps[0], direction: 0 })}`, compileOption(o).spec] as const), ...(def.rangedCapture ? [["shot", def.rangedCapture.spec] as const] : [])];
+  // Ways that do the same thing count together: four that each go straight one way are a Rook's.
+  const kinds = new Map<string, Offset[]>();
+  for (const [k, { leaps, slides }] of specs) for (const [what, all] of [["leaps", leaps], ["slides", slides]] as const) kinds.set(k + what, [...(kinds.get(k + what) ?? []), ...(all ?? [])]);
+  return ![...kinds.values()].every(same);
+}
+
 /** What a power adds to a piece's worth. */
 export function powerPoints(def: PieceDef): number {
   let sum = 0;
@@ -75,7 +92,7 @@ export function powerPoints(def: PieceDef): number {
 }
 function actionPoints(def: PieceDef, p: Action): number {
   const flat = POWER_WORTH[p.does];
-  if (flat) return flat * powerReach(p) * usesOf(p);
+  if (flat) return flat * (p.all ? 1.6 : 1) * powerReach(p) * usesOf(p);
   const best = powerPieces(def, p)?.map((id) => named(def, id));
   // It turns into the best of them once, and is that from then on.
   if (p.does === "become") return 0.7 * Math.max(0, Math.max(0, ...best!) - named(def, def.id));
@@ -96,7 +113,11 @@ export function traitPoints(def: PieceDef, p: Power): number {
     case "leave": return 0.8 * best(3) * atOnce(p);
     // What it adds if it never had to rest, for as often as it can.
     case "dash": return Math.max(0.5, (waysWorth(p.options!) * usesOf(p)) / powerUses(1));
-    case "boost": return p.whose === "self" ? 0.7 : 1.5;
+    case "boost": {
+      if (p.gain === "pierce" || p.gain === "prism") return 0.4;
+      const usual = p.gain === "front" ? 1 : p.gain === "shot" ? 4 : 0;
+      return (p.whose === "self" ? 0.7 : 1.5) * (usual ? (1 + sidesOf(p).length) / (1 + usual) : 1) * (p.breaks ? 0.7 : 1);
+    }
     case "burst": return p.hits === "one" ? 1 : 1.5;
     case "again": return (p.only ? 0.35 : 0.9) * usesOf(p);
     case "along": return 0.5 + (p.all ? 0.5 : 0) + (p.near ? 0.25 : 0);
@@ -117,7 +138,7 @@ export function estimatePiecePoints(def: PieceDef): number {
   if (def.immobile && !def.special) return Math.min(14, Math.round(2 * (1 + powerPoints(def))) / 2);
   let est = 0.5;
 
-  if (def.options && def.options.length > 0) est += waysWorth(def.options);
+  if (def.options && def.options.length > 0) est += waysWorth(isTrain(def) ? straightOnly(def.options) : def.options);
   else {
     const slides = def.movement?.slides?.length ?? 0;
     const leaps = def.movement?.leaps?.length ?? 0;
@@ -140,6 +161,9 @@ export function estimatePiecePoints(def: PieceDef): number {
   }
   if (def.rangedCapture) est += 1.5;
   if (def.promotes?.length) est += 0.5;
+  const faces = facesOf(def);
+  // One that turns can point what it has where it's needed.
+  if (faces && facingMatters(def, faces)) est += faces.how === "turn" && faces.after ? 1 : 0.5;
   est += powerPoints(def);
   if (est < 0.5) est = 0.5;
   if (est > 14) est = 14;
@@ -166,7 +190,7 @@ function waysWorth(options: MoveOption[]): number {
     const over = !!(s.each && s.jumps), most = over ? 1.6 : s.jumps || opt.steps.length > 1 ? 9 : 1.1;
     let optScore = dirCount * (s.distance === "unlimited" ? (over ? 1.6 : 1.1) : Math.min(most, 0.35 * distScore));
     if (exact && (s.distance as number) > 3) optScore *= Math.max(0.3, 1.36 - 0.12 * (s.distance as number));
-    if (s.hop && !s.jumps) optScore *= { behind: 0.25, past: 0.45, take: 0.3 }[s.hop];
+    if (s.hop && !s.jumps) optScore *= { behind: 0.25, past: 0.45, take: 0.3, run: 1.2 }[s.hop];
     // A path that pieces can block, or one that ends anywhere on a line, is worth the squares it reaches.
     if (opt.steps.length > 1 && opt.steps.some((x) => !x.jumps || x.each || x.distance === "unlimited" || (x.direction.kind === "relative" && x.direction.rel.includes("half")) || (x.distance as number) > 3))
       optScore = (compileOption(opt).spec.leaps ?? []).reduce((sum, q) => { const n = Math.max(Math.abs(q.dr), Math.abs(q.dc)); return sum + (n > 7 ? 0 : (0.35 * (q.via ? 0.8 : 1)) / Math.max(1, n - 1)); }, 0);
@@ -247,7 +271,7 @@ export function pointsOnBoard(state: GameState, color: Color): number {
   let sum = 0;
   for (const row of state.board)
     for (const p of row)
-      if (p?.color === color && !ROYAL_OR_FIXTURE_IDS.has(p.id))
+      if (p?.color === color && isFirst(p) && !ROYAL_OR_FIXTURE_IDS.has(p.id))
         sum += getPiecePoints(p.id, state.registry[p.id]);
   return sum;
 }

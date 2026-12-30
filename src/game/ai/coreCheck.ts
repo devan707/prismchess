@@ -10,6 +10,7 @@
  * `tests/every-ability.test.ts` mixes the pieces that players can really make, and checks more than this.
  */
 import type { Design, GameRules, GameState, Hop, Move, PieceDef, PieceId } from "../types";
+import { SIDES, wayOf } from "../facing";
 import { allLegalMoves, applyMoveToState, inCheck } from "../moves";
 import { applyMove, gameStatus, initialStateFromDesign, onlyBareKings } from "../rules";
 import { BUILTIN_GAMES } from "../library";
@@ -17,7 +18,8 @@ import { canBeKing, ruledWinner, withRules } from "../game-rules";
 import { ALL_BUILTIN_IDS, PIECE_LIBRARY } from "../pieces";
 import { MAX_SIDE } from "../squares";
 import type { MoveOption, MoveStep, StepDirAbs } from "../customMovement";
-import { MAX_EVERY, POWERS, REACHES, SELF, TOOK, TRAITS, dashesOf, isPowerMove, isTrait, knownPower, type Power, type PowerAction, type PowerReach } from "../powers";
+import { MAX_EVERY, hasSides, POWERS, REACHES, SELF, sidesText, TOOK, TRAITS, dashesOf, isPowerMove, isTrait, knownPower, sharesLife, type Power, type PowerAction, type PowerReach } from "../powers";
+import { bodyAt, cellsOf, shapeOf, sizeOf, SIZES } from "../big";
 import { K_DASH, Position, RAISED, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf, waitIn, frozenOf, shieldOf } from "./core";
 
 let seed = (import.meta.main && Number(process.argv[3] ?? 1) | 0) || 1;
@@ -65,6 +67,7 @@ const BASE_PIECES: PieceDef[] = [
   { id: "u:grass", name: "Grasshopper", glyph: "g", options: [over("behind", "any-8", "unlimited"), over("past", "N", 4, { whose: "mine" }, "move-only")] },
   { id: "u:cannon", name: "Cannon", glyph: "c", options: [exactly("any-orth", 1, { kind: "move-only" }), over("past", "any-orth", "unlimited", {}, "capture-only"), over("past", "any-diag", 3, { exact: true, whose: "foes" })] },
   { id: "u:checker", name: "Checker", glyph: "k", options: [over("take", "any-diag", 2), over("take", "any-orth", "unlimited"), over("take", "N", 3, { exact: true }), exactly("any-diag", 1, { kind: "move-only" })] },
+  { id: "u:truck", name: "Truck", glyph: "t", options: [over("run", "any-orth", "unlimited"), over("run", "any-diag", 3, { exact: true }), over("run", "NE", 4, {}, "capture-only"), over("run", "NW", 4, {}, "move-only")] },
   { id: "u:horse", name: "Horse", glyph: "h", options: [lame("any-orth", 1, 1), lame("any-orth", 2, 1, true), lame("any-diag", 1, 2)] },
   {
     id: "u:zebra",
@@ -262,14 +265,16 @@ const TEST_PIECES: PieceDef[] = [
 /** Things that never move, the way a player can make them. */
 const STRUCTURES: PieceDef[] = [
   { id: "u:tower", name: "Tower", glyph: "t", immobile: true, falls: "any", abilities: [{ does: "boost", reach: "next", every: 1, gain: "far" }, { does: "boost", reach: "next", every: 1, gain: "shot", whose: "both" }] },
-  { id: "u:wall", name: "Wall", glyph: "w", immobile: true, abilities: [{ does: "boost", reach: "next", every: 1, gain: "front" }] },
+  { id: "u:wall", name: "Wall", glyph: "w", immobile: true, inFront: true, abilities: [{ does: "boost", reach: "next", every: 1, gain: "front" }] },
   { id: "u:gate", name: "Gate", glyph: "g", immobile: true, falls: "never", abilities: [{ does: "door", reach: "next", every: 1 }] },
   { id: "u:gate2", name: "Gate", glyph: "g", immobile: true, abilities: [{ does: "door", reach: "next", every: 1 }, { does: "leave", reach: "next", every: 1, pieces: ["P"] }] },
   { id: "u:ferry", name: "Ferry", glyph: "f", immobile: true, falls: "any", abilities: [{ does: "swap", reach: "near", every: 2, whose: "both" }] },
   { id: "u:lamp", name: "Lamp", glyph: "l", immobile: true, falls: "never", special: "prism", turnsOnly: "foes" },
 ];
 const QUEEN: MoveOption = { kind: "move-or-capture", condition: "none", steps: [{ direction: { kind: "absolute", dir: "any-8" }, distance: "unlimited", jumps: false, captures: true }] };
-const favored = ((import.meta.main && process.argv[4]?.split(",")) || []) as Power["does"][];
+/** Kinds of abilities to look at more often. "big" is for pieces on more than one square. */
+const asked = (import.meta.main && process.argv[4]?.split(",")) || [], manyBig = asked.includes("big"), manyBreak = asked.includes("breaks");
+const favored = asked.filter((x) => x !== "big" && x !== "breaks" && x !== "run" && x !== "twins") as Power["does"][];
 /** An ability with every setting picked at random. */
 function anyAbility(some: PieceId[]): Power {
   const does = favored.length && rnd() < 0.6 ? pick(favored) : pick([...Object.keys(POWERS), ...Object.keys(TRAITS), "fire", "fire", "castle", "throw", "grow", "bite", "burst", "again", "again", "dash", "dash", "dash", "summon"]) as Power["does"];
@@ -296,6 +301,7 @@ function anyAbility(some: PieceId[]): Power {
     if (rnd() < 0.6) p.max = (p.min ?? 1) + pick([0, 1, 3]);
   }
   if (does === "summon" && rnd() < 0.5) p.gifts = true;
+  if (does === "return" && rnd() < 0.7) Object.assign(p, pick([{}, { whose: "foes" }, { whose: "both" }]), rnd() < 0.6 ? { fell: true } : {});
   if ((does === "summon" || does === "leave") && rnd() < 0.5) Object.assign(p, { each: true, dir: pick(["orth", "diag", "all", "fwd", "N,E", "SW,W,NE"]) });
   if (does === "dash") {
     const from = BASE_PIECES.flatMap((x) => x.options ?? []).filter((o) => o.condition === "none");
@@ -304,10 +310,12 @@ function anyAbility(some: PieceId[]): Power {
     return p;
   }
   if ((does === "swap" || does === "throw") && rnd() < 0.5) p.whose = pick(["both", "foes"]);
+  if (does === "swap" && p.whose !== "foes" && rnd() < 0.6) p.kings = true;
   if (does === "throw" && rnd() < 0.4) {
     p.pull = true;
     p.far = pick([2, 3, 5, 8]);
   }
+  if ((does === "freeze" || does === "shield") && rnd() < 0.4) p.all = true;
   if ((does === "freeze" || does === "shield") && rnd() < 0.6) p.turns = pick([1, 3, 5, 6]);
   if (does === "burst") p.hits = pick(["one", "blast"]);
   if (does === "again") {
@@ -316,18 +324,43 @@ function anyAbility(some: PieceId[]): Power {
     p.every = pick([1, 1, 0, 2, 3]);
     if (rnd() < 0.2) p.times = pick([2, 3]);
   }
-  if (does === "boost") Object.assign(p, { gain: pick(["far", "shot", "front"]), ...(rnd() < 0.5 ? { whose: pick(["both", "self"]) } : {}) });
+  if (does === "boost") Object.assign(p, { gain: pick(["far", "shot", "front"]), ...(rnd() < 0.5 ? { whose: pick(["both", "self"]) } : {}), ...(manyBreak && rnd() < 0.7 ? { gain: "front", whose: "self" } : {}) });
+  if (does === "boost" && p.gain === "front" && p.whose === "self" && rnd() < 0.7) p.breaks = true;
+  if (does === "boost" && p.whose === "self" && !p.breaks && rnd() < 0.4) p.gain = pick(["pierce", "prism"]);
+  if (does === "boost" && hasSides(p.gain) && rnd() < 0.6) { const sides = sidesText(p.gain!, SIDES.filter(() => rnd() < 0.5), p.breaks); if (sides) p.sides = sides; }
   if (["summon", "become", "leave"].includes(does) || rnd() < 0.3) p.pieces = [...named, ...(rnd() < 0.2 ? [SELF] : [])];
   if (does === "grow") p.pieces = rnd() < 0.5 ? [TOOK] : [...named.slice(0, 2), ...(rnd() < 0.3 ? [TOOK] : [])];
   if (does === "bite" && rnd() < 0.7) p.pieces = [rnd() < 0.5 ? SELF : named[0]];
   return knownPower(p) ?? anyAbility(some);
 }
 
+const manyRun = asked.includes("run" as never);
+/** Lets some that slide go on through every enemy. */
+function anyRuns(p: PieceDef): PieceDef {
+  if (!p.options || rnd() > (manyRun ? 0.7 : 0.12)) return p;
+  return { ...p, options: p.options.map((o) => (o.steps.length === 1 && !o.steps[0].jumps && !o.steps[0].hop && o.steps[0].distance !== 1 && rnd() < 0.7 ? { ...o, steps: [{ ...o.steps[0], hop: "run" }] } : o)) };
+}
+
+const manyTwins = asked.includes("twins" as never);
+/** Lets some share one life with another of their kind. */
+function anyTwins(p: PieceDef): PieceDef {
+  if (!p.options || p.special || rnd() > (manyTwins ? 0.75 : 0.12)) return p;
+  return { ...p, power: undefined, abilities: [...(p.abilities ?? []).filter((x) => x.does !== "mirror" && x.does !== "along").slice(0, 2), { does: "mirror", reach: "next", every: 1, pieces: [SELF], bound: true }] };
+}
+
+/** Lets a piece turn, any of the ways its maker can pick. */
+export function anyFaces(piece: PieceDef): PieceDef {
+  // And some stand on more than one square.
+  const p = piece.facesForward && piece.options && !piece.special && rnd() < (manyBig ? 0.9 : 0.35) ? { ...piece, size: pick(SIZES) } : piece;
+  if (!p.facesForward || p.immobile || p.special || rnd() < 0.35) return p;
+  const by = pick([undefined, undefined, 1, 2] as const);
+  return { ...p, faces: rnd() < 0.4 ? { how: "moved" } : { how: "turn", ...(by ? { by } : {}), ...(rnd() < 0.5 ? { after: true as const } : {}) } };
+}
 /** Gives some of the pieces a power, and lets some turn into others on the far side. */
 function withPowers(pieces: PieceDef[]): PieceDef[] {
   const some = (from: PieceId[]) => from.filter(() => rnd() < 0.3);
   const any = ["Q", "R", "B", "N", "P", "A", "D", "S", "X", "W", "M", "T", "H", "Z", "K", "J", "E", "Y", "u:zebraf", "u:hopper"];
-  return pieces.map((p) => {
+  return pieces.map(anyRuns).map(anyFaces).map((p) => {
     if (p.special || (!favored.length && rnd() < 0.5)) return p;
     if (rnd() < 0.7) return { ...p, abilities: Array.from({ length: pick([1, 1, 2, 3]) }, () => anyAbility(some(any))), ...(rnd() < 0.3 ? { promotes: some(any) } : {}) };
     const does = pick(Object.keys(POWERS) as PowerAction[]);
@@ -346,13 +379,13 @@ function withPowers(pieces: PieceDef[]): PieceDef[] {
         : {}),
       ...(rnd() < 0.4 ? { promotes: some(any) } : {}),
     };
-  });
+  }).map(anyTwins);
 }
 
 function randomDesign(): Design {
   const built = rnd() < 0.3;
   const customPieces = [...(rnd() < 0.6 ? withPowers(TEST_PIECES) : TEST_PIECES), ...(built ? STRUCTURES : [])];
-  const side = rnd() < 0.15 ? MAX_SIDE - 2 : 8;
+  const side = rnd() < 0.15 ? MAX_SIDE - 2 : 8, bigs = manyBig ? customPieces.filter(sizeOf).map((p) => p.id) : [];
   const rows = 3 + Math.floor(rnd() * side),
     cols = 3 + Math.floor(rnd() * side);
   // Half the boards have squares cut out: a few, or as many as every third one.
@@ -389,7 +422,7 @@ function randomDesign(): Design {
   put(pick(["K", "K", "G", "L"]), "b");
   const n = 2 + Math.floor(rnd() * Math.min(22, cells.length * 0.5));
   for (let i = 0; i < n && free.size > 3; i++) {
-    const id = gifted.length && rnd() < 0.5 ? pick(gifted) : pick(kinds),
+    const id = bigs.length && rnd() < 0.4 ? pick(bigs) : gifted.length && rnd() < 0.5 ? pick(gifted) : pick(kinds),
       color = rnd() < 0.5 ? ("w" as const) : ("b" as const);
     const [r, c] = pick([...free])
       .split(",")
@@ -407,7 +440,14 @@ function randomDesign(): Design {
         put(id, color, [r, cols - 1 - c]);
       }
     } else if ((id === "Y" || id === "u:lamp") && placements.filter((p) => p.pieceId === id).length > 1) continue;
-    else put(id, color, [r, c]);
+    else {
+      const own = customPieces.find((p) => p.id === id), size = sizeOf(own), all = size ? cellsOf({ r, c }, shapeOf(size, 0)) : [];
+      if (!size) {
+        put(id, color, [r, c]);
+        if (sharesLife(own) && rnd() < 0.85) put(id, color, [r, cols - 1 - c]);
+      }
+      else if (all.every((q) => free.has(`${q.r},${q.c}`))) for (const q of all) put(id, color, [q.r, q.c]);
+    }
   }
   const reserves: Design["reserves"] = { w: {}, b: {} };
   if (rnd() < 0.3) {
@@ -444,7 +484,7 @@ export function snapshot(p: Position, R: Rules): string {
   let out = `${p.stm}|${p.ep}|${p.pending}|${p.half}|${p.left}|${p.given}|${R.types.flatMap((t, i) => [0, 1].filter((c) => p.reserves[c][i] > 0).map((c) => `${t.id}${c}${p.reserves[c][i]}`)).sort()}|`;
   for (let s = 0; s < R.N; s++)
     if (p.bd[s])
-      out += `${s}${R.types[typeOf(p.bd[s])].id}${colorOf(p.bd[s])}${p.bd[s] & RAISED ? `r${[0, 1, 2].filter((i) => R.types[typeOf(p.bd[s])].powers[i]?.kind === K_DASH).map((i) => waitIn(p.bd[s], i))}` : [0, 1, 2].map((i) => waitIn(p.bd[s], i))}${"_".repeat(frozenOf(p.bd[s]))}${"^".repeat(shieldOf(p.bd[s]))},`;
+      out += `${s}${R.types[typeOf(p.bd[s])].id}${colorOf(p.bd[s])}${p.bd[s] & RAISED ? `r${[0, 1, 2].filter((i) => R.types[typeOf(p.bd[s])].powers[i]?.kind === K_DASH).map((i) => waitIn(p.bd[s], i))}` : [0, 1, 2].map((i) => waitIn(p.bd[s], i))}${"_".repeat(frozenOf(p.bd[s]))}${"^".repeat(shieldOf(p.bd[s]))}>${p.way(s, p.bd[s])}${p.more[s] >> 5 ? `#${p.more[s] >> 5}` : ""}${p.more[s] & 16 ? "%" : ""},`;
   return out;
 }
 export function snapshotState(s: GameState): string {
@@ -452,7 +492,7 @@ export function snapshotState(s: GameState): string {
   let out = `${s.turn === "w" ? 0 : 1}|${sq(s.enPassant)}|${sq(s.pendingHand)}|${s.pendingHand && s.pendingUse !== undefined ? s.pendingUse + 2 : 0}|${s.left ?? 1}|${s.checks ? [s.checks.w, s.checks.b] : "0,0"}|${(["w", "b"] as const).flatMap((c, i) => Object.entries(s.reserves[c]).filter(([, n]) => n > 0).map(([id, n]) => `${id}${i}${n}`)).sort()}|`;
   s.board.forEach((row, r) =>
     row.forEach((p, c) => {
-      if (p) out += `${r * s.cols + c}${p.id}${p.color === "w" ? 0 : 1}${p.raisedOnce ? `r${[p.wait, p.wait2, p.wait3].filter((_, i) => dashesOf(s.registry[p.id]).some((d) => d.i === i)).map((w) => (w ?? 0) & 31)}` : [p.wait, p.wait2, p.wait3].map((w) => (w ?? 0) & 31)}${"_".repeat(p.frozen ?? 0)}${"^".repeat(p.shield ?? 0)},`;
+      if (p) out += `${r * s.cols + c}${p.id}${p.color === "w" ? 0 : 1}${p.raisedOnce ? `r${[p.wait, p.wait2, p.wait3].filter((_, i) => dashesOf(s.registry[p.id]).some((d) => d.i === i)).map((w) => (w ?? 0) & 31)}` : [p.wait, p.wait2, p.wait3].map((w) => (w ?? 0) & 31)}${"_".repeat(p.frozen ?? 0)}${"^".repeat(p.shield ?? 0)}>${wayOf(p, s.registry[p.id])}${p.part ? `#${p.part}` : ""}${p.cracked ? "%" : ""},`;
     }),
   );
   return out;
@@ -491,6 +531,8 @@ if (import.meta.main) {
       if (live && (live.mat[0] !== p.mat[0] || live.mat[1] !== p.mat[1]))
         fail("material sum", s, "");
       positions++;
+      if (s.board.some((row, r) => row.some((x, c) => x?.part && bodyAt(s.board, { r, c }).some((q, i) => { const t = s.board[q.r]?.[q.c]; return !t || JSON.stringify({ ...t, part: 0 }) !== JSON.stringify({ ...x, part: 0 }) || t.part !== (x.part! & ~3) + i; })))) fail("in pieces", s, "");
+      if (s.board.some((row) => row.some((x) => x && !x.part && sizeOf(s.registry[x.id])))) fail("cut off", s, "");
       for (const k of Object.keys(s.rules ?? {})) used[`rule ${k}`] = (used[`rule ${k}`] ?? 0) + 1;
       if (s.rules?.turns && s.left !== undefined && s.history.at(-1)?.piece.color === s.turn) used["went on"] = (used["went on"] ?? 0) + 1;
       if (onlyBareKings(s) !== p.bareKings()) fail("bare kings", s, "");
@@ -522,15 +564,21 @@ if (import.meta.main) {
         fail("moves", s, `missing ${missing.slice(0, 4)} extra ${extra.slice(0, 4)}`);
       if (legal.length === 0) break;
       // Compare the result of a few moves, then play one.
+      const running = manyRun || manyTwins ? legal.filter((x) => x.kind === "run" || x.kind === "pair") : [];
       for (let i = 0; i < 4; i++) {
-        const m = pick(legal),
+        const m = pick(i < 2 && running.length ? running : legal),
           c = got.get(moveKeyOf(m, R));
         if (c === undefined) continue;
         applied++;
-        if (isPowerMove(m) || m.kind === "jumpTake" || m.kind === "bite" || m.kind === "volley") used[m.kind!] = (used[m.kind!] ?? 0) + 1;
+        if (isPowerMove(m) || m.kind === "jumpTake" || m.kind === "run" || m.kind === "pair" || m.kind === "bite" || m.kind === "volley" || m.kind === "rotate" || m.kind === "crack") used[m.kind!] = (used[m.kind!] ?? 0) + 1;
+        if (m.face !== undefined) used.faced = (used.faced ?? 0) + 1;
+        if (m.cells) used[`big ${s.registry[m.piece.id].size}`] = (used[`big ${s.registry[m.piece.id].size}`] ?? 0) + 1;
+        if (m.kind === "run" && m.cells) used["run, big"] = (used["run, big"] ?? 0) + 1;
+        if (m.took) used["took several"] = (used["took several"] ?? 0) + 1;
+        if (m.captured?.part) used["took a big one"] = (used["took a big one"] ?? 0) + 1;
         if (m.rest !== undefined) used.rests = (used.rests ?? 0) + 1;
         if (m.rest !== undefined && m.piece.raisedOnce) used["rests, brought in"] = (used["rests, brought in"] ?? 0) + 1;
-        for (const k of ["more", "mate", "mates", "leaves", "shapeshiftTo", "blown"] as const) if (m[k]) used[k] = (used[k] ?? 0) + 1;
+        for (const k of ["more", "mate", "mates", "leaves", "shapeshiftTo", "blown", "cracks"] as const) if (m[k]) used[k] = (used[k] ?? 0) + 1;
         const next = applyMoveToState(s, m);
         if (next.pendingUse !== undefined) used.halfway = (used.halfway ?? 0) + 1;
         p.make(c);

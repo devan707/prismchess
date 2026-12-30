@@ -50,7 +50,7 @@ export function answered(lines: Line[], a: Answer): Line[] | null {
 
 /** Which ability a question is about: "When it freezes, how long does it rest?" */
 function about(l: Line, ask: string): string {
-  const does = l.k === "attack" ? "it attacks" : l.k === "place" && l.v.when !== "hit" ? (l.v.from === "lost" ? "it brings one back" : "it puts one down")
+  const does = l.k === "attack" ? "it attacks" : l.k === "place" && l.v.when !== "hit" ? (l.v.from !== "new" ? "it brings one back" : "it puts one down")
     : l.k === "magic" ? { freeze: "it freezes", shield: "it shields", turn: "it turns one", port: "it teleports" }[l.v.does] : undefined;
   return does ? `When ${does}, ${ask[0].toLowerCase()}${ask.slice(1)}` : ask;
 }

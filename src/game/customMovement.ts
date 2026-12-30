@@ -157,6 +157,14 @@ function relDirOffsets(prev: Offset, rel: StepDirRel): Offset[] {
   }
 }
 
+/** Of these ways, the ones that go straight on every step: a train goes no other way. */
+export const straightOnly = (options: MoveOption[]): MoveOption[] => options.flatMap((o) => {
+  const [s, ...more] = o.steps;
+  if (s?.direction.kind !== "absolute" || (more.length > 0 && o.steps.some((x, i) => x.jumps || (i > 0 && (x.direction.kind !== "relative" || x.direction.rel.includes("half")))))) return [];
+  const { dir } = s.direction;
+  return ["N", "E", "S", "W", "any-orth"].includes(dir) ? [o] : dir === "any-8" ? [{ ...o, steps: [{ ...s, direction: { kind: "absolute" as const, dir: "any-orth" as const } }, ...more] }] : [];
+});
+
 /** No board has a longer side than this and one more. */
 const LONGEST = 15;
 function offsetKey(o: Offset) { return `${o.dr},${o.dc}`; }
@@ -191,8 +199,8 @@ export function compileMovement(steps: MoveStep[]): CompiledMovement {
     const dirs = absDirOffsets(s.direction.dir);
     let moveSpec: MovementSpec;
     if (s.hop && !s.jumps) {
-      const far = typeof s.distance === "number" ? { max: Math.max(2, s.distance), ...(s.exact ? { exact: true } : {}) } : {};
-      moveSpec = { slides: dirs.map((d) => ({ dr: d.dr, dc: d.dc, ...far, hop: s.hop, ...(s.whose && s.hop !== "take" ? { whose: s.whose } : {}) })) };
+      const far = typeof s.distance === "number" ? { max: s.hop === "run" ? s.distance : Math.max(2, s.distance), ...(s.exact ? { exact: true } : {}) } : {};
+      moveSpec = { slides: dirs.map((d) => ({ dr: d.dr, dc: d.dc, ...far, hop: s.hop, ...(s.whose && (s.hop === "behind" || s.hop === "past") ? { whose: s.whose } : {}) })) };
     } else if (s.distance === "unlimited" && !s.jumps) {
       const slides: SlideDir[] = dirs.map((d) => ({ dr: d.dr, dc: d.dc }));
       moveSpec = { slides };

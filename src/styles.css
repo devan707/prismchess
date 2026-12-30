@@ -726,6 +726,11 @@
   from { transform: scale(0.2); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
 }
+/* Runs into armor and goes back. */
+@keyframes piece-bump {
+  0%, 100% { transform: translate(0, 0); }
+  40%, 46% { transform: translate(var(--slide-x, 0), var(--slide-y, 0)); }
+}
 @keyframes piece-rise {
   from { transform: translateY(35%) scale(0.9); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }

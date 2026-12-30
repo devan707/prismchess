@@ -4,7 +4,9 @@ import { useMemo, useState, type CSSProperties } from "react";
 import type { Design, PieceDef } from "@/game/types";
 import { buildRegistry } from "@/game/pieces";
 import { aBoard } from "@/game/explain";
+import { partsOf } from "@/game/big";
 import { juggernautPairs } from "@/game/juggernautPairs";
+import { OnSquare } from "./BigGlyph";
 import { PieceById } from "./PieceGlyph";
 import { JuggernautGlyph } from "./JuggernautGlyph";
 import { juggernautPose } from "./juggernautPose";
@@ -76,6 +78,7 @@ function Preview({ design, maxBoardPx = 320, large }: Props) {
   const bare = bareBoard(design);
   const goals = goalMarks(design.rules?.goal && { w: goalsFor(design, bare, "w"), b: goalsFor(design, bare, "b") }, design.rules);
   const real = (r: number, c: number) => r >= 0 && r < rows && c >= 0 && c < cols && !gone(r, c);
+  const parts = partsOf(design, registry);
   const juggPairs = juggernautPairs(rows, cols, (r, c) => {
     const cell = byCell.get(`${r},${c}`);
     return cell && registry[cell.pieceId]?.special === "juggernaut" ? cell.color : null;
@@ -116,7 +119,10 @@ function Preview({ design, maxBoardPx = 320, large }: Props) {
                   {cell && twin && (twin.r < r || twin.c > c) && (
                     <JuggernautGlyph color={cell.color} {...juggernautPose(rows, cols, cell.color)} />
                   )}
-                  {cell && !twin && (
+                  {cell && parts.has(`${r},${c}`) && (
+                    <span className="absolute inset-0 text-[min(4.5vw,1.4rem)] leading-none"><OnSquare piece={{ id: cell.pieceId, color: cell.color, part: parts.get(`${r},${c}`) }} def={registry[cell.pieceId]} /></span>
+                  )}
+                  {cell && !twin && !parts.has(`${r},${c}`) && (
                     <div className="absolute inset-[3%] flex items-center justify-center pointer-events-none">
                       <PieceById
                         id={cell.pieceId}

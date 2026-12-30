@@ -1,5 +1,7 @@
+import { sizeOf } from "./big";
+import { SIDES, type Side } from "./facing";
 import { compileOption, type MoveOption } from "./customMovement";
-import type { Color, GameState, Move, MoveKind, Piece, PieceDef, PieceId } from "./types";
+import type { Color, GameState, Move, MoveKind, Piece, PieceDef, PieceId, Square } from "./types";
 
 /**
  * Abilities: what a player-made piece can do besides moving. "Power" is the older word for them.
@@ -40,10 +42,13 @@ export interface Power {
   options?: MoveOption[];
   /** Summon and leave: one on each of the free squares beside it that `dir` names, all at once. */
   each?: true;
-  /** Along: everyone beside it comes, not only the first one that can. */
+  /** Along: everyone beside it comes, not only the first one that can. Freeze and shield: all of them in
+   *  reach at once. */
   all?: true;
   /** Along: one with no room on its own side gets off on the nearest free square beside where it lands. */
   near?: true;
+  /** Mirror: it shares one life with another of its kind on the mirrored square. See `sharesLife`. */
+  bound?: true;
   /** Fire: which way, from the side of the piece: orth, diag, all, a `FireWay`, or a few directions with
    *  commas between, such as "N,E". "any" is anywhere on the board. */
   dir?: string;
@@ -65,8 +70,12 @@ export interface Power {
   /** Castle: also out of danger, and through it. */
   bold?: true;
   /** Swap, throw and boost: pieces of both sides, or only the other side's. A boost for the piece itself
-   *  and nobody else is "self". */
+   *  and nobody else is "self". Return: a piece that the other side lost, or that either side did. Left out: your own. */
   whose?: "both" | "foes" | "self";
+  /** Return: only on the square where that piece fell, and only the last one that fell there, as with a Necromancer. */
+  fell?: true;
+  /** Swap: the player's own King can trade places too, as with a Portal. */
+  kings?: true;
   /** Throw: the other way round. The first piece in a line, up to so far away, comes right beside it. */
   pull?: true;
   /** Freeze and shield: for this many turns. Left out: 2. */
@@ -75,8 +84,14 @@ export interface Power {
   only?: "take";
   /** Summon: what it brings in keeps its own abilities. Without it, nothing that is brought in has any. */
   gifts?: true;
-  /** Boost: shoot one square further, can't be shot, or can't be taken from the front. */
-  gain?: "far" | "shot" | "front";
+  /** Boost: shoot one square further, can't be shot, or ("front") can't be taken. For the piece itself
+   *  also: goes through armor as a Knight does ("pierce"), and a Prism can't turn it ("prism"). */
+  gain?: "far" | "shot" | "front" | "pierce" | "prism";
+  /** Boost: from which sides it can't be taken or shot, such as "F,R", in the order of SIDES in facing.ts.
+   *  Left out: the front for "front", and every side for "shot". */
+  sides?: string;
+  /** Boost, for the piece itself: the first attack from one of those sides breaks it, and takes nothing. */
+  breaks?: true;
 }
 
 /** In a list of pieces: a copy of the piece that has the power. */
@@ -341,6 +356,9 @@ export function inReach(p: Power, dr: number, dc: number): boolean {
   const n = far(dr, dc);
   return n >= (p.min ?? 1) && (p.reach === "near" && p.max ? n <= p.max : REACHES[p.reach].test(dr, dc));
 }
+/** The same from a piece that covers these squares: from any of them, and as far off as the nearest one. */
+export const reaches = (p: Power, body: Square[], r: number, c: number): boolean =>
+  body.some((s) => inReach(p, r - s.r, c - s.c)) && (body.length < 2 || body.every((s) => far(r - s.r, c - s.c) >= (p.min ?? 1)));
 
 /** How often, as offered in the piece maker. The rules take any number up to MAX_EVERY. */
 export const EVERY_CHOICES = [0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20];
@@ -376,22 +394,38 @@ export function knownPower(p: Power | undefined): Power | undefined {
   switch (p.does) {
     case "dash": return (p.every > 1 || p.every === 0 || !!p.times) && p.every < MAX_EVERY && !p.when && !names && goodWays(p.options) ? p : undefined;
     case "summon": return p.pieces && (!p.each || aroundPlaces(p.dir)) ? p : undefined;
+    case "return": return p.whose !== "self" && (p.fell === undefined || p.fell === true) ? p : undefined;
     case "become":
     case "grow": return names && !p.when ? p : undefined;
     case "leave": return names && !p.when && (!p.each || aroundPlaces(p.dir)) ? p : undefined;
     case "castle":
     case "throw": return whole(p.far, 1, MAX_FAR) && !p.when && (p.whose === undefined || (p.does === "throw" && p.whose !== "self")) ? p : undefined;
-    case "swap": return p.whose !== "self" ? p : undefined;
+    case "swap": return p.whose !== "self" && (p.kings === undefined || (p.kings === true && p.whose !== "foes")) ? p : undefined;
     case "freeze":
-    case "shield": return p.turns === undefined || whole(p.turns, 1, MAX_TURNS) ? p : undefined;
+    case "shield": return (p.all === undefined || p.all === true) && (p.turns === undefined || whole(p.turns, 1, MAX_TURNS)) ? p : undefined;
     case "burst": return ["one", "blast"].includes(p.hits!) && !p.when ? p : undefined;
     case "again": return (p.when === "take" || p.when === "after") && (p.only === undefined || p.only === "take") ? p : undefined;
     case "fire":
       return (["orth", "diag", "all", "any"].includes(p.dir!) || !!fireDirs(p.dir)) && ["one", "line", "blast"].includes(p.hits!) && !(p.dir === "any" && p.hits === "line") ? p : undefined;
-    case "boost": return ["far", "shot", "front"].includes(p.gain!) ? p : undefined;
+    case "boost": return (["far", "shot", "front"].includes(p.gain!) || (["pierce", "prism"].includes(p.gain!) && p.whose === "self")) && (p.sides === undefined || (hasSides(p.gain) && p.sides === sidesText(p.gain!, sidesIn(p.sides), p.breaks))) && (p.breaks === undefined || (p.breaks === true && p.gain === "front" && p.whose === "self")) ? p : undefined;
+    case "mirror": return p.bound === undefined || (p.bound === true && p.pieces?.length === 1 && p.pieces[0] === SELF) ? p : undefined;
     default: return p;
   }
 }
+/** The sides in a setting such as "F,R", in their order. */
+export const sidesIn = (text: string): Side[] => { const all = text.split(","); return SIDES.filter((s) => all.includes(s)); };
+/** From which sides a boost works. */
+export const sidesOf = (p: Pick<Power, "gain" | "sides">): readonly Side[] => (p.sides ? sidesIn(p.sides) : p.gain === "front" ? ["F"] : SIDES);
+/** Whether a boost is about some sides of a piece. */
+export const hasSides = (gain?: string): boolean => gain === "front" || gain === "shot";
+/** Whether a piece goes through armor, or stays on its side beside a Prism, by an ability of its own. */
+export const hasGain = (def: PieceDef | undefined, gain: "pierce" | "prism"): boolean => abilitiesOf(def).some((p) => p.does === "boost" && p.gain === gain);
+/** Sides as a setting: nothing for the usual ones, or for what can't be. What can't be taken has a side
+ *  left where it can, unless its armor breaks. */
+export const sidesText = (gain: string, sides: readonly Side[], breaks?: boolean): string | undefined => {
+  const all = sides.join(",");
+  return !hasSides(gain) || !all || all === (gain === "front" ? "F" : SIDES.join(",")) || (gain === "front" && sides.length > 3 && !breaks) ? undefined : all;
+};
 /** Their places among the eight squares around a piece: left, right, behind, ahead, then the
  *  corners, behind left, behind right, ahead left and ahead right. */
 export const FIRE_WAYS: Record<FireWay, number[]> = { fwd: [3], back: [2], side: [0, 1], fdiag: [6, 7], bdiag: [4, 5] };
@@ -416,6 +450,9 @@ const goodWays = (options: MoveOption[] | undefined) =>
   Array.isArray(options) && options.length > 0 && options.length <= 10 && options.every((o) => o?.condition === "none" && Array.isArray(o.steps) && o.steps.every((s) => s?.direction) && !compileOption(o).error);
 const WHENS = { take: 1, before: 1, after: 1 };
 
+/** What a piece on more than one square can't do: it would have to change places with something, or turn into it. */
+export const NOT_BIG = new Set<Power["does"]>(["swap", "teleport", "castle", "throw", "become", "grow", "bite", "mirror"]);
+
 const listed = new WeakMap<PieceDef, Power[]>();
 const NONE: Power[] = [];
 /** Everything a piece can do besides moving, shooting and turning at the far side: what the new
@@ -425,7 +462,8 @@ export function abilitiesOf(def: PieceDef | undefined): Power[] {
   if (!def || (!def.power && !def.abilities?.length)) return NONE;
   let list = listed.get(def);
   if (!list) {
-    list = [def.power, ...(Array.isArray(def.abilities) ? def.abilities : [])].filter((p): p is Power => !!knownPower(p)).slice(0, MAX_ABILITIES);
+    const big = !!sizeOf(def);
+    list = [def.power, ...(Array.isArray(def.abilities) ? def.abilities : [])].filter((p): p is Power => !!p && !!knownPower(p) && !(big && NOT_BIG.has(p.does))).slice(0, MAX_ABILITIES);
     listed.set(def, list);
   }
   return list;
@@ -473,10 +511,14 @@ export const powerPieces = (def: PieceDef, power: Power | undefined = abilitiesO
 export const pieceIdsFrom = (def: PieceDef | undefined): PieceId[] =>
   def ? [...abilitiesOf(def).flatMap((p) => powerPieces(def, p) ?? []), ...(def.promotes ?? [])].filter((id) => id !== TOOK) : [];
 
-/** Pieces that never come back or get summoned: kings, pairs that share one life, and the Prism. */
+/** Pieces that never come back or get summoned: kings, pairs that share one life, the Prism, and pieces on more
+ *  than one square. */
 const PAIRED = new Set(["prism", "juggernaut", "shadowKnight", "twinTower"]);
 export const canBeBrought = (def: PieceDef | undefined) =>
-  !!def && !def.royal && !(def.special && PAIRED.has(def.special));
+  !!def && !def.royal && !(def.special && PAIRED.has(def.special)) && !sizeOf(def);
+
+/** Whether a piece trades places with this King of its own side. One on two squares stays, as with a Portal. */
+export const swapsKing = (p: Power, def: PieceDef | undefined): boolean => p.does === "swap" && !!p.kings && !!def?.royal && !def.immobile && !(def.special && PAIRED.has(def.special)) && !sizeOf(def);
 
 /** Whether a power can be used on this kind of piece at all. Kings are always safe, and nothing
  *  can take or turn a piece that has the same power. A Barricade, a Prism and pairs that share one
@@ -491,6 +533,23 @@ export function worksOn(does: PowerAction, def: PieceDef | undefined): boolean {
 
 /** Whether a piece can move along with another, be thrown, or castle. */
 export const canTeam = (def: PieceDef | undefined) => !!def && !def.immobile && canBeBrought(def);
+
+const sharing = new WeakMap<PieceDef, boolean>();
+/** Whether two of this kind on mirrored squares share one life, as our Shadow Knights and Twin Towers do. They
+ *  move together or not at all, each can take where it lands, and when one is taken both are gone. One without
+ *  another on the mirrored square goes by itself. It isn't for what takes more than where it lands, or changes
+ *  what it takes: see `problemWith`. */
+export function sharesLife(def: PieceDef | undefined): boolean {
+  if (!def) return false;
+  let on = sharing.get(def);
+  if (on === undefined) {
+    const list = abilitiesOf(def), ways = [...(def.options ?? []), ...list.flatMap((p) => p.options ?? [])];
+    on = list.some((p) => p.does === "mirror" && p.bound) && !!def.options?.length && !def.special && !def.size && canTeam(def)
+      && !list.some((p) => p.does === "bite" || p.does === "grow") && !ways.some((o) => o.steps.some((s) => s.hop === "take" || s.hop === "run"));
+    sharing.set(def, on);
+  }
+  return on;
+}
 
 // ── Ready or not. `Piece.wait` is the number of its owner's turns still to go for its first ability,
 // `wait2` and `wait3` for the others. -1 is used up. For one with a few uses a game, -2 is one left
@@ -558,3 +617,14 @@ export function readyLine(piece: Piece, def: PieceDef | undefined): string | nul
 /** The lost pieces of a side that a power can bring back, one entry for each piece. */
 export const lostPieces = (state: Pick<GameState, "captured">, color: Color): Piece[] =>
   [...state.captured.w, ...state.captured.b].filter((p) => p.color === color && !p.raisedOnce);
+/** Whether it brings back what this side lost, for a piece of `own`. */
+export const bringsFrom = (p: Power, own: Color, lost: Color): boolean => p.whose === "both" || (lost === own) !== (p.whose === "foes");
+/** Whether a piece brings others back on the squares where they fell. */
+export const raises = (def: PieceDef | undefined): boolean => def?.special === "necromancer" || abilitiesOf(def).some((p) => p.does === "return" && p.fell);
+const raising = new WeakMap<object, boolean>();
+/** Whether anything in this game does, so that it matters who fell where. */
+export const hasRaising = (registry: Record<PieceId, PieceDef>): boolean => {
+  let on = raising.get(registry);
+  if (on === undefined) raising.set(registry, (on = Object.values(registry).some((d) => abilitiesOf(d).some((p) => p.does === "return" && p.fell))));
+  return on;
+};

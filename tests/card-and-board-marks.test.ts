@@ -86,7 +86,7 @@ test("a tiny board is just big enough, and a short slide stops short of its edge
   expect(tiny(undefined, { leaps: [{ dr: 0, dc: -6 }] })).toBe(13);
   expect(tiny({ leaps: [{ dr: 15, dc: 0 }] })).toBe(21);
   const { slides } = reachOf({ movement: { slides: [{ dr: 0, dc: 1, max: 3 }] } }, 9);
-  expect(slides).toEqual([{ dr: 0, dc: 1, n: 3, endless: false }]);
+  expect(slides).toEqual([{ dr: 0, dc: 1, n: 3, endless: false, from: [0, 0] }]);
 });
 
 /** A piece in the middle of the board, with an enemy knight on every other square or nothing at all, seen as on its card: up is ahead. */
@@ -167,5 +167,31 @@ test("a piece from before 1.2 is drawn the way White sees it", () => {
   const def = made([], { options: [option], facesForward: undefined });
   const card = turnedOver(reachOf({ options: [option] }, N), N);
   same(card.map.keys(), pseudoMovesFrom(among(def, () => null), from).map((m) => onCard(m.to)));
-  expect(card.slides).toEqual([{ dr: 1, dc: 0, n: 2, endless: false }]);
+  expect(card.slides).toEqual([{ dr: 1, dc: 0, n: 2, endless: false, from: [0, 0] }]);
+});
+
+test("what a big piece does goes from all of its squares", () => {
+  for (const size of ["wide", "long", "square"] as const) {
+    const at = { r: size === "wide" ? MID : MID - 1, c: size === "long" ? MID : MID - 1 };
+    const mine = (r: number, c: number) => r >= at.r && r <= MID && c >= at.c && c <= MID;
+    const board = (def: PieceDef, color: "w" | "b" | null) => initialStateFromDesign({ rows: N, cols: N, reserves: { w: {}, b: {} }, customPieces: [def], placements: Array.from({ length: N * N }, (_, i) => i).flatMap((i): { color: "w" | "b"; pieceId: string; r: number; c: number }[] => {
+      const r = Math.floor(i / N), c = i % N;
+      return mine(r, c) ? [{ color: "w", pieceId: def.id, r, c }] : color ? [{ color, pieceId: "N", r, c }] : [];
+    }) }) as GameState;
+    const ready = (def: PieceDef, color: "w" | "b" | null) => { const s = board(def, color); s.board.forEach((row) => row.forEach((p) => { if (p) { delete p.wait; delete p.wait2; delete p.wait3; } })); return s; };
+    for (const dir of ["orth", "diag", "all", "fwd", "side", "fdiag"])
+      for (const [min, max] of [[1, undefined], [1, 3], [2, 4]] as const) {
+        const def = made([{ does: "fire", reach: "line", every: 3, dir, min, max, hits: "one" }], { size });
+        same(powersOn(def, N).slow, powerMovesFrom(ready(def, "b"), at).map((m) => onCard(m.to)));
+      }
+    for (const reach of [{ reach: "next" }, { reach: "near" }, { reach: "near", min: 2, max: 4 }, { reach: "line" }] as Partial<Power>[]) {
+      const def = made([{ does: "freeze", every: 5, ...reach } as Power], { size }), uses = powerMovesFrom(ready(def, "b"), at).map((m) => onCard(m.to));
+      expect(uses.length).toBeGreaterThan(0);
+      same(powersOn(def, N).area.keys(), uses);
+    }
+    for (const dir of ["orth", "diag", "side", "fwd"]) {
+      const def = made([{ does: "summon", reach: "next", every: 5, pieces: ["N"], each: true, dir }], { size });
+      same(powersOn(def, N).area.keys(), powerMovesFrom(ready(def, null), at).flatMap((m) => [m.to, ...(m.more ?? [])]).map(onCard));
+    }
+  }
 });

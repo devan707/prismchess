@@ -1,3 +1,4 @@
+import { isFirst } from "./big";
 import { findRoyals } from "./board";
 import { allLegalMoves, applyMoveToState, inCheck } from "./moves";
 import { getPiecePoints, ROYAL_OR_FIXTURE_IDS } from "./pieceValue";
@@ -44,7 +45,7 @@ const worth = (s: GameState, id: PieceId) => (ROYAL_OR_FIXTURE_IDS.has(id) ? 0 :
 /** How far ahead `me` is, with the pieces still to be put on the board. */
 function ahead(s: GameState, me: Color): number {
   let sum = 0;
-  for (const row of s.board) for (const p of row) if (p) sum += (p.color === me ? 1 : -1) * worth(s, p.id);
+  for (const row of s.board) for (const p of row) if (p && isFirst(p)) sum += (p.color === me ? 1 : -1) * worth(s, p.id);
   for (const c of ["w", "b"] as const)
     for (const [id, n] of Object.entries(s.reserves[c] ?? {})) sum += (c === me ? n : -n) * worth(s, id);
   return sum;

@@ -11,14 +11,20 @@
  * to `moves.ts`. As a second guard, `think.ts` only ever returns a move that
  * `allLegalMoves` also lists.
  */
-import type { Color, GameState, Hop, Leap, Move, MoveKind, MovementSpec, PieceDef, PieceId } from "../types";
+import type { Color, GameState, Hop, Move, MoveKind, MovementSpec, PieceDef, PieceId, Square } from "../types";
 import { compileOption, type MoveOption } from "../customMovement";
 import { getPiecePoints } from "../pieceValue";
 import {
-  abilitiesOf, aroundPlaces, canBeBrought, canTeam, dashesOf, NEAREST, fireDirs, freshOf, goesOn, FROZEN_FOR, isAction, inReach, isSteady, pieceIdsFrom, powerPieces, POWERS, SHIELDED_FOR,
+  abilitiesOf, aroundPlaces, canBeBrought, reaches, canTeam, dashesOf, NEAREST, fireDirs, freshOf, goesOn, FROZEN_FOR, isAction, inReach, isSteady, pieceIdsFrom, powerPieces, POWERS, SHIELDED_FOR, sidesOf,
   TOOK, traitOf, usedOf, worksOn, type Power,
+  hasGain,
+  hasSides,
+  sharesLife,
+  swapsKing,
 } from "../powers";
+import { aheadBy, aroundWay, facesOf, homeWay, sideOf, SIDES, specFacing, turnsTo, wayBy, wayOf, WAYS, type Faces } from "../facing";
 import { canBeHeld, oneFurther, turnsInto } from "../moves";
+import { FOE, FREE, GATE, cellsOf, firstOf, goBig, goesOut, isTrain, OFF, ranOver, ringOf, shapeOf, sideBetween, sizeOf, squaresOf, STOP, swings, wentBy, type Going, type Meets, type Size } from "../big";
 import { counts, movesPer } from "../game-rules";
 import { otherHalf } from "../juggernautPairs";
 import { SIDEWAYS, onFarSide, onPawnStart } from "../board";
@@ -48,25 +54,40 @@ export const K_NORMAL = 0,
   /** Lands behind what it takes. What it turns into, if anything, stands in the aux: 1 more than the
    *  type, with JUMP_SHAPE when that is because of what it took. */
   K_JUMP = 20,
+  /** A piece on more than one square goes somewhere: the first of its squares, before and after. The way it
+   *  faces then stands in the aux. */
+  K_BIG = 21,
+  /** Breaks the armor of what stands there, from where it is. */
+  K_HIT = 22,
+  /** Goes on through every enemy in its way and takes them all. The aux of the first is as in K_JUMP, and of
+   *  the second, for a big piece, as in K_BIG. */
+  K_RUN = 23,
+  K_BIGRUN = 24,
+  /** Two that share one life go together. The aux is one more than what they become. */
+  K_PAIR = 25,
   // From here on they are uses of an ability with a button. Which one it is stands in the aux.
-  K_PTAKE = 21,
-  K_PRETURN = 22,
-  K_PSUMMON = 23,
-  K_PSWAP = 24,
-  K_PTURN = 25,
-  K_PTELEPORT = 26,
-  K_PFREEZE = 27,
-  K_PSHIELD = 28,
-  K_PBLAST = 29,
-  K_PFIRE = 30,
-  K_PBECOME = 31,
-  K_TCASTLE = 32,
-  K_TTHROW = 33;
+  K_PTAKE = 26,
+  K_PRETURN = 27,
+  K_PSUMMON = 28,
+  K_PSWAP = 29,
+  K_PTURN = 30,
+  K_PTELEPORT = 31,
+  K_PFREEZE = 32,
+  K_PSHIELD = 33,
+  K_PBLAST = 34,
+  K_PFIRE = 35,
+  K_PBECOME = 36,
+  K_TCASTLE = 37,
+  K_TTHROW = 38,
+  /** Turns to face another way, which stands in the aux. */
+  K_ROTATE = 39;
 /** Not a move of its own: the kind of an ability that lets a piece go again. */
 export const K_AGAIN = 63;
 /** Nor this: ways of moving that rest. A move that goes one of them is an ordinary one with `mvRest`. */
 export const K_DASH = 62;
 const JUMP_SHAPE = 64;
+/** Moves that a player's piece goes somewhere with. */
+const wentThere = (kind: number) => kind === K_NORMAL || kind === K_JUMP || kind === K_BIG || kind === K_RUN || kind === K_BIGRUN || kind === K_PAIR;
 /** Puts a piece on the board that wasn't there. Its type is in the move's aux. */
 export const kindBrings = (kind: number) => kind === K_PRETURN || kind === K_PSUMMON;
 
@@ -92,6 +113,11 @@ const KIND_NAME: (MoveKind | undefined)[] = [
   "bite",
   "volley",
   "jumpTake",
+  undefined,
+  "crack",
+  "run",
+  "run",
+  "pair",
   "powerTake",
   "powerReturn",
   "powerSummon",
@@ -105,6 +131,7 @@ const KIND_NAME: (MoveKind | undefined)[] = [
   "powerBecome",
   "teamCastle",
   "teamThrow",
+  "rotate",
 ];
 
 export const mvFrom = (m: number) => m & 255;
@@ -147,6 +174,15 @@ export const frozenOf = (code: number) => (code >> FROZEN) & 7;
 export const shieldOf = (code: number) => (code >> SHIELD) & 7;
 /** Brought in, but with ways that rest to count. Anything else that was brought in counts nothing. */
 const HELD = 1 << 19;
+/** The way each side's pieces face when they face the other side. */
+export const HOME = [homeWay("w"), homeWay("b")];
+/** What there is to know about a piece besides its code, in `Position.more`: 0 for one that faces the other
+ *  side, or else 1 more than the way it faces. Above that, whether its armor broke, and which square of a
+ *  big piece it is, as `Piece.part`. */
+export const CRACKED = 16;
+const FACE = 15,
+  PART = 5;
+const NO_WAY = -1;
 
 // Special behaviours.
 const S_NONE = 0,
@@ -179,6 +215,9 @@ const SPECIAL: Record<string, number> = {
 /** The rulebook ties these behaviours to a fixed id, so a copy under another id isn't supported here. */
 const FIXED_ID: Record<number, string> = { [S_JUGG]: "J", [S_SHADOW]: "E", [S_TWIN]: "V" };
 
+/** One for each of the ways a piece can face, by its number in facing.ts. Read it only at a way that the
+ *  piece can face. */
+type ByWay<T> = T[];
 /** One way over a piece, as `Hop` in types.ts. */
 interface Over {
   /** The squares in order, as far as it goes. */
@@ -188,6 +227,11 @@ interface Over {
   who: number;
   /** It lands only on the last one. */
   exact: boolean;
+}
+/** The same ways with left and right the other way round. */
+function inMirror(spec: MovementSpec): MovementSpec {
+  const flip = <T extends { dr: number; dc: number }>(o: T): T => ({ ...o, dc: -o.dc });
+  return { ...spec, slides: spec.slides?.map(flip), leaps: spec.leaps?.map((l) => ({ ...flip(l), ...(l.via ? { via: l.via.map(flip) } : {}) })) };
 }
 interface Pattern {
   /** Per square: leap targets. */
@@ -222,14 +266,22 @@ export interface PieceType {
   pierces: boolean;
   breaksBarricade: boolean;
   flips: boolean;
-  /** One list for White and one for Black, the same list unless the piece faces its opponent. */
-  patterns: [Pattern[], Pattern[]];
-  /** Squares hit by a ranged shot, per square. */
-  shots: [Int16Array[], Int16Array[]] | null;
+  /** How it turns, for one that does. */
+  faces: Faces | null;
+  /** For one on more than one square: how many, and its ways to go and to shoot, by the way it faces. */
+  big: Size | null;
+  squares: number;
+  ways: ByWay<(Going & { startOnly: boolean })[]>;
+  aims: { near: ByWay<Array<[number, number]>>; further: ByWay<Array<[number, number]>> } | null;
+  /** One list for each way it can face: all eight for a piece that turns, and for any other only the two
+   *  that White and Black face. Those two are the same list for one that always goes the same way. */
+  patterns: ByWay<Pattern[]>;
+  /** Squares hit by a ranged shot, by way and per square. */
+  shots: ByWay<Int16Array[]> | null;
   /** The square after the last one it can shoot at, for a piece beside a tower. */
-  further: [Int16Array[], Int16Array[]] | null;
-  /** hit[from*N+to]: 0 no, 1 always, k>=2 along unit direction k-2 if the path is clear. */
-  hit: [Uint8Array, Uint8Array];
+  further: ByWay<Int16Array[]> | null;
+  /** hit[way][from*N+to]: 0 no, 1 always, k>=2 along unit direction k-2 if the path is clear. */
+  hit: ByWay<Uint8Array>;
   units: Array<[number, number]>;
   /** True when `hit` can't tell the whole story and `special` code must run. */
   slow: boolean;
@@ -242,7 +294,7 @@ export interface PieceType {
   /** Attacks that never rest, by place in `powers`. */
   steady: number[];
   /** Its ways of moving that rest, the soonest back first, and where they are counted. */
-  dashes: { use: number; patterns: [Pattern[], Pattern[]] }[];
+  dashes: { use: number; patterns: ByWay<Pattern[]>; twin: ByWay<Pattern[]>; ways: ByWay<(Going & { startOnly: boolean })[]> }[];
   restMask: number;
   /** One of its abilities comes in the same turn as a move. */
   follows: boolean;
@@ -253,9 +305,12 @@ export interface PieceType {
   /** What it leaves when it's taken, or -1. */
   leave: number;
   /** Where, when that's several at once. */
-  leaves: [Int16Array[], Int16Array[]] | null;
+  leaves: ByWay<Int16Array[]> | null;
   team: Team | null;
-  boosts: { gain: string; both: boolean; self: boolean }[];
+  /** `sides` has a bit for each place in SIDES. */
+  boosts: { gain: string; both: boolean; self: boolean; sides: number }[];
+  /** The sides of its armor that breaks, as bits. */
+  breaks: number;
   /** What goes when it's taken: 0 nothing, 1 what took it by going there, 2 everything around it. */
   burst: number;
   door: boolean;
@@ -269,6 +324,13 @@ export interface PieceType {
   multi: boolean;
   /** One of them goes over the first piece in its way. */
   overs: boolean;
+  /** One of the ways of a big piece takes every enemy in it. */
+  runs: boolean;
+  /** Shares its life with another one: see `sharesLife`. The ways are those of the other one, in a mirror. */
+  shares: boolean;
+  /** Nothing about it but the squares it hits from where it stands: no facing, no size, no twin, nothing that rests or fires. */
+  simple: boolean;
+  twin: ByWay<Pattern[]>;
   value: number;
 }
 
@@ -279,19 +341,20 @@ interface Team { mirror: boolean; all: boolean; near: boolean; ok: boolean[] }
 export interface PowerType {
   kind: number;
   p: Power;
-  /** Directions a fire goes, for White and Black, as steps of rows and columns. */
-  dirs: [Array<[number, number]>, Array<[number, number]>];
+  /** Directions a fire goes, by the way the piece faces, as steps of rows and columns. */
+  dirs: ByWay<Array<[number, number]>>;
   min: number;
   max: number;
-  /** Squares in reach, per square. */
+  /** Squares in reach, per square, and for a big piece once somebody asks. */
   reach: Int16Array[];
+  wide: Map<number, Int16Array>;
   /** By type: may this power be used on it, or bring it in? */
   ok: boolean[];
   /** The types a summon can bring in. */
   types: number[];
   fresh: number;
-  /** For a summon of several at once: the squares they come on, by color and square. */
-  ring: [Int16Array[], Int16Array[]] | null;
+  /** For a summon of several at once: the squares they come on, by way and square. */
+  ring: ByWay<Int16Array[]> | null;
 }
 
 const SPLASH: Array<[number, number]> = [[-1, 0], [0, 1], [1, 0], [0, -1], [-1, -1], [-1, 1], [1, 1], [1, -1]];
@@ -357,6 +420,7 @@ export class Rules {
   readonly adj8: Int16Array[] = [];
   /** The same squares in the order the rulebook goes round them, for what a blast hits. */
   readonly splash: Int16Array[] = [];
+  /** Whether it matters who fell where. */
   readonly hasNecro: boolean;
   readonly hasPower: boolean;
   /** Whether lost pieces count for something: a power can bring them back. */
@@ -364,11 +428,18 @@ export class Rules {
   /** Whether a piece in this game ever has to wait for its power, or is frozen or shielded. */
   readonly counts: boolean;
   readonly hasBoost: boolean;
+  /** Whether there is armor that breaks. */
+  readonly hasBreaks: boolean;
   readonly hasLeave: boolean;
   readonly hasBurst: boolean;
   readonly hasDoor: boolean;
-  /** By color: left, right, behind, ahead, then the corners, as in the rulebook. */
-  readonly around: [Array<[number, number]>, Array<[number, number]>];
+  readonly hasShares: boolean;
+  /** Some king, to see whether one would be safe. */
+  readonly kingType: number;
+  /** Whether a piece in this game is turned by its player, instead of moving. */
+  readonly hasTurns: boolean;
+  /** By way: left, right, behind, ahead, then the corners, as in the rulebook. */
+  readonly around: ByWay<Array<[number, number]>>;
   /** Hash slots for the second and third ability, and for a turn that is half done. */
   readonly MORE: number;
   // Zobrist: two independent 32-bit halves.
@@ -407,6 +478,11 @@ export class Rules {
   readonly ruled: boolean;
   /** Hash slots for the moves left in a turn, and for the checks given. */
   readonly RULE: number;
+  /** Hash slots for the way a piece faces, and for which square of a big one it is. */
+  readonly WAY: number;
+  readonly PARTS: number;
+  readonly BROKEN: number;
+  readonly hasBig: boolean;
 
   constructor(
     readonly rows: number,
@@ -431,10 +507,7 @@ export class Rules {
     this.kingless = [!!state.kingless?.w, !!state.kingless?.b];
     this.ruled = !!this.goals || this.checks > 0 || this.lose || this.kingless[0] || this.kingless[1];
     this.wide = SIDEWAYS;
-    this.around = [1, -1].map((d) => {
-      const at = (f: number, side: number): [number, number] => (this.wide ? [-side, f * d] : [f * d, -side]);
-      return [at(0, 1), at(0, -1), at(-1, 0), at(1, 0), at(-1, 1), at(-1, -1), at(1, 1), at(1, -1)];
-    }) as [Array<[number, number]>, Array<[number, number]>];
+    this.around = WAYS.map((_, way) => aroundWay(way).map((o): [number, number] => [o.dr, o.dc]));
     this.room = this.N > 144 ? 256 : 144;
     this.LOST = 4096 + this.room * 32;
     this.MARKS = this.LOST + 2 * 64 * 12;
@@ -477,12 +550,21 @@ export class Rules {
     const some = (f: (p: PowerType) => boolean) => this.types.some((t) => t.powers.some((p) => p && f(p)));
     this.hasPower = some((p) => p.kind !== K_VOLLEY && p.kind !== K_AGAIN && p.kind !== K_DASH);
     this.hasReturn = some((p) => p.kind === K_PRETURN);
+    if (some((p) => !!p.p.fell)) this.hasNecro = true;
     this.counts = some((p) => !!this.turns || p.fresh !== 0 || !!p.p.times || p.p.every !== 1 || p.p.when === "before" || p.kind === K_PFREEZE || p.kind === K_PSHIELD);
+    for (const t of this.types) t.simple = !t.big && !t.shares && !t.slow && !t.def.faces && !t.steady.length && !t.dashes.length && t.special !== S_SHADOW && t.special !== S_TWIN;
+    this.hasBreaks = this.types.some((t) => t.breaks > 0);
+    // A gate lets its own side by, and that takes a closer look.
+    if (this.types.some((t) => t.door)) for (const t of this.types) t.simple = false;
     this.hasBoost = this.types.some((t) => t.boosts.length > 0);
-    if (this.hasBoost) for (const t of this.types) if (t.shots) t.further = [this.shotsFor(t.def, 0, true)!, this.shotsFor(t.def, 1, true)!];
+    if (this.hasBoost) for (const t of this.types) if (t.shots && !t.big) t.further = this.byWay(t, (way) => this.shotsFor(t.def, way, true)!);
     this.hasLeave = this.types.some((t) => t.leave >= 0);
     this.hasBurst = this.blast || this.types.some((t) => t.burst > 0);
     this.hasDoor = this.types.some((t) => t.door);
+    this.hasShares = this.types.some((t) => t.shares);
+    this.kingType = Math.max(0, this.types.findIndex((t) => t.royal));
+    this.hasBig = this.types.some((t) => t.big);
+    this.hasTurns = this.types.some((t) => t.faces?.how === "turn" && !t.faces.after);
     for (let s = 0; s < this.N; s++) { this.adj8.push(this.offsets(s, KING8)); this.splash.push(this.offsets(s, SPLASH)); }
     if (this.types.some((t) => t.special === S_ASSASSIN)) this.buildAssassin();
     // Hash keys.
@@ -502,14 +584,29 @@ export class Rules {
       this.zB[i] = rnd();
     }
     this.MORE = this.MARKS + this.room * 64 + (this.N > 144 ? this.room : 0);
-    this.RULE = this.MORE + (this.types.some((t) => t.powers.length > 1 || t.follows) ? this.room * 68 : 0);
-    const misc = this.RULE + 32;
+    this.RULE = this.MORE + (this.types.some((t) => t.powers.length > 1 || t.follows) ? this.room * 69 : 0);
+    this.WAY = this.RULE + 32;
+    this.PARTS = this.WAY + (this.types.some((t) => t.faces) ? this.room * 9 : 0);
+    this.BROKEN = this.PARTS + (this.hasBig ? this.room * 16 : 0);
+    const misc = this.BROKEN + (this.hasBreaks ? this.room : 0);
     this.mA = new Int32Array(misc);
     this.mB = new Int32Array(misc);
     for (let i = 0; i < misc; i++) {
       this.mA[i] = rnd();
       this.mB[i] = rnd();
     }
+  }
+
+  /** Works something out for every way a piece can face. For one that doesn't turn that's two, or one that
+   *  goes for both when `same` is set. */
+  private byWay<T>(t: PieceType, make: (way: number) => T, same = false): ByWay<T> {
+    const out: T[] = [];
+    if (t.faces) for (let way = 0; way < 8; way++) out[way] = make(way);
+    else {
+      out[HOME[0]] = make(HOME[0]);
+      out[HOME[1]] = same ? out[HOME[0]] : make(HOME[1]);
+    }
+    return out;
   }
 
   private addPowers(t: PieceType): void {
@@ -521,10 +618,9 @@ export class Rules {
     t.powers = list.map((p, i) => this.powerOf(t, p, i));
     t.gifted = list.length > 0;
     t.steady = list.flatMap((p, i) => (isSteady(p) ? [i] : []));
-    t.follows = list.some((p) => p.when);
+    t.follows = list.some((p) => p.when) || !!t.faces?.after;
     for (const { p, i } of dashesOf(t.def)) {
-      const white = this.ways(p.options!, t.def, 0);
-      t.dashes.push({ use: i, patterns: [white, t.def.facesForward ? this.ways(p.options!, t.def, 1) : white] });
+      t.dashes.push({ use: i, patterns: t.big ? [] : this.byWay(t, (way) => this.ways(p.options!, t.def, way), !t.def.facesForward), twin: t.shares ? this.byWay(t, (way) => this.ways(p.options!, t.def, way, true), !t.def.facesForward) : [], ways: t.big ? this.byWay(t, (way) => this.goings(p.options!, t.def, way)) : [] });
       t.restMask |= GONE << SLOT[i];
     }
     if (t.dashes.length) t.multi = true;
@@ -538,10 +634,11 @@ export class Rules {
     }
     if (grow) t.grow = [...new Set(powerPieces(t.def, grow)!)].flatMap((id) => (id === TOOK ? [-1] : type(id) >= 0 && id !== t.id ? [type(id)] : []));
     if (leave && !t.royal) t.leave = type(powerPieces(t.def, leave)![0]);
-    if (leave?.each) t.leaves = this.ringOf(leave);
+    if (leave?.each) t.leaves = this.ringOf(t, leave);
     const team = list.find((p) => p.does === "along" || p.does === "mirror");
-    if (team) t.team = { mirror: team.does === "mirror", all: !!team.all, near: !!team.near, ok: this.teammates(t, team) };
-    t.boosts = list.filter((p) => p.does === "boost").map((p) => ({ gain: p.gain!, both: p.whose === "both", self: p.whose === "self" }));
+    if (team && !t.shares) t.team = { mirror: team.does === "mirror", all: !!team.all, near: !!team.near, ok: this.teammates(t, team) };
+    t.boosts = list.filter((p) => p.does === "boost" && !p.breaks && (hasSides(p.gain) || p.gain === "far")).map((p) => ({ gain: p.gain!, both: p.whose === "both", self: p.whose === "self", sides: sidesOf(p).reduce((x, s) => x | (1 << SIDES.indexOf(s)), 0) }));
+    t.breaks = t.royal ? 0 : list.filter((p) => p.breaks).flatMap((p) => [...sidesOf(p)]).reduce((x, s) => x | (1 << SIDES.indexOf(s)), 0);
     t.burst = { one: 1, line: 0, blast: 2 }[traitOf(t.def, "burst")?.hits ?? "line"];
     t.door = !!traitOf(t.def, "door");
   }
@@ -552,22 +649,22 @@ export class Rules {
   }
 
   /** The squares around each square that several pieces at once come on. */
-  private ringOf(p: Power): [Int16Array[], Int16Array[]] {
-    return [0, 1].map((c) => {
-      const list = aroundPlaces(p.dir)!.map((k) => this.around[c][k]);
+  private ringOf(t: PieceType, p: Power): ByWay<Int16Array[]> {
+    return this.byWay(t, (way) => {
+      const list = aroundPlaces(p.dir)!.map((k) => this.around[way][k]);
       return Array.from({ length: this.N }, (_, s) => this.offsets(s, list));
-    }) as [Int16Array[], Int16Array[]];
+    });
   }
 
   private powerOf(t: PieceType, power: Power, i: number): PowerType | null {
     if (power.does === "again" || power.does === "dash")
-      return { kind: power.does === "dash" ? K_DASH : K_AGAIN, p: power, dirs: [[], []], min: 1, max: 0, reach: [], ok: [], types: [], fresh: waitBits(freshOf(power), i), ring: null };
+      return { kind: power.does === "dash" ? K_DASH : K_AGAIN, p: power, dirs: [], min: 1, max: 0, reach: [], wide: new Map(), ok: [], types: [], fresh: waitBits(freshOf(power), i), ring: null };
     if (!isAction(power)) return null;
     const kind = isSteady(power) ? K_VOLLEY : KIND_NAME.indexOf(POWERS[power.does].kind);
     const named = powerPieces(t.def, power);
     const team = kind === K_TCASTLE || kind === K_TTHROW;
     const ok = team ? this.teammates(t, power) : this.types.map(
-      (x) =>
+      (x) => swapsKing(power, x.def) ||
         (!named || named.includes(x.id)) &&
         (kindBrings(kind) || kind === K_PBECOME ? x.brings && !(kind === K_PBECOME && x === t) : worksOn(power.does, x.def)),
     );
@@ -582,9 +679,9 @@ export class Rules {
         }
         reach.push(Int16Array.from(out));
       }
-    const dirs = [0, 1].map((c) =>
-      power.dir === "any" ? [] : fireDirs(power.dir)?.map((k) => this.around[c][k]) ?? [...(power.dir !== "diag" ? ORTH4 : []), ...(power.dir !== "orth" ? DIAG4 : [])],
-    ) as PowerType["dirs"];
+    const dirs = this.byWay(t, (way) =>
+      power.dir === "any" ? [] : fireDirs(power.dir)?.map((k) => this.around[way][k]) ?? [...(power.dir !== "diag" ? ORTH4 : []), ...(power.dir !== "orth" ? DIAG4 : [])],
+    );
     return {
       kind,
       p: power,
@@ -592,10 +689,11 @@ export class Rules {
       min: power.min ?? 1,
       max: power.max ?? 0,
       reach,
+      wide: new Map(),
       ok,
       types: this.types.flatMap((_, k) => (ok[k] ? [k] : [])),
       fresh: waitBits(freshOf(power), i),
-      ring: power.does === "summon" && power.each ? this.ringOf(power) : null,
+      ring: power.does === "summon" && power.each ? this.ringOf(t, power) : null,
     };
   }
 
@@ -674,7 +772,7 @@ export class Rules {
         (spec.slides ?? []).flatMap((d) => {
           if (!d.hop) return [];
           const sq = this.ray(s, d.dr, d.dc, d.max && d.max > 0 ? d.max : full);
-          return sq.length > 1 && !(d.exact && sq.length < d.max!) ? [{ sq, hop: d.hop, who: !d.whose ? 0 : d.whose === "mine" ? 1 : 2, exact: !!d.exact }] : [];
+          return (sq.length > 1 || d.hop === "run") && !(d.exact && sq.length < d.max!) ? [{ sq, hop: d.hop, who: !d.whose ? 0 : d.whose === "mine" ? 1 : 2, exact: !!d.exact }] : [];
         }),
       );
     }
@@ -692,25 +790,32 @@ export class Rules {
     };
   }
 
-  private ways(options: MoveOption[], def: PieceDef, col: number): Pattern[] {
+  /** The ways a big piece goes: see big.ts. */
+  private goings(options: MoveOption[], def: PieceDef, way: number): (Going & { startOnly: boolean })[] {
+    return options.flatMap((o) => {
+      const { spec, error } = compileOption(o);
+      return error ? [] : [{ spec: this.facing(spec, def, way), move: o.kind !== "capture-only", capture: o.kind !== "move-only", startOnly: o.condition === "from-starting-square" }];
+    });
+  }
+  private ways(options: MoveOption[], def: PieceDef, way: number, mirrored = false): Pattern[] {
     const out: Pattern[] = [];
     for (const opt of options) {
       const c = compileOption(opt);
       if (c.error) continue;
       out.push(
-        this.pattern(this.facing(c.spec, def, col), {
-          move: opt.kind !== "capture-only",
+        this.pattern(mirrored ? inMirror(this.facing(c.spec, def, way)) : this.facing(c.spec, def, way), {
+          move: opt.kind !== "capture-only" || mirrored,
           capture: opt.kind !== "move-only",
-          startOnly: opt.condition === "from-starting-square",
+          startOnly: opt.condition === "from-starting-square" && !mirrored,
           isOption: true,
         }),
       );
     }
     return out;
   }
-  private patternsFor(def: PieceDef, col: number): Pattern[] {
-    const face = (spec: MovementSpec) => this.facing(spec, def, col);
-    if (def.options && def.options.length > 0) return this.ways(def.options, def, col);
+  private patternsFor(def: PieceDef, way: number): Pattern[] {
+    const face = (spec: MovementSpec) => this.facing(spec, def, way);
+    if (def.options && def.options.length > 0) return this.ways(def.options, def, way);
     if (!def.movement && !def.capture) return [];
     const mv = def.movement ?? {};
     return [
@@ -719,9 +824,9 @@ export class Rules {
     ];
   }
 
-  private shotsFor(def: PieceDef, col: number, extra = false): Int16Array[] | null {
+  private shotsFor(def: PieceDef, way: number, extra = false): Int16Array[] | null {
     if (!def.rangedCapture) return null;
-    const all = this.facing(def.rangedCapture.spec, def, col).leaps ?? [],
+    const all = this.facing(def.rangedCapture.spec, def, way).leaps ?? [],
       leaps = extra ? oneFurther(all) : all;
     const out: Int16Array[] = [];
     for (let s = 0; s < this.N; s++)
@@ -734,16 +839,9 @@ export class Rules {
     return out;
   }
 
-  /** Same as `turnedToFace` in the rulebook: "up" in the piece builder points at the opponent. */
-  private facing(spec: MovementSpec, def: PieceDef, col: number): MovementSpec {
-    if (!def.facesForward) return spec;
-    const dir = col === 0 ? 1 : -1;
-    const turn = <T extends { dr: number; dc: number }>(o: T): T => {
-      const ahead = -o.dr * dir,
-        right = o.dc * dir;
-      return this.wide ? { ...o, dr: -right, dc: ahead } : { ...o, dr: ahead, dc: right };
-    };
-    return { ...spec, leaps: spec.leaps?.map((l: Leap) => (l.via ? { ...turn(l), via: l.via.map(turn) } : turn(l))), slides: spec.slides?.map(turn) };
+  /** Same as `turnedToFace` in the rulebook: "up" in the piece builder is ahead of it. */
+  private facing(spec: MovementSpec, def: PieceDef, way: number): MovementSpec {
+    return def.facesForward ? specFacing(spec, way) : spec;
   }
 
   private addType(id: PieceId, def: PieceDef | undefined): void {
@@ -759,7 +857,7 @@ export class Rules {
       hand: id === "H" || id === "G" || id === "L",
       isKing: id === "K" && !!def.royal,
       isRook: id === "R",
-      pierces: id === "N" || /trebuchet/i.test(def.name ?? ""),
+      pierces: id === "N" || /trebuchet/i.test(def.name ?? "") || hasGain(def, "pierce"),
       breaksBarricade: !(id === "P" || special === S_PAWN || special === S_ARCHER),
       flips:
         !def.royal &&
@@ -767,11 +865,18 @@ export class Rules {
         special !== S_JUGG &&
         special !== S_PORTAL &&
         special !== S_WIZARD &&
-        special !== S_NECRO,
-      patterns: [[], []],
+        special !== S_NECRO &&
+        !sizeOf(def) &&
+        !hasGain(def, "prism"),
+      faces: facesOf(def) ?? null,
+      big: sizeOf(def) ?? null,
+      squares: squaresOf(def),
+      ways: [],
+      aims: null,
+      patterns: [],
       shots: null,
       further: null,
-      hit: [new Uint8Array(N * N), new Uint8Array(N * N)],
+      hit: [],
       units: [],
       slow: false,
       turns: null,
@@ -787,6 +892,7 @@ export class Rules {
       leaves: null,
       team: null,
       boosts: [],
+      breaks: 0,
       burst: 0,
       door: false,
       solid: special === S_PRISM || def.falls === "never",
@@ -794,27 +900,43 @@ export class Rules {
       brings: canBeBrought(def),
       multi: false,
       overs: false,
+      shares: sharesLife(def),
+      simple: false,
+      twin: [],
+      runs: [...(def.options ?? []), ...dashesOf(def).flatMap(({ p }) => p.options!)].some((x) => x.steps.some((st) => st.hop === "run")),
       // The search weighs the power by itself, since it can be ready or used up.
       value: Math.round(getPiecePoints(id, def.power || def.abilities ? { ...def, power: undefined, abilities: def.abilities?.filter((p) => !isAction(p) || isSteady(p)) } : def) * 100),
     };
+    // Each square of a big piece counts for its share.
+    t.value = Math.round(t.value / t.squares);
     this.typeIndex.set(id, this.types.length);
     // A king that is only a piece like any other here.
     if (!t.royal && !t.immobile && t.value <= 0) t.value = 300;
     this.types.push(t);
+    if (t.big) {
+      if (t.immobile) return;
+      t.slow = t.multi = true;
+      t.ways = this.byWay(t, (way) => this.goings(def.options ?? [], def, way));
+      if (def.rangedCapture) {
+        const aims = (extra: boolean) => this.byWay(t, (way) => {
+          const all = this.facing(def.rangedCapture!.spec, def, way).leaps ?? [];
+          return (extra ? oneFurther(all) : all).map((l): [number, number] => [l.dr, l.dc]);
+        });
+        t.aims = { near: aims(false), further: aims(true) };
+      }
+      return;
+    }
     const generic = special === S_NONE && !t.immobile;
-    if (generic) {
-      const white = this.patternsFor(def, 0);
-      t.patterns = [white, def.facesForward ? this.patternsFor(def, 1) : white];
-    }
-    t.overs = t.patterns[0].some((p) => p.overs.some((x) => x.length > 0)) || t.patterns[1].some((p) => p.overs.some((x) => x.length > 0));
+    t.hit = this.byWay(t, () => new Uint8Array(N * N));
+    t.patterns = this.byWay(t, (way) => (generic ? this.patternsFor(def, way) : []), !def.facesForward);
+    if (t.shares) t.twin = this.byWay(t, (way) => this.ways(def.options!, def, way, true), !def.facesForward);
+    t.overs = t.patterns.some((list) => list.some((p) => p.overs.some((x) => x.length > 0)));
     // A pawn can throw or shoot as well, such as the Snowman.
-    if (generic || special === S_PAWN || special === S_SHIFTER) {
-      const shots = this.shotsFor(def, 0);
-      if (shots) t.shots = [shots, def.facesForward ? this.shotsFor(def, 1)! : shots];
-    }
+    if ((generic || special === S_PAWN || special === S_SHIFTER) && def.rangedCapture) t.shots = this.byWay(t, (way) => this.shotsFor(def, way)!, !def.facesForward);
     // Two ways round to the same square are one move.
     const round = def.options?.some((o) => o.steps.length > 1 && o.steps.some((s) => !s.jumps));
-    t.multi = !!t.patterns[0][0]?.isOption && (t.patterns[0].length > 1 || !!round);
+    const pats = t.patterns[HOME[0]];
+    t.multi = !!pats[0]?.isOption && (pats.length > 1 || !!round);
     this.buildHits(t);
   }
 
@@ -829,8 +951,8 @@ export class Rules {
       }
       return i + 2;
     };
-    const put = (col: number, s: number, to: number, v: number) => {
-      const h = t.hit[col],
+    const put = (way: number, s: number, to: number, v: number) => {
+      const h = t.hit[way],
         i = s * N + to;
       if (h[i] === 1 || h[i] === v) return;
       if (v === 1 || h[i] === 0) h[i] = v;
@@ -838,7 +960,7 @@ export class Rules {
         t.slow = true;
       }
     };
-    const BOTH = [0, 1];
+    const BOTH = HOME;
     const leap = (s: number, list: Array<[number, number]>, cols = BOTH) => {
       for (const to of this.offsets(s, list)) for (const c of cols) put(c, s, to, 1);
     };
@@ -877,8 +999,8 @@ export class Rules {
                     [d, 1],
                   ],
             ))
-              put(col, s, to, 1);
-            for (const to of t.shots?.[col][s] ?? []) put(col, s, to, 1);
+              put(HOME[col], s, to, 1);
+            for (const to of t.shots?.[HOME[col]][s] ?? []) put(HOME[col], s, to, 1);
           }
           break;
         case S_DRAGON:
@@ -911,9 +1033,9 @@ export class Rules {
         default: {
           const def = t.def;
           const add = (plain: MovementSpec) => {
-            for (const col of def.facesForward ? [0, 1] : [-1]) {
-              const spec = this.facing(plain, def, col),
-                sides = col < 0 ? BOTH : [col];
+            for (const way of t.faces ? WAYS.keys() : def.facesForward ? HOME : [NO_WAY]) {
+              const spec = this.facing(plain, def, way),
+                sides = way < 0 ? BOTH : [way];
               leap(
                 s,
                 (spec.leaps ?? []).filter((l) => !l.over && !l.via).map((l) => [l.dr, l.dc]),
@@ -931,7 +1053,9 @@ export class Rules {
                 );
             }
           };
-          if (def.options && def.options.length > 0) {
+          // Whether it takes there depends on the other one.
+          if (t.shares) t.slow = true;
+          else if (def.options && def.options.length > 0) {
             for (const opt of def.options) {
               if (opt.kind === "move-only") continue;
               const c = compileOption(opt);
@@ -1012,7 +1136,8 @@ function promotionIds(state: GameState): PieceId[] {
       d.royal ||
       d.immobile ||
       d.special === "juggernaut" ||
-      d.special === "portal"
+      d.special === "portal" ||
+      sizeOf(d)
     )
       continue;
     if (starting ? starting.has(id) : d.canBePromoted) out.push(id);
@@ -1051,10 +1176,15 @@ export function coreSupports(state: GameState): boolean {
   return true;
 }
 
+const NOWHERE = new Int16Array(0);
 const MAXU = 1 << 15;
+/** `half` of a piece that may only turn now. */
+const HALF_TURN = 5;
 
 export class Position {
   readonly bd: Int32Array;
+  /** What else there is to know about the piece on a square: see FACE. */
+  readonly more: Int32Array;
   stm = 0;
   ep = -1;
   pending = -1;
@@ -1109,6 +1239,7 @@ export class Position {
   constructor(readonly R: Rules) {
     const N = R.N;
     this.bd = new Int32Array(N);
+    this.more = new Int32Array(N);
     this.list = [new Int16Array(N), new Int16Array(N)];
     this.at = new Int16Array(N);
     this.reserves = [new Int16Array(R.types.length), new Int16Array(R.types.length)];
@@ -1128,6 +1259,7 @@ export class Position {
   load(state: GameState): void {
     const R = this.R;
     this.bd.fill(0);
+    this.more.fill(0);
     this.corpse.fill(0);
     this.pool.fill(0);
     this.lost.fill(0);
@@ -1164,6 +1296,7 @@ export class Position {
             ((p.frozen ?? 0) << FROZEN) |
             ((p.shield ?? 0) << SHIELD),
         );
+        if (p.face !== undefined || p.part || p.cracked) this.setMore(r * R.cols + c, this.facingWay(wayOf(p, state.registry[p.id]), p.color === "w" ? 0 : 1) | (p.cracked ? CRACKED : 0) | ((p.part ?? 0) << PART));
       }
     for (const col of [0, 1]) {
       const res = state.reserves[col === 0 ? "w" : "b"] ?? {};
@@ -1188,8 +1321,10 @@ export class Position {
           );
       }
     for (const m of state.history) {
+      if (m.kind === "crack") continue;
       const col = m.piece.color === "w" ? 0 : 1;
-      for (const q of [m.to, ...(m.more ?? [])]) this.touched[q.r * R.cols + q.c]++;
+      // One that only lost its armor hasn't gone anywhere.
+      for (const q of [...(!m.captured && m.cracks?.some((x) => x.square.r === m.to.r && x.square.c === m.to.c) ? [] : [m.to]), ...(m.more ?? []), ...(m.kind === "pair" ? [m.mate!.from, m.mate!.to] : [])]) this.touched[q.r * R.cols + q.c]++;
       if (m.from) {
         this.touched[m.from.r * R.cols + m.from.c]++;
         if (m.piece.id === "R") this.rFrom[col][m.from.r * R.cols + m.from.c]++;
@@ -1292,7 +1427,7 @@ export class Position {
     if (code >> WAIT) this.xorWait(s, code);
   }
   private setWait(s: number, i: number, wait: number): void {
-    this.mark(s, (this.bd[s] & ~(GONE << SLOT[i])) | waitBits(wait, i));
+    for (const q of this.body(s)) this.mark(q, (this.bd[q] & ~(GONE << SLOT[i])) | waitBits(wait, i));
   }
   /** Whether an ability can be used, as far as rests go. */
   private ready(code: number, i: number): boolean {
@@ -1363,13 +1498,256 @@ export class Position {
     if (code) this.xorCorpse(s, code);
   }
 
+  /** The way the piece on a square faces. */
+  way(s: number, code: number): number {
+    const face = this.more[s] & FACE;
+    return face ? face - 1 : HOME[code & 1];
+  }
+  /** `more` for a piece of a color that faces that way. */
+  private facingWay(way: number, color: number): number {
+    return way === HOME[color] ? 0 : way + 1;
+  }
+  /** Where a square is from another one: more than 0 is ahead of a piece there that faces that way. */
+  private ahead(way: number, from: number, to: number): number {
+    const cols = this.R.cols;
+    return aheadBy(way, ((to / cols) | 0) - ((from / cols) | 0), (to % cols) - (from % cols));
+  }
+  private setMore(s: number, more: number): void {
+    if (this.more[s]) this.xorMore(s, this.more[s]);
+    this.more[s] = more;
+    if (more) this.xorMore(s, more);
+  }
+  private xorMore(s: number, more: number): void {
+    if (more & FACE) this.xorMisc(this.R.WAY + s * 9 + (more & FACE));
+    if (more & CRACKED) this.xorMisc(this.R.BROKEN + s);
+    if (more >> PART) this.xorMisc(this.R.PARTS + s * 16 + (more >> PART));
+  }
+
+  // ── Pieces on more than one square: see big.ts.
+  private sq(s: number): Square {
+    return { r: (s / this.R.cols) | 0, c: s % this.R.cols };
+  }
+  private on(q: Square): number {
+    return q.r * this.R.cols + q.c;
+  }
+  /** Whether nothing counts this square, because another one of the same piece does. */
+  counted(s: number): boolean {
+    return ((this.more[s] >> PART) & 3) > 0;
+  }
+  /** The first square of the piece there. */
+  private first(s: number, more = this.more[s]): number {
+    return more >> PART ? this.on(firstOf(this.sq(s), more >> PART)) : s;
+  }
+  /** All squares of the piece there. */
+  body(s: number, more = this.more[s]): number[] {
+    const part = more >> PART;
+    return part ? this.cells(this.first(s, more), part >> 2) : [s];
+  }
+  private cells(first: number, shape: number): number[] {
+    return cellsOf(this.sq(first), shape).map((q) => this.on(q));
+  }
+  /** What goes with a piece when it's taken: the other half of a pair, or the rest of a big one. */
+  private restOf(s: number, code: number): number[] {
+    if (this.more[s] >> PART) return this.body(s).filter((q) => q !== s);
+    const half = this.R.types[typeOf(code)].special === S_JUGG ? this.partner(s, code & 1) : this.twinOf(s, code);
+    return half < 0 ? [] : [half];
+  }
+  /** The squares beside a big piece that are there, by their place as it sees them. */
+  private ring(first: number, shape: number, way: number): number[][] {
+    const { rows, cols, gone } = this.R;
+    return ringOf(this.sq(first), shape, way).map((list) => list.filter((q) => q.r >= 0 && q.r < rows && q.c >= 0 && q.c < cols && !gone[this.on(q)]).map((q) => this.on(q)));
+  }
+  private wayIn(more: number, color: number): number {
+    return more & FACE ? (more & FACE) - 1 : HOME[color];
+  }
+  /** Takes a big piece off its squares and puts it on others. */
+  private stand(from: number, to: number, way: number, piece: number, size: Size): void {
+    const face = this.facingWay(way, piece & 1) | (this.more[from] & CRACKED), shape = shapeOf(size, way);
+    for (const q of this.body(from)) this.set(q, 0);
+    this.cells(to, shape).forEach((q, i) => this.set(q, piece, face | ((shape * 4 + i) << PART)));
+  }
+  /** What a big piece takes where it lands, each piece once. */
+  private under(from: number, to: number, way: number, size: Size): number[] {
+    return this.each(this.cells(to, shapeOf(size, way)), this.bd[from] & 1);
+  }
+  /** The enemies on these squares, each once and in that order. */
+  private each(squares: number[], us: number): number[] {
+    const out: number[] = [], skip: number[] = [];
+    for (const q of squares) {
+      const t = this.bd[q];
+      if (!t || (t & 1) === us || skip.includes(q)) continue;
+      out.push(q);
+      skip.push(q);
+      if (this.more[q] >> PART || this.R.types[typeOf(t)].special) skip.push(...this.restOf(q, t));
+    }
+    return out;
+  }
+  /** What a move takes where that can be more than one: what a big piece lands on, or what one runs over. */
+  private several(m: number): number[] {
+    const from = mvFrom(m), to = mvTo(m), kind = mvKind(m), us = this.bd[from] & 1, T = this.R.types[typeOf(this.bd[from])];
+    if (kind === K_BIG) return this.under(from, to, mvAux(m) & 7, T.big!);
+    if (kind === K_PAIR) return this.each([to, this.mirror(to)], us);
+    if (kind === K_BIGRUN) return this.each(ranOver(T.def, this.sq(from), this.more[from] >> (PART + 2), this.way(from, this.bd[from]), this.sq(to), mvAux(m) & 7).map((q) => this.on(q)), us);
+    const step = this.unit(from, to), way: number[] = [];
+    for (let q = from + step; q !== to + step; q += step) way.push(q);
+    return this.each(way, us);
+  }
+  /** What a big piece has to know about the enemies it runs into. */
+  private meets(from: number, T: PieceType): Meets | undefined {
+    if (!T.runs) return undefined;
+    return {
+      who: (r, c) => { const q = this.on({ r, c }); return Math.min(q, ...this.restOf(q, this.bd[q])); },
+      stops: (r, c) => this.halts(this.on({ r, c }), from, T),
+    };
+  }
+  /** Whether a shield or armor keeps a piece from going on through the one on `q`. */
+  private halts(q: number, from: number, T: PieceType): boolean {
+    return this.armoured(q, this.bd[q], from, T) || this.breaksOn(q, from, T);
+  }
+  /** Goes along a way through every enemy, until something stops it. `at` hears of each square it could stop on:
+   *  what it has taken by then, counting that one, and whether that is only what stands there. It returns true to end it. */
+  private runs(pt: Pattern, o: Over, from: number, T: PieceType, us: number, at: (q: number, took: number, plain: boolean) => boolean | void): void {
+    const { bd, R } = this, gone: number[] = [];
+    let took = 0, plain = true;
+    for (let i = 0; i < o.sq.length; i++) {
+      const q = o.sq[i], t = bd[q], here = !o.exact || i + 1 === o.sq.length;
+      if (t && !gone.includes(q)) {
+        if (R.hasDoor && this.open(t, us)) continue;
+        // Its own barricade, that it can knock down, stops it as well.
+        const own = (t & 1) === us;
+        if (!pt.capture || !this.couldTake(T, t, us) || ((own || this.halts(q, from, T)) && took)) return;
+        took++;
+        gone.push(q);
+        if (this.more[q] >> PART || R.types[typeOf(t)].special) gone.push(...this.restOf(q, t));
+        plain = took === 1;
+        if (here && at(q, took, plain)) return;
+        if (own || this.halts(q, from, T)) return;
+      } else if (here && (took ? pt.capture : pt.move) && at(q, took, took === 0 || (plain && t !== 0))) return;
+    }
+  }
+  private couldTake(T: PieceType, t: number, us: number): boolean {
+    const V = this.R.types[typeOf(t)];
+    return V.solid ? false : V.wall ? T.breaksBarricade : (t & 1) !== us;
+  }
+  private look(us: number): (r: number, c: number) => number {
+    const { R, bd } = this;
+    return (r, c) => {
+      if (r < 0 || r >= R.rows || c < 0 || c >= R.cols) return OFF;
+      const s = r * R.cols + c, t = bd[s];
+      if (!t) return R.gone[s] ? OFF : FREE;
+      return R.hasDoor && this.open(t, us) ? GATE : (t & 1) === us || R.types[typeOf(t)].solid ? STOP : FOE;
+    };
+  }
+  /** The ways it can go right now, without those only for its first move once it has had that. */
+  private goings(list: (Going & { startOnly: boolean })[], s: number): Going[] {
+    return list.some((g) => g.startOnly) && this.body(s).some((q) => this.touched[q]) ? list.filter((g) => !g.startOnly) : list;
+  }
+  private genBig(s: number, T: PieceType, us: number, out: Int32Array, n: number, loud: boolean, stepsOnly: boolean): number {
+    if (this.counted(s) || T.immobile) return n;
+    const start = n, way = this.way(s, this.bd[s]), shape = this.more[s] >> (PART + 2), at = this.sq(s), look = this.look(us), { cols } = this.R;
+    const go = (list: (Going & { startOnly: boolean })[], tag: number) =>
+      goBig(this.goings(list, s), T.def, at, shape, way, look, (r, c, to, takes, ran) => {
+        const q = r * cols + c;
+        if ((loud && !takes) || (q === s && to === way)) return;
+        n = this.add(out, n, start, true, mk(s, q, ran ? K_BIGRUN : K_BIG, to) | tag);
+      }, this.meets(s, T));
+    go(T.ways[way], 0);
+    for (const { use, ways } of T.dashes) if (this.rested(this.bd[s], use)) go(ways[way], (use + 1) << REST);
+    // What armor keeps it from.
+    let k = start;
+    for (let i = start; i < n; i++) if (mvKind(out[i]) === K_BIGRUN || this.under(s, mvTo(out[i]), mvAux(out[i]) & 7, T.big!).every((q) => !this.armoured(q, this.bd[q], s, T))) out[k++] = out[i];
+    n = k;
+    if (stepsOnly) return this.pastArmor(s, T, us, out, start, n, loud);
+    if (T.aims) {
+      const royal = (q: number) => this.R.types[typeOf(this.bd[q])].royal;
+      for (const [q, extra] of this.aimed(s, T, way, this.boosted(s, "far")))
+        if (this.bd[q] && this.canTake(s, T, q, this.bd[q], us) && !this.boosted(q, "shot", this.side(q, s)) && !(extra && royal(q))) out[n++] = mk(s, q, K_SHOOT);
+    }
+    for (const i of T.steady) n = this.genFire(s, this.bd[s], T, i, out, n);
+    return this.pastArmor(s, T, us, out, start, n, loud);
+  }
+  /** The squares that shots of a big piece reach, and whether that is only with somebody's help. */
+  private aimed(s: number, T: PieceType, way: number, further: boolean): Map<number, boolean> {
+    const out = new Map<number, boolean>(), first = this.sq(s), shape = this.more[s] >> (PART + 2), body = this.body(s);
+    for (const extra of further ? [false, true] : [false])
+      for (const [dr, dc] of (extra ? T.aims!.further : T.aims!.near)[way])
+        for (const b of body) {
+          const q = this.shift(b, dr, dc), straight = !dr || !dc || Math.abs(dr) === Math.abs(dc);
+          if (q >= 0 && !out.has(q) && !(straight && !goesOut(first, shape, this.sq(b), dr, dc))) out.set(q, extra);
+        }
+    return out;
+  }
+  /** Whether a big piece could take a king on `s`. */
+  private bigHits(from: number, s: number, code: number, T: PieceType): boolean {
+    if (this.counted(from) || T.immobile) return false;
+    const way = this.way(from, code), us = code & 1, shape = this.more[from] >> (PART + 2), first = this.sq(from), { cols } = this.R;
+    let hit = false;
+    const lands = (list: (Going & { startOnly: boolean })[]) =>
+      goBig(this.goings(list, from).filter((g) => g.capture), T.def, first, shape, way, this.look(us), (r, c, to, takes, ran) => {
+        if (hit || !takes) return;
+        if (ran) {
+          hit = ranOver(T.def, first, shape, way, { r, c }, to).some((q) => this.on(q) === s);
+          return;
+        }
+        const at = this.cells(r * cols + c, shapeOf(T.big!, to));
+        // A shield under any of it stops all of it.
+        hit = at.includes(s) && !at.some((q) => (this.bd[q] & 1) !== us && this.bd[q] & SHIELD_BITS);
+      }, this.meets(from, T));
+    lands(T.ways[way]);
+    if (!hit) for (const d of T.dashes) if (this.rested(code, d.use)) lands(d.ways[way]);
+    if (!hit && T.aims) hit = this.aimed(from, T, way, false).has(s);
+    if (!hit && T.steady.length) {
+      hit = this.body(from).some((b) => {
+        const u = this.sq(b), y = ((s / cols) | 0) - u.r, x = (s % cols) - u.c;
+        return goesOut(first, shape, u, y, x) && this.fireHits(b, s, code, T);
+      });
+    }
+    return hit;
+  }
+  /** The squares in reach of an ability. */
+  private reachOf(s: number, power: PowerType): Int16Array {
+    if (!(this.more[s] >> PART)) return power.reach[s];
+    const { R } = this, k = s * 16 + (this.more[s] >> PART);
+    let out = power.wide.get(k);
+    if (!out) {
+      const body = this.body(s), at = body.map((q) => this.sq(q)), list: number[] = [];
+      for (let q = 0; q < R.N; q++) if (!R.gone[q] && !body.includes(q) && reaches(power.p, at, (q / R.cols) | 0, q % R.cols)) list.push(q);
+      power.wide.set(k, (out = Int16Array.from(list)));
+    }
+    return out;
+  }
+  /** Everyone in reach that a freeze or a shield works on right now, in the order of the board. */
+  private charmed(s: number, power: PowerType): number[] {
+    const { bd } = this, freeze = power.kind === K_PFREEZE, us = bd[s] & 1, side = freeze ? us ^ 1 : us, stop = freeze ? SHIELD_BITS | FROZEN_BITS : SHIELD_BITS;
+    const out = [...(freeze ? [] : [s]), ...this.reachOf(s, power)].filter((q) => bd[q] !== 0 && (bd[q] & 1) === side && !(bd[q] & stop) && power.ok[typeOf(bd[q])]);
+    return out.sort((a, b) => a - b);
+  }
+  /** The squares on which several things come at once. */
+  private placesOf(s: number, code: number, power: PowerType): ArrayLike<number> {
+    const way = this.way(s, code), part = this.more[s] >> PART;
+    return part ? aroundPlaces(power.p.dir)!.flatMap((k) => this.ring(s, part >> 2, way)[k]) : power.ring![way][s];
+  }
+  /** Every line an attack of the piece on `s` follows: a square of its own, and a step. */
+  private linesOf(s: number, power: PowerType): Array<[number, number, number]> {
+    const dirs = power.dirs[this.way(s, this.bd[s])], part = this.more[s] >> PART;
+    if (!part) return dirs.map(([dr, dc]) => [s, dr, dc]);
+    const first = this.sq(s), body = this.body(s);
+    return dirs.flatMap(([dr, dc]) => body.filter((b) => goesOut(first, part >> 2, this.sq(b), dr, dc)).map((b): [number, number, number] => [b, dr, dc]));
+  }
+  private dress(s: number, more: number): void {
+    this.push(14, s, this.more[s]);
+    this.setMore(s, more);
+  }
+
   private push(tag: number, a: number, b: number): void {
     const u = this.u;
     u[this.up++] = tag;
     u[this.up++] = a;
     u[this.up++] = b;
   }
-  private set(s: number, code: number): void {
+  /** `more` is what the piece brings along: nothing for one that is new, or the same as where it stood. */
+  private set(s: number, code: number, more = 0): void {
+    if (more || this.more[s]) this.dress(s, more);
     this.push(0, s, this.bd[s]);
     this.write(s, code);
   }
@@ -1396,6 +1774,53 @@ export class Position {
   private mirror(s: number): number {
     const c = s % this.R.cols;
     return s - c + (this.R.cols - 1 - c);
+  }
+
+  /** Where the other one stands that shares its life with the piece there, or -1. */
+  private lifeTwin(s: number, code: number): number {
+    if (!this.R.types[typeOf(code)].shares || code & RAISED) return -1;
+    const m = this.mirror(s);
+    return m !== s && this.bd[m] !== 0 && (this.bd[m] & (CODE | RAISED)) === (code & CODE) ? m : -1;
+  }
+  /** Goes for each move that the two of them can make together. */
+  private together(s: number, tw: number, T: PieceType, us: number, pats: Pattern[], twin: Pattern[], each: (to: number, land: number) => boolean | void): void {
+    if (this.bd[tw] & FROZEN_BITS) return;
+    const fresh = !this.touched[s], a = this.genWays(pats, 0, s, T, us, this.pairA, 0, 0, false),
+      b = this.genWays(twin.filter((_, i) => fresh || !pats[i].startOnly), 0, tw, T, us, this.pairB, 0, 0, false);
+    const lands = new Set<number>();
+    for (let i = 0; i < b; i++) lands.add(mvTo(this.pairB[i]));
+    for (let i = 0; i < a; i++) {
+      const to = mvTo(this.pairA[i]), land = this.mirror(to);
+      if (to === land || !lands.has(land)) continue;
+      if ([[to, s], [land, tw]].some(([q, from]) => this.bd[q] !== 0 && ((this.bd[q] & 1) === us || this.breaksOn(q, from, T)))) continue;
+      if (each(to, land)) return;
+    }
+  }
+  private readonly pairA = new Int32Array(1 << 12);
+  private readonly pairB = new Int32Array(1 << 12);
+  private genTogether(pats: Pattern[], twin: Pattern[], tag: number, s: number, tw: number, T: PieceType, us: number, out: Int32Array, start: number, n: number, loud: boolean): number {
+    const was = n;
+    this.together(s, tw, T, us, pats, twin, (to, land) => {
+      const far = T.turns !== null && this.R.farSide(to, us);
+      if (loud && !this.bd[to] && !this.bd[land] && !far) return;
+      for (let i = start; i < was; i++) if (mvKind(out[i]) === K_PAIR && mvTo(out[i]) === to) return;
+      for (const aux of far ? T.turns!.map((t) => t + 1) : [0]) n = this.add(out, n, start, true, mk(s, to, K_PAIR, aux) | tag);
+    });
+    return n;
+  }
+  /** Whether the two of them reach a king on `s`. A Prism on its own way cancels that, and not on the other's. */
+  private pairHits(from: number, s: number, tw: number, code: number, T: PieceType, pats: Pattern[], twin: Pattern[]): boolean {
+    const us = code & 1, empty = this.bd[s] === 0;
+    let hit = false;
+    // Somebody would have to stand there.
+    if (empty) this.bd[s] = codeOf(this.R.kingType, us ^ 1);
+    this.together(from, tw, T, us, pats, twin, (to, land) => {
+      hit = (to === s && !(this.auraList.length && T.flips && !(this.aura[from] & (1 << us)) && this.crosses(from, s, us))) || land === s;
+      // One that only moves there doesn't take.
+      return hit;
+    });
+    if (empty) this.bd[s] = 0;
+    return hit;
   }
 
   private twinOf(s: number, code: number): number {
@@ -1428,7 +1853,12 @@ export class Position {
       sp = R.types[typeOf(code)].special;
     const necro = R.hasNecro;
     if (necro || R.hasReturn) this.bury(s, code, true);
-    if (sp === S_JUGG) {
+    if (this.more[s] >> PART) {
+      for (const q of this.restOf(s, code)) {
+        if (necro && !(code & RAISED)) this.putCorpse(q, code & CODE);
+        this.set(q, 0);
+      }
+    } else if (sp === S_JUGG) {
       const p = this.partner(s, code & 1);
       if (p >= 0) {
         if (necro && !(code & RAISED)) this.putCorpse(p, code & CODE);
@@ -1453,6 +1883,23 @@ export class Position {
     if (foe(this.victim(m))) return true;
     return (kind === K_SHADOW || kind === K_TWIN) && (foe(this.bd[mvTo(m)]) || foe(this.bd[this.mirror(mvTo(m))]));
   }
+  private fallsToo(s: number, fell: number[] | null): void {
+    if (s < 0) return;
+    const code = this.bd[s];
+    fell?.push(s, code, this.more[s]);
+    this.bury(s, code, true, (code & 1) ^ 1);
+    this.set(s, 0);
+  }
+  /** What our own pairs take: each square and what stood there. */
+  private ranDown(m: number): [number, number][] {
+    const kind = mvKind(m), from = mvFrom(m), to = mvTo(m), us = this.stm, out: number[] = [];
+    if (kind === K_SHADOW || kind === K_TWIN) out.push(to, this.mirror(to));
+    else {
+      const p = this.partner(from, us), d = to - from, unit = kind === K_JCHARGE ? (this.R.wide ? 1 : this.R.cols) * (us === 0 ? 1 : -1) : d;
+      for (let s = unit; Math.abs(s) <= Math.abs(d); s += unit) out.push(from + s, p + s);
+    }
+    return [...new Set(out)].filter((q) => this.bd[q] && (this.bd[q] & 1) !== us).map((q) => [q, this.bd[q]]);
+  }
   /** What a move adds to the hand of the player who made it: see `handTaken` in the rulebook. */
   private keepTaken(m: number): void {
     const kind = mvKind(m), us = this.stm;
@@ -1462,6 +1909,15 @@ export class Position {
       this.push(5, us * 64 + t, n);
       this.setReserve(us, t, n + 1);
     };
+    if (this.R.hasShares && kind !== K_BITE && kind !== K_JSHIFT && kind !== K_JCHARGE) {
+      // Who falls with them because they share one life.
+      const hit = kind === K_BIG || kind === K_RUN || kind === K_BIGRUN || kind === K_PAIR ? this.several(m) : kind === K_SHADOW || kind === K_TWIN ? this.ranDown(m).map(([q]) => q)
+        : this.victim(m) ? [kind === K_JUMP ? mvTo(m) - this.unit(mvFrom(m), mvTo(m)) : kind === K_EP ? this.epVictim(mvFrom(m), mvTo(m)) : mvTo(m)] : [];
+      for (const q of hit) {
+        const at = this.lifeTwin(q, this.bd[q]);
+        if (at >= 0 && !hit.includes(at)) give(this.bd[at]);
+      }
+    }
     if (kind === K_SHADOW || kind === K_TWIN) {
       const from = mvFrom(m), to = mvTo(m), p = this.mirror(from), q = this.mirror(to);
       if (to !== p) give(this.bd[to]);
@@ -1472,7 +1928,8 @@ export class Position {
       let first = 0;
       for (let s = unit, end = mvTo(m) - from; !first && Math.abs(s) <= Math.abs(end); s += unit) first = this.bd[from + s] || this.bd[p + s];
       give(first);
-    } else give(this.victim(m));
+    } else if (kind === K_BIG || kind === K_RUN || kind === K_BIGRUN || kind === K_PAIR) for (const q of this.several(m)) give(this.bd[q]);
+    else give(this.victim(m));
   }
   /** Deep in the question whether there's any move at all, nobody asks it again. */
   private probing = false;
@@ -1517,21 +1974,38 @@ export class Position {
     const piece = kind === K_DROP ? codeOf(aux, us) : rest ? this.spent(bd[from], rest - 1) : bd[from];
     this.mover = piece & CODE;
     const T = types[typeOf(piece)];
-    // What a taken piece leaves behind is worked out once it's gone: its square, then its code.
+    // What it brings along to where it stops: the way it faces, or the way it goes.
+    const own = kind === K_DROP ? 0 : this.more[from], way = this.way(from, piece),
+      gone = T.faces?.how === "moved" ? this.facingWay(this.wayTo(from, to), us) | (own & CRACKED) : own;
+    // What a taken piece leaves behind is worked out once it's gone: its square, its code and the way it stood.
     const fell: number[] = [];
+    const falls = (s: number) => fell.push(s, bd[s], this.more[s]);
+    // Of a big piece, one square counts for all of it.
+    const fall = (s: number) => { if (!this.counted(s)) falls(s); };
     if (this.auraList.length && kind !== K_DROP && T.flips && !(this.aura[from] & (1 << us))) {
       // What the Prism stops isn't check, so it can't take a king either.
       const royal = (s: number) => bd[s] !== 0 && (bd[s] & 1) === them && types[typeOf(bd[s])].royal;
       const hit = kind === K_JUMP ? to - this.unit(from, to) : to;
       const linked = T.special === S_SHADOW || T.special === S_TWIN;
+      if (kind === K_RUN && this.several(m).some((q) => royal(q) && this.crosses(from, q, us))) {
+        this.undoTo(base);
+        return false;
+      }
       if ((royal(hit) || (linked && royal(this.mirror(to)))) && this.crosses(from, hit, us)) {
         this.undoTo(base);
         return false;
       }
     }
 
+    const quietly = R.hasShares && (kind === K_SHADOW || kind === K_TWIN || kind === K_JSHIFT || kind === K_JCHARGE) ? this.ranDown(m) : [];
     if (R.keep) this.keepTaken(m);
+    // What it's used on only loses its armor, and stays where it was.
+    const breaks = this.onlyBreaks(kind, from, to);
     switch (kind) {
+      case K_HIT:
+        if (rest) for (const q of this.body(from)) this.mark(q, piece);
+        this.crack(to);
+        break;
       case K_PASS:
         check = false;
         break;
@@ -1541,13 +2015,17 @@ export class Position {
         this.set(to, piece);
         break;
       case K_DRAGON:
-        fell.push(to, bd[to]);
+        falls(to);
         this.takeVictim(to, bd[to], true);
         this.set(to, 0);
         break;
       case K_SHOOT:
       case K_PTAKE:
-        fell.push(to, bd[to]);
+        if (breaks) {
+          this.crack(to);
+          break;
+        }
+        falls(to);
         this.takeVictim(to, bd[to], true);
         this.set(to, 0);
         // It turns into something as it takes, and stays where it is.
@@ -1555,11 +2033,14 @@ export class Position {
         break;
       case K_VOLLEY:
       case K_PFIRE: {
-        const more = this.alsoHit(from, to, T.powers[mvUse(m)]!);
-        fell.push(to, bd[to]);
-        for (const q of more) fell.push(q, bd[q]);
-        this.takeVictim(to, bd[to], true);
-        this.set(to, 0);
+        const [more, cracked] = this.alsoHit(from, to, T.powers[mvUse(m)]!);
+        if (!breaks) falls(to);
+        for (const q of more) fall(q);
+        if (!breaks) {
+          this.takeVictim(to, bd[to], true);
+          this.set(to, 0);
+        }
+        for (const q of breaks ? [to, ...cracked] : cracked) this.crack(q);
         for (const q of more) this.bury(q, bd[q], true);
         for (const q of more) this.set(q, 0);
         break;
@@ -1569,15 +2050,26 @@ export class Position {
         if (rest) this.mark(from, piece);
         this.set(to, this.fresh(codeOf(aux & 63, us) | RAISED));
         break;
-      case K_PRETURN:
-        this.push(12, us, aux & 63);
-        this.addLost(us, aux & 63, -1);
-        this.set(to, this.fresh(codeOf(aux & 63, us) | RAISED));
+      case K_PRETURN: {
+        const t = aux & 63, p = T.powers[mvUse(m)]!.p;
+        if (p.fell) this.raise(to);
+        else {
+          const side = p.whose === "foes" || (p.whose === "both" && this.lost[us * 64 + t] <= 0) ? us ^ 1 : us;
+          this.push(12, side, t);
+          this.addLost(side, t, -1);
+          if (R.hasNecro) {
+            const code = codeOf(t, side), i = this.pool[(side ^ 1) * R.zCode + code] > 0 ? (side ^ 1) * R.zCode + code : side * R.zCode + code;
+            this.push(6, i, 0);
+            this.pool[i]--;
+          }
+        }
+        this.set(to, this.fresh(codeOf(t, us) | RAISED));
         break;
+      }
       case K_PSUMMON: {
         const power = T.powers[mvUse(m)]!,
           comes = this.fresh(codeOf(aux & 63, us) | (power.p.gifts ? 0 : RAISED));
-        if (power.ring) this.putAround(power.ring[us][from], comes, to);
+        if (power.ring) this.putAround(this.placesOf(from, piece, power), comes, to);
         else this.set(to, comes);
         break;
       }
@@ -1588,11 +2080,11 @@ export class Position {
         const d = this.unit(from, to);
         let k = from + d;
         while (!bd[k]) k += d;
-        const mate = bd[k];
+        const mate = bd[k], its = this.more[k];
         this.set(from, 0);
         this.set(k, 0);
-        this.set(to - d, mate);
-        this.set(to, piece);
+        this.set(to - d, mate, its);
+        this.set(to, piece, own);
         break;
       }
       case K_TTHROW: {
@@ -1600,54 +2092,99 @@ export class Position {
         const step = this.unit(from, to);
         let at = from + step;
         if (T.powers[mvUse(m)]!.p.pull) while (!bd[at]) at += step;
-        const mate = bd[at];
+        const mate = bd[at], its = this.more[at];
         this.set(at, 0);
-        this.set(to, mate);
+        this.set(to, mate, its);
         break;
       }
       case K_PSWAP: {
-        const q = bd[to];
-        this.set(to, piece);
-        this.set(from, q);
+        const q = bd[to], its = this.more[to];
+        this.set(to, piece, own);
+        this.set(from, q, its);
         break;
       }
       case K_PTELEPORT:
         this.set(from, 0);
-        this.set(to, piece);
+        this.set(to, piece, own);
         break;
       case K_PTURN:
-        this.set(to, this.fresh(codeOf(typeOf(bd[to]), us) | RAISED));
+        // It goes on facing the same way.
+        this.set(to, this.fresh(codeOf(typeOf(bd[to]), us) | RAISED), (types[typeOf(bd[to])].faces ? this.facingWay(this.way(to, bd[to]), us) : 0) | (this.more[to] & CRACKED));
         break;
       case K_PFREEZE:
-        this.mark(to, bd[to] | ((T.powers[mvUse(m)]!.p.turns ?? FROZEN_FOR) << FROZEN));
+      case K_PSHIELD: {
+        // The turn a shield is given in counts as well.
+        const power = T.powers[mvUse(m)]!, bits = kind === K_PFREEZE ? (power.p.turns ?? FROZEN_FOR) << FROZEN : ((power.p.turns ?? SHIELDED_FOR) + 1) << SHIELD;
+        for (const s of power.p.all ? this.charmed(from, power) : [to]) this.mark(s, bd[s] | bits);
         break;
-      case K_PSHIELD:
-        // The turn it is given in counts as well.
-        this.mark(to, bd[to] | (((T.powers[mvUse(m)]!.p.turns ?? SHIELDED_FOR) + 1) << SHIELD));
+      }
+      case K_ROTATE:
+        if (T.big) this.stand(from, to, aux, piece, T.big);
+        else this.dress(from, this.facingWay(aux, us) | (own & CRACKED));
         break;
+      case K_PAIR: {
+        const all = this.several(m), at = this.mirror(from), land = this.mirror(to), its = rest ? this.spent(bd[at], rest - 1) : bd[at],
+          faced = T.faces?.how === "moved" ? this.facingWay(this.wayTo(at, land), us) | (this.more[at] & CRACKED) : this.more[at];
+        for (const q of all) falls(q);
+        for (const q of all) {
+          this.takeVictim(q, bd[q], true);
+          this.set(q, 0);
+        }
+        this.set(from, 0);
+        this.set(at, 0);
+        if (aux) this.set(to, codeOf((aux & 63) - 1, us) | (piece & SHIELD_BITS));
+        else this.set(to, piece, gone);
+        if (aux && R.farSide(land, us)) this.set(land, codeOf((aux & 63) - 1, us) | (its & SHIELD_BITS));
+        else this.set(land, its, faced);
+        break;
+      }
+      case K_BIGRUN:
+      case K_RUN: {
+        const all = this.several(m);
+        for (const q of all) falls(q);
+        for (const q of all) {
+          this.takeVictim(q, bd[q], true);
+          this.set(q, 0);
+        }
+        if (kind === K_BIGRUN) this.stand(from, to, aux & 7, piece, T.big!);
+        else {
+          this.set(from, 0);
+          if (aux) this.set(to, codeOf((aux & 63) - 1, us) | (piece & SHIELD_BITS));
+          else this.set(to, piece, gone);
+        }
+        break;
+      }
+      case K_BIG: {
+        const face = aux & 7, hit = this.under(from, to, face, T.big!), shape = own >> (PART + 2);
+        const beside = T.team && !(piece & RAISED) ? this.ring(from, shape, way) : null;
+        for (const q of hit) falls(q);
+        for (const q of hit) {
+          this.takeVictim(q, bd[q], true);
+          this.set(q, 0);
+        }
+        this.stand(from, to, face, piece, T.big!);
+        if (beside) {
+          const next = shapeOf(T.big!, face), by = wentBy(isTrain(T.def), this.sq(from), shape, way, this.sq(to), next, face);
+          this.bringMate(from, to, us, way, T.team!, { around: beside, seats: this.ring(to, next, way), dr: by.dr, dc: by.dc });
+        }
+        break;
+      }
       case K_PBLAST: {
-        const gone = this.blast(from);
-        for (const s of gone) fell.push(s, bd[s]);
-        for (const s of gone) this.bury(s, bd[s], true, (bd[s] & 1) ^ 1);
-        for (const s of gone) this.set(s, 0);
+        const all = this.blast(from);
+        for (const s of all) fall(s);
+        for (const s of all) this.bury(s, bd[s], true, (bd[s] & 1) ^ 1);
+        for (const s of all) this.set(s, 0);
         break;
       }
       case K_PORTAL: {
-        const q = bd[to];
+        const q = bd[to], its = this.more[to];
         this.set(to, piece & (CODE | SHIELD_BITS));
-        this.set(from, q);
+        this.set(from, q, its);
         break;
       }
       case K_RAISE: {
         const cp = this.corpse[to];
-        const i = ((cp & 1) ^ 1) * R.zCode + cp;
-        this.push(6, i, 0);
-        this.pool[i]--;
-        if (R.hasReturn && this.lost[(cp & 1) * 64 + typeOf(cp)] > 0) {
-          this.push(12, cp & 1, typeOf(cp));
-          this.addLost(cp & 1, typeOf(cp), -1);
-        }
-        this.putCorpse(to, 0);
+        this.raise(to);
         this.set(to, this.fresh(codeOf(typeOf(cp), us) | RAISED));
         break;
       }
@@ -1699,6 +2236,7 @@ export class Position {
                 const jp = this.partner(sq, code & 1);
                 if (jp >= 0) this.putCorpse(jp, code & CODE);
               }
+              if (this.more[sq] >> PART && !(code & RAISED)) for (const q of this.restOf(sq, code)) this.putCorpse(q, code & CODE);
               if (tw >= 0) {
                 this.bump(4, us * R.zCode + (code & CODE), this.pool);
                 if (!(code & RAISED)) this.putCorpse(tw, code & CODE);
@@ -1706,7 +2244,7 @@ export class Position {
             }
         }
         const halves = [[to, cap], [pTo, pCap]].flatMap(([sq, code]) =>
-          code && types[typeOf(code)].special === S_JUGG ? [this.partner(sq, code & 1)] : [],
+          code && (types[typeOf(code)].special === S_JUGG || this.more[sq] >> PART) ? this.restOf(sq, code) : [],
         );
         this.set(from, 0);
         if (p !== from) this.set(p, 0);
@@ -1751,6 +2289,10 @@ export class Position {
               this.bury(q, bd[q], true);
             }
         }
+        // All of a big piece goes, whichever of its squares they run over.
+        if (R.hasBig)
+          for (const lane of [from, p])
+            for (let s = 1; s <= steps; s++) if (this.more[lane + s * unit] >> PART) for (const q of this.body(lane + s * unit)) this.set(q, 0);
         this.set(from, 0);
         this.set(p, 0);
         for (let s = 1; s <= steps; s++) {
@@ -1763,16 +2305,17 @@ export class Position {
       }
       case K_JUMP: {
         const cs = to - this.unit(from, to);
-        fell.push(cs, bd[cs]);
+        falls(cs);
         this.takeVictim(cs, bd[cs], true);
         this.set(from, 0);
         this.set(cs, 0);
-        this.set(to, aux ? codeOf((aux & 63) - 1, us) | (piece & SHIELD_BITS) : piece);
+        if (aux) this.set(to, codeOf((aux & 63) - 1, us) | (piece & SHIELD_BITS));
+        else this.set(to, piece, gone);
         break;
       }
       case K_EP: {
         const cs = this.epVictim(from, to);
-        fell.push(cs, bd[cs]);
+        falls(cs);
         this.takeVictim(cs, bd[cs], false);
         this.set(from, 0);
         this.set(to, piece);
@@ -1783,17 +2326,15 @@ export class Position {
         const cap = bd[to];
         // Option pieces may step onto their own barricade; nobody "captures" it then.
         const silent =
-          cap !== 0 && (cap & 1) === us && (rest > 0 || (T.patterns[us].length > 0 && T.patterns[us][0].isOption));
+          cap !== 0 && (cap & 1) === us && (rest > 0 || (T.patterns[way].length > 0 && T.patterns[way][0].isOption));
         if (cap && !silent) {
-          fell.push(to, cap);
+          falls(to);
           this.takeVictim(to, cap, true);
         }
         this.set(from, 0);
-        this.set(
-          to,
-          kind === K_SHAPE || kind === K_PROMO ? codeOf(aux & 63, us) | (piece & SHIELD_BITS) : piece,
-        );
-        if (T.team && !(piece & RAISED) && (kind === K_NORMAL || kind === K_PROMO || kind === K_SHAPE)) this.bringMate(from, to, us, T.team);
+        if (kind === K_SHAPE || kind === K_PROMO) this.set(to, codeOf(aux & 63, us) | (piece & SHIELD_BITS));
+        else this.set(to, piece, gone);
+        if (T.team && !(piece & RAISED) && (kind === K_NORMAL || kind === K_PROMO || kind === K_SHAPE)) this.bringMate(from, to, us, way, T.team);
         if (kind === K_DOUBLE) newEp = (from + to) >> 1;
         if (T.hand && kind === K_NORMAL && this.pending < 0) {
           flip = false;
@@ -1804,6 +2345,11 @@ export class Position {
       }
     }
 
+    // Who shares its life with what fell goes as well. A pair of our own and a Juggernaut take without a blast.
+    if (R.hasShares) {
+      for (let i = 0, n = fell.length; i < n; i += 3) this.fallsToo(this.lifeTwin(fell[i], fell[i + 1]), fell);
+      for (const q of quietly) this.fallsToo(this.lifeTwin(q[0], q[1]), null);
+    }
     if (R.hasBurst && fell.length) {
       this.burst(fell, kind < K_PTAKE && kind !== K_SHOOT && kind !== K_DRAGON && kind !== K_VOLLEY ? to : -1, to);
       if (newPending === to && !bd[to]) {
@@ -1814,10 +2360,16 @@ export class Position {
     }
     if (R.hasLeave && fell.length) this.leaveBehind(fell);
 
-    // History-dependent rights.
-    this.bump(2, to, this.touched);
-    if (kind !== K_DROP) this.bump(2, from, this.touched);
-    if (T.id === "K") {
+    // History-dependent rights. Nobody goes anywhere when armor breaks.
+    if (!breaks && kind !== K_HIT) this.bump(2, to, this.touched);
+    if (kind !== K_DROP && kind !== K_HIT) this.bump(2, from, this.touched);
+    if (kind === K_PAIR) {
+      this.bump(2, this.mirror(to), this.touched);
+      this.bump(2, this.mirror(from), this.touched);
+    }
+    if (kind === K_HIT) {
+      // Nothing to note.
+    } else if (T.id === "K") {
       if (!this.kMoved[us]) this.xorMisc(2 + us);
       this.push(7, us, 0);
       this.kMoved[us]++;
@@ -1849,12 +2401,12 @@ export class Position {
     }
 
     const prism = this.auraList.length > 0;
-    this.changed = (kind === K_SHOOT || kind === K_JUMP) && aux > 0;
-    if (T.follows && flip && (this.pending < 0 || this.half > 1) && kind !== K_DROP && kind !== K_PASS) {
-      const use = this.followUp(m, piece, fell.length > 0 || kind === K_BITE);
+    this.changed = (kind === K_SHOOT || kind === K_JUMP || kind === K_RUN || kind === K_PAIR) && aux > 0;
+    if (T.follows && flip && kind !== K_DROP && kind !== K_PASS) {
+      const use = (this.pending < 0 || this.half > 1 ? this.followUp(m, piece, (fell.length > 0 && !breaks) || kind === K_BITE) : 0) || (T.faces?.after ? this.mayTurn(m, piece, T) : 0);
       if (use) {
         flip = false;
-        newPending = kind === K_NORMAL || kind === K_JUMP ? to : from;
+        newPending = wentThere(kind) ? to : from;
         newHalf = use;
         newEp = this.ep;
       }
@@ -1913,12 +2465,12 @@ export class Position {
       piece = bd[from];
     this.push(9, this.hA, this.hB);
     this.push(8, this.ep, this.pending | (this.half << 16));
-    const cap = bd[to];
+    const cap = bd[to], fell = [to, cap, this.more[to]];
     if (this.R.keep) this.keepTaken(m);
     if (cap) this.takeVictim(to, cap, true);
     this.set(from, 0);
     this.set(to, piece);
-    const fell = [to, cap];
+    if (cap && this.R.hasShares) this.fallsToo(this.lifeTwin(to, cap), fell);
     if (cap && this.R.hasBurst) this.burst(fell, to, to);
     if (cap && this.R.hasLeave) this.leaveBehind(fell);
     this.bump(2, to, this.touched);
@@ -1980,8 +2532,8 @@ export class Position {
         }
         if (less) this.mark(l[i], code - less);
       }
-    if (was > 1 && kind < K_PTAKE && kind !== K_PASS && kind !== K_PROMO && kind !== K_SHAPE && !(kind === K_JUMP && this.changed)) {
-      const s = kind === K_BITE ? from : to,
+    if (was > 1 && kind < K_PTAKE && kind !== K_PASS && kind !== K_PROMO && kind !== K_SHAPE && !((kind === K_JUMP || kind === K_RUN || kind === K_PAIR) && this.changed)) {
+      const s = kind === K_BITE || kind === K_HIT ? from : to,
         p = bd[s] && (bd[s] & CODE) === this.mover ? this.R.types[typeOf(bd[s])].powers[was - 2] : null;
       if (p?.kind === K_AGAIN && !goesOn(p.p)) {
         const w = waitIn(bd[s], was - 2),
@@ -1989,6 +2541,7 @@ export class Position {
         if (w !== used) this.setWait(s, was - 2, used);
       }
     }
+    if (kind === K_ROTATE) return;
     if (kind >= K_PTAKE && kind !== K_PBECOME) {
       // Nothing is left of one that blew up.
       if (kind === K_PBLAST) return;
@@ -2000,12 +2553,17 @@ export class Position {
       // Used before the move, it rests from the end of this turn on.
       const next = over || used < 0 ? used : used + 1;
       if (waitIn(bd[s], use) !== (next & GONE)) this.setWait(s, use, next);
-    } else if (kind === K_DROP || kind === K_PROMO || kind === K_SHAPE || kind === K_PBECOME || kind === K_SHOOT || kind === K_JUMP) {
+    } else if (kind === K_DROP || kind === K_PROMO || kind === K_SHAPE || kind === K_PBECOME || kind === K_SHOOT || kind === K_JUMP || kind === K_RUN || kind === K_PAIR) {
       const s = kind === K_SHOOT ? from : to;
       // A shot changes the piece only when it turns into something by it. Then it has nothing yet.
-      if (((kind === K_SHOOT || kind === K_JUMP) && !this.changed) || !bd[s]) return;
-      const want = this.fresh(bd[s] & (CODE | RAISED | FROZEN_BITS | SHIELD_BITS));
-      if (want !== bd[s]) this.mark(s, want);
+      if (((kind === K_SHOOT || kind === K_JUMP || kind === K_RUN || kind === K_PAIR) && !this.changed) || (!bd[s] && kind !== K_PAIR)) return;
+      const renew = (q: number) => {
+        const want = this.fresh(bd[q] & (CODE | RAISED | FROZEN_BITS | SHIELD_BITS));
+        if (want !== bd[q]) this.mark(q, want);
+      };
+      if (bd[s]) renew(s);
+      const land = this.mirror(to);
+      if (kind === K_PAIR && bd[land] && this.R.farSide(land, us)) renew(land);
     }
   }
   private changed = false;
@@ -2016,7 +2574,7 @@ export class Position {
    *  somewhere, or 2 more than the place of an ability. */
   private followUp(m: number, piece: number, took: boolean): number {
     const kind = mvKind(m),
-      went = kind === K_NORMAL || kind === K_JUMP,
+      went = wentThere(kind),
       us = piece & 1;
     if (!went && kind !== K_PFIRE && kind !== K_SHOOT && kind !== K_VOLLEY && kind !== K_BITE) return 0;
     const from = mvFrom(m),
@@ -2036,8 +2594,18 @@ export class Position {
     }
     return 0;
   }
+  /** For a piece that turns after it moves: HALF_TURN once it has gone where it goes. */
+  private mayTurn(m: number, piece: number, T: PieceType): number {
+    const kind = mvKind(m), from = mvFrom(m), at = mvTo(m), code = this.bd[at], us = piece & 1;
+    if (!wentThere(kind) || (code & CODE) !== (piece & CODE) || code & FROZEN_BITS) return 0;
+    return this.auraList.length && T.flips && !(this.aura[from] & (1 << us)) && !(this.aura[at] & (1 << us)) && this.crosses(from, at, us) ? 0 : HALF_TURN;
+  }
   private readonly scrap = new Int32Array(1 << 13);
 
+  private wayTo(a: number, b: number): number {
+    const cols = this.R.cols;
+    return wayBy(((b / cols) | 0) - ((a / cols) | 0), (b % cols) - (a % cols));
+  }
   /** One step from a square toward another in a straight or slanted line. */
   private unit(a: number, b: number): number {
     const cols = this.R.cols;
@@ -2045,7 +2613,7 @@ export class Position {
   }
 
   /** The pieces that come along with one that went `from` one square `to` another: see `matesFor` in the rulebook. */
-  private bringMate(from: number, to: number, us: number, team: Team): void {
+  private bringMate(from: number, to: number, us: number, way: number, team: Team, big?: { around: number[][]; seats: number[][]; dr: number; dc: number }): void {
     const { R, bd } = this,
       cols = R.cols;
     const comes = (at: number): boolean => {
@@ -2055,25 +2623,27 @@ export class Position {
     const room = (code: number, land: number): boolean =>
       land >= 0 && !R.gone[land] && !bd[land] && !(R.farSide(land, us) && this.walks(R.types[typeOf(code)]));
     const goes = (at: number, land: number): boolean => {
-      const mate = bd[at];
+      const mate = bd[at], its = this.more[at];
       if (at === land || !room(mate, land)) return false;
       this.set(at, 0);
-      this.set(land, mate);
+      this.set(land, mate, its);
       return true;
     };
     if (team.mirror) {
       if (this.mirror(from) !== from && comes(this.mirror(from))) goes(this.mirror(from), this.mirror(to));
       return;
     }
-    const dr = ((to / cols) | 0) - ((from / cols) | 0),
-      dc = (to % cols) - (from % cols);
-    // Who is beside it, by their place around it.
-    const at = R.around[us].map(([r, c]) => this.shift(from, r, c)).map((s) => (comes(s) ? s : -1));
+    const dr = big ? big.dr : ((to / cols) | 0) - ((from / cols) | 0),
+      dc = big ? big.dc : (to % cols) - (from % cols);
+    const around = big ? big.around : R.around[way].map(([r, c]) => [this.shift(from, r, c)]),
+      seats = big ? big.seats : R.around[way].map(([r, c]) => [this.shift(to, r, c)]);
+    // Who is beside it, and their place around it.
+    const place = around.flatMap((list, k) => list.map(() => k)), at = around.flat().map((s) => (comes(s) ? s : -1));
     if (!team.all) {
       for (const s of at) if (s >= 0 && goes(s, this.shift(s, dr, dc))) return;
     } else {
       // They set off together. One that finds no room goes back, and may be in the way of another.
-      const code = at.map((s) => (s < 0 ? 0 : bd[s])), left = at.map((s) => s >= 0);
+      const code = at.map((s) => (s < 0 ? 0 : bd[s])), its = at.map((s) => (s < 0 ? 0 : this.more[s])), left = at.map((s) => s >= 0);
       at.forEach((s, k) => left[k] && this.set(s, 0));
       for (let again = true; again; ) {
         again = false;
@@ -2081,25 +2651,20 @@ export class Position {
           if (!left[k] || room(code[k], this.shift(s, dr, dc))) return;
           left[k] = false;
           again = true;
-          this.set(s, code[k]);
+          this.set(s, code[k], its[k]);
         });
       }
       at.forEach((s, k) => {
         if (!left[k]) return;
-        this.set(this.shift(s, dr, dc), code[k]);
+        this.set(this.shift(s, dr, dc), code[k], its[k]);
         at[k] = -1;
       });
     }
     if (!team.near) return;
-    for (let k = 0; k < 8; k++) {
+    for (let k = 0; k < at.length; k++) {
       const s = at[k];
-      if (s < 0 || R.around[us].some(([r, c]) => this.shift(to, r, c) === s)) continue;
-      for (const n of NEAREST[k]) {
-        const [r, c] = R.around[us][n];
-        if (!goes(s, this.shift(to, r, c))) continue;
-        if (!team.all) return;
-        break;
-      }
+      if (s < 0 || seats.some((list) => list.includes(s))) continue;
+      if (NEAREST[place[k]].some((n) => seats[n].some((q) => goes(s, q))) && !team.all) return;
     }
   }
 
@@ -2111,29 +2676,33 @@ export class Position {
     const add = (s: number) => {
       if (s >= 0 && !gone.includes(s)) gone.push(s);
     };
-    for (let i = 0; i < fell.length; i += 2) {
+    for (let i = 0; i < fell.length; i += 3) {
       const code = fell[i + 1],
         how = R.blast ? 2 : code & RAISED ? 0 : R.types[typeOf(code)].burst;
-      for (const s of how === 2 ? [fell[i], ...R.splash[fell[i]]] : how && taker >= 0 ? [taker] : []) {
+      const part = fell[i + 2] >> PART, first = part ? this.first(fell[i], fell[i + 2]) : 0;
+      const near = part ? [...this.cells(first, part >> 2), ...this.ring(first, part >> 2, 0).flat()] : [fell[i], ...R.splash[fell[i]]];
+      for (const s of how === 2 ? near : how && taker >= 0 ? [taker] : []) {
         const t = bd[s];
         if (!t || t & SHIELD_BITS) continue;
         const T = R.types[typeOf(t)];
         if ((T.royal && !R.open) || T.solid || (R.blast && T.special === S_PAWN && s !== fell[i] && s !== to)) continue;
         add(s);
-        if (T.special === S_JUGG) add(this.partner(s, t & 1));
-        else add(this.twinOf(s, t));
+        for (const q of this.restOf(s, t)) add(q);
+        add(this.lifeTwin(s, t));
       }
     }
-    for (const s of gone) fell.push(s, bd[s]);
+    for (const s of gone) if (!this.counted(s)) fell.push(s, bd[s], this.more[s]);
     for (const s of gone) this.bury(s, bd[s], true, (bd[s] & 1) ^ 1);
     for (const s of gone) this.set(s, 0);
   }
 
   /** The same piece on each of these squares that is free and where it wouldn't be stuck. With `to`, what
    *  comes there has had its first move, as anything has that's put on the board. */
-  private putAround(squares: Int16Array, code: number, to = -1): void {
+  private putAround(squares: ArrayLike<number>, code: number, to = -1): void {
     const walks = this.walks(this.R.types[typeOf(code)]);
-    for (const q of squares) if (!this.bd[q] && !(walks && this.R.farSide(q, code & 1))) {
+    for (let i = 0; i < squares.length; i++) {
+      const q = squares[i];
+      if (this.bd[q] || (walks && this.R.farSide(q, code & 1))) continue;
       this.set(q, code);
       if (to >= 0 && q !== to) this.bump(2, q, this.touched);
     }
@@ -2142,17 +2711,29 @@ export class Position {
   /** What the taken pieces leave: on their own square, or else beside it, from behind on. */
   private leaveBehind(fell: number[]): void {
     const { R, bd } = this;
-    for (let i = 0; i < fell.length; i += 2) {
+    for (let i = 0; i < fell.length; i += 3) {
       const s = fell[i],
         code = fell[i + 1],
         id = code & RAISED ? -1 : R.types[typeOf(code)].leave;
       if (id < 0) continue;
       const c = code & 1,
-        a = R.around[c],
+        way = this.wayIn(fell[i + 2], c),
+        part = fell[i + 2] >> PART,
+        a = R.around[way],
         walks = this.walks(R.types[id]),
         { leaves } = R.types[typeOf(code)];
+      if (part) {
+        // Under a big piece first, or else beside it, in the same order.
+        const first = this.first(s, fell[i + 2]), ring = this.ring(first, part >> 2, way), p = traitOf(R.types[typeOf(code)].def, "leave")!, comes = this.fresh(codeOf(id, c) | RAISED);
+        if (leaves) this.putAround(aroundPlaces(p.dir)!.flatMap((k) => ring[k]), comes);
+        else {
+          const q = [this.cells(first, part >> 2), ...[2, 4, 5, 0, 1, 6, 7, 3].map((k) => ring[k])].flat().find((x) => !bd[x] && !(walks && R.farSide(x, c)));
+          if (q !== undefined) this.set(q, comes);
+        }
+        continue;
+      }
       if (leaves) {
-        this.putAround(leaves[c][s], this.fresh(codeOf(id, c) | RAISED));
+        this.putAround(leaves[way][s], this.fresh(codeOf(id, c) | RAISED));
         continue;
       }
       for (const o of [null, a[2], a[4], a[5], a[0], a[1], a[6], a[7], a[3]]) {
@@ -2177,6 +2758,7 @@ export class Position {
       kind !== K_DRAGON &&
       kind !== K_SHOOT &&
       kind !== K_BITE &&
+      kind !== K_HIT &&
       kind !== K_VOLLEY &&
       kind < K_PTAKE
     ) {
@@ -2192,7 +2774,7 @@ export class Position {
   private flipAt(s: number): void {
     const p = this.bd[s];
     if (p && this.R.types[typeOf(p)].flips) {
-      this.set(s, p ^ 1);
+      this.set(s, p ^ 1, (this.R.types[typeOf(p)].faces ? this.facingWay(this.way(s, p), (p & 1) ^ 1) : 0) | (this.more[s] & CRACKED));
       this.flipped = true;
     }
   }
@@ -2262,6 +2844,9 @@ export class Position {
           break;
         case 10:
           this.bd[a] = b;
+          break;
+        case 14:
+          this.more[a] = b;
           break;
         case 11:
           if (canBeBrought(this.R.types[b].def)) this.lost[a * 64 + b]--;
@@ -2378,9 +2963,27 @@ export class Position {
       code = bd[from],
       T = R.types[typeOf(code)];
     if (code & FROZEN_BITS) return false;
+    if (T.simple) {
+      const h = T.hit[HOME[code & 1]][from * R.N + s];
+      if (h === 0) return false;
+      if (h > 1) {
+        const [dr, dc] = T.units[h - 2], step = dr * R.cols + dc;
+        let q = from + step;
+        while (q !== s && !bd[q]) q += step;
+        if (q !== s) return false;
+      }
+      return !(this.auraList.length && T.flips && !(this.aura[from] & (1 << (code & 1))) && this.crosses(from, s, code & 1));
+    }
+    if (T.big) return this.bigHits(from, s, code, T);
     if (T.special === S_SHADOW || T.special === S_TWIN) return this.linkHit(from, s, code, T);
     let ok = false;
-    const h = T.hit[code & 1][from * R.N + s];
+    const tw = T.shares ? this.lifeTwin(from, code) : -1;
+    if (tw >= 0) {
+      const w = this.way(from, code);
+      if (this.pairHits(from, s, tw, code, T, T.patterns[w], T.twin[w])) return true;
+      for (const d of T.dashes) if (this.rested(code, d.use) && this.pairHits(from, s, tw, code, T, d.patterns[w], d.twin[w])) return true;
+    }
+    const way = this.way(from, code), h = T.hit[way][from * R.N + s];
     if (h !== 0) {
       if (h === 1) ok = true;
       else {
@@ -2393,9 +2996,9 @@ export class Position {
         ok = q === s;
       }
     }
-    if (!ok && T.slow) ok = this.slowHit(from, s, code, T);
+    if (!ok && T.slow && tw < 0) ok = this.slowHit(from, s, code, T);
     if (!ok && T.steady.length) ok = this.fireHits(from, s, code, T);
-    if (!ok) for (const d of T.dashes) if (this.rested(code, d.use) && this.patternHits(d.patterns[code & 1], from, s, code)) { ok = true; break; }
+    if (!ok && tw < 0) for (const d of T.dashes) if (this.rested(code, d.use) && this.patternHits(d.patterns[way], from, s, code)) { ok = true; break; }
     if (ok && this.auraList.length && T.flips && !(this.aura[from] & (1 << (code & 1))) && this.crosses(from, s, code & 1))
       return false;
     return ok;
@@ -2433,7 +3036,7 @@ export class Position {
         return true;
       }
       default: {
-        if (this.patternHits(T.patterns[code & 1], from, s, code)) return true;
+        if (this.patternHits(T.patterns[this.way(from, code)], from, s, code)) return true;
         if (T.hand)
           for (const [dr, dc] of KING8) {
             const a = this.shift(from, dr, dc);
@@ -2458,7 +3061,7 @@ export class Position {
         }
       for (const path of pt.paths[from])
         if (path[path.length - 1] === s && this.clear(path, code & 1)) return true;
-      for (const o of pt.overs[from]) if (this.jumpsAt(o, s, code & 1)) return true;
+      for (const o of pt.overs[from]) if (o.hop === "run" ? this.runsAt(pt, o, from, s, code) : this.jumpsAt(o, s, code & 1)) return true;
     }
     return false;
   }
@@ -2472,6 +3075,20 @@ export class Position {
       return o.who && (o.who === 1) !== ((t & 1) === us) ? 0 : i + 1;
     }
     return 0;
+  }
+  /** Whether one that takes everything in its way gets to `s`, and to where it has to stop. */
+  private runsAt(pt: Pattern, o: Over, from: number, s: number, code: number): boolean {
+    const i = o.sq.indexOf(s);
+    if (i < 0) return false;
+    const T = this.R.types[typeOf(code)], us = code & 1;
+    let hit = false;
+    if (!this.bd[s]) {
+      // Somebody would have to stand there.
+      if (o.exact) return false;
+      this.runs(pt, { ...o, sq: o.sq.subarray(0, i) }, from, T, us, () => {});
+    }
+    this.runs(pt, o, from, T, us, (q) => { hit = o.exact || q === s; return hit; });
+    return hit;
   }
   /** Whether a way over a piece takes on `s`. */
   private jumpsAt(o: Over, s: number, us: number): boolean {
@@ -2497,9 +3114,10 @@ export class Position {
     if (!n || (dr && dc && Math.abs(dr) !== Math.abs(dc))) return false;
     const a = Math.sign(dr),
       b = Math.sign(dc);
+    const way = this.way(from, code);
     for (const i of T.steady) {
       const p = T.powers[i]!;
-      if (n < p.min || (p.max && n > p.max) || !p.dirs[code & 1].some((d) => d[0] === a && d[1] === b)) continue;
+      if (n < p.min || (p.max && n > p.max) || !p.dirs[way].some((d) => d[0] === a && d[1] === b)) continue;
       if (!p.p.blocked || p.p.hits === "line") return true;
       let k = 1;
       while (k < n && this.past(from + k * (a * cols + b), code & 1)) k++;
@@ -2520,36 +3138,45 @@ export class Position {
     const t = this.bd[s];
     if (!t || (t & 1) === (code & 1) || t & SHIELD_BITS) return 0;
     const V = this.R.types[typeOf(t)];
-    if (V.solid || (V.wall && !T.breaksBarricade) || this.armoured(s, t, from, T) || this.boosted(s, "shot")) return 0;
+    if (V.solid || (V.wall && !T.breaksBarricade) || this.armoured(s, t, from, T) || this.boosted(s, "shot", this.side(s, from))) return 0;
     return V.royal ? 2 : 1;
   }
   /** How far a fire of this piece goes right now. */
   private range(from: number, p: PowerType): number {
     return p.max ? p.max + (this.boosted(from, "far") ? 1 : 0) : 32;
   }
-  /** What goes besides the piece on `to`: the rest of the line or of the blast, and the other halves of pairs. */
-  private alsoHit(from: number, to: number, p: PowerType): number[] {
-    if (p.p.hits === "one") return [];
+  /** What goes besides the piece on `to`: the rest of the line or of the blast, and the other halves of pairs.
+   *  Then what only loses its armor. */
+  private alsoHit(from: number, to: number, p: PowerType): [number[], number[]] {
+    if (p.p.hits === "one") return [[], []];
     const { bd, R } = this,
       code = bd[from],
       T = R.types[typeOf(code)];
-    const half = (s: number) => (R.types[typeOf(bd[s])].special === S_JUGG ? this.partner(s, bd[s] & 1) : this.twinOf(s, bd[s]));
-    const twin = half(to),
-      gone = new Set<number>();
+    const skip = [to, ...this.restOf(to, bd[to])],
+      gone = new Set<number>(), cracked: number[] = [];
     const add = (s: number) => {
-      if (s === to || s === twin || this.burns(s, from, code, T) !== 1) return;
+      if (skip.includes(s) || this.burns(s, from, code, T) !== 1) return;
+      if (this.breaksOn(s, from, T)) {
+        if (!cracked.some((q) => this.body(q).includes(s))) cracked.push(s);
+        return;
+      }
       gone.add(s);
-      const h = half(s);
-      if (h >= 0 && h !== to && h !== twin) gone.add(h);
+      for (const h of this.restOf(s, bd[s])) if (!skip.includes(h)) gone.add(h);
     };
     if (p.p.hits === "blast") for (const s of R.splash[to]) add(s);
     else {
       const cols = R.cols,
-        dr = Math.sign(((to / cols) | 0) - ((from / cols) | 0)),
-        dc = Math.sign((to % cols) - (from % cols)),
         max = this.range(from, p);
-      const r = (from / cols) | 0,
-        c = from % cols;
+      // A big piece may get there on more than one line. The first one counts.
+      const line = this.more[from] >> PART ? this.linesOf(from, p).find(([b, y, x]) => {
+        const n = Math.max(Math.abs(((to / cols) | 0) - ((b / cols) | 0)), Math.abs((to % cols) - (b % cols)));
+        return b + n * (y * cols + x) === to && ((b / cols) | 0) + n * y === ((to / cols) | 0) && n >= p.min && n <= max && !(R.types[typeOf(bd[to])].royal && p.max && n > p.max);
+      }) : undefined;
+      const at = line ? line[0] : from,
+        dr = line ? line[1] : Math.sign(((to / cols) | 0) - ((from / cols) | 0)),
+        dc = line ? line[2] : Math.sign((to % cols) - (from % cols));
+      const r = (at / cols) | 0,
+        c = at % cols;
       for (let n = p.min; n <= max; n++) {
         const y = r + n * dr,
           x = c + n * dc;
@@ -2557,19 +3184,21 @@ export class Position {
         add(y * cols + x);
       }
     }
-    return [...gone].sort((a, b) => a - b);
+    return [[...gone].sort((a, b) => a - b), cracked];
   }
   /** Whether a piece stands beside something that strengthens it that way. Never a king. */
-  private boosted(s: number, gain: string): boolean {
+  private boosted(s: number, gain: string, sides = 15): boolean {
     const R = this.R;
     if (!R.hasBoost) return false;
     const t = this.bd[s];
     if (!t || R.types[typeOf(t)].royal) return false;
-    if (R.types[typeOf(t)].boosts.some((x) => x.self && x.gain === gain)) return true;
-    for (const q of R.adj8[s]) {
-      const b = this.bd[q];
-      if (b && R.types[typeOf(b)].boosts.some((x) => x.gain === gain && !x.self && (x.both || ((b ^ t) & 1) === 0))) return true;
-    }
+    if (R.types[typeOf(t)].boosts.some((x) => x.self && x.gain === gain && x.sides & sides)) return true;
+    const body = this.more[s] >> PART ? this.body(s) : null;
+    for (const at of body ?? [s])
+      for (const q of R.adj8[at]) {
+        const b = this.bd[q];
+        if (b && !body?.includes(q) && R.types[typeOf(b)].boosts.some((x) => x.gain === gain && !x.self && x.sides & sides && (x.both || ((b ^ t) & 1) === 0))) return true;
+      }
     return false;
   }
 
@@ -2600,18 +3229,17 @@ export class Position {
 
   /** What goes when the piece on `from` blows up: see `blastFrom` in the rulebook. */
   blast(from: number): number[] {
-    const gone = [from];
+    const part = this.more[from] >> PART, gone = this.body(from);
     const add = (s: number) => {
       if (s >= 0 && !gone.includes(s)) gone.push(s);
     };
-    for (const s of this.R.adj8[from]) {
+    for (const s of part ? this.ring(this.first(from), part >> 2, 0).flat() : this.R.adj8[from]) {
       const t = this.bd[s];
       if (!t || t & SHIELD_BITS) continue;
       const T = this.R.types[typeOf(t)];
       if (T.royal || T.solid) continue;
       add(s);
-      if (T.special === S_JUGG) add(this.partner(s, t & 1));
-      else add(this.twinOf(s, t));
+      for (const q of this.restOf(s, t)) add(q);
     }
     return gone;
   }
@@ -2623,7 +3251,21 @@ export class Position {
     if (!t) return false;
     if ((t & 1) === color || t & SHIELD_BITS) return true;
     const T = this.R.types[typeOf(t)];
-    return T.solid || T.special === S_JUGG || T.wall || this.boosted(q, "front");
+    return T.solid || T.special === S_JUGG || T.wall || this.stopsFrom(q, color === 0 ? -1 : 1, 0);
+  }
+
+  /** The side of the piece on `s` that something on `from` is on, as a bit. */
+  private side(s: number, from: number): number {
+    const cols = this.R.cols;
+    if ((this.more[s] | this.more[from]) >> PART) return 1 << sideBetween(this.body(s).map((q) => this.sq(q)), this.way(s, this.bd[s]), this.body(from).map((q) => this.sq(q)));
+    return 1 << sideOf(this.way(s, this.bd[s]), ((from / cols) | 0) - ((s / cols) | 0), (from % cols) - (s % cols));
+  }
+  /** Whether the armor of the piece on `q` stops something that runs into it from that side, as the
+   *  board is when White's pieces go up it. */
+  private stopsFrom(q: number, ahead: number, aside: number): boolean {
+    if (!(this.R.hasBoost || this.R.hasBreaks) || !this.bd[q]) return false;
+    const way = this.way(q, this.bd[q]), side = 1 << (this.R.wide ? sideOf(way, aside, ahead) : sideOf(way, ahead, aside));
+    return this.boosted(q, "front", side) || this.unbroken(q, side);
   }
 
   shift(s: number, dr: number, dc: number): number {
@@ -2666,11 +3308,22 @@ export class Position {
       (this.R.wide ? ((a / cols) | 0) === ((b / cols) | 0) : a % cols === b % cols)
     );
   }
+  /** The last one that fell on `s` gets up: it isn't lost any more, and nobody lies there. */
+  private raise(s: number): void {
+    const cp = this.corpse[s], i = ((cp & 1) ^ 1) * this.R.zCode + cp;
+    this.push(6, i, 0);
+    this.pool[i]--;
+    if (this.R.hasReturn && this.lost[(cp & 1) * 64 + typeOf(cp)] > 0) {
+      this.push(12, cp & 1, typeOf(cp));
+      this.addLost(cp & 1, typeOf(cp), -1);
+    }
+    this.putCorpse(s, 0);
+  }
   private raisable(s: number): boolean {
     const cp = this.corpse[s];
     if (!cp || this.bd[s]) return false;
     const T = this.R.types[typeOf(cp)];
-    if (T.special === S_JUGG || T.special === S_PORTAL || T.immobile) return false;
+    if (T.special === S_JUGG || T.special === S_PORTAL || T.immobile || T.big) return false;
     return this.pool[((cp & 1) ^ 1) * this.R.zCode + cp] > 0;
   }
 
@@ -2679,13 +3332,70 @@ export class Position {
     if (victim & SHIELD_BITS) return true;
     if (T.pierces) return false;
     const V = this.R.types[typeOf(victim)];
-    if (V.special !== S_JUGG && !V.wall && !this.boosted(victimSq, "front")) return false;
-    const cols = this.R.cols,
-      dir = (victim & 1) === 0 ? 1 : -1;
-    const d = this.R.wide
-      ? (from % cols) - (victimSq % cols)
-      : ((from / cols) | 0) - ((victimSq / cols) | 0);
-    return d * dir > 0;
+    if ((V.special === S_JUGG || V.wall) && this.side(victimSq, from) === 1) return true;
+    return this.R.hasBoost && this.boosted(victimSq, "front", this.side(victimSq, from));
+  }
+
+  /** Whether an attack from `from` breaks the armor of the piece on `s` instead of taking it. */
+  private breaksOn(s: number, from: number, T: PieceType): boolean {
+    return this.R.hasBreaks && !T.pierces && !!this.bd[s] && this.unbroken(s, this.side(s, from));
+  }
+  /** Whether an ability breaks the armor of the piece it's used on. */
+  private onlyBreaks(kind: number, from: number, to: number): boolean {
+    return this.R.hasBreaks && (kind === K_PTAKE || kind === K_PFIRE || kind === K_VOLLEY) && this.breaksOn(to, from, this.R.types[typeOf(this.bd[from])]);
+  }
+  private unbroken(s: number, side: number): boolean {
+    const V = this.R.types[typeOf(this.bd[s])];
+    return (V.breaks & side) > 0 && !(this.more[s] & CRACKED) && !V.royal;
+  }
+  /** Breaks the armor of the piece there, on every square of it. */
+  private crack(s: number): void {
+    for (const q of this.body(s)) this.dress(q, this.more[q] | CRACKED);
+  }
+  /** An attack that breaks armor leaves the piece where it is: see `pastArmor` in the rulebook. */
+  private pastArmor(s: number, T: PieceType, us: number, out: Int32Array, start: number, end: number, loud: boolean): number {
+    if (!this.R.hasBreaks || T.pierces) return end;
+    let n = start;
+    const hits: number[] = [];
+    const add = (q: number, rest: number) => {
+      if (loud) return;
+      const k = hits.findIndex((m) => mvTo(m) === q);
+      if (k < 0) hits.push(mk(s, q, K_HIT) | rest);
+      else if (!rest) hits[k] = mk(s, q, K_HIT);
+    };
+    for (let i = start; i < end; i++) {
+      const m = out[i], kind = mvKind(m), to = mvTo(m);
+      if (kind === K_HIT) { hits.push(m); continue; }
+      if (kind === K_BIG) {
+        const on = this.under(s, to, mvAux(m) & 7, T.big!).filter((q) => this.breaksOn(q, s, T));
+        if (on.length) for (const q of on) add(q, m & REST_BITS);
+        else out[n++] = m;
+        continue;
+      }
+      const at = kind === K_JUMP ? to - this.unit(s, to) : to;
+      const stops = (kind === K_NORMAL || kind === K_JUMP || kind === K_SHOOT || kind === K_DRAGON || kind === K_PROMO || kind === K_SHAPE || kind === K_HAND2) && this.bd[at] !== 0 && (this.bd[at] & 1) !== us && this.breaksOn(at, s, T);
+      if (stops) add(at, m & REST_BITS);
+      else out[n++] = m;
+    }
+    for (const m of hits) out[n++] = m;
+    return n;
+  }
+
+  /** The squares a big piece stands on after its move. */
+  lands(m: number): number[] {
+    return this.cells((m >> 8) & 255, shapeOf(this.R.types[typeOf(this.bd[m & 255])].big!, mvAux(m) & 7));
+  }
+  /** What a move takes besides the best of it, in points. */
+  besides(m: number): number {
+    const kind = mvKind(m);
+    if (kind !== K_BIG && kind !== K_RUN && kind !== K_BIGRUN && kind !== K_PAIR) return 0;
+    let sum = 0, best = 0;
+    for (const q of this.several(m)) {
+      const v = this.value[this.bd[q] & CODE] * this.R.types[typeOf(this.bd[q])].squares;
+      sum += v;
+      if (v > best) best = v;
+    }
+    return sum - best;
   }
 
   /** What `m` takes, as a piece code (0 if nothing). */
@@ -2694,18 +3404,29 @@ export class Position {
       to = (m >> 8) & 255,
       from = m & 255;
     if (
+      kind === K_HIT ||
       kind === K_DROP ||
       kind === K_PORTAL ||
       kind === K_RAISE ||
       kind === K_PASS ||
       kind === K_CASTLE ||
       kind === K_JCASTLE ||
+      this.onlyBreaks(kind, from, to) ||
       (kind >= K_PRETURN && kind !== K_PFIRE)
     )
       return 0;
     if (kind === K_EP) return this.bd[this.epVictim(from, to)];
     if (kind === K_JUMP) return this.bd[to - this.unit(from, to)];
     if (kind === K_JSHIFT || kind === K_JCHARGE) return mvAux(m);
+    if (kind === K_BIG || kind === K_RUN || kind === K_BIGRUN || kind === K_PAIR) {
+      // The best of what it lands on, or runs over.
+      let best = 0;
+      for (const q of this.several(m)) {
+        const t = this.bd[q];
+        if (!best || this.R.types[typeOf(t)].royal || (this.value[t & CODE] > this.value[best & CODE] && !this.R.types[typeOf(best)].royal)) best = t;
+      }
+      return best;
+    }
     if (kind === K_SHADOW || kind === K_TWIN) {
       const p = this.mirror(from),
         pTo = this.mirror(to);
@@ -2728,6 +3449,7 @@ export class Position {
       if (this.half) {
         const again = this.half > 1 ? T.powers[this.half - 2] : null;
         n = this.half === 1 ? this.genSteps(s, T, us, out, 0) : again?.kind === K_AGAIN ? this.genAgain(s, T, us, again, out, 0) : this.genUse(s, code, T, this.half - 2, out, 0);
+        if (T.faces?.after && this.half > 1) n = this.genTurns(s, code, T, out, n);
         out[n++] = mk(s, s, K_PASS);
         return n;
       }
@@ -2744,8 +3466,28 @@ export class Position {
     }
     // Left out of the quick look at captures: `Brain` counts what a ready power is worth instead.
     if (R.hasPower && !onlyLoud) n = this.genPowers(out, n);
+    if (R.hasTurns && !onlyLoud)
+      for (let i = 0; i < this.count[us]; i++) {
+        const s = l[i],
+          code = this.bd[s],
+          T = R.types[typeOf(code)];
+        if (T.faces && !T.faces.after) n = this.genTurns(s, code, T, out, n);
+      }
     if (!onlyLoud) n = this.genDrops(out, n);
     return R.mustTake && !onlyLoud ? this.onlyTaking(out, n) : n;
+  }
+  /** The ways the piece on `s` can be turned. */
+  private genTurns(s: number, code: number, T: PieceType, out: Int32Array, n: number): number {
+    if (T.faces!.how !== "turn" || code & FROZEN_BITS) return n;
+    if (T.big) {
+      if (this.counted(s)) return n;
+      const way = this.way(s, code), look = this.look(code & 1), free = (r: number, c: number) => look(r, c) === FREE, start = n;
+      for (const q of this.body(s))
+        for (const x of swings(T.def, this.sq(q), this.more[q] >> PART, turnsTo(T.faces!, way, T.big !== "square"), free, way)) n = this.add(out, n, start, true, mk(s, this.on(x.first), K_ROTATE, x.way));
+      return n;
+    }
+    for (const way of turnsTo(T.faces!, this.way(s, code))) out[n++] = mk(s, s, K_ROTATE, way);
+    return n;
   }
   /** Where taking is forced, only that is left once there's a legal way to do it. */
   private onlyTaking(out: Int32Array, n: number): number {
@@ -2771,6 +3513,7 @@ export class Position {
       const s = l[i],
         code = this.bd[s],
         T = R.types[typeOf(code)];
+      if (T.big && this.counted(s)) continue;
       for (let k = 0; k < T.powers.length; k++) {
         const p = T.powers[k];
         if (p && p.kind !== K_VOLLEY && p.kind !== K_DASH && (!p.p.when || p.p.when === "before")) n = this.genUse(s, code, T, k, out, n);
@@ -2786,8 +3529,8 @@ export class Position {
       bd = this.bd,
       power = T.powers[use];
     if (!power || !this.ready(code, use)) return n;
-    const reach = power.reach[s],
-      kind = power.kind,
+    const kind = power.kind,
+      reach = kind === K_VOLLEY || kind === K_PFIRE ? NOWHERE : this.reachOf(s, power),
       tag = use << 6;
     if (kind === K_VOLLEY || kind === K_PFIRE) return this.genFire(s, code, T, use, out, n);
     if (kind === K_TCASTLE) return this.genTeamCastle(s, T, us, power, tag, out, n);
@@ -2827,6 +3570,12 @@ export class Position {
         if (!bd[reach[j]] && !(stuck && R.farSide(reach[j], us))) out[n++] = mk(s, reach[j], kind, tag);
       return n;
     }
+    if (power.p.all && (kind === K_PFREEZE || kind === K_PSHIELD)) {
+      // One move for all of them, to the first.
+      const all = this.charmed(s, power);
+      if (all.length) out[n++] = mk(s, all[0], kind, tag);
+      return n;
+    }
     if (!kindBrings(kind)) {
       const side = (kind === K_PSWAP && power.p.whose !== "foes") || kind === K_PSHIELD ? us : us ^ 1,
         both = kind === K_PSWAP && power.p.whose === "both";
@@ -2836,7 +3585,9 @@ export class Position {
         const q = reach[j],
           t = bd[q];
         if (!t || ((t & 1) !== side && !both) || t & stop || !power.ok[typeOf(t)]) continue;
-        if (kind === K_PTAKE && (this.armoured(q, t, s, T) || this.boosted(q, "shot"))) continue;
+        // Only its own King trades places.
+        if (both && (t & 1) !== us && R.types[typeOf(t)].royal) continue;
+        if (kind === K_PTAKE && (this.armoured(q, t, s, T) || this.boosted(q, "shot", this.side(q, s)))) continue;
         if (kind === K_PTURN && R.farSide(q, us) && this.walks(R.types[typeOf(t)])) continue;
         if (
           kind === K_PSWAP &&
@@ -2847,12 +3598,20 @@ export class Position {
       }
       return n;
     }
+    if (power.p.fell) {
+      for (let j = 0; j < reach.length; j++) {
+        const q = reach[j], cp = this.corpse[q], type = typeOf(cp), whose = power.p.whose;
+        if (!cp || bd[q] || !power.ok[type] || (whose !== "both" && ((cp & 1) === us) === (whose === "foes")) || this.pool[((cp & 1) ^ 1) * R.zCode + cp] <= 0) continue;
+        if (!(this.walks(R.types[type]) && R.farSide(q, us))) out[n++] = mk(s, q, kind, type | tag);
+      }
+      return n;
+    }
     for (const type of power.types) {
       // A maker can allow more than anyone could look through.
       if (n + reach.length > out.length) return n;
-      if (kind === K_PRETURN && this.lost[us * 64 + type] <= 0) continue;
+      if (kind === K_PRETURN && (power.p.whose === "foes" || this.lost[us * 64 + type] <= 0) && (!power.p.whose || this.lost[(us ^ 1) * 64 + type] <= 0)) continue;
       const walks = this.walks(R.types[type]),
-        squares = power.ring ? power.ring[us][s] : reach;
+        squares = power.ring ? this.placesOf(s, code, power) : reach;
       for (let j = 0; j < squares.length; j++) {
         const q = squares[j];
         if (bd[q] || (walks && R.farSide(q, us))) continue;
@@ -2878,10 +3637,10 @@ export class Position {
       for (let i = 0; i < this.count[us ^ 1]; i++) if (this.burns(l[i], s, code, T) === 1) out[n++] = mk(s, l[i], kind, tag);
       return n;
     }
-    const r = (s / R.cols) | 0,
-      c = s % R.cols,
-      max = this.range(s, power);
-    for (const [dr, dc] of power.dirs[us])
+    const max = this.range(s, power), big = this.more[s] >> PART > 0, start = n;
+    for (const [at, dr, dc] of this.linesOf(s, power)) {
+      const r = (at / R.cols) | 0,
+        c = at % R.cols;
       for (let k = 1; k <= max; k++) {
         const y = r + k * dr,
           x = c + k * dc;
@@ -2889,10 +3648,11 @@ export class Position {
         const q = y * R.cols + x;
         if (k >= power.min) {
           const hit = this.burns(q, s, code, T);
-          if (hit === 1 || (hit === 2 && steady && !(power.max && k > power.max))) out[n++] = mk(s, q, kind, tag);
+          if (hit === 1 || (hit === 2 && steady && !(power.max && k > power.max))) n = this.add(out, n, start, big, mk(s, q, kind, tag));
         }
         if (p.blocked && p.hits !== "line" && !this.past(q, us)) break;
       }
+    }
     return n;
   }
 
@@ -2948,8 +3708,8 @@ export class Position {
       res = this.reserves[us],
       bd = this.bd;
     for (let t = 0; t < res.length; t++) {
-      if (res[t] <= 0) continue;
-      const behind = R.types[t].id === "X" ? (us === 0 ? -R.cols : R.cols) : 0;
+      if (res[t] <= 0 || R.types[t].big) continue;
+      const behind = R.types[t].id === "X" || R.types[t].def.inFront ? (us === 0 ? -R.cols : R.cols) : 0;
       for (let s = 0; s < R.N; s++) {
         if (bd[s] || R.gone[s]) continue;
         // Where hands fill up as you play, a pawn isn't put down where it would be stuck.
@@ -2964,7 +3724,11 @@ export class Position {
     return n;
   }
 
-  private genPiece(
+  private genPiece(s: number, code: number, T: PieceType, out: Int32Array, n: number, loud: boolean): number {
+    const end = this.genAny(s, code, T, out, n, loud);
+    return this.R.hasBreaks && T.special !== S_NONE ? this.pastArmor(s, T, code & 1, out, n, end, loud) : end;
+  }
+  private genAny(
     s: number,
     code: number,
     T: PieceType,
@@ -2977,6 +3741,7 @@ export class Position {
       us = code & 1,
       types = R.types;
     if (T.immobile || code & FROZEN_BITS) return n;
+    if (T.big) return this.genBig(s, T, us, out, n, loud, false);
     if (T.special === S_NONE) return this.genPattern(s, T, us, out, n, loud);
     const canTake = (q: number, t: number) => this.canTake(s, T, q, t, us);
     switch (T.special) {
@@ -3011,7 +3776,7 @@ export class Position {
           const t = bd[to];
           if (t) {
             if (!canTake(to, t) || types[typeOf(t)].wall) continue;
-            if (T.special === S_SHIFTER) out[n++] = mk(s, to, K_SHAPE, typeOf(t));
+            if (T.special === S_SHIFTER && !types[typeOf(t)].big) out[n++] = mk(s, to, K_SHAPE, typeOf(t));
             else if (R.farSide(to, us)) {
               for (const p of R.promos) out[n++] = mk(s, to, K_PROMO, p);
             } else out[n++] = mk(s, to, K_NORMAL);
@@ -3036,7 +3801,7 @@ export class Position {
             continue;
           }
           const b = this.shift(s, 2 * dr, 2 * dc);
-          if (b >= 0 && bd[b] && canTake(b, bd[b]) && !this.boosted(b, "shot")) out[n++] = mk(s, b, K_DRAGON);
+          if (b >= 0 && bd[b] && canTake(b, bd[b]) && !this.boosted(b, "shot", this.side(b, s))) out[n++] = mk(s, b, K_DRAGON);
         }
         return n;
       }
@@ -3047,14 +3812,14 @@ export class Position {
           const q = l[i];
           if (q === s) continue;
           const t = types[typeOf(bd[q])];
-          if (t.immobile || t.special === S_JUGG) continue;
+          if (t.immobile || t.special === S_JUGG || t.big) continue;
           out[n++] = mk(s, q, K_PORTAL);
         }
         return n;
       }
       case S_NECRO: {
         for (const q of R.adj8[s]) {
-          const diag = T.hit[us][s * R.N + q] === 1;
+          const diag = T.hit[HOME[us]][s * R.N + q] === 1;
           const t = bd[q];
           if (!t && this.raisable(q)) out[n++] = mk(s, q, K_RAISE);
           else if (diag) {
@@ -3080,7 +3845,7 @@ export class Position {
           for (const q of [a, b]) {
             if (q === s || q === p || !bd[q]) continue;
             const V = types[typeOf(bd[q])];
-            if ((bd[q] & 1) === us || bd[q] & SHIELD_BITS || V.solid || V.special === S_JUGG || V.wall) {
+            if ((bd[q] & 1) === us || bd[q] & SHIELD_BITS || V.solid || V.special === S_JUGG || V.wall || this.stopsFrom(q, 0, -sign)) {
               blocked = true;
               break;
             }
@@ -3148,7 +3913,7 @@ export class Position {
         for (const [dr, dc] of DIAG4)
           for (let k = 2; k <= 3; k++) {
             const q = this.shift(s, dr * k, dc * k);
-            if (q >= 0 && bd[q] && hits(q, bd[q]) && !this.boosted(q, "shot")) out[n++] = mk(s, q, K_SHOOT);
+            if (q >= 0 && bd[q] && hits(q, bd[q]) && !this.boosted(q, "shot", this.side(q, s))) out[n++] = mk(s, q, K_SHOOT);
           }
         return n;
       }
@@ -3160,7 +3925,7 @@ export class Position {
         const push = (to: number, r: number) => {
           if (r === 1 && loud) return;
           const direct = to === s || to === p ? 0 : bd[to];
-          if (direct && this.armoured(to, direct, s, T)) return;
+          if (direct && (this.armoured(to, direct, s, T) || this.breaksOn(to, s, T))) return;
           out[n++] = mk(s, to, kind);
         };
         if (kind === K_SHADOW) {
@@ -3191,8 +3956,9 @@ export class Position {
   /** Pieces described only by their pattern: all the normal ones, and player-made ones. */
   private genShots(s: number, T: PieceType, us: number, out: Int32Array, n: number): number {
     if (T.shots) {
-      n = this.shootAt(T.shots[us][s], s, T, us, out, n, false);
-      if (T.further && this.boosted(s, "far")) n = this.shootAt(T.further[us][s], s, T, us, out, n, true);
+      const way = this.way(s, this.bd[s]);
+      n = this.shootAt(T.shots[way][s], s, T, us, out, n, false);
+      if (T.further && this.boosted(s, "far")) n = this.shootAt(T.further[way][s], s, T, us, out, n, true);
     }
     for (const i of T.steady) n = this.genFire(s, this.bd[s], T, i, out, n);
     return n;
@@ -3200,10 +3966,10 @@ export class Position {
   private shootAt(squares: Int16Array, s: number, T: PieceType, us: number, out: Int32Array, n: number, extra: boolean): number {
     for (const q of squares) {
       const t = this.bd[q];
-      if (!t || !this.canTake(s, T, q, t, us) || this.boosted(q, "shot")) continue;
+      if (!t || !this.canTake(s, T, q, t, us) || this.boosted(q, "shot", this.side(q, s))) continue;
       const V = this.R.types[typeOf(t)];
       if ((!T.breaksBarricade && V.wall) || (extra && V.royal)) continue;
-      const bite = this.bites(T, q, t, us);
+      const bite = this.breaksOn(q, s, T) ? -1 : this.bites(T, q, t, us);
       if (bite >= 0) {
         out[n++] = mk(s, q, K_BITE, bite);
         continue;
@@ -3243,13 +4009,15 @@ export class Position {
     loud: boolean,
     stepsOnly = false,
   ): number {
-    const start = n;
-    n = this.genWays(T.patterns[us], 0, s, T, us, out, start, n, loud);
+    const start = n, way = this.way(s, this.bd[s]);
+    const tw = T.shares ? this.lifeTwin(s, this.bd[s]) : -1;
+    n = tw < 0 ? this.genWays(T.patterns[way], 0, s, T, us, out, start, n, loud) : this.genTogether(T.patterns[way], T.twin[way], 0, s, tw, T, us, out, start, n, loud);
     for (let k = 0; k < T.dashes.length; k++) {
-      const { use, patterns } = T.dashes[k],
+      const { use, patterns, twin } = T.dashes[k],
         tag = (use + 1) << REST;
-      if (this.rested(this.bd[s], use)) n = this.genWays(patterns[us], tag, s, T, us, out, start, n, loud);
+      if (this.rested(this.bd[s], use)) n = tw >= 0 ? this.genTogether(patterns[way], twin[way], tag, s, tw, T, us, out, start, n, loud) : this.genWays(patterns[way], tag, s, T, us, out, start, n, loud);
     }
+    if (this.R.hasBreaks) n = this.pastArmor(s, T, us, out, start, n, loud);
     if (T.turns || T.bite !== null || T.grow) n = this.become(s, T, us, out, start, n);
     if (stepsOnly) return n;
     n = this.genShots(s, T, us, out, n);
@@ -3264,7 +4032,7 @@ export class Position {
       }
     if (T.isKing && !loud && us === this.stm && !this.kMoved[us])
       n = this.genCastles(s, us, out, n);
-    return n;
+    return this.R.hasBreaks ? this.pastArmor(s, T, us, out, start, n, loud) : n;
   }
   /** Where these ways go, each move with `tag`. What `out` has from `start` on isn't said again. */
   private genWays(pats: Pattern[], tag: number, s: number, T: PieceType, us: number, out: Int32Array, start: number, n: number, loud: boolean): number {
@@ -3323,6 +4091,13 @@ export class Position {
       const quiet = pt.move && !loud, far = loud && pt.move && T.turns !== null;
       for (const o of pt.overs[s]) {
         const { sq, hop } = o;
+        if (hop === "run") {
+          this.runs(pt, o, s, T, us, (q, took, plain) => {
+            if (!took ? !quiet && !(far && this.R.farSide(q, us)) : plain && !this.takes(pt, T, s, q, bd[q], us, loud)) return;
+            n = this.add(out, n, start, multi, mk(s, q, plain ? K_NORMAL : K_RUN) | tag);
+          });
+          continue;
+        }
         let i = this.behind(o, us);
         if (!i) continue;
         if (hop === "take") {
@@ -3343,15 +4118,16 @@ export class Position {
   /** What a move does besides going there: a victim turns, or the piece does. */
   private become(s: number, T: PieceType, us: number, out: Int32Array, start: number, n: number): number {
     for (let i = start, end = n; i < end; i++) {
+      if (mvKind(out[i]) === K_HIT || mvKind(out[i]) === K_PAIR) continue;
       const to = (out[i] >> 8) & 255,
-        over = mvKind(out[i]) === K_JUMP,
+        over = mvKind(out[i]) === K_JUMP || mvKind(out[i]) === K_RUN,
         rest = out[i] & REST_BITS,
-        t = this.bd[over ? to - this.unit(s, to) : to],
+        t = mvKind(out[i]) === K_RUN ? this.bd[this.several(out[i])[0]] : over ? this.victim(out[i]) : this.bd[to],
         took = t !== 0 && (t & 1) !== us;
       if (over) {
         const far = !!T.turns && this.R.farSide(to, us), into = far ? T.turns! : T.grow ? this.grows(T, to, t, us) : [];
         for (let j = 0; j < into.length; j++) {
-          const m = mk(s, to, K_JUMP, (into[j] + 1) | (far ? 0 : JUMP_SHAPE)) | rest;
+          const m = mk(s, to, mvKind(out[i]), (into[j] + 1) | (far ? 0 : JUMP_SHAPE)) | rest;
           if (j) out[n++] = m; else out[i] = m;
         }
         continue;
@@ -3371,7 +4147,7 @@ export class Position {
   }
   /** Where a player's piece can go in the second half of its turn. */
   private genSteps(s: number, T: PieceType, us: number, out: Int32Array, n: number): number {
-    return this.genPattern(s, T, us, out, n, false, true);
+    return T.big ? this.genBig(s, T, us, out, n, false, true) : this.genPattern(s, T, us, out, n, false, true);
   }
   /** Where it can go when it goes again: never onto a king, and maybe only where it takes something. */
   private genAgain(s: number, T: PieceType, us: number, p: PowerType, out: Int32Array, n: number): number {
@@ -3487,18 +4263,21 @@ export function matchMove(m: number, legal: Move[], R: Rules): Move | null {
 }
 
 export function moveKeyOf(x: Move, R: Rules): string {
-  const f = x.from ? x.from.r * R.cols + x.from.c : 0;
-  const k = x.kind === "normal" ? "" : (x.kind ?? "");
+  const on = (q: Square) => q.r * R.cols + q.c, def = x.piece.part ? R.types[R.typeIndex.get(x.piece.id)!].def : undefined;
+  // Whichever square of a big piece was tapped, it's the same move.
+  const from = x.from && def ? firstOf(x.from, x.piece.part) : x.from, f = from ? on(from) : 0;
+  const to = x.cells ? on(x.cells[0]) : def && x.from && on(x.from) === on(x.to) ? f : on(x.to);
+  const k = x.cells && (!x.kind || x.kind === "run") ? `${x.kind ?? "goes"}${x.face ?? wayOf(x.piece, def)}` : x.kind === "normal" ? "" : x.kind === "rotate" ? `rotate${x.face}` : (x.kind ?? "");
   const brings = k.startsWith("power") || k === "bite" ? x.resurrectPieceId : "";
-  return `${f}>${x.to.r * R.cols + x.to.c}:${k}:${x.promotion ?? ""}:${x.shapeshiftTo ?? ""}:${x.dropPieceId ?? brings ?? ""}:${x.ability || ""}`;
+  return `${f}>${to}:${k}:${x.promotion ?? ""}:${x.shapeshiftTo ?? ""}:${x.dropPieceId ?? brings ?? ""}:${x.ability || ""}`;
 }
 export function coreKey(m: number, R: Rules): string {
   const kind = mvKind(m),
     aux = mvAux(m),
-    type = R.types[mvType(m) - (kind === K_JUMP ? 1 : 0)]?.id,
-    jump = kind === K_JUMP && aux ? (aux & JUMP_SHAPE ? "shape" : "far") : "";
+    type = R.types[mvType(m) - (kind === K_JUMP || kind === K_RUN || kind === K_PAIR ? 1 : 0)]?.id,
+    jump = (kind === K_JUMP || kind === K_RUN || kind === K_PAIR) && aux ? (aux & JUMP_SHAPE ? "shape" : "far") : "";
   const uses = kind >= K_PTAKE || kind === K_VOLLEY;
-  return `${mvFrom(m)}>${mvTo(m)}:${KIND_NAME[kind] ?? ""}:${kind === K_PROMO || kind === K_PBECOME || jump === "far" ? type : ""}:${
+  return `${mvFrom(m)}>${mvTo(m)}:${kind === K_BIG ? `goes${aux & 7}` : kind === K_BIGRUN ? `run${aux & 7}` : (KIND_NAME[kind] ?? "")}${kind === K_ROTATE ? aux : ""}:${kind === K_PROMO || kind === K_PBECOME || jump === "far" ? type : ""}:${
     kind === K_SHAPE || jump === "shape" ? type : kind === K_SHOOT && aux ? R.types[aux - 1].id : ""
   }:${kind === K_DROP || kind === K_BITE || kindBrings(kind) ? type : ""}:${(uses ? mvUse(m) : mvRest(m) && mvRest(m) - 1) || ""}`;
 }
