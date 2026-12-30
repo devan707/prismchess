@@ -42,6 +42,15 @@ export async function whatFor(row: Pick<ArtRow, "kind" | "target_id">): Promise<
   return row.kind === "look" ? { name: "a piece in your game", link: "/create" } : { name: "your profile", link: "/profile" };
 }
 
+/** Where its owner can have the Wizard draw another one, or null where he doesn't draw. */
+export async function drawAnother(row: Pick<ArtRow, "kind" | "target_id">): Promise<string | null> {
+  const db = await admin();
+  const at = row.kind === "piece" ? await db.from("custom_pieces").select("slug").eq("id", row.target_id).maybeSingle()
+    : row.kind === "cover" ? await db.from("published_games").select("slug").eq("id", row.target_id).maybeSingle() : null;
+  if (!at?.data?.slug) return null;
+  return row.kind === "piece" ? `/pieces/${at.data.slug}/edit#look` : `/g/${at.data.slug}#cover`;
+}
+
 export async function tellPictureIsUp(row: Pick<ArtRow, "owner_id" | "kind" | "target_id">) {
   const { name, link } = await whatFor(row);
   await (await admin()).from("notifications").insert({

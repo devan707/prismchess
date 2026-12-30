@@ -147,7 +147,9 @@ export function NotificationsBell() {
                       type="button"
                       onClick={() => {
                         void onItemClick(n);
-                        if (n.link) router.navigate({ to: n.link as never, hash: spotOf(n.kind) });
+                        if (!n.link) return;
+                        const [to, spot] = n.link.split("#");
+                        router.navigate({ to: to as never, hash: spot ?? spotOf(n.kind) });
                       }}
                       className="block w-full text-left hover:bg-accent/50 transition-colors"
                     >

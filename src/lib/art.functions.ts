@@ -352,7 +352,7 @@ export const reviewArt = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (!found) throw new Error("That picture is gone.");
     const row = found as Row;
-    const { showCover, tellPictureIsUp, whatFor } = await import("@/lib/picture-review.server");
+    const { drawAnother, showCover, tellPictureIsUp, whatFor } = await import("@/lib/picture-review.server");
 
     if (row.kind === "cover") {
       const { data: g } = await db.from("published_games").select("cover_url").eq("id", row.target_id).maybeSingle();
@@ -379,7 +379,7 @@ export const reviewArt = createServerFn({ method: "POST" })
         const { name, link } = await whatFor(row);
         await db.from("notifications").insert({
           user_id: row.owner_id, kind: "art_reviewed", title: "Your picture wasn't approved",
-          body: `Your picture for ${name}: ${playerNote("rejected", whyHeld(found), wizardDraws(row.kind))}`, link,
+          body: `Your picture for ${name}: ${playerNote("rejected", whyHeld(found), wizardDraws(row.kind))}`, link: (await drawAnother(row)) ?? link,
         });
       }
     }
