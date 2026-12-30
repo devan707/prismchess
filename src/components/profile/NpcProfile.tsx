@@ -1,17 +1,26 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Heart, Shield } from "@/components/icons";
+import { toast } from "sonner";
+import { Heart, MessageCircle, Shield } from "@/components/icons";
 import { AvatarFace } from "@/components/profile/AvatarFace";
 import { NpcTag } from "@/components/social/NpcTag";
 import { ReportDialog } from "@/components/social/ReportDialog";
 import { Button } from "@/components/ui/button";
 import { ABOUT_NPCS, type Npc } from "@/lib/npcs";
 import { readNpcTaste, type NpcTaste } from "@/lib/npcs.functions";
+import { openOrCreateDmThread } from "@/lib/social.functions";
 
 /** The page of one of the game's own characters: what it is, what it's for and what it likes. */
 export function NpcProfile({ npc, onBlock }: { npc: Npc; onBlock: () => void }) {
   const [taste, setTaste] = useState<NpcTaste | null>(null);
   useEffect(() => { readNpcTaste({ data: { key: npc.key } }).then(setTaste).catch(() => {}); }, [npc.key]);
+  const navigate = useNavigate();
+  const message = async () => {
+    try {
+      const { threadId } = await openOrCreateDmThread({ data: { otherId: npc.id } });
+      void navigate({ to: "/messages/$threadId", params: { threadId } });
+    } catch (e) { toast.error(e instanceof Error && e.message ? e.message : "That didn't work. Try again."); }
+  };
   return (
     <div className="space-y-6 px-1 py-2">
       <div className="flex items-center gap-4">
@@ -44,6 +53,7 @@ export function NpcProfile({ npc, onBlock }: { npc: Npc; onBlock: () => void }) 
       )}
 
       <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={message}><MessageCircle className="mr-1 h-4 w-4" /> Message</Button>
         <Button variant="ghost" onClick={onBlock}><Shield className="mr-1 h-4 w-4" /> Block</Button>
         <ReportDialog targetType="user" targetId={npc.id} />
       </div>
