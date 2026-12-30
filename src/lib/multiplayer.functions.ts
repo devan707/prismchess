@@ -186,13 +186,13 @@ export const listMyMatches = createServerFn({ method: "GET" })
     const userIds = Array.from(
       new Set((rows ?? []).flatMap((r) => [r.host_id, r.guest_id].filter(Boolean) as string[])),
     );
-    const profMap: Record<string, { username: string; display_name: string | null }> = {};
+    const profMap: Record<string, { username: string; display_name: string | null; avatar_url: string | null }> = {};
     if (userIds.length) {
       const { data: profs } = await context.supabase
         .from("profiles")
-        .select("id, username, display_name")
+        .select("id, username, display_name, avatar_url")
         .in("id", userIds);
-      for (const p of profs ?? []) profMap[p.id] = { username: p.username, display_name: p.display_name };
+      for (const p of profs ?? []) profMap[p.id] = { username: p.username, display_name: p.display_name, avatar_url: isGuest(context.claims) ? null : p.avatar_url };
     }
     // Only games that still go on have a card with a picture. One that came off the lobby can go back.
     const pictures = await (await import("./game-of.server")).picturesOf((rows ?? []).filter((r) => r.status !== "finished"));

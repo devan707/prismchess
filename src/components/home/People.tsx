@@ -47,7 +47,7 @@ export function People({ people }: { people: Person[] }) {
 function Who({ name, line, face }: { name: string; line: string; face: React.ReactNode }) {
   return (
     <div className="flex items-start gap-2">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">{face}</span>
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted">{face}</span>
       <div className="min-w-0">
         <p className="title-card line-clamp-2 break-words text-sm">{name}</p>
         <p className="text-xs text-muted-foreground">{line}</p>

@@ -44,7 +44,7 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" aria-label="Your account" className="h-11 min-w-11 rounded-full px-0 sm:rounded-md sm:px-2">
+        <Button variant="ghost" aria-label="Your account" className="mr-1 h-11 min-w-11 rounded-full px-0 sm:mr-0 sm:rounded-md sm:px-2">
           <Avatar author={account} loaded={account.loaded} className="h-9 w-9 text-sm" />
           <span className="hidden sm:inline max-w-[10ch] truncate">{account.name}</span>
         </Button>

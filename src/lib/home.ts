@@ -78,6 +78,7 @@ export function peopleYouKnow(
     const name = nameOf(opponentOf(m));
     // Someone who played by link without an account has no name to show.
     if (m.status !== "finished" || !id || !name || out.has(id)) continue;
+    const opponent = m.i_am === "host" ? m.guest : m.host;
     out.set(id, {
       id, name, friend: pals.has(id), avatar: pals.get(id)?.avatar ?? null, avatar_url: pals.get(id)?.avatar_url ?? null, matchId: m.id,
       line: m.result === "draw" ? "Your last game was a draw" : m.result === myColor(m) ? "You won your last game" : "They won your last game",

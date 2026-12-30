@@ -1596,9 +1596,12 @@ export type Database = {
           kind: string
           liked: boolean
           npc_id: string
+          options: Json | null
+          picked: string | null
           player_id: string | null
           post_after: string | null
           posted_at: string | null
+          round: number
           status: string
           target_id: string
           title: string | null
@@ -1616,9 +1619,12 @@ export type Database = {
           kind: string
           liked?: boolean
           npc_id: string
+          options?: Json | null
+          picked?: string | null
           player_id?: string | null
           post_after?: string | null
           posted_at?: string | null
+          round?: number
           status: string
           target_id: string
           title?: string | null
@@ -1635,9 +1641,12 @@ export type Database = {
           kind?: string
           liked?: boolean
           npc_id?: string
+          options?: Json | null
+          picked?: string | null
           player_id?: string | null
           post_after?: string | null
           posted_at?: string | null
+          round?: number
           status?: string
           target_id?: string
           title?: string | null
@@ -1712,54 +1721,66 @@ export type Database = {
       piece_ability_requests: {
         Row: {
           admin_note: string | null
+          asked_at: string | null
           author_id: string
           created_at: string
           details: Json | null
+          heard_at: string | null
           id: string
           kind: string | null
           list_note: string | null
           list_state: string | null
           list_told_at: string | null
+          list_unclear: boolean
           piece_id: string | null
           request_text: string
           reviewed_at: string | null
           reviewed_by: string | null
           status: string
+          talk: NonNullable<Json>
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           admin_note?: string | null
+          asked_at?: string | null
           author_id: string
           created_at?: string
           details?: Json | null
+          heard_at?: string | null
           id?: string
           kind?: string | null
           list_note?: string | null
           list_state?: string | null
           list_told_at?: string | null
+          list_unclear?: boolean
           piece_id?: string | null
           request_text: string
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: string
+          talk?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
           admin_note?: string | null
+          asked_at?: string | null
           author_id?: string
           created_at?: string
           details?: Json | null
+          heard_at?: string | null
           id?: string
           kind?: string | null
           list_note?: string | null
           list_state?: string | null
           list_told_at?: string | null
+          list_unclear?: boolean
           piece_id?: string | null
           request_text?: string
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: string
+          talk?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: [
