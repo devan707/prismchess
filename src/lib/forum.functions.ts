@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { badgesByPlayer, levelsByPlayer } from "@/lib/badges.functions";
 import { MOST_MOVES, type BoardMeta } from "@/lib/board-post";
 import { isReaction, readCounts, REACTIONS, type ReactionCode } from "@/lib/reactions";
-import { isNpc } from "@/lib/npcs";
+import { isNpc, NPCS } from "@/lib/npcs";
 import { MOST_POST_PICTURES } from "@/lib/post-media";
 import { withoutBlocked } from "@/lib/reply-tree";
 import { UPDATES_CATEGORY } from "@/lib/updates";
@@ -202,6 +202,14 @@ async function visitor() {
 const nameOnly = (name: string | null, npc = false): ForumAuthor | null =>
   name ? { id: null, username: null, name, avatar: null, avatar_url: null, ...(npc ? { npc } : {}) } : null;
 
+/** Which of these topics an NPC started. What a visitor may read doesn't say it. */
+async function byNpcs(topicIds: string[]): Promise<Set<string>> {
+  if (!topicIds.length) return new Set();
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.from("forum_topics").select("id").in("id", topicIds).in("author_id", NPCS.map((n) => n.id));
+  return new Set((data ?? []).map((t) => t.id));
+}
+
 /** The forum as anyone can read it, in the same shape as `listTopics`. */
 export const readTopics = createServerFn({ method: "GET" })
   .inputValidator(ListInput)
@@ -213,14 +221,14 @@ export const readTopics = createServerFn({ method: "GET" })
     });
     if (error) throw new Error(error.message);
     const rows = (raw ?? []) as any[];
-    const ours = await oursByName();
+    const [ours, npcs] = await Promise.all([oursByName(), byNpcs(rows.map((t) => t.id))]);
     return {
       more: rows.length > TOPICS_PER_PAGE,
       topics: rows.slice(0, TOPICS_PER_PAGE).map(({ body, author_name, ...t }) => ({
         ...t,
         shared_design_name: t.shared_design_name ?? ours(t.shared_builtin_id),
         preview: preview(body),
-        author: nameOnly(author_name),
+        author: nameOnly(author_name, npcs.has(t.id)),
         liked_by_me: false,
       })),
     };
@@ -238,14 +246,14 @@ export const readTopic = createServerFn({ method: "GET" })
     const { replies, author_name, edited, shared_piece: _piece, reaction_counts, ...topic } = raw as any;
     void _piece;
     const { sharedCards } = await import("./shared-cards.server");
-    const cardOf = await sharedCards([topic, ...replies]);
+    const [cardOf, npcs] = await Promise.all([sharedCards([topic, ...replies]), byNpcs([topic.id])]);
     const post = (p: any) => ({ author: nameOnly(p.author_name, p.npc), author_id: null, edited_at: p.edited ? p.created_at : null, liked_by_me: false });
     return {
       me: null,
       hidden: 0,
       topic: {
         ...topic,
-        ...post({ author_name, edited, created_at: topic.created_at }),
+        ...post({ author_name, edited, created_at: topic.created_at, npc: npcs.has(topic.id) }),
         shared_design: null,
         shared: cardOf(topic),
         reactions: readCounts(reaction_counts),

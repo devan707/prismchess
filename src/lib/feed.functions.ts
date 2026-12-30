@@ -4,6 +4,7 @@ import type { Design, Move } from "@/game/types";
 import type { BoardMeta, BoardPost } from "@/lib/board-post";
 import { dayOf, mergePage, pickOfTheDay, together } from "@/lib/feed";
 import type { ForumAuthor } from "@/lib/forum.functions";
+import { isNpc } from "@/lib/npcs";
 import { postPictures, type PostPicture } from "@/lib/post-media";
 import type { PublicProfile } from "@/lib/public-profiles.server";
 import { isReaction, readCounts, type Reacted, type ReactionCode } from "@/lib/reactions";
@@ -154,8 +155,8 @@ export const readFeed = createServerFn({ method: "POST" })
     const by = (id: string): ForumAuthor | null => {
       const p = people.get(id);
       if (!p) return { id: null, username: null, name: "New player", avatar: null, avatar_url: null };
-      const name = clean(p.display_name || p.username);
-      return me ? { id, username: p.username, name, avatar: p.avatar, avatar_url: faces.get(id) ?? null, ...badges[id], level: levels[id] ?? 1 } : { id: null, username: null, name, avatar: null, avatar_url: null };
+      const name = clean(p.display_name || p.username), npc = isNpc(id);
+      return me ? { id, username: p.username, name, avatar: p.avatar, avatar_url: faces.get(id) ?? null, ...badges[id], ...(npc ? { npc } : { level: levels[id] ?? 1 }) } : { id: null, username: null, name, avatar: null, avatar_url: null, ...(npc && { npc }) };
     };
     const gameCard = (g: NonNullable<typeof games.data>[number]): FeedGame => {
       const { author_id, rows, cols, ...rest } = g;
