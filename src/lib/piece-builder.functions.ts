@@ -112,6 +112,8 @@ export const savePiece = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => SaveInput.parse(i))
   .handler(async ({ data, context }) => {
+    // Nothing with a fault gets shared. A private piece is its maker's own business.
+    if (data.visibility === "public") await (await import("./gatekeeper.server")).atGate("piece", data.def);
     const movementSummary = await generateMovementSummaryFromDef({
       name: data.name,
       def: data.def,
@@ -186,6 +188,7 @@ export const updatePiece = createServerFn({ method: "POST" })
     if (!isOwner && !isAdminEdit) throw new Error("You can only edit your own pieces.");
 
     // The picture is changed by uploadArt only, so an edit keeps what is there.
+    if (isOwner && data.visibility === "public") await (await import("./gatekeeper.server")).atGate("piece", data.def);
     const { imageUrl: _url, ...plain } = cleanPieceArt(data.def as Partial<PieceDef>);
     const defWithImage = existing.image_url
       ? { ...plain, imageUrl: existing.image_url }
@@ -216,6 +219,8 @@ export const updatePiece = createServerFn({ method: "POST" })
       .select("id, slug")
       .single();
     if (error) throw new Error(error.message);
+    // It passed the gate just now, so one the Gatekeeper was holding shows again.
+    if (isOwner && data.visibility === "public") await (await import("./gatekeeper.server")).savedAfterHold("piece", data.pieceId, context.userId);
 
     // Refresh embedded copies in published games owned by the piece's author
     // (not the caller). For admin edits, that's the original author; for owner
@@ -425,7 +430,9 @@ export const getPieceBySlug = createServerFn({ method: "GET" })
         remixedFrom = { slug: orig.slug, name: orig.name, author: (await publicProfiles([orig.author_id])).get(orig.author_id) ?? null };
       }
     }
-    return { ...typedRow, author: prof, remixedFrom };
+    // Why the Gatekeeper holds it, for the maker and the staff. Nobody else gets this far.
+    const gate = typedRow.is_hidden ? await (await import("./gatekeeper.server")).holdOn("piece", typedRow.id) : null;
+    return { ...typedRow, author: prof, remixedFrom, gate };
   });
 
 // ---------- Forum showcase: anyone (signed-in) can create a topic for a piece ----------

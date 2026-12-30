@@ -472,6 +472,7 @@ export const publishGame = createServerFn({ method: "POST" })
       if (nameClash) throw new Error(`That author already has a variant named "${nameClash.name}". Choose a different name.`);
       const dupDesign = rows.find((r) => r.id !== data.gameId && jsonEqual(rulesOf(r.design), rulesOf(data.design)));
       if (dupDesign) throw new Error(`This board is identical to "${dupDesign.name}". Update that one instead.`);
+      if (isOwner) await (await import("./gatekeeper.server")).atGate("game", data.design);
 
       const upd = supabase
         .from("published_games")
@@ -489,6 +490,8 @@ export const publishGame = createServerFn({ method: "POST" })
       const { data: updated, error } = await (isOwner ? upd.eq("author_id", userId) : upd)
         .select("id, slug").single();
       if (error) throw new Error(error.message);
+      // It passed the gate just now, so one the Gatekeeper was holding shows again.
+      if (isOwner) await (await import("./gatekeeper.server")).savedAfterHold("game", data.gameId, userId);
       if (isAdminEdit) {
         await supabase.rpc("log_admin_action", {
           _action: "published_game.admin_edit",
@@ -515,6 +518,7 @@ export const publishGame = createServerFn({ method: "POST" })
     if (sameDesign) {
       throw new Error(`This board is identical to your published variant "${sameDesign.name}". Update that one instead of publishing a duplicate.`);
     }
+    await (await import("./gatekeeper.server")).atGate("game", data.design);
 
     // Retry slug a few times if collision.
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -657,7 +661,9 @@ export const getPublishedGame = createServerFn({ method: "POST" })
         remixedFrom = { slug: orig.slug, name: orig.name, author: (await publicProfiles([orig.author_id])).get(orig.author_id) ?? null };
       }
     }
-    return { game, author, remixedFrom };
+    // Why the Gatekeeper holds it, for the maker and the staff. Nobody else gets this far.
+    const gate = game.is_hidden ? await (await import("./gatekeeper.server")).holdOn("game", game.id) : null;
+    return { game, author, remixedFrom, gate };
   });
 
 export const listMyPublishedGames = createServerFn({ method: "GET" })

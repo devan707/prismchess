@@ -25,7 +25,7 @@ import { PromoteAnnouncementDialog, type PromotionTarget } from "@/components/ad
 import { startOf } from "@/lib/playable";
 import type { Design } from "@/game/types";
 import { GameCover } from "@/components/GameCover";
-import { HiddenNote } from "@/components/HiddenNote";
+import { GateNote, HiddenNote } from "@/components/HiddenNote";
 import { GamePreview } from "@/components/chess/GamePreview";
 import { toast } from "sonner";
 
@@ -92,7 +92,13 @@ function SharedGamePage() {
     <AppShell title={game.name} back="/discover" width="cards">
       <div className="space-y-6 beside-board">
         <Card className="contents-of p-4 lg:contents">
-          {game.is_hidden && <div className="mb-3"><HiddenNote hidden /></div>}
+          {game.is_hidden && (
+            <div className="mb-3">
+              {data.gate
+                ? <GateNote gate={data.gate} kind="game" id={game.id} mine={meId === game.author_id} onShown={() => void fetchGame({ data: { slug } }).then(setData)} />
+                : <HiddenNote hidden />}
+            </div>
+          )}
           <div className="flex items-center justify-between gap-2 mb-2">
             <div className="text-xs text-muted-foreground space-y-0.5">
               <div>

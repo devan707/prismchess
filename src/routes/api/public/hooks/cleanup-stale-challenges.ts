@@ -13,6 +13,11 @@ export const Route = createFileRoute("/api/public/hooks/cleanup-stale-challenges
         const { afterAnswer } = await import("@/lib/after-answer.server");
         afterAnswer("pictures", import("@/lib/picture-review.server").then((m) => m.retryFailedChecks()));
 
+        // The NPCs look around, or say one thing that's due. Nothing happens while they're off duty.
+        afterAnswer("npcs", import("@/lib/npcs.server").then((m) => m.npcRound()));
+        // The Gatekeeper's round, twice a day: what's shared and has a fault, and how the new games play.
+        afterAnswer("gatekeeper", import("@/lib/gatekeeper.server").then((m) => m.gateRound()));
+
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data, error } = await supabaseAdmin
           .from("matches")

@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { badgesByPlayer, levelsByPlayer } from "@/lib/badges.functions";
 import { MOST_MOVES, type BoardMeta } from "@/lib/board-post";
 import { isReaction, readCounts, REACTIONS, type ReactionCode } from "@/lib/reactions";
+import { isNpc } from "@/lib/npcs";
 import { MOST_POST_PICTURES } from "@/lib/post-media";
 import { withoutBlocked } from "@/lib/reply-tree";
 import { UPDATES_CATEGORY } from "@/lib/updates";
@@ -43,6 +44,8 @@ export interface ForumAuthor {
   badges?: string[];
   /** Left out for a visitor too. */
   level?: number;
+  /** One of the game's own characters. */
+  npc?: boolean;
 }
 
 async function authorsOf(ctx: Ctx, ids: string[]): Promise<Record<string, ForumAuthor | undefined>> {
@@ -56,7 +59,7 @@ async function authorsOf(ctx: Ctx, ids: string[]): Promise<Record<string, ForumA
   return Object.fromEntries(
     (data ?? []).map((p: any) => [
       p.id,
-      { id: p.id, username: p.username, name: p.display_name || p.username, avatar: p.avatar, avatar_url: p.avatar_url, badges: badges[p.id], level: levels[p.id] ?? 1 },
+      { id: p.id, username: p.username, name: p.display_name || p.username, avatar: p.avatar, avatar_url: p.avatar_url, badges: badges[p.id], ...(isNpc(p.id) ? { npc: true } : { level: levels[p.id] ?? 1 }) },
     ]),
   );
 }
@@ -194,8 +197,8 @@ async function visitor() {
   });
 }
 
-const nameOnly = (name: string | null): ForumAuthor | null =>
-  name ? { id: null, username: null, name, avatar: null, avatar_url: null } : null;
+const nameOnly = (name: string | null, npc = false): ForumAuthor | null =>
+  name ? { id: null, username: null, name, avatar: null, avatar_url: null, ...(npc ? { npc } : {}) } : null;
 
 /** The forum as anyone can read it, in the same shape as `listTopics`. */
 export const readTopics = createServerFn({ method: "GET" })
@@ -234,7 +237,7 @@ export const readTopic = createServerFn({ method: "GET" })
     void _piece;
     const { sharedCards } = await import("./shared-cards.server");
     const cardOf = await sharedCards([topic, ...replies]);
-    const post = (p: any) => ({ author: nameOnly(p.author_name), author_id: null, edited_at: p.edited ? p.created_at : null, liked_by_me: false });
+    const post = (p: any) => ({ author: nameOnly(p.author_name, p.npc), author_id: null, edited_at: p.edited ? p.created_at : null, liked_by_me: false });
     return {
       me: null,
       hidden: 0,

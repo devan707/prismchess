@@ -1,0 +1,141 @@
+import { expect, test } from "bun:test";
+import { existsSync, readFileSync } from "node:fs";
+import { playItself, playedInWords } from "../src/game/ai/self-play";
+import { standardDesign } from "../src/game/standard";
+import { boardFacts, gameFacts } from "../src/lib/npc-facts";
+import { DOES, NPC_KINDS, npcFor, readCheck, readSaid, rulesFor, speak, wrongWith, type About } from "../src/lib/npc-voice";
+import { ABOUT_NPCS, isNpc, NPCS, npcByUsername, npcOf } from "../src/lib/npcs";
+import { isReservedUsername } from "../src/lib/legal";
+
+const SQL = readFileSync("supabase/migrations/20261231010000_npcs.sql", "utf8");
+
+test("the characters are the same here and in the database", () => {
+  for (const n of NPCS) expect(SQL).toContain(`('${n.id}'::uuid, '${n.key}', '${n.username}', '${n.name}', '${n.avatar}')`);
+  expect(SQL.match(/::uuid, '/g)).toHaveLength(NPCS.length);
+});
+
+test("nobody else can take their names, and their pictures are there", () => {
+  for (const n of NPCS) {
+    expect(isReservedUsername(n.username)).toBe(true);
+    expect(npcByUsername(n.username)).toBe(n);
+    expect(isNpc(n.id)).toBe(true);
+    const [, side, art] = n.avatar.split(":");
+    expect(existsSync(`src/assets/looks/${art}_${side === "b" ? "black" : "white"}.webp`)).toBe(true);
+  }
+  expect(isNpc(null)).toBe(false);
+});
+
+test("they start off duty, and players can't read what they write or claim a like of theirs", () => {
+  expect(SQL).toContain("on_duty boolean NOT NULL DEFAULT false");
+  expect(SQL).toContain("REVOKE ALL ON public.npc_replies FROM PUBLIC, anon, authenticated");
+  expect(SQL).toContain("REVOKE ALL ON public.npcs FROM PUBLIC, anon, authenticated");
+  expect(SQL).toContain("OLD.liked_it ELSE false");
+});
+
+test("their page says that they're automated", () => {
+  expect(ABOUT_NPCS).toContain("automated");
+  for (const file of ["src/routes/terms.tsx", "src/routes/privacy.tsx"]) expect(readFileSync(file, "utf8")).toContain("NPC");
+});
+
+test("every kind of post has one of them, and no other", () => {
+  for (const k of NPC_KINDS) expect(NPCS.filter((n) => DOES[n.key].includes(k))).toHaveLength(1);
+  expect(npcFor("support").key).toBe("blacksmith");
+});
+
+// ── What gets through ──
+test("what breaks a rule is caught", () => {
+  const bad: [string, RegExp][] = [
+    ["", /empty/], ["See prismchess.app for more.", /link/], ["Mail me at a@b.co today.", /address/], ["Call 707 555 0101 now", /number/],
+    ["I'm a real person, promise.", /person/], ["Great game.", /any post/], ["The Pawn won — again.", /dash/], ["The Pawn won 🎉", /emoji/],
+    ["What did the Queen do?", /question/], ["Six games! Six losses!", /shouts/], ["x".repeat(161), /long/],
+  ];
+  for (const [say, why] of bad) expect(wrongWith(say, "topic")).toMatch(why);
+  expect(wrongWith("You gave up your Queen and won anyway. I laughed, then I took notes.", "topic")).toBeNull();
+  expect(wrongWith("Black won all six games. I kept taking White.", "game")).toBeNull();
+});
+test("it doesn't repeat itself", () => {
+  const past = ["I played it six times. White never won."];
+  expect(wrongWith("I played it six times. The Dragon ate everybody.", "game", past)).toMatch(/before/);
+  expect(wrongWith("White never won.", "game", past)).toBeNull();
+});
+test("an answer to one player may be longer and ask one thing", () => {
+  expect(wrongWith("Should it jump over one piece, or over all of them?", "request")).toBeNull();
+  expect(wrongWith("x".repeat(300), "support")).toBeNull();
+});
+test("the staff's own words only have to be safe", () => {
+  expect(wrongWith("Great game! What gave you the idea?", "game", [], true)).toBeNull();
+  expect(wrongWith("Go to evil.com", "game", [], true)).toMatch(/link/);
+  expect(wrongWith("I'm a person", "game", [], true)).toMatch(/person/);
+});
+test("answers come back in one shape, or not at all", () => {
+  expect(readSaid({ say: " a \n b ", like: "yes", why: 3 })).toEqual({ say: "a b", like: false, hand: false, why: "" });
+  expect(readSaid({ hand: true })?.hand).toBe(true);
+  expect(readSaid("hello")).toBeNull();
+  expect(readCheck(null).ok).toBe(false);
+  expect(readCheck({ ok: "true" }).ok).toBe(false);
+});
+
+const game: About = { kind: "game", wrote: "Toy Chess", facts: "White won 0, Black won 5." };
+const yes = async () => ({ ok: true });
+test("a like only counts for a game that was played", async () => {
+  const ask = async () => ({ say: "White never won. I kept taking White.", like: true });
+  expect((await speak(npcOf("jester"), game, { ask, check: yes })).like).toBe(true);
+  expect((await speak(npcOf("jester"), { ...game, facts: undefined }, { ask, check: yes })).like).toBe(false);
+  expect((await speak(npcOf("jester"), { ...game, kind: "topic" }, { ask, check: yes })).like).toBe(false);
+});
+test("one more try after a broken rule, and then it's left alone", async () => {
+  const asked: string[] = [];
+  const says = ["Great game!", "White never won."];
+  const got = await speak(npcOf("jester"), game, { ask: async (_, p) => { asked.push(p); return { say: says.shift() }; }, check: yes });
+  expect(got.say).toBe("White never won.");
+  expect(asked[1]).toContain("thrown away");
+  const no = await speak(npcOf("jester"), game, { ask: async () => ({ say: "Great game!" }), check: yes });
+  expect(no.say).toBe("");
+  expect(no.left).toMatch(/any post/);
+});
+test("what the second look turns down never goes out", async () => {
+  const got = await speak(npcOf("jester"), game, { ask: async () => ({ say: "White won them all." }), check: async () => ({ ok: false, wrong: "Black won." }) });
+  expect(got).toMatchObject({ say: "", like: false, left: "Black won." });
+});
+test("it can leave it to a person", async () => {
+  const got = await speak(npcOf("blacksmith"), { kind: "support", wrote: "I want my money back" }, { ask: async () => ({ say: "Sure.", hand: true, why: "It's about money." }), check: yes });
+  expect(got).toMatchObject({ say: "", left: "It's about money." });
+});
+test("they learn from what the staff changed", () => {
+  const rules = rulesFor(npcOf("jester"), "game", [{ wrote: "A", became: "B" }, { wrote: "C", became: null }]);
+  expect(rules).toContain('You wrote "A". It became "B".');
+  expect(rules).toContain('You wrote "C". It was thrown away.');
+});
+test("the Blacksmith knows the prices as they are", () => {
+  expect(rulesFor(npcOf("blacksmith"), "support")).toContain("fills back up every day");
+});
+
+// ── What's true ──
+test("it plays a game before it says something about it", () => {
+  const p = playItself(standardDesign(), { games: 2, ms: 20_000 })!;
+  expect(p.games).toBe(2);
+  expect(p.white + p.black + p.draws).toBe(2);
+  expect(p.turns).toBeGreaterThan(5);
+  expect(playedInWords(p)).toContain("Played 2 times.");
+  expect(playedInWords({ games: 1, white: 0, black: 1, draws: 0, turns: 30, idle: [], taker: { name: "Dragon", side: "w", n: 11 }, mater: { name: "Snail", side: "b", n: 1 }, quick: { turns: 14, winner: "b" }, catch: { by: "Pawn", what: "Queen" } }))
+    .toBe("Played once. White won 0, Black won 1, draws 0. A game took about 30 turns for each side. The fastest win took 14, for Black. White's Dragon took the most: 11 pieces in all. Black's Snail gave the checkmate once. The biggest surprise: a Pawn took a Queen.");
+  expect(gameFacts("Chess", "", { ...standardDesign(), placements: [] }, { games: 1 })).toBeNull();
+});
+test("it stops when the time is up, but plays one to the end", () => {
+  let t = 0;
+  expect(playItself(standardDesign(), { games: 5, ms: 1, now: () => (t += 10) })!.games).toBe(1);
+});
+test("a posted board says who took what", () => {
+  const P = (color: "w" | "b", id: string) => ({ id, color });
+  const facts = boardFacts({
+    meta: { name: "Classic Chess", rows: 8, cols: 8, clip: { from: 0, side: "w" } }, design: standardDesign(),
+    moves: [
+      { from: { r: 1, c: 4 }, to: { r: 3, c: 4 }, piece: P("w", "P"), captured: null, kind: "double" },
+      { from: { r: 6, c: 3 }, to: { r: 4, c: 3 }, piece: P("b", "P"), captured: null, kind: "double" },
+      { from: { r: 3, c: 4 }, to: { r: 4, c: 3 }, piece: P("w", "P"), captured: P("b", "P") },
+    ] as never,
+  });
+  expect(facts).toContain("They played White.");
+  expect(facts).toContain("Move 2, White: Pawn takes Pawn.");
+  expect(facts).toContain("White was 1 point ahead");
+});

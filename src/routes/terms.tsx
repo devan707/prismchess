@@ -67,7 +67,8 @@ function TermsPage() {
           You are responsible for any activity that happens on your account, including
           keeping your password and any third-party sign-in (such as Google) secure. One
           account per human; bots and automated accounts are not permitted unless we
-          authorize them in writing.
+          authorize them in writing. The only automated characters here are our own NPCs. They
+          have the NPC mark beside their name.
         </p>
         <p>
           We may email you about your account and things related to it, like an answer to a

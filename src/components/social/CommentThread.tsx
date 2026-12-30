@@ -10,6 +10,7 @@ import { LitFace } from "@/components/give/Lit";
 import { AvatarFace } from "@/components/profile/AvatarFace";
 import { StayInTouchLine } from "@/components/prompts/StayInTouch";
 import { useStayInTouch } from "@/components/prompts/useStayInTouch";
+import { NpcTag } from "@/components/social/NpcTag";
 import { ReportDialog } from "@/components/social/ReportDialog";
 import { ask } from "@/components/ui/ask";
 import { Button } from "@/components/ui/button";
@@ -273,7 +274,7 @@ function One({ c, under, page, fresh, answers, onHeart, onAnswer, onDelete }: {
             ? <Link to="/u/$username" params={{ username: c.author.username }} className="truncate text-sm font-semibold text-foreground hover:underline">{name}</Link>
             : <span className="truncate text-sm font-semibold text-foreground">{name}</span>}
           {c.maker && <span className="shrink-0 rounded border border-primary/40 px-1.5 text-[0.6875rem] font-semibold leading-[1.125rem] text-primary">Maker</span>}
-          <LevelTag level={c.level} />
+          {c.npc ? <NpcTag /> : <LevelTag level={c.level} />}
           <NameBadges ids={c.badges} />
           <time dateTime={c.created_at} title={new Date(c.created_at).toLocaleString()} className="shrink-0">{when(c.created_at)}</time>
         </div>
@@ -281,6 +282,7 @@ function One({ c, under, page, fresh, answers, onHeart, onAnswer, onDelete }: {
           {answers && <span className="font-medium text-muted-foreground">{answers} </span>}{c.body}
         </p>
         {long && <button type="button" onClick={() => setWhole(true)} className="inline-flex min-h-11 cursor-pointer items-center text-xs font-semibold text-muted-foreground hover:text-foreground">Read it all</button>}
+        {c.npc && c.liked_it && <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground"><Heart className="h-3.5 w-3.5 fill-current text-heart" aria-hidden /> Played it and liked it</p>}
         <HiddenNote hidden={c.is_hidden} />
         <div className="-ml-1.5 flex items-center">
           <button type="button" aria-pressed={c.liked} aria-label={`Like ${name}'s ${under ? "reply" : "comment"}${c.like_count ? `, ${c.like_count} so far` : ""}`} onClick={onHeart} className={cn(small, "tabular-nums", c.liked && "text-heart hover:text-heart")}>

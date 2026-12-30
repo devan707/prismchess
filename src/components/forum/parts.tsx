@@ -5,6 +5,7 @@ import { NameBadges } from "@/components/badges/BadgePicture";
 import { LitFace } from "@/components/give/Lit";
 import { LevelTag } from "@/components/levels/LevelTag";
 import { AvatarFace } from "@/components/profile/AvatarFace";
+import { NpcTag } from "@/components/social/NpcTag";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { when } from "@/lib/when";
@@ -37,7 +38,7 @@ export function Byline({ author, at, edited }: { author: ForumAuthor | null; at:
           ) : (
             <span className="truncate">{author?.name ?? "Former player"}</span>
           )}
-          <LevelTag level={author?.level} />
+          {author?.npc ? <NpcTag /> : <LevelTag level={author?.level} />}
           <NameBadges ids={author?.badges} />
         </div>
         <time dateTime={at} title={new Date(at).toLocaleString()}>{when(at)}</time>

@@ -14,6 +14,8 @@ import {
   blockUser, openOrCreateDmThread,
 } from "@/lib/social.functions";
 import { getPlayerPage, type PlayerPage } from "@/lib/player-page.functions";
+import { NpcProfile } from "@/components/profile/NpcProfile";
+import { npcById } from "@/lib/npcs";
 import { FavoritesDialog } from "@/components/profile/FavoritesDialog";
 import { PlayerShowcase } from "@/components/profile/PlayerShowcase";
 import { ReportDialog } from "@/components/social/ReportDialog";
@@ -109,6 +111,9 @@ function UserProfilePage() {
     try { await giveBugBadge({ data: { playerId: profile.id } }); toast.success("They have it now"); await refresh(); }
     catch (e) { toast.error(e instanceof Error ? e.message : "That didn't work"); }
   };
+
+  const npc = npcById(profile.id);
+  if (npc) return <AppShell title={npc.name} back="/friends"><NpcProfile npc={npc} onBlock={blockAction} /></AppShell>;
 
   let friendLabel = "Add friend"; let FriendIcon = UserPlus;
   if (friendship?.status === "accepted") { friendLabel = "Friends"; FriendIcon = UserCheck; }

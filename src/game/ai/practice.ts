@@ -143,8 +143,8 @@ export class Practice {
     return [...count, ...parts, Math.round(all - value - parts.reduce((a, b) => a + b, 0))];
   }
 
-  /** One quick game of the computer against itself. */
-  game(learned: Learned | null): Sample {
+  /** One quick game of the computer against itself. `seen` hears about every move, with the board after it. */
+  game(learned: Learned | null, seen?: (m: Move, after: GameState) => void): Sample {
     let s: GameState | null = null;
     while (!s) s = opening(this.start, this.random);
     const brain = this.brain(learned, "");
@@ -160,6 +160,7 @@ export class Practice {
           : pick(s, brain, PRACTICE_NODES, legal);
       if (!m) break;
       s = applyMove(s, m);
+      seen?.(m, s);
       quiet = m.captured ? 0 : quiet + 1;
       r = result(s);
       // Mid-trade the count is misleading, so only look when things are quiet.

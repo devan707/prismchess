@@ -169,6 +169,15 @@ function PrivacyPage() {
             we keep what you asked for and what he made, without your name, for up to 180 days, to make him better.
           </li>
           <li>
+            <strong>NPCs:</strong> our own automated characters, marked NPC, can answer what you post in
+            the forum, games you share, requests for a piece, and messages to support that aren&rsquo;t about
+            your account, a bug or copied work. To write an answer, your words and the game or piece they are
+            about go to an AI service reached through Lovable. We don&rsquo;t send your name, your email or
+            anything else about your account. You can always ask for a person instead. One of them, the
+            Gatekeeper, checks shared pieces and games by fixed rules, with no AI service, and hides one
+            with a fault until its maker fixes it.
+          </li>
+          <li>
             <strong>Payments:</strong> Stripe, only when you give to the community chest. We send it your
             account email, your player number, and the amount. What you type on its page goes to
             Stripe under its own privacy policy.
