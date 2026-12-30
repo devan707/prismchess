@@ -1717,6 +1717,9 @@ export type Database = {
           details: Json | null
           id: string
           kind: string | null
+          list_note: string | null
+          list_state: string | null
+          list_told_at: string | null
           piece_id: string | null
           request_text: string
           reviewed_at: string | null
@@ -1732,6 +1735,9 @@ export type Database = {
           details?: Json | null
           id?: string
           kind?: string | null
+          list_note?: string | null
+          list_state?: string | null
+          list_told_at?: string | null
           piece_id?: string | null
           request_text: string
           reviewed_at?: string | null
@@ -1746,6 +1752,9 @@ export type Database = {
           details?: Json | null
           id?: string
           kind?: string | null
+          list_note?: string | null
+          list_state?: string | null
+          list_told_at?: string | null
           piece_id?: string | null
           request_text?: string
           reviewed_at?: string | null
@@ -2591,6 +2600,7 @@ export type Database = {
         }[]
       }
       cleanup_idle_guests: { Args: Record<PropertyKey, never>; Returns: number }
+      clear_staff_notices: { Args: { _about: string }; Returns: undefined }
       community_low: { Args: Record<PropertyKey, never>; Returns: boolean }
       community_shards: { Args: Record<PropertyKey, never>; Returns: number }
       count_comments: {
