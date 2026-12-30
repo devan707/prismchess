@@ -337,6 +337,12 @@ function ProfilePage() {
         </section>
 
         <section className="mt-10">
+          <h2 className="title-section mb-1">Account</h2>
+          <p className="mb-3 text-sm text-muted-foreground">Your email, your password, signing out and deleting your account.</p>
+          <Button asChild variant="outline"><Link to="/account">Go to your account</Link></Button>
+        </section>
+
+        <section className="mt-10">
           <h2 className="title-section mb-2">Legal</h2>
           <div className="prism-panel rounded-xl border p-3 text-sm space-y-1">
             <p>

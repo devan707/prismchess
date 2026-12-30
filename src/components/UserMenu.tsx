@@ -1,22 +1,16 @@
-import { endArtPass } from "@/lib/art.functions";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { supabase } from "@/integrations/supabase/client";
 import { useAccount } from "@/hooks/useAccountName";
 import { Avatar } from "@/components/forum/parts";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { LogOut, Users, Mail } from "@/components/icons";
-import { useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { cancelMyOpenChallenges } from "@/lib/push.functions";
+import { useSignOut } from "@/hooks/useSignOut";
 import { NotificationsToggle } from "@/components/NotificationsToggle";
 
 export function UserMenu() {
   const account = useAccount();
   const navigate = useNavigate();
-  const qc = useQueryClient();
-  const cancelOpenFn = useServerFn(cancelMyOpenChallenges);
-
+  const signOut = useSignOut();
 
   if (!account) {
     return (
@@ -25,21 +19,6 @@ export function UserMenu() {
       </Button>
     );
   }
-
-  const signOut = async () => {
-    // Drop any open (unjoined) challenges this user hosts so the lobby
-    // doesn't show stale invites the host can no longer accept on.
-    try {
-      await cancelOpenFn({});
-    } catch {
-      /* non-fatal */
-    }
-    await qc.cancelQueries();
-    qc.clear();
-    await endArtPass().catch(() => {});
-    await supabase.auth.signOut();
-    navigate({ to: "/", replace: true });
-  };
 
   return (
     <DropdownMenu>
@@ -69,7 +48,7 @@ export function UserMenu() {
           <NotificationsToggle variant="menuitem" />
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={signOut}>
+        <DropdownMenuItem onClick={() => void signOut()}>
           <LogOut /> Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>

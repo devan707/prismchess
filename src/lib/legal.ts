@@ -18,7 +18,7 @@ export const RESERVED_USERNAMES = new Set<string>([
   // Brand
   "prism", "prismchess", "prism_chess", "official",
   // The game's own characters
-  "blacksmith", "purple_jester", "jester", "gatekeeper", "npc",
+  "former_player", "blacksmith", "purple_jester", "jester", "gatekeeper", "npc",
   // Generic
   "anonymous", "anon", "guest", "user", "you", "me", "null", "undefined",
   // Routes / paths we use

@@ -44,7 +44,7 @@ import { did } from "@/lib/levels";
 import { dropPieceDraft, loadPieceDraft, pictureToText, rememberThen, savePieceDraft, setWizardTried, takeThen, textToPicture, wizardTried, type PieceDraft, type PieceFields } from "@/lib/piece-draft";
 import { savePiece, updatePiece } from "@/lib/piece-builder.functions";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
-import { FIRST_SHARE, FIXES, notNow } from "@/lib/shards";
+import { FIRST_SHARE, FIXES, notNow, SHARDS } from "@/lib/shards";
 import { lostDrawing } from "@/lib/chest.functions";
 import { BY_HAND, heSaid, remember, type PieceThen, type Turn } from "@/game/wizard-talk";
 import { castSpell, giveUpAsk, rightAsk, type NotCast } from "@/lib/wizard.functions";
@@ -93,6 +93,8 @@ interface Props {
 export const MAKER_BAR = "piece-maker-bar";
 
 const genId = () => "u:" + Math.random().toString(36).slice(2, 8);
+/** Said beside the button, so a tap on it is a yes to the price. */
+const ASK_COSTS = `Costs ${SHARDS.ask} shards, only if he changes your piece.`;
 const EMPTY: PieceFields = { name: "", description: "", emoji: "", iconMode: "library", structure: false, lines: [], needs: [], overrideEnabled: false, overridePts: 3 };
 /** To tell whether anything was changed. */
 const snapshot = (f: PieceFields, picture: boolean) =>
@@ -402,6 +404,9 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   const [sentTo, setSentTo] = useState<Said | null>(null);
   const tellBox = () => requestAnimationFrame(() => { const box = document.getElementById("tell-wizard"); box?.scrollIntoView({ block: "center" }); box?.focus({ preventScroll: true }); });
   const callHim = () => { setCalling(true); tellBox(); };
+  /** "Ask for something new", under the sounds. He answers at the top. */
+  const [idea, setIdea] = useState("");
+  const askIdea = () => { const text = idea.trim(); if (!text || busy) return; setIdea(""); void wish(text); };
   const wrong = async (ask: AskMade) => {
     if (ask.left > 0) { heSays(whatsWrong(ask)); toTop(); return tellBox(); }
     const got = await giveUp({ data: { id: ask.id, wish: ask.wish, makes: "piece", made: { structure, lines } } }).catch(() => null);
@@ -522,7 +527,12 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       ...(!isEdit && picture && !art ? { imageUrl: picture } : {}),
     };
   };
-  const askSave = () => {
+  const askSave = async () => {
+    // Words that were written and never sent.
+    if (idea.trim() && !onUse) {
+      if (await ask({ title: "Ask the Wizard first?", line: `You wrote "${idea.trim().slice(0, 120)}" and didn't send it.${guest === true ? "" : ` ${ASK_COSTS}`}`, yes: "Ask him", no: "Just save" })) return askIdea();
+      setIdea("");
+    }
     const wrong = problem ?? (iconMode === "upload" && !picture ? "Add your picture, or pick a look from the gallery." : null);
     if (wrong) { toast.error(wrong); return; }
     if (!name.trim()) {
@@ -892,9 +902,13 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
             {!onUse && <PieceSounds value={fx} onChange={(next: PieceFx | undefined) => set({ fx: next })} piece={def} />}
             {!onUse && (
               <div className="space-y-1.5">
-                <p className="text-sm font-medium">Want something that isn&rsquo;t here?</p>
-                <p className="text-sm text-muted-foreground">Tell the Wizard in your own words. If the game can&rsquo;t do it yet, you can ask for it to be added.</p>
-                <Button type="button" data-then="tell" variant="outline" className="h-11" onClick={callHim}>Ask the Wizard</Button>
+                <Label htmlFor="piece-wish">Ask for something new</Label>
+                <p className="text-sm text-muted-foreground">The Wizard tries it right away. If the game can&rsquo;t do it yet, you can send it to us.</p>
+                <Textarea id="piece-wish" value={idea} onChange={(e) => setIdea(e.target.value)} maxLength={400} rows={3} placeholder="It attacks with a swarm of bees." />
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <Button type="button" variant="outline" className="h-11" disabled={busy || !idea.trim()} onClick={askIdea}>Ask for it</Button>
+                  <span className="text-sm tabular-nums">{guest === true ? "You need a free account for this." : ASK_COSTS}</span>
+                </div>
               </div>
             )}
           </div>
@@ -902,7 +916,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
 
         {/* On a phone the board stays in view, so this one waits at the end. */}
         <div className="z-20 pt-1 lg:sticky lg:bottom-4">
-          <Button type="button" data-then="save" className="h-[3.25rem] w-full text-base font-bold shadow-lg" disabled={saving} onClick={askSave}>{saving ? "Saving…" : onUse ? "Put it in my game" : "Save"}</Button>
+          <Button type="button" data-then="save" className="h-[3.25rem] w-full text-base font-bold shadow-lg" disabled={saving} onClick={() => void askSave()}>{saving ? "Saving…" : onUse ? "Put it in my game" : "Save"}</Button>
         </div>
       </div>
       </div>
