@@ -30,7 +30,7 @@ function Logo({ tight }: { tight?: boolean }) {
       <img src={logoUrl} alt="" width={40} height={40} className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
       {/* The title from the loading screen: silver, and on a light page plain dark outlines with color only in the crystal I. */}
       <img src={wordmarkUrl} alt="Prism Chess" width={480} height={78} className={cn("h-auto min-w-0 sm:w-48 light:hidden", tight ? "w-20 max-sm:my-3" : "w-32")} />
-      <img src={wordmarkLightUrl} alt="Prism Chess" width={480} height={76} className={cn("h-auto min-w-0 sm:w-48 dark:hidden", tight ? "w-20 max-sm:my-3" : "w-32")} />
+      <img src={wordmarkLightUrl} alt="Prism Chess" width={480} height={77} className={cn("h-auto min-w-0 sm:w-48 dark:hidden", tight ? "w-20 max-sm:my-3" : "w-32")} />
     </Link>
   );
 }
