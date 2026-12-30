@@ -1,4 +1,5 @@
 import type { Color, Design, PieceDef } from "@/game/types";
+import { broad, partsOf, tall } from "@/game/big";
 import { buildRegistry, STANDARD_PIECE_IDS } from "@/game/pieces";
 import { goneAt, isShaped } from "@/game/squares";
 import type { Drawing } from "@/looks/resolve";
@@ -358,12 +359,25 @@ async function drawBoard(p: Pack, cv: Canvas, design: Design, x: number, y: numb
   const outfits = new Map<string, Promise<Outfit>>();
   const inset = Math.max(1, Math.round(cell * 0.04));
   const placements = (design.placements ?? []).slice(0, 256).filter((q) => q.r >= 0 && q.c >= 0 && q.r < rows && q.c < cols);
-  const halves = new Set<string>();
+  const halves = new Set<string>(), parts = partsOf({ rows, cols, placements }, registry);
   for (const pl of placements) {
-    if (halves.has(`${pl.r},${pl.c}`)) continue;
+    const part = parts.get(`${pl.r},${pl.c}`) ?? 0;
+    if (halves.has(`${pl.r},${pl.c}`) || part & 3) continue;
     const key = `${pl.pieceId}:${pl.color}`;
     if (!outfits.has(key)) outfits.set(key, outfit(p, pl.pieceId, pl.color, registry[pl.pieceId], design.art, kit));
     const o = await outfits.get(key)!;
+    // A big piece as `BigGlyph` draws it, from the lowest square on its left.
+    if (part) {
+      const w = broad(part >> 2), h = tall(part >> 2), left = ox + pl.c * cell, top = oy + (rows - h - pl.r) * cell;
+      if (w * h === 4) { drawOutfit(cv, o, left + inset * 2, top + inset * 2, cell * 2 - inset * 4, pl.color); continue; }
+      const { fill, line } = kit.looks.finish(design.art, pl.color), edge = Math.max(1, Math.round(cell * 0.05));
+      cv.fill(left + inset, top + inset, cell * w - inset * 2, cell * h - inset * 2, cssColour(line));
+      cv.fill(left + inset + edge, top + inset + edge, cell * w - (inset + edge) * 2, cell * h - (inset + edge) * 2, cssColour(fill));
+      // White is at the bottom, so its front is at the top.
+      const small = cell - (inset + edge) * 2, front = pl.color === "w" ? 0 : cell;
+      drawOutfit(cv, o, left + (w === 2 ? cell >> 1 : 0) + inset + edge, top + (h === 2 ? front : 0) + inset + edge, small, pl.color);
+      continue;
+    }
     // A Juggernaut stands on two squares.
     const wide = registry[pl.pieceId]?.special === "juggernaut"
       && placements.some((q) => q.pieceId === pl.pieceId && q.color === pl.color && q.r === pl.r && q.c === pl.c + 1);

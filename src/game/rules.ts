@@ -1,8 +1,9 @@
 import type { Color, Design, GameState, Move, Piece, Square, Taken } from "./types";
+import { joinBodies } from "./big";
 import { SIDEWAYS, findRoyals, inBoardBounds } from "./board";
-import { allLegalMoves, applyMoveToState, inCheck, pseudoMovesFrom, turnedBy, untouched } from "./moves";
+import { allLegalMoves, applyMoveToState, hasGone, inCheck, pseudoMovesFrom, turnedBy, untouched } from "./moves";
 import { buildRegistry } from "./pieces";
-import { abilitiesOf, freshPiece, lostPieces } from "./powers";
+import { abilitiesOf, freshPiece, hasRaising, lostPieces } from "./powers";
 import { crowned, ruledWinner, rulesAtStart, type RuledEnd } from "./game-rules";
 import { bareBoard } from "./squares";
 import { isStandardChess } from "./standard";
@@ -29,6 +30,7 @@ export function initialStateFromDesign(design: Design): GameState {
     board[pl.r][pl.c] = freshPiece({ id: pl.pieceId, color: pl.color }, registry[pl.pieceId]);
     startingSet.add(pl.pieceId);
   }
+  joinBodies(board, registry);
   for (const color of ["w", "b"] as const) {
     for (const [id, count] of Object.entries(design.reserves[color] ?? {})) {
       if (count && registry[id]) startingSet.add(id);
@@ -68,7 +70,7 @@ function takenBy(state: GameState, move: Move, after: GameState["board"]): Taken
       const landed = (s: Square | undefined, took: Piece | null | undefined) =>
         s?.r === r && s.c === c && took?.id === piece.id && took.color === piece.color;
       // Gone, or another piece stands there. A Prism can turn a piece round, which takes nothing.
-      const gone = piece.color !== move.piece.color && now?.id !== piece.id;
+      const gone = piece.color !== move.piece.color && (now?.id !== piece.id || !!move.cells?.some((q) => q.r === r && q.c === c));
       if (gone || move.blown?.some((b) => b.square.r === r && b.square.c === c) || (landed(move.to, move.captured) && !move.epCapture) || landed(move.partnerTo, move.partnerCaptured))
         out.push({ square: { r, c }, piece });
     }),
@@ -106,13 +108,13 @@ export function positionKey(s: GameState): string {
   const { board, registry, history } = s;
   const rights: string[] = [];
   const corpses =
-    s.corpses.length && (s.startingPieceIds ?? []).some((id) => registry[id]?.special === "necromancer")
+    s.corpses.length && (hasRaising(registry) || (s.startingPieceIds ?? []).some((id) => registry[id]?.special === "necromancer"))
       ? s.corpses.map((x) => `${x.square.r},${x.square.c}${x.originalOwner}${x.pieceId}`).sort()
       : [];
 
   const wide = SIDEWAYS;
   for (const color of ["w", "b"] as Color[]) {
-    if (history.some((m) => m.piece.color === color && m.piece.id === "K")) continue;
+    if (history.some((m) => m.piece.color === color && m.piece.id === "K" && hasGone(m))) continue;
     const juggMoved = history.some((m) => m.piece.color === color && m.piece.id === "J");
     for (const k of findRoyals(s, color)) {
       if (board[k.r][k.c]!.id !== "K") continue;
@@ -120,7 +122,7 @@ export function positionKey(s: GameState): string {
       for (const { r, c, p } of lane) {
         if (p?.color !== color) continue;
         const rook = p.id === "R" &&
-          !history.some((m) => m.piece.id === "R" && m.piece.color === color && m.from?.r === r && m.from.c === c);
+          !history.some((m) => m.piece.id === "R" && m.piece.color === color && hasGone(m) && m.from?.r === r && m.from.c === c);
         if (rook || (p.id === "J" && !juggMoved)) rights.push(`${r},${c}`);
       }
     }
@@ -134,7 +136,7 @@ export function positionKey(s: GameState): string {
         if (castles || registry[p.id]?.options?.some((o) => o.condition === "from-starting-square")) {
           if (untouched(s, { r, c })) rights.push(`${r},${c}!`);
         }
-        return `${p.color}${p.id}${p.raisedOnce ? "*" : ""}${p.wait ? `~${p.wait}` : ""}${p.wait2 ? `~2:${p.wait2}` : ""}${p.wait3 ? `~3:${p.wait3}` : ""}${p.frozen ? `_${p.frozen}` : ""}${p.shield ? `^${p.shield}` : ""}`;
+        return `${p.color}${p.id}${p.raisedOnce ? "*" : ""}${p.wait ? `~${p.wait}` : ""}${p.wait2 ? `~2:${p.wait2}` : ""}${p.wait3 ? `~3:${p.wait3}` : ""}${p.frozen ? `_${p.frozen}` : ""}${p.shield ? `^${p.shield}` : ""}${p.face !== undefined ? `>${p.face}` : ""}${p.part ? `#${p.part}` : ""}${p.cracked ? "%" : ""}`;
       })
       .join(","),
   );
@@ -173,7 +175,7 @@ export function onlyBareKings(s: GameState): boolean {
   for (const row of s.board)
     for (const p of row) {
       if (!p || s.registry[p.id]?.special === "prism") continue;
-      if (p.id !== "K" || ++kings[p.color] > 1) return false;
+      if (p.id !== "K" || !s.registry.K?.royal || ++kings[p.color] > 1) return false;
     }
   return kings.w + kings.b === 2 && [s.reserves.w, s.reserves.b].every((r) => Object.values(r ?? {}).every((n) => !n));
 }

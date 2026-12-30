@@ -1,6 +1,7 @@
 import { isShaped } from "./squares";
 import type { Design, PieceDef, PieceId } from "./types";
 import { aBoard, pieceLines, rulesInWords, startingIds } from "./explain";
+import { pieceCount } from "./placing";
 import { PIECE_LIBRARY, STANDARD_PIECE_IDS } from "./pieces";
 
 export interface TutorialSlide {
@@ -32,7 +33,7 @@ const pieceSlide = (def: PieceDef): TutorialSlide => ({ title: def.name, body: P
 export function buildBaseTutorial(opts: { name: string; description: string; design: Design }): GameTutorial {
   const { name, description, design } = opts;
   const special = specialPieces(design), { rules } = design;
-  const n = (c: "w" | "b") => design.placements.filter((p) => p.color === c).length, pieces = (k: number) => `${k} ${k === 1 ? "piece" : "pieces"}`;
+  const n = (c: "w" | "b") => pieceCount({ ...design, placements: design.placements.filter((p) => p.color === c) }), pieces = (k: number) => `${k} ${k === 1 ? "piece" : "pieces"}`;
   const slides: TutorialSlide[] = [
     {
       title: `Welcome to ${name}`,

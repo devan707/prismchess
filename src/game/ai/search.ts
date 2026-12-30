@@ -74,12 +74,12 @@ function pickRandom<T>(arr: T[]): T {
 
 function moveKey(m: Move): string {
   const f = m.from ? `${m.from.r},${m.from.c}` : "x";
-  return `${f}>${m.to.r},${m.to.c}:${m.piece.id}:${m.kind ?? "n"}`;
+  return `${f}>${m.to.r},${m.to.c}:${m.piece.id}:${m.kind ?? "n"}${m.kind === "rotate" ? m.face : ""}`;
 }
 
 function sameMove(a: Move, b: Move): boolean {
   if (a.to.r !== b.to.r || a.to.c !== b.to.c) return false;
-  if (a.kind !== b.kind) return false;
+  if (a.kind !== b.kind || (a.kind === "rotate" && a.face !== b.face)) return false;
   const af = a.from, bf = b.from;
   if (!af && !bf) return a.piece.id === b.piece.id;
   if (!af || !bf) return false;

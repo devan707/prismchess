@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { PieceById } from "@/components/chess/PieceGlyph";
-import { ArrowUp, ChevronDown, ChevronRight, Minus, Pencil, Plus, RefreshCw, Shield, Shuffle, Sparkles, Swords, Trash2, Undo, Users, Wand2, Zap, type LucideIcon } from "@/components/icons";
+import { ArrowUp, ChevronDown, ChevronRight, Compass, Minus, Pencil, Plus, RefreshCw, Shield, Shuffle, Sparkles, Swords, Trash2, Undo, Users, Wand2, Zap, type LucideIcon } from "@/components/icons";
+import type { Side } from "@/game/facing";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import { MAX_RANGE, SELF } from "@/game/powers";
 import {
-  ABILITY_KINDS, COMPASS, dirFrom, dirsOf, KIND, partOf, partsOf, plainLine, rangeOf, setPart, settingOf, squareKinds, valueOf, STRUCTURE_KINDS, TEAM_KINDS, line as newLine,
+  ABILITY_KINDS, armoredSides, COMPASS, dirFrom, dirsOf, KIND, partOf, partsOf, plainLine, rangeOf, setPart, settingOf, squareKinds, valueOf, STRUCTURE_KINDS, TEAM_KINDS, line as newLine,
   type AbilityKind, type Context, type Line, type LineKind, type StructureKind,
 } from "@/game/sentences";
 import type { PieceDef } from "@/game/types";
@@ -14,7 +15,7 @@ import { PieceChoice, QUIET, type OwnPieces } from "./PieceChoice";
 import { StepsEditor } from "./StepsEditor";
 
 const ICON: Partial<Record<LineKind, LucideIcon>> = {
-  attack: Swords, change: Sparkles, place: Plus, magic: Wand2, guard: Shield, again: RefreshCw, team: Users, boost: Zap, block: Shield, carry: Shuffle, flip: Undo, kept: Sparkles,
+  body: Compass, attack: Swords, change: Sparkles, place: Plus, magic: Wand2, guard: Shield, again: RefreshCw, team: Users, boost: Zap, block: Shield, carry: Shuffle, flip: Undo, kept: Sparkles,
 };
 
 /** What the settings add up to, as plain text under them. */
@@ -79,7 +80,8 @@ function Choices({ line, part, me, context, onChange, own }: { line: Line; part:
       {info.squares && <Squares ask={info.ask} value={value} onChange={set} />}
       {info.number && <Stepper value={+value} from={info.number[0]} to={info.number[1]} onChange={(n) => set(String(n))} />}
       {info.compass && <Directions ask={info.ask} value={value} options={info.options!} onChange={set} />}
-      {info.options && !team && !info.squares && !info.number && !info.compass && (
+      {info.sides && <Sides ask={info.ask} sides={armoredSides(line)} most={info.sides} onChange={set} me={me} />}
+      {info.options && !team && !info.squares && !info.number && !info.compass && !info.sides && (
         <div role="group" aria-label={info.ask} className="flex flex-wrap gap-2">
           {shown.map((x) => (
             <button key={x.value} type="button" className="pick" aria-pressed={!exact && x.value === value} onClick={() => { setExact(false); set(x.value); }}>{x.label}</button>
@@ -153,6 +155,23 @@ function Directions({ ask, value, options, onChange }: { ask: string; value: str
           <p className="text-sm text-muted-foreground">Tap each way you want. Up is forward.</p>
         </div>
       )}
+    </div>
+  );
+}
+
+const SIDE_AT: [Side, string, string][] = [["F", "Front", "col-start-2 row-start-1"], ["L", "Left", "col-start-1 row-start-2"], ["R", "Right", "col-start-3 row-start-2"], ["B", "Back", "col-start-2 row-start-3"]];
+/** Its four sides around a picture of it, to tap on and off. */
+function Sides({ ask, sides, most, onChange, me }: { ask: string; sides: readonly Side[]; most: number; onChange: (v: string) => void; me: PieceDef }) {
+  return (
+    <div className="space-y-2.5">
+      <div role="group" aria-label={ask} className="grid w-max grid-cols-3 items-center gap-1.5">
+        {SIDE_AT.map(([s, name, place]) => {
+          const on = sides.includes(s);
+          return <button key={s} type="button" className={cn("pick h-11 w-[4.5rem] px-0", place)} aria-pressed={on} disabled={on ? sides.length === 1 : sides.length >= most} onClick={() => onChange(SIDE_AT.map(([x]) => x).filter((x) => (x === s ? !on : sides.includes(x))).join(","))}>{name}</button>;
+        })}
+        <span aria-hidden className="col-start-2 row-start-2 flex h-12 w-12 items-center justify-center justify-self-center rounded-sm bg-piece-tile text-[2rem]"><PieceById id={me.id} color="w" def={me} /></span>
+      </div>
+      {most < 4 && <p className="text-sm text-muted-foreground">One side stays open. That's its weak spot.</p>}
     </div>
   );
 }
@@ -257,7 +276,7 @@ export const UNDER_BOARD = "scroll-mt-[calc(min(34dvh,17rem)+6rem)] lg:scroll-mt
 export const CARD = "prism-panel relative rounded-lg border px-3.5 pb-3 pt-2.5";
 
 /** One ability, or one thing about a structure. */
-export function AbilityCard({ line, part, open, onOpen, onChange, onRemove, me, own }: CardProps) {
+export function AbilityCard({ line, part, open, onOpen, onChange, onRemove, me, own, note }: CardProps & { /** What to know about it as it is now. */ note?: string }) {
   const Icon = ICON[line.k], kept = line.k === "kept";
   const name = kept ? "Ability" : KIND[line.k as "own"].name;
   const title = (
@@ -279,6 +298,7 @@ export function AbilityCard({ line, part, open, onOpen, onChange, onRemove, me, 
       <Head words={open ? undefined : plainLine(line, { name: me.name })} open={open} onOpen={onOpen} onRemove={onRemove} what={name}>{title}</Head>
       {open && <Settings line={line} parts={partsOf(line)} part={part} onPart={(p) => onOpen(part === p ? ALL : p)} onChange={onChange} me={me} own={own} />}
       {open && <Result line={line} me={me} />}
+      {note && <p className="mt-1.5 text-sm text-muted-foreground">{note}</p>}
       {line.k === "team" && !(open && part === "then") && <div className="mt-1.5"><TeamPicture line={line} me={me} /></div>}
     </section>
   );

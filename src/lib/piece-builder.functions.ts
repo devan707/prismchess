@@ -4,7 +4,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { cleanPieceArt } from "@/lib/art-url";
 import { movesInWords } from "@/game/explain";
-import type { PieceDef } from "@/game/types";
+import { refit } from "@/game/placing";
+import type { Design, PieceDef } from "@/game/types";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
 import { claimAiCall } from "@/lib/ai-budget.server";
 import { SHARDS } from "@/lib/shards";
@@ -236,7 +237,8 @@ export const updatePiece = createServerFn({ method: "POST" })
           return p;
         });
         if (!touched) continue;
-        const nextDesign = { ...design, customPieces: nextPieces };
+        // One that has become bigger or smaller has to fit on the board again.
+        const nextDesign = refit({ ...design, customPieces: nextPieces } as unknown as Design, design.customPieces as unknown as PieceDef[]);
         const { error: upErr } = await context.supabase
           .from("published_games")
           .update({ design: nextDesign as never, updated_at: new Date().toISOString() })

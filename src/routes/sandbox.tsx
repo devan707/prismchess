@@ -46,7 +46,8 @@ import { signInTo } from "@/lib/redirect-after-auth";
 import { ask } from "@/components/ui/ask";
 import { buildBaseTutorial, fitGuide, type GameTutorial } from "@/game/tutorials";
 import { list } from "@/game/explain";
-import { mirrorSquare, undoMirrored, writeSquare, type MirroredStep } from "@/game/placing";
+import { SIZE_WORDS, sizeOf } from "@/game/big";
+import { mirrorSquare, pieceCount, refit, undoMirrored, writeSquare, type MirroredStep } from "@/game/placing";
 import { cutSquares, goneAt, goneSquares, markGoals, sizeInWords, withSquares } from "@/game/squares";
 import { startProblem } from "@/game/rules";
 import { buildRegistry, PIECE_LIBRARY, STANDARD_PIECE_IDS, BUILTIN_CUSTOM_IDS } from "@/game/pieces";
@@ -276,7 +277,7 @@ function Sandbox() {
   );
 
   const setSize = (rows: number, cols: number) => {
-    setDesign((d) => withSquares({ ...d, rows, cols, placements: d.placements.filter((p) => p.r < rows && p.c < cols) }, d.squares ?? []));
+    setDesign((d) => refit(withSquares({ ...d, rows, cols, placements: d.placements.filter((p) => p.r < rows && p.c < cols) }, d.squares ?? [])));
     setMirrored([]);
     lifted.current.clear();
     setSelectedSquare(null);
@@ -310,7 +311,7 @@ function Sandbox() {
     setDesign((d) => {
       const next = cutSquares(d, all, gone);
       const free = back.filter((p) => !next.placements.some((q) => q.r === p.r && q.c === p.c));
-      return free.length ? { ...next, placements: [...next.placements, ...free] } : next;
+      return refit(free.length ? { ...next, placements: [...next.placements, ...free] } : next);
     });
   };
   /** A starting layout skips the squares that aren't there. */
@@ -331,7 +332,7 @@ function Sandbox() {
       const uid = id.slice(5);
       const preset = userPresets.find((p) => p.id === uid);
       if (!preset) return;
-      setDesign((d) => ({ ...d, placements: onBoard(d, buildUserPresetPlacements(preset, d.rows, d.cols)) }));
+      setDesign((d) => refit({ ...d, placements: onBoard(d, buildUserPresetPlacements(preset, d.rows, d.cols)) }));
       setSelectedSquare(null);
       return;
     }
@@ -398,8 +399,8 @@ function Sandbox() {
 
   /** Every way to place, move or clear a piece ends here. */
   const writeAt = (sq: Square, pieceId: PieceId | null, color: Color) => {
-    const done = writeSquare(design.placements, design.rows, design.cols, sq, pieceId, color, mirror, goneAt(design));
-    if (!done) return void toast.error("No adjacent square available to pair the Juggernaut.");
+    const done = writeSquare(design.placements, design.rows, design.cols, sq, pieceId, color, mirror, goneAt(design), registry);
+    if (!done) return void toast.error(`There's no room here. ${registry[pieceId!]?.name ?? "It"} stands on ${SIZE_WORDS[sizeOf(registry[pieceId!]) ?? "wide"]}, and all of them have to be free.`);
     setPlacements(done.placements);
     const step = done.mirrored;
     if (step && !mirrorExplained()) setMirrored((steps) => [...steps, step]);
@@ -671,7 +672,7 @@ function Sandbox() {
                 : <p className="text-sm">Choose the board, the rules, the pieces and where they start.</p>}
               <div className="w-full flex min-h-11 items-center justify-between text-sm">
                 <span className="text-muted-foreground">
-                  {sizeInWords(design)}, {design.placements.length} pieces
+                  {sizeInWords(design)}, {pieceCount(design)} pieces
                 </span>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <Checkbox checked={mirror} onCheckedChange={(v) => changeMirror(v === true)} />

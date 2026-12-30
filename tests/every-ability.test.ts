@@ -18,18 +18,21 @@ import { moveLine } from "../src/components/chess/moveText";
 import { planMove } from "../src/fx/plan";
 import { anyRules, pick, reseed, rnd, snapshot, snapshotState } from "../src/game/ai/coreCheck";
 import { coreKey, coreSupports, moveKeyOf, Position, Rules } from "../src/game/ai/core";
+import { bodyAt, cellsOf, eachOnce, inBody, isFirst, shapeOf, sizeOf } from "../src/game/big";
 import { isChoice, moveFor } from "../src/game/choose";
 import { pieceLines } from "../src/game/explain";
 import { rulesProblem, withRules } from "../src/game/game-rules";
 import { reachOf } from "../src/components/pieces/reach";
-import { allLegalMoves, applyMoveToState, inCheck, matesOf } from "../src/game/moves";
+import { WAYS } from "../src/game/facing";
+import { allLegalMoves, applyMoveToState, inCheck, matesOf, TURN } from "../src/game/moves";
 import { getPiecePoints } from "../src/game/pieceValue";
-import { isPowerMove, SELF } from "../src/game/powers";
+import { isPowerMove, SELF, sharesLife } from "../src/game/powers";
 import { applyMove, gameStatus, initialStateFromDesign } from "../src/game/rules";
 import {
   ABILITY_KINDS, abilityCount, build, isWay, KIND, line, linesOf, partOf, problemWith, sameRules, setPart, START_WAYS, STRUCTURE_KINDS, type Line,
 } from "../src/game/sentences";
 import type { Design, GameState, Move, PieceDef, PieceId, Square } from "../src/game/types";
+import { Thinker } from "../src/game/ai/think";
 import { refereeMove } from "../src/lib/match-rules";
 
 // ── Pieces, out of sentences ───────────────────────────────────────────────
@@ -44,6 +47,7 @@ function anyValue(l: Line, part: string): string | undefined {
     return (info.pick.many ? some : some.slice(0, 1)).join(",") || (info.pick.any !== undefined ? "" : pick(NAMED));
   }
   if (info.squares) return pick(["1", "any", "2", "3", "x2", "x3", "L", "L3", "LL"]);
+  if (info.sides) return pick(["F", "R", "B", "L", "F,R", "B,L", "F,R,L", "R,B,L", "F,R,B,L"]);
   if (info.compass && rnd() < 0.2) return pick(["N,E", "NE,W", "SW,W,NE", "N,S"]);
   if (info.range && rnd() < 0.3) return pick(["1-2", "2-4", "2-", "3-3"]);
   if (info.number) return String(info.number[0] + Math.floor(rnd() * (Math.min(6, info.number[1]) - info.number[0] + 1)));
@@ -53,7 +57,7 @@ function anyValue(l: Line, part: string): string | undefined {
 }
 function anyLine(k: Exclude<Line["k"], "path" | "kept">, set: Line["v"] = {}): Line {
   let l = line(k, set);
-  for (const part of Object.keys({ ...KIND[k].start, dir: "", who: "", where: "", reach: "", whose: "", turns: "", many: "", room: "" })) {
+  for (const part of Object.keys({ ...KIND[k].start, dir: "", who: "", where: "", reach: "", whose: "", turns: "", sides: "", many: "", room: "", kings: "", spot: "", life: "", at: "" })) {
     if (part in set || rnd() < 0.35) continue;
     const v = anyValue(l, part);
     if (v !== undefined) l = setPart(l, part, v);
@@ -63,9 +67,15 @@ function anyLine(k: Exclude<Line["k"], "path" | "kept">, set: Line["v"] = {}): L
 /** One of everything that an ability can be: each first word of each sentence. */
 const EVERY: [name: string, make: () => Line][] = [
   ["rests", () => { const l = pick([...Object.values(START_WAYS).flat(), anyLine("own", { when: "3" })]); return { ...l, v: { ...l.v, when: pick(["2", "2", "3", "0", "x2"]) } }; }],
+  ["takes everything in its way", () => anyLine("own", { far: pick(["any", "any", "3", "4", "x3"]), jump: "run", does: pick(["both", "both", "take"]) })],
+  ["shares one life", () => line("team", { then: "mirror", life: "one" })],
+  ["faces the way it moved", () => line("body", { how: "moved" })],
+  ["is turned", () => anyLine("body", { how: "turn" })],
+  ["armor that breaks", () => anyLine("guard", { who: "self", gain: "front", strong: "once" })],
+  ...["wide", "long", "square"].map((size): [string, () => Line] => [`is ${size}`, () => line("body", { size })]),
   ...ABILITY_KINDS.flatMap((k): [string, () => Line][] => {
     const { first } = KIND[k], start = line(k);
-    if (k === "place") return [["new", { from: "new" }], ["several", { from: "new", far: "each" }], ["lost", { from: "lost" }], ["left", { when: "hit" }], ["left, several", { when: "hit", far: "each" }]].map(([n, v]) => [`place ${n}`, () => anyLine(k, v as Line["v"])]);
+    if (k === "place") return [["new", { from: "new" }], ["several", { from: "new", far: "each" }], ["lost", { from: "lost" }], ["where it fell", { from: pick(["any", "theirs", "any", "lost"]), at: "fell" }], ["left", { when: "hit" }], ["left, several", { when: "hit", far: "each" }]].map(([n, v]) => [`place ${n}`, () => anyLine(k, v as Line["v"])]);
     if (k === "team") return [...(partOf(start, first)!.options ?? []).map((o): [string, () => Line] => [`team ${o.label}`, () => anyLine(k, { then: o.value })]), ["team Carry", () => anyLine(k, { then: "along", who: pick(["", "", "P", "P,N"]), many: "all" })], ["team Get off", () => anyLine(k, { then: "along", who: pick(["", "", "P"]), room: "near" })]];
     const by = partOf(start, first)?.options ? first : "when";
     return (partOf(start, by)?.options ?? []).filter((o) => !o.more).map((o) => [`${k} ${o.label}`, () => anyLine(k, { [by]: o.value })]);
@@ -74,13 +84,16 @@ const EVERY: [name: string, make: () => Line][] = [
 const piece = (id: string, lines: Line[], structure = false): PieceDef | null => {
   if (problemWith(lines, structure)) return null;
   const { __lines: _l, __rangedSource: _r, ...rules } = build(lines, structure) as ReturnType<typeof build> & { __lines?: unknown; __rangedSource?: unknown };
-  return { id, name: id.slice(2), description: "", emoji: "o", ...rules, ...(rnd() < 0.3 && !structure ? { facesForward: true } : {}) } as PieceDef;
+  return { id, name: id.slice(2), description: "", emoji: "o", ...rules, ...(!structure && (rules.faces || rules.size || rnd() < 0.3) ? { facesForward: true } : {}) } as PieceDef;
 };
 /** Null for what no piece can have together, such as two things that happen when it's taken. */
 function made(id: string, has: (() => Line)[]): PieceDef | null {
   for (let tries = 0; tries < 60; tries++) {
     const ways = rnd() < 0.5 ? pick(Object.values(START_WAYS)) : [anyLine("own"), ...(rnd() < 0.4 ? [anyLine("own")] : [])];
-    const more = has.map((f) => f()), lines = [...ways, ...more.filter(isWay), ...more.filter((l) => !isWay(l))];
+    const more = has.map((f) => f()), lines = [...ways, ...more.filter(isWay), ...more.filter((l) => !isWay(l) && l.k !== "body")];
+    // How big it is and which way it faces are one sentence.
+    const body = [...(rnd() < 0.4 ? [anyLine("body")] : []), ...more.filter((l) => l.k === "body")].map((l) => Object.entries(l.v).filter(([p, v]) => v !== KIND.body.start[p]));
+    if (body.length) lines.push(line("body", Object.fromEntries(body.flat())));
     if (abilityCount(lines) > 3) continue;
     const def = piece(id, lines);
     if (def) return def;
@@ -98,10 +111,21 @@ function board(one: PieceDef): Design {
   const squares: NonNullable<Design["squares"]> = [], free: Square[] = [];
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (rnd() < cut) squares.push({ r, c, is: "gone" }); else free.push({ r, c });
   const placements: Design["placements"] = [];
-  const put = (pieceId: PieceId, color: "w" | "b", at = pick(free)) => { free.splice(free.indexOf(at), 1); placements.push({ pieceId, color, ...at }); };
+  const put = (pieceId: PieceId, color: "w" | "b", at?: Square) => {
+    const size = sizeOf(customPieces.find((d) => d.id === pieceId)), all = (q: Square) => (size ? cellsOf(q, shapeOf(size, 0)).map((x) => free.find((y) => same(x, y))) : [q]);
+    // A big one needs room for all of it, or it isn't there.
+    const from = at ? [at] : free.filter((q) => all(q).every(Boolean));
+    if (from.length) for (const q of all(pick(from))) { free.splice(free.indexOf(q!), 1); placements.push({ pieceId, color, ...q! }); }
+  };
   put(pick(["K", "K", "K", "G", "L"]), "w");
   put(pick(["K", "K", "K", "G", "L"]), "b");
-  for (const c of ["w", "b"] as const) { put("u:one", c); put("u:two", c); }
+  for (const c of ["w", "b"] as const) {
+    // Two that share one life have to stand in a mirror.
+    const at = sharesLife(one) && rnd() < 0.8 ? free.filter((q) => q.c * 2 !== cols - 1 && free.some((x) => x.r === q.r && x.c === cols - 1 - q.c)) : [];
+    if (at.length > 2) { const q = pick(at); put("u:one", c, q); put("u:one", c, free.find((x) => x.r === q.r && x.c === cols - 1 - q.c)!); }
+    else put("u:one", c);
+    put("u:two", c);
+  }
   put("u:three", "w");
   // The ones with rules of their own, two at a time where they come in twos.
   const odd = ["Y", "T", "M", "S", "W", "D", "A", "H", "X", "u:still", "u:still", "u:one", "u:three", "P", "P", "R", "N", "Q", "Z"];
@@ -125,21 +149,23 @@ const key = (q: Square) => `${q.r},${q.c}`;
 const who = (p: GameState["board"][number][number]) => (p ? `${p.color}${p.id}${p.raisedOnce ? "*" : ""}` : "");
 /** Every square that a move may change by what it says itself. */
 function about(s: GameState, m: Move): { all: Set<string>; paired: boolean } {
-  const all = new Set([m.from, m.to, m.epCapture, m.rookFrom, m.rookTo, m.partnerFrom, m.partnerTo, ...matesOf(m).flatMap((x) => [x.from, x.to]), ...(m.juggFrom ?? []), ...(m.juggTo ?? []), ...(m.more ?? []), ...(m.leaves ?? []).map((l) => l.square), ...(m.blown ?? []).map((b) => b.square)].flatMap((q) => (q ? [key(q)] : [])));
+  const all = new Set([m.from, m.to, m.epCapture, ...(m.cells ?? []), ...(m.took ?? []).map((t) => t.square), m.rookFrom, m.rookTo, m.partnerFrom, m.partnerTo, ...matesOf(m).flatMap((x) => [x.from, x.to]), ...(m.juggFrom ?? []), ...(m.juggTo ?? []), ...(m.more ?? []), ...(m.leaves ?? []).map((l) => l.square), ...(m.blown ?? []).map((b) => b.square), ...(m.also ?? []).map((x) => x.square)].flatMap((q) => (q ? [key(q)] : [])));
   // The other half of a pair goes along: a Juggernaut's, and what it runs over, and a twin's.
   // A pair's halves are found on the board, not in the move.
+  // All of a big piece changes with any square of it.
+  for (const q of [...all].map((k) => { const [r, c] = k.split(",").map(Number); return { r, c }; })) for (const x of bodyAt(s.board, q)) all.add(key(x));
   const pairs = (id?: string) => ["juggernaut", "twinTower", "shadowKnight"].includes(s.registry[id ?? ""]?.special ?? "");
-  const paired = [m.piece, m.captured, ...(m.blown ?? []).map((b) => b.piece), ...(m.juggTrampled ?? [])].some((p) => pairs(p?.id));
+  const paired = [m.piece, m.captured, ...(m.took ?? []).map((t) => t.piece), ...(m.blown ?? []).map((b) => b.piece), ...(m.juggTrampled ?? [])].some((p) => pairs(p?.id));
   if (paired) s.board.forEach((row, r) => row.forEach((p, c) => { if (pairs(p?.id) || m.kind?.startsWith("jugg")) all.add(`${r},${c}`); }));
   return { all, paired };
 }
 const changes = (a: GameState, b: GameState) => a.board.flatMap((row, r) => row.flatMap((p, c) => (who(p) !== who(b.board[r][c]) ? [`${r},${c} ${who(p)} > ${who(b.board[r][c])}`] : []))).join("; ");
-const count = (s: GameState) => s.board.flat().filter(Boolean).length;
+const count = (s: GameState) => s.board.flat().filter((p) => p && isFirst(p)).length;
 /** Some pieces may walk through a Barricade of their own, which takes nothing and leaves nothing of it. */
 const ownWall = (s: GameState, m: Move) => { const there = s.board[m.to.r][m.to.c]; return !!there && there.color === m.piece.color && !same(m.from!, m.to) && !["portalSwap", "castle", "juggCastle"].includes(m.kind!) && !!s.registry[there.id]?.immobile; };
 const same = (a: Square, b: Square) => a.r === b.r && a.c === b.c;
 /** How many pieces a move takes off it, both sides' together. */
-const went = (s: GameState, m: Move) => (m.from && !m.captured && !isPowerMove(m) && ownWall(s, m) ? 1 : 0) + (m.juggTrampled?.length || (m.captured ? 1 : 0)) + (m.partnerCaptured ? 1 : 0) + (m.blown?.length ?? 0);
+const went = (s: GameState, m: Move) => (m.from && !m.captured && !isPowerMove(m) && ownWall(s, m) ? 1 : 0) + (m.juggTrampled?.length || (m.captured ? 1 : 0)) + (m.partnerCaptured ? 1 : 0) + (m.took?.length ?? 0) + eachOnce(m.blown ?? []).length;
 /** How many pieces a move brings onto the board. */
 const came = (m: Move) => (m.kind === "drop" ? 1 : 0) + (["powerSummon", "powerReturn", "necroRaise", "resurrect"].includes(m.kind!) ? 1 + (m.more?.length ?? 0) : m.kind === "bite" ? 1 : 0) + (m.leaves?.length ?? 0);
 /** What decides how a game goes on. The pieces' own rules are the same all game. */
@@ -147,6 +173,7 @@ const position = ({ registry: _, ...s }: GameState) => JSON.stringify(s);
 
 const seen: Record<string, number> = {}, buf = new Int32Array(1 << 16);
 let both = 0, alone = 0;
+const thinker = new Thinker();
 function play(design: Design, plies: number): void {
   const states = [initialStateFromDesign(design)];
   let s = states[0];
@@ -167,11 +194,20 @@ function play(design: Design, plies: number): void {
       const keys = legal.map((m) => moveKeyOf(m, R));
       const odd = [...keys.filter((k) => !own.has(k)).map((k) => `only the rules: ${k}`), ...[...own.keys()].filter((k) => !keys.includes(k)).map((k) => `only the computer: ${k}`)];
       if (odd.length) throw new Error(`${odd.slice(0, 4).join("\n")}\n${before}`);
+      // Now and then it thinks about a move too, and finds one that's allowed.
+      if (ply % 12 === 3) {
+        const found = thinker.choose(s, { ms: 25, depth: 3, random: 0, wobble: 0, openingSpread: 0 });
+        if (!found || !keys.includes(moveKeyOf(found.move!, R))) throw new Error("the computer finds no move");
+      }
     }
 
     // Eight of them each time, or the boards with a thousand would take all day.
     for (const m of legal.length > 8 ? Array.from({ length: 8 }, () => pick(legal)) : legal) {
-      if (!m.from || (m.kind && !isPowerMove(m) && !["ranged", "volley", "bite", "jumpTake"].includes(m.kind))) continue;
+      if (m.kind === "rotate") {
+        const { dr, dc } = WAYS[m.face!], got = moveFor(s, m.from!, { r: m.to.r + dr, c: m.to.c + dc }, TURN);
+        if (!got || isChoice(got) || got.face !== m.face) throw new Error(`can't be turned: ${JSON.stringify(m)}`);
+      }
+      if (!m.from || (m.kind && !isPowerMove(m) && !["ranged", "volley", "crack", "bite", "jumpTake", "run", "pair"].includes(m.kind))) continue;
       const made = m.promotion ?? (isPowerMove(m) ? m.resurrectPieceId : m.shapeshiftTo), power = isPowerMove(m) ? m.ability ?? 0 : undefined;
       for (const to of [m.to, ...(m.more ?? [])]) {
         const got = moveFor(s, m.from, to, power);
@@ -183,7 +219,7 @@ function play(design: Design, plies: number): void {
     }
 
     // What happens to be loud shows more, so it's picked more often.
-    const loud = legal.filter((m) => m.captured || isPowerMove(m) || m.rest !== undefined || m.leaves || m.kind === "drop" || m.kind === "necroRaise");
+    const loud = legal.filter((m) => m.captured || m.cracks || isPowerMove(m) || m.rest !== undefined || m.leaves || m.kind === "drop" || m.kind === "necroRaise");
     const m = loud.length && rnd() < 0.6 ? pick(loud) : pick(legal);
     const next = applyMove(s, m), done = next.history.at(-1)!;
     if (R && p) {
@@ -195,6 +231,20 @@ function play(design: Design, plies: number): void {
     s.board.forEach((row, r) => row.forEach((was, c) => {
       const q = `${r},${c}`, now = next.board[r][c];
       if (who(was) !== who(now) && !may.has(q) && !turned.has(q)) throw new Error(`${q} changed from ${who(was)} to ${who(now)} after ${JSON.stringify(done)}`);
+    }));
+    // What a hit lands on stays where it is, and only its armor goes. Nobody else's breaks.
+    if (done.kind === "crack" && !done.turned && changes(s, next)) throw new Error(`a hit moved something: ${changes(s, next)}`);
+    const hit = new Set((done.cracks ?? []).flatMap((x) => bodyAt(s.board, x.square).map(key)));
+    s.board.forEach((row, r) => row.forEach((was, c) => {
+      const now = next.board[r][c], q = `${r},${c}`;
+      if (hit.has(q) && (was?.cracked || (now?.id === was?.id && !now?.cracked && !done.blown?.some((b) => key(b.square) === q)))) throw new Error(`${q} was hit and its armor is as before: ${JSON.stringify(done)}`);
+      if (!hit.has(q) && !may.has(q) && !!now?.cracked !== !!was?.cracked && who(was) === who(now)) throw new Error(`${q} wasn't hit, and its armor changed: ${JSON.stringify(done)}`);
+    }));
+    // Only the piece that moves turns.
+    const turner = s.board[m.from?.r ?? -1]?.[m.from?.c ?? -1];
+    if (m.kind !== "rotate" && !done.turned) s.board.forEach((row, r) => row.forEach((was, c) => {
+      const now = next.board[r][c];
+      if (was && now && was !== turner && !(m.from && inBody(s.board, m.from, { r, c })) && who(was) === who(now) && !may.has(`${r},${c}`) && was.face !== now.face) throw new Error(`${r},${c} turned after ${JSON.stringify(done)}`);
     }));
     if (!paired && count(next) !== count(s) - went(s, done) + came(done)) throw new Error(`${count(s)} pieces, ${went(s, done)} taken and ${came(done)} new, but now ${count(next)} after ${JSON.stringify(done)}\n${changes(s, next)}`);
 
@@ -248,8 +298,10 @@ test(`every one of ${EVERY.length} abilities with every other one`, () => {
   expect(wrong).toEqual([]);
   if (!process.env.ONLY) expect(alone).toBeLessThan(both / 4);
   // Two that answer the same moment can't both be on one piece. Everything else goes together.
-  const TAKEN = ["change It's taken", "place left", "place left, several"], TOOK = ["change It takes a piece"], WITH = ["team Come along", "team Mirror", "team Carry", "team Get off"];
-  expect([...never].filter((x) => ![TAKEN, TOOK, WITH].some((g) => x.split(" with ").every((n) => g.includes(n))))).toEqual([]);
+  const TAKEN = ["change It's taken", "place left", "place left, several"], TOOK = ["change It takes a piece"], WITH = ["team Come along", "team Mirror", "team Carry", "team Get off", "shares one life"], ONE_LIFE = ["shares one life", "takes everything in its way", "change It takes a piece"];
+  // What would have to change places with something, or turn into it, stands on one square.
+  const BIG = ["is wide", "is long", "is square"], SMALL = ["change You choose to", "change It takes a piece", "change It reaches the far end", "team Castle", "team Trade places", "team Throw", "team Pull", "team Mirror", "shares one life", "magic Teleport"];
+  expect([...never].filter((x) => ![TAKEN, TOOK, WITH, ONE_LIFE].some((g) => x.split(" with ").every((n) => g.includes(n))) && !(BIG.some((n) => x.includes(n)) && SMALL.some((n) => x.includes(n))))).toEqual([]);
 }, 600_000 * ROUNDS);
 
 test("a piece with any of them keeps its sentences, and has its words and its worth", () => {

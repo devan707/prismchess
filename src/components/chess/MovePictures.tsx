@@ -1,5 +1,6 @@
 import type { GameState, Piece } from "@/game/types";
 import { cn } from "@/lib/utils";
+import { TurnMark } from "./Facing";
 import { GhostMark, KeyMark, MoveMark, ShootMark, TurnedMark } from "./MoveMarks";
 import type { MoveLine } from "./moveText";
 import { PieceGlyph } from "./PieceGlyph";
@@ -24,6 +25,7 @@ export function MovePictures({ line, state, short, size }: { line: MoveLine; sta
     did === "take" ? <MoveMark kind="capture" />
     : did === "shoot" ? <ShootMark className="h-full w-full" />
     : did === "swap" || did === "power" ? <MoveMark kind="swap" />
+    : did === "turn" ? <TurnMark way={line.way!} />
     : null;
   // Moved as in e2-e4. For the rest, the mark and the other piece stand between the two squares.
   const plain = did === "go" || did === "put";
@@ -34,7 +36,7 @@ export function MovePictures({ line, state, short, size }: { line: MoveLine; sta
         <span>{from ? `${from}-${to}` : `on ${to}`}</span>
       ) : (
         <>
-          {!short && <span>{from}</span>}
+          {(!short || did === "turn") && <span>{from}</span>}
           {mark && <KeyMark>{mark}</KeyMark>}
           {others.length > 0 && (
             <span className="flex shrink-0">
@@ -42,7 +44,7 @@ export function MovePictures({ line, state, short, size }: { line: MoveLine; sta
               {others.length > MOST && <span className="ml-0.5">+{others.length - MOST}</span>}
             </span>
           )}
-          <span>{to}</span>
+          {did !== "turn" && <span>{to}</span>}
         </>
       )}
       {line.inPassing && <span>e.p.</span>}

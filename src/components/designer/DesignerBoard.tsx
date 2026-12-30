@@ -1,7 +1,9 @@
 import { useRef } from "react";
 import type { Color, Design, PieceDef, PieceId, Placement, Square } from "@/game/types";
 import { PIECE_LIBRARY } from "@/game/pieces";
+import { OnSquare } from "@/components/chess/BigGlyph";
 import { PieceGlyph } from "@/components/chess/PieceGlyph";
+import { bodyAt, partsOf } from "@/game/big";
 import { JuggernautGlyph } from "@/components/chess/JuggernautGlyph";
 import { juggernautPose } from "@/components/chess/juggernautPose";
 import { juggernautPairs } from "@/game/juggernautPairs";
@@ -83,6 +85,8 @@ export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSel
     return p?.pieceId === "J" ? p.color : null;
   });
 
+  const parts = partsOf(design, registry);
+  const chosen = new Set(selectedSquare ? [selectedSquare, ...bodyAt(grid.map((row, r) => row.map((p, c) => (p ? { id: p.pieceId, color: p.color, part: parts.get(`${r},${c}`) } : null))), selectedSquare)].map((q) => `${q.r},${q.c}`) : []);
   const rowOrder = Array.from({ length: rows }, (_, i) => rows - 1 - i);
   const colOrder = Array.from({ length: cols }, (_, i) => i);
 
@@ -114,7 +118,7 @@ export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSel
           const placement = grid[r][c];
           const def = placement ? (registry[placement.pieceId] ?? PIECE_LIBRARY[placement.pieceId]) : undefined;
           const twin = juggPairs.get(`${r},${c}`);
-          const isSelected = selectedSquare?.r === r && selectedSquare?.c === c;
+          const isSelected = chosen.has(`${r},${c}`), part = parts.get(`${r},${c}`);
           return (
             <div
               key={`${r}-${c}`}
@@ -142,6 +146,8 @@ export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSel
                     (twin.r < r || twin.c > c) && (
                       <JuggernautGlyph color={placement.color} {...juggernautPose(rows, cols, placement.color)} />
                     )
+                  ) : part ? (
+                    <OnSquare piece={{ id: placement.pieceId, color: placement.color, part }} def={def} />
                   ) : (
                     <PieceGlyph
                       piece={{ id: placement.pieceId, color: placement.color }}

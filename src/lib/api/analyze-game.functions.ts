@@ -47,6 +47,7 @@ interface MoveLike {
   dropPieceId?: string;
   resurrectPieceId?: string;
   juggTrampled?: { id: string }[];
+  cracks?: { piece: { id: string } }[];
 }
 
 /** Serialize one Move into a compact, unambiguous human-readable string.
@@ -72,6 +73,7 @@ export function fmtMove(
   if (m.kind === "resurrect" && m.resurrectPieceId) extra += `[resurrect ${nameOf(m.resurrectPieceId)}]`;
   if (m.kind === "necroRaise" && m.resurrectPieceId) extra += `[necro-raise ${nameOf(m.resurrectPieceId)}]`;
   if (m.kind === "bite" && m.resurrectPieceId) extra += `[turns it into ${nameOf(m.resurrectPieceId)}]`;
+  if (m.cracks?.length) extra += `[breaks the armor of ${m.cracks.map((x) => nameOf(x.piece.id)).join(",")}, which stays]`;
   if (m.kind === "volley") extra += "[from where it stands]";
   if (m.kind?.startsWith("team")) extra += `[${m.kind === "teamCastle" ? "castles" : "throws"}]`;
   if (m.kind?.startsWith("power")) extra += `[power${m.resurrectPieceId ? ` ${nameOf(m.resurrectPieceId)}` : ""}]`;

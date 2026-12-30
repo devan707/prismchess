@@ -31,6 +31,9 @@ function choiceKey(m: Move): string {
     sq(m.rookFrom),
     (m.juggTo ?? []).map(sq).join(";"),
     m.ability ?? "",
+    m.kind === "rotate" ? m.face : "",
+    // Two in a line can end with the same end on a square and the other one behind or beside it.
+    (m.cells ?? []).map(sq).join(";"),
   ].join("|");
 }
 

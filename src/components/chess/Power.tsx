@@ -1,4 +1,6 @@
-import { Shield, Snowflake, Sparkles } from "@/components/icons";
+import type { ReactNode } from "react";
+import { RotateCcw, Shield, Snowflake, Sparkles } from "@/components/icons";
+import { TURN } from "@/game/moves";
 import { abilitiesOf, buttonsOf, isAction, isSteady, POWERS, readyAt, waitAt, type Action } from "@/game/powers";
 import type { GameState, Piece } from "@/game/types";
 import { cn } from "@/lib/utils";
@@ -58,13 +60,14 @@ export function PieceState({ piece }: { piece: Piece }) {
 /** Under the board while a piece with abilities is in hand: one button for each that's ready, which
  *  shows what it can do, and then one that goes back to the piece's moves. They have one place, so
  *  they never cover a square. */
-export function PowerSwitch({ abilities, on, onPick }: { abilities: { power: Action; i: number }[]; on: number | null; onPick: (i: number) => void }) {
+export function PowerSwitch({ abilities, on, onPick, turns }: { abilities: { power: Action; i: number }[]; on: number | null; onPick: (i: number) => void; /** It can be turned: the last button, or what goes with it once it's on. */ turns?: ReactNode }) {
   const shown = abilities.filter(({ i }) => on === null || on === i);
   // Two that do the same thing are told apart by their number.
   const label = ({ power }: { power: Action }, k: number) =>
     shown.filter((a) => a.power.does === power.does).length > 1 ? `${POWERS[power.does].button} ${k + 1}` : POWERS[power.does].button;
   return (
     <div className="absolute left-1/2 top-full z-30 flex -translate-x-1/2 gap-1.5">
+      {on === TURN && <button type="button" aria-pressed onClick={() => onPick(TURN)} className={cn(PILL, "bg-popover text-popover-foreground ring-[var(--color-board-magic)]")}>Back to moves</button>}
       {shown.map((a, k) => (
         <button
           key={a.i}
@@ -77,9 +80,14 @@ export function PowerSwitch({ abilities, on, onPick }: { abilities: { power: Act
           {on !== null ? "Back to moves" : <><Sparkles className="h-4 w-4" /> {label(a, k)}</>}
         </button>
       ))}
+      {(on === null || on === TURN) && turns}
     </div>
   );
 }
+/** Turns the piece in hand. */
+export const TurnButton = ({ onPick }: { onPick: () => void }) => (
+  <button type="button" onClick={onPick} className={cn(PILL, "text-white ring-black/40")} style={{ background: PURPLE }}><RotateCcw className="h-4 w-4 -scale-x-100" /> Turn</button>
+);
 const PILL = "flex h-10 items-center gap-1 whitespace-nowrap rounded-full px-3 text-sm font-semibold shadow-lg ring-2 focus-visible:outline-none focus-visible:ring-ring";
 
 /** The abilities of a piece that can be used right now, as far as rests go. */
@@ -87,9 +95,10 @@ export const readyButtons = (piece: Piece, registry: GameState["registry"]) =>
   buttonsOf(registry[piece.id]).filter(({ i }) => readyAt(piece, i));
 
 /** In the same place, for an ability that comes after the move: nobody has to use it. */
-export function EndTurn({ onEnd }: { onEnd: () => void }) {
+export function EndTurn({ onEnd, turns }: { onEnd: () => void; turns?: ReactNode }) {
   return (
-    <div className="absolute left-1/2 top-full z-30 -translate-x-1/2">
+    <div className="absolute left-1/2 top-full z-30 flex -translate-x-1/2 gap-1.5">
+      {turns}
       <button type="button" onClick={onEnd} className={cn(PILL, "bg-popover text-popover-foreground ring-[var(--color-board-magic)]")}>End your turn</button>
     </div>
   );

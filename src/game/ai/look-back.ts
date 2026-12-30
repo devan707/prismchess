@@ -198,4 +198,5 @@ export const sameMove = (a: Move, b: Move) =>
   (a.kind ?? "normal") === (b.kind ?? "normal") &&
   a.promotion === b.promotion &&
   a.dropPieceId === b.dropPieceId &&
-  a.resurrectPieceId === b.resurrectPieceId;
+  a.resurrectPieceId === b.resurrectPieceId &&
+  (a.kind !== "rotate" || a.face === b.face);
