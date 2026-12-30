@@ -37,14 +37,14 @@ async function emailInbox(notice: AdminNotice): Promise<void> {
   }
 }
 
-async function adminIds(): Promise<string[]> {
+export async function adminIds(): Promise<string[]> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin");
   if (error) throw new Error(error.message);
   return Array.from(new Set((data ?? []).map((a) => a.user_id)));
 }
 
-async function adminEmails(): Promise<string[]> {
+export async function adminEmails(): Promise<string[]> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const accounts = await Promise.all((await adminIds()).map((id) => supabaseAdmin.auth.admin.getUserById(id)));
   return accounts.flatMap(({ data }) => (data.user?.email ? [data.user.email] : []));

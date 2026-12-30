@@ -19,16 +19,20 @@ export interface PushPayload {
   /** Used to coalesce repeated notifications for the same conversation/match. */
   tag?: string;
   icon?: string;
+  /** The daily check: the device takes it, shows it without a sound and puts it away at once. */
+  check?: boolean;
 }
 
 /** Send a notification to every device a user has registered. Best-effort:
  *  failed sends are logged but never thrown. Expired endpoints are purged. */
-export async function sendPushToUser(userId: string, payload: PushPayload): Promise<void> {
+export async function sendPushToUser(userId: string, payload: PushPayload): Promise<{ sent: number; failed: string[] }> {
+  const failed: string[] = [];
+  const nothing = { sent: 0, failed };
   try {
     configure();
   } catch (e) {
     console.warn("[push] not configured, skipping:", (e as Error).message);
-    return;
+    return { sent: 0, failed: [(e as Error).message] };
   }
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -40,7 +44,7 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
     .select("gameplay_notify_opt_in")
     .eq("id", userId)
     .maybeSingle();
-  if (prof && prof.gameplay_notify_opt_in === false) return;
+  if (prof && prof.gameplay_notify_opt_in === false) return nothing;
 
   const { data: subs, error } = await supabaseAdmin
     .from("push_subscriptions")
@@ -48,9 +52,9 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
     .eq("user_id", userId);
   if (error) {
     console.warn("[push] fetch subs failed:", error.message);
-    return;
+    return { sent: 0, failed: [error.message] };
   }
-  if (!subs || subs.length === 0) return;
+  if (!subs || subs.length === 0) return nothing;
 
   const body = JSON.stringify(payload);
   const stale: string[] = [];
@@ -70,6 +74,7 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
         if (status === 403 || status === 404 || status === 410) {
           stale.push(s.id);
         } else {
+          failed.push(`${status ?? ""} ${(err as Error).message}`.trim());
           console.warn("[push] send failed:", status, (err as Error).message);
         }
       }
@@ -81,6 +86,7 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
   if (stale.length) {
     await supabaseAdmin.from("push_subscriptions").delete().in("id", stale);
   }
+  return { sent: sent.length, failed };
 }
 
 /** Fire-and-forget — never block the caller on push delivery. */

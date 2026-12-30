@@ -42,6 +42,12 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     (async () => {
       if (await alreadyTold(payload)) return;
+      // The daily check. A push has to show something, so it does, without a sound, and it's gone again.
+      if (payload.check) {
+        await self.registration.showNotification(payload.title, { ...options, silent: true, renotify: false });
+        for (const n of await self.registration.getNotifications({ tag: payload.tag })) n.close();
+        return;
+      }
       await self.registration.showNotification(payload.title, options);
     })(),
   );

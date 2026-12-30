@@ -75,7 +75,6 @@ import { Route as MultiplayerJoinTokenRouteImport } from './routes/multiplayer.j
 import { Route as PiecesSlugEditRouteImport } from './routes/pieces.$slug_.edit'
 import { Route as ApiPublicHooksAiTrialRouteImport } from './routes/api/public/hooks/ai-trial'
 import { Route as ApiPublicHooksCleanupStaleChallengesRouteImport } from './routes/api/public/hooks/cleanup-stale-challenges'
-import { Route as ApiPublicHooksPlayNoticesRouteImport } from './routes/api/public/hooks/play-notices'
 import { Route as ApiPublicHooksStripeRouteImport } from './routes/api/public/hooks/stripe'
 import { Route as ApiPublicPieceImgSplatRouteImport } from './routes/api/public/piece-img/$'
 import { Route as ApiPublicShareImgSplatRouteImport } from './routes/api/public/share-img/$'
@@ -420,12 +419,6 @@ const ApiPublicHooksCleanupStaleChallengesRoute =
     path: '/api/public/hooks/cleanup-stale-challenges',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicHooksPlayNoticesRoute =
-  ApiPublicHooksPlayNoticesRouteImport.update({
-    id: '/api/public/hooks/play-notices',
-    path: '/api/public/hooks/play-notices',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicHooksStripeRoute = ApiPublicHooksStripeRouteImport.update({
   id: '/api/public/hooks/stripe',
   path: '/api/public/hooks/stripe',
@@ -513,7 +506,6 @@ export interface FileRoutesByFullPath {
   '/multiplayer/': typeof AuthenticatedMultiplayerIndexRoute
   '/api/public/hooks/ai-trial': typeof ApiPublicHooksAiTrialRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
-  '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/hooks/stripe': typeof ApiPublicHooksStripeRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
   '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
@@ -583,7 +575,6 @@ export interface FileRoutesByTo {
   '/multiplayer': typeof AuthenticatedMultiplayerIndexRoute
   '/api/public/hooks/ai-trial': typeof ApiPublicHooksAiTrialRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
-  '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/hooks/stripe': typeof ApiPublicHooksStripeRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
   '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
@@ -657,7 +648,6 @@ export interface FileRoutesById {
   '/_authenticated/multiplayer/': typeof AuthenticatedMultiplayerIndexRoute
   '/api/public/hooks/ai-trial': typeof ApiPublicHooksAiTrialRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
-  '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/hooks/stripe': typeof ApiPublicHooksStripeRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
   '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
@@ -731,7 +721,6 @@ export interface FileRouteTypes {
     | '/multiplayer/'
     | '/api/public/hooks/ai-trial'
     | '/api/public/hooks/cleanup-stale-challenges'
-    | '/api/public/hooks/play-notices'
     | '/api/public/hooks/stripe'
     | '/api/public/piece-img/$'
     | '/api/public/share-img/$'
@@ -801,7 +790,6 @@ export interface FileRouteTypes {
     | '/multiplayer'
     | '/api/public/hooks/ai-trial'
     | '/api/public/hooks/cleanup-stale-challenges'
-    | '/api/public/hooks/play-notices'
     | '/api/public/hooks/stripe'
     | '/api/public/piece-img/$'
     | '/api/public/share-img/$'
@@ -874,7 +862,6 @@ export interface FileRouteTypes {
     | '/_authenticated/multiplayer/'
     | '/api/public/hooks/ai-trial'
     | '/api/public/hooks/cleanup-stale-challenges'
-    | '/api/public/hooks/play-notices'
     | '/api/public/hooks/stripe'
     | '/api/public/piece-img/$'
     | '/api/public/share-img/$'
@@ -920,7 +907,6 @@ export interface RootRouteChildren {
   PiecesSlugEditRoute: typeof PiecesSlugEditRoute
   ApiPublicHooksAiTrialRoute: typeof ApiPublicHooksAiTrialRoute
   ApiPublicHooksCleanupStaleChallengesRoute: typeof ApiPublicHooksCleanupStaleChallengesRoute
-  ApiPublicHooksPlayNoticesRoute: typeof ApiPublicHooksPlayNoticesRoute
   ApiPublicHooksStripeRoute: typeof ApiPublicHooksStripeRoute
   ApiPublicPieceImgSplatRoute: typeof ApiPublicPieceImgSplatRoute
   ApiPublicShareImgSplatRoute: typeof ApiPublicShareImgSplatRoute
@@ -1391,13 +1377,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksCleanupStaleChallengesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/hooks/play-notices': {
-      id: '/api/public/hooks/play-notices'
-      path: '/api/public/hooks/play-notices'
-      fullPath: '/api/public/hooks/play-notices'
-      preLoaderRoute: typeof ApiPublicHooksPlayNoticesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/hooks/stripe': {
       id: '/api/public/hooks/stripe'
       path: '/api/public/hooks/stripe'
@@ -1557,7 +1536,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksAiTrialRoute: ApiPublicHooksAiTrialRoute,
   ApiPublicHooksCleanupStaleChallengesRoute:
     ApiPublicHooksCleanupStaleChallengesRoute,
-  ApiPublicHooksPlayNoticesRoute: ApiPublicHooksPlayNoticesRoute,
   ApiPublicHooksStripeRoute: ApiPublicHooksStripeRoute,
   ApiPublicPieceImgSplatRoute: ApiPublicPieceImgSplatRoute,
   ApiPublicShareImgSplatRoute: ApiPublicShareImgSplatRoute,
