@@ -72,6 +72,7 @@ import { Route as AuthenticatedUUsernameRouteImport } from './routes/_authentica
 import { Route as ApiPublicUnsubscribeRouteImport } from './routes/api/public/unsubscribe'
 import { Route as MultiplayerJoinTokenRouteImport } from './routes/multiplayer.join.$token'
 import { Route as PiecesSlugEditRouteImport } from './routes/pieces.$slug_.edit'
+import { Route as AuthenticatedAdminNpcsKeyRouteImport } from './routes/_authenticated/admin.npcs_.$key'
 import { Route as ApiPublicHooksAiTrialRouteImport } from './routes/api/public/hooks/ai-trial'
 import { Route as ApiPublicHooksCleanupStaleChallengesRouteImport } from './routes/api/public/hooks/cleanup-stale-challenges'
 import { Route as ApiPublicHooksPlayNoticesRouteImport } from './routes/api/public/hooks/play-notices'
@@ -403,6 +404,12 @@ const PiecesSlugEditRoute = PiecesSlugEditRouteImport.update({
   path: '/pieces/$slug/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdminNpcsKeyRoute =
+  AuthenticatedAdminNpcsKeyRouteImport.update({
+    id: '/admin/npcs_/$key',
+    path: '/admin/npcs/$key',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApiPublicHooksAiTrialRoute = ApiPublicHooksAiTrialRouteImport.update({
   id: '/api/public/hooks/ai-trial',
   path: '/api/public/hooks/ai-trial',
@@ -504,6 +511,7 @@ export interface FileRoutesByFullPath {
   '/pieces/$slug/edit': typeof PiecesSlugEditRoute
   '/messages/': typeof AuthenticatedMessagesIndexRoute
   '/multiplayer/': typeof AuthenticatedMultiplayerIndexRoute
+  '/admin/npcs/$key': typeof AuthenticatedAdminNpcsKeyRoute
   '/api/public/hooks/ai-trial': typeof ApiPublicHooksAiTrialRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
@@ -573,6 +581,7 @@ export interface FileRoutesByTo {
   '/pieces/$slug/edit': typeof PiecesSlugEditRoute
   '/messages': typeof AuthenticatedMessagesIndexRoute
   '/multiplayer': typeof AuthenticatedMultiplayerIndexRoute
+  '/admin/npcs/$key': typeof AuthenticatedAdminNpcsKeyRoute
   '/api/public/hooks/ai-trial': typeof ApiPublicHooksAiTrialRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
@@ -646,6 +655,7 @@ export interface FileRoutesById {
   '/pieces/$slug_/edit': typeof PiecesSlugEditRoute
   '/_authenticated/messages/': typeof AuthenticatedMessagesIndexRoute
   '/_authenticated/multiplayer/': typeof AuthenticatedMultiplayerIndexRoute
+  '/_authenticated/admin/npcs_/$key': typeof AuthenticatedAdminNpcsKeyRoute
   '/api/public/hooks/ai-trial': typeof ApiPublicHooksAiTrialRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
@@ -719,6 +729,7 @@ export interface FileRouteTypes {
     | '/pieces/$slug/edit'
     | '/messages/'
     | '/multiplayer/'
+    | '/admin/npcs/$key'
     | '/api/public/hooks/ai-trial'
     | '/api/public/hooks/cleanup-stale-challenges'
     | '/api/public/hooks/play-notices'
@@ -788,6 +799,7 @@ export interface FileRouteTypes {
     | '/pieces/$slug/edit'
     | '/messages'
     | '/multiplayer'
+    | '/admin/npcs/$key'
     | '/api/public/hooks/ai-trial'
     | '/api/public/hooks/cleanup-stale-challenges'
     | '/api/public/hooks/play-notices'
@@ -860,6 +872,7 @@ export interface FileRouteTypes {
     | '/pieces/$slug_/edit'
     | '/_authenticated/messages/'
     | '/_authenticated/multiplayer/'
+    | '/_authenticated/admin/npcs_/$key'
     | '/api/public/hooks/ai-trial'
     | '/api/public/hooks/cleanup-stale-challenges'
     | '/api/public/hooks/play-notices'
@@ -1357,6 +1370,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PiecesSlugEditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/admin/npcs_/$key': {
+      id: '/_authenticated/admin/npcs_/$key'
+      path: '/admin/npcs/$key'
+      fullPath: '/admin/npcs/$key'
+      preLoaderRoute: typeof AuthenticatedAdminNpcsKeyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/public/hooks/ai-trial': {
       id: '/api/public/hooks/ai-trial'
       path: '/api/public/hooks/ai-trial'
@@ -1465,6 +1485,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHistoryIdRoute: typeof AuthenticatedHistoryIdRoute
   AuthenticatedOwnIdRoute: typeof AuthenticatedOwnIdRoute
   AuthenticatedUUsernameRoute: typeof AuthenticatedUUsernameRoute
+  AuthenticatedAdminNpcsKeyRoute: typeof AuthenticatedAdminNpcsKeyRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1492,6 +1513,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHistoryIdRoute: AuthenticatedHistoryIdRoute,
   AuthenticatedOwnIdRoute: AuthenticatedOwnIdRoute,
   AuthenticatedUUsernameRoute: AuthenticatedUUsernameRoute,
+  AuthenticatedAdminNpcsKeyRoute: AuthenticatedAdminNpcsKeyRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

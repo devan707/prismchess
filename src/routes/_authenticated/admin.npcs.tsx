@@ -1,7 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Heart } from "@/components/icons";
+import { ChevronRight, Heart } from "@/components/icons";
+import { NO_NOTE, rememberNote, TellOff } from "@/components/npcs/TellOff";
+import { whatWentWrong } from "@/components/npcs/words";
 import { AvatarFace } from "@/components/profile/AvatarFace";
 import { AppShell } from "@/components/shell/AppShell";
 import { NpcTag } from "@/components/social/NpcTag";
@@ -26,7 +28,7 @@ const WHERE: Record<NpcPost, string> = {
   topic: "In the forum", reply: "In the forum, to an answer", game: "Under a game", comment: "Under a game, to an answer", request: "To a request", support: "To a support message",
 };
 const LIST_STATE = { asked: "Asked for", building: "Being built", live: "Built", no_fit: "Doesn't fit" } as const;
-const problem = (e: unknown) => toast.error(e instanceof Error && e.message ? e.message : "That didn't work. Try again.");
+const problem = (e: unknown) => toast.error(whatWentWrong(e));
 const clock = (at: string) => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 function NpcsPage() {
@@ -44,7 +46,8 @@ function NpcsPage() {
       <div className="space-y-8 py-2">
         <ul className="space-y-2">{desk.npcs.map((n) => <Who key={n.key} who={n} onChange={load} />)}</ul>
         <section aria-labelledby="waiting">
-          <h2 id="waiting" className="title-section mb-3">Waiting for you</h2>
+          <h2 id="waiting" className="title-section mb-1">Waiting for you</h2>
+          <p className="mb-3 text-sm text-muted-foreground">{desk.waiting.some((l) => l.npc === "gatekeeper") ? "They learn" : "He learns"} from what you change or throw away.</p>
           {desk.waiting.length
             ? <ul className="space-y-3">{desk.waiting.map((l) => <li key={l.id}><Waiting line={l} onDone={load} /></li>)}</ul>
             : <EmptyState art="games" title="Nothing to check" line={desk.npcs.some((n) => n.on) ? "You get a notice when one of them wants to say something." : "They're all off duty."} />}
@@ -102,13 +105,16 @@ function Who({ who, onChange }: { who: NpcDesk["npcs"][number]; onChange: () => 
   };
   return (
     <li className="prism-panel flex items-center gap-3 rounded-xl border p-3">
+      <Link to="/admin/npcs/$key" params={{ key: who.key }} aria-label={`${n.name}: personality and rules`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <Face npc={who.key} />
-      <label htmlFor={id} className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold">{n.name}</span>
         <span className="block text-xs text-muted-foreground">{n.job}</span>
         <span className="mt-0.5 block text-xs text-muted-foreground">{who.key === "gatekeeper" ? "Goes by fixed rules, so nothing waits for you" : who.checked < FIRST_CHECKED ? `${who.checked} of the first ${FIRST_CHECKED} okayed` : "Posts without asking you"}</span>
-      </label>
-      <Switch id={id} checked={who.on} disabled={busy} onCheckedChange={(v) => void flip(v)} aria-label={`${n.name} is on duty`} />
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+      </Link>
+      <label htmlFor={id} className="-m-2 flex min-h-11 min-w-11 cursor-pointer items-center justify-center p-2"><Switch id={id} checked={who.on} disabled={busy} onCheckedChange={(v) => void flip(v)} aria-label={`${n.name} is on duty`} /></label>
     </li>
   );
 }
@@ -128,7 +134,7 @@ function Held({ line, onDone }: { line: GateLine; onDone: () => Promise<unknown>
       <p className="font-medium [overflow-wrap:anywhere]">{line.name}</p>
       <p className="[overflow-wrap:anywhere]">{line.says} <span className="text-muted-foreground">{line.fix}</span></p>
       <div className="flex flex-wrap items-center gap-x-4">
-        {line.link && <a href={line.link} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-2">Open it</a>}
+        {line.link && <a href={line.link} target="_blank" rel="noreferrer" className="inline-flex min-h-11 min-w-11 items-center text-xs font-medium underline underline-offset-2">Open it</a>}
         {line.held && <Button variant="outline" disabled={busy} onClick={back}>Put it back</Button>}
       </div>
     </article>
@@ -144,7 +150,7 @@ function About({ line }: { line: NpcLine }) {
       <p className="text-xs text-muted-foreground">{WHERE[line.kind]}{a.by && `, ${a.by}`}</p>
       {a.title && <p className="font-medium [overflow-wrap:anywhere]">{a.title}</p>}
       {a.text && <p className="line-clamp-5 whitespace-pre-wrap text-foreground/85 [overflow-wrap:anywhere]">{a.text}</p>}
-      {a.link && <a href={a.link} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-2">Open it</a>}
+      {a.link && <a href={a.link} target="_blank" rel="noreferrer" className="inline-flex min-h-11 min-w-11 items-center text-xs font-medium underline underline-offset-2">Open it</a>}
     </div>
   );
 }
@@ -161,12 +167,17 @@ const Liked = () => <p className="inline-flex items-center gap-1 text-xs font-me
 
 function Waiting({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknown> }) {
   const [text, setText] = useState(line.body);
+  // The line as it's kept. Another try changes it.
+  const [body, setBody] = useState(line.body);
+  const [note, setNote] = useState(NO_NOTE);
   const [busy, setBusy] = useState(false);
   const n = npcOf(line.npc);
   const decide = async (post: boolean) => {
     setBusy(true);
     try {
-      const { out } = await decideNpc({ data: { id: line.id, body: text, post } });
+      const kept = await rememberNote(line.npc, note);
+      setNote(kept);
+      const { out } = await decideNpc({ data: { id: line.id, body: text, post, note: kept.text } });
       toast.success(out ? `It goes out around ${clock(out)}` : "Thrown away");
       await onDone();
     } catch (e) { problem(e); }
@@ -178,10 +189,11 @@ function Waiting({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknow
       <div className="flex items-center gap-2"><Face npc={line.npc} small /><span className="text-sm font-semibold">{n.name}</span><NpcTag /></div>
       <Textarea aria-label={`What ${n.name} says`} rows={Math.max(3, Math.ceil(line.body.length / 32) + 1)} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
       {line.options && <Answers line={line} />}
+      {line.kind !== "update" && <TellOff npc={line.npc} id={line.id} line={text} note={note} onNote={setNote} onLine={(b) => { setText(b); setBody(b); }} busy={busy} onBusy={setBusy} />}
       {line.liked && <Liked />}
-      {line.why && <p className="text-xs text-muted-foreground">Why: {line.why}</p>}
+      {line.why && body === line.body && <p className="text-xs text-muted-foreground">Why: {line.why}</p>}
       <div className="flex gap-2">
-        <Button disabled={busy || !text.trim()} onClick={() => decide(true)}>{text.trim() === line.body ? "Post it" : "Post your version"}</Button>
+        <Button disabled={busy || !text.trim()} onClick={() => decide(true)}>{text.trim() === body ? "Post it" : "Post your version"}</Button>
         <Button variant="ghost" disabled={busy} onClick={() => decide(false)}>Throw it away</Button>
       </div>
     </article>

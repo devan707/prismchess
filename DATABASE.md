@@ -100,6 +100,14 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
   Updates section (`forum_topics.category = 'updates'`, with `update_kind` and `pictures`).
 - `latest_update()` — the newest "What's new" post for the home page, signed out or not.
 
+### NPCs
+
+- `npc_voices` — how an NPC talks, once the owner changed it on `/admin/npcs`. No row means the built-in text in
+  `src/lib/npc-voices.ts`. `npc_rules` — its standing rules, on or off, at most 20 on at a time (`npc_rules_most`).
+  Both are closed to everybody but the server, which checks for an admin. When they can't be read, the NPCs go by
+  the built-in text.
+- `npc_replies.note` is what the owner said was off with a line, and `facts` what it was written from.
+
 ### Admin
 
 - `admin_audit_log` — append-only via `log_admin_action(...)`.

@@ -1,16 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { onlyAdmins } from "@/lib/admin-only";
 import { pageOf } from "@/lib/post";
-import { isPrivate, wrongInUpdate, wrongWith, type NpcKind, type NpcPost, type Talk } from "@/lib/npc-voice";
+import { isPrivate, noteWith, wrongInUpdate, wrongWith, type NpcKind, type NpcPost, type Talk } from "@/lib/npc-voice";
 import { FIRST_CHECKED, NPCS, npcById, npcOf, type NpcKey } from "@/lib/npcs";
 import type { NpcRow } from "@/lib/npcs.server";
-
-type Ctx = { supabase: any; userId: string };
-async function onlyAdmins(ctx: Ctx) {
-  const { data } = await ctx.supabase.from("user_roles").select("role").eq("user_id", ctx.userId).eq("role", "admin").limit(1);
-  if (!data?.length) throw new Error("Admin only");
-}
 
 export interface NpcLine {
   id: string;
@@ -180,17 +175,19 @@ export const switchNpc = createServerFn({ method: "POST" })
 /** The staff let it out, maybe in other words, or throw it away. It goes out a little later, never two at once. */
 export const decideNpc = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), body: z.string().trim().max(1000), post: z.boolean() }).parse(i))
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), body: z.string().trim().max(1000), post: z.boolean(), note: z.string().trim().max(300).optional() }).parse(i))
   .handler(async ({ data, context }) => {
     await onlyAdmins(context);
     const { npcDb: db, nextTurn } = await import("@/lib/npcs.server");
-    const { data: row } = await db.from("npc_replies").select("kind, title").eq("id", data.id).maybeSingle();
+    const { data: row } = await db.from("npc_replies").select("*").eq("id", data.id).maybeSingle();
     if (!row) throw new Error("That one is gone.");
     const wrong = data.post && (row.kind === "update" ? wrongInUpdate(row.title ?? "", data.body) : wrongWith(data.body, row.kind, [], true));
     if (wrong) throw new Error(wrong);
     const { data: done, error } = await db.from("npc_replies").update({
       // An answer in a conversation goes out at once. The others take turns.
       ...(data.post ? { status: "ready", body: data.body, post_after: row.kind === "message" ? new Date().toISOString() : await nextTurn() } : { status: "dropped" }),
+      // Why, so the next ones come out right.
+      ...(data.note ? { note: noteWith(row.note, data.note) } : {}),
       decided_by: context.userId, decided_at: new Date().toISOString(),
     }).eq("id", data.id).eq("status", "waiting").select("post_after");
     if (error) throw new Error("Couldn't save that. Try again.");

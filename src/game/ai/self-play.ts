@@ -4,6 +4,7 @@ import { PIECE_LIBRARY } from "../pieces";
 import { gameStatus } from "../rules";
 import { getPiecePoints, ROYAL_OR_FIXTURE_IDS } from "../pieceValue";
 import type { Color, Design, GameState, Piece, PieceId } from "../types";
+import { highlights } from "./highlights";
 import { canPractice, Practice, randomFrom } from "./practice";
 
 /** A piece by name and side, and how often it did something. */
@@ -25,6 +26,8 @@ export interface Played {
   catch?: { by: string; what: string };
   /** Pieces that never took anything and never got taken. */
   idle: string[];
+  /** What really happened, one sentence each: see highlights.ts. */
+  happened?: string[];
 }
 
 /** Null for a game the computer can't play. Stops after `ms`, but plays one to the end. */
@@ -36,10 +39,12 @@ export function playItself(design: Design, { games = 6, ms = 3000, seed = 7, now
   const more = (to: Map<string, number>, p: Piece) => to.set(`${p.color}${p.id}`, (to.get(`${p.color}${p.id}`) ?? 0) + 1);
   const most = (of: Map<string, number>): Did | undefined => { const [k, n] = [...of].sort((a, b) => b[1] - a[1])[0] ?? []; return k ? { name: name(k.slice(1)), side: k[0] as Color, n: n! } : undefined; };
   const worth = (s: GameState, id: PieceId) => (ROYAL_OR_FIXTURE_IDS.has(id) ? 0 : getPiecePoints(id, s.registry[id]));
-  const out = { games: 0, white: 0, black: 0, draws: 0 }, plies: number[] = [];
+  const out = { games: 0, white: 0, black: 0, draws: 0 }, plies: number[] = [], ends: GameState[] = [];
   let quick: Played["quick"], big: { gap: number; by: PieceId; what: PieceId } | undefined;
   while (out.games < games && (!out.games || now() < until)) {
+    let end: GameState | null = null;
     const g = player.game(null, (m, after) => {
+      end = after;
       if (m.captured) {
         more(took, m.piece);
         busy.add(m.piece.id).add(m.captured.id);
@@ -49,6 +54,7 @@ export function playItself(design: Design, { games = 6, ms = 3000, seed = 7, now
       }
       if (gameStatus(after).kind === "checkmate") more(mated, m.piece);
     });
+    if (end) ends.push(end);
     out.games++;
     out[g.r === 1 ? "white" : g.r === 0 ? "black" : "draws"]++;
     plies.push(g.plies);
@@ -63,6 +69,7 @@ export function playItself(design: Design, { games = 6, ms = 3000, seed = 7, now
     ...(quick ? { quick: { ...quick, turns: Math.ceil(quick.turns / 2) } } : {}),
     ...(big ? { catch: { by: name(big.by), what: name(big.what) } } : {}),
     idle: onBoard.filter((id) => !busy.has(id) && !ROYAL_OR_FIXTURE_IDS.has(id)).map(name),
+    happened: highlights(ends, design.placements, name),
   };
 }
 
