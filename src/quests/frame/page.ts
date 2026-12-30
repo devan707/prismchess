@@ -24,8 +24,8 @@ const TORN: Record<string, string> = { war: art.hero, "war-sword": art["hero-swo
 const UNARMORED = ["the-escape", "the-road"];
 /** The sounds only a quest makes. */
 const own = byName(import.meta.glob<string>("./sfx/*.mp3", { eager: true, query: "?url&no-inline", import: "default" }));
-/** Which three loops a quest plays (music/<name>-1 to -3). How long they are is `loops` in dungeons.js. */
-const TUNES: Record<string, string> = { "the-road": "road" };
+/** Which loops a quest plays (music/<name>-1 to -3; one without a third stage of its own keeps the second). How long they are is `loops` in dungeons.js. */
+const TUNES: Record<string, string> = { "the-escape": "escape", "the-road": "road", "the-gate": "gate" };
 const sfx = byName(
   import.meta.glob<string>("../../assets/sfx/{capture,checkmate,explosion,fire-breath,hit-fire,launch-arrow,lightning,magic-burst,move,raise,sparkle}.mp3", { eager: true, query: "?url&no-inline", import: "default" }),
 );
@@ -58,7 +58,7 @@ const WORKER = `${script(engine)}
 self.onmessage = e => self.postMessage({ id: e.data.id, move: Dungeon.answer(e.data.quest, e.data.moves, e.data.level) });`;
 
 export function questPage(host: QuestHost): string {
-  const all = { ...host, art: { ...art, ...(host.tale ? PRINCESS : {}), ...(UNARMORED.includes(host.quest) ? TORN : {}) }, sfx: { ...sfx, ...own }, music: ["", ...[1, 2, 3].map((n) => music[`${TUNES[host.quest] ?? "suspense"}-${n}`]), music.opening], engine: WORKER };
+  const all = { ...host, art: { ...art, ...(host.tale ? PRINCESS : {}), ...(UNARMORED.includes(host.quest) ? TORN : {}) }, sfx: { ...sfx, ...own }, music: ["", ...[1, 2, 3].map((n) => music[`${TUNES[host.quest] ?? "suspense"}-${n}`] ?? music[`${TUNES[host.quest]}-2`]), music.opening], engine: WORKER };
   // Inside a <script>, "</script>" would end it.
   const front = `const HOST = ${JSON.stringify(all).replace(/</g, "\\u003c")};`;
   const css = `${style}\n${taleStyle}`.replace(/url\(img\/([\w-]+)\.webp\)/g, (_, n: string) => `url(${art[n]})`);
