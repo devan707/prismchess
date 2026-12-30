@@ -90,7 +90,7 @@ async def main():
             if wide and(WHEN=="after" or n in("home","play")): jobs+=[(n,"light",1280,850)]
             if n in("home","play","maker"): jobs+=[(n,"dark",1280,850)]
         await asyncio.gather(*[one(*j) for j in jobs])
-        for n,w,h,k in(("home",390,844,3),("create-in",390,500,3),("home",1280,800,2)):   # what the screen shows first, sharp
+        for n,w,h,k in(("home",390,844,3),("create",390,500,3),("home",360,500,3),("create",360,500,3),("home",1280,800,2)):   # what the screen shows first, sharp
             c=await b.new_context(viewport={"width":w,"height":h},reduced_motion="reduce",device_scale_factor=k); js="localStorage.setItem('play:theme','light');"+(f"localStorage.setItem({json.dumps(S['key'])},{json.dumps(json.dumps(S['session']))});" if P[n][1] and S else "")
             await c.add_init_script("try{if(location.hostname==='127.0.0.1'){"+js+"}}catch(e){}"); g=await c.new_page(); await g.goto(BASE+P[n][0],wait_until="domcontentloaded"); await ready(g); await g.wait_for_timeout(2500); await g.screenshot(path=f"{D}/hd-{n}-{w}.png"); await c.close()
         await b.close()
