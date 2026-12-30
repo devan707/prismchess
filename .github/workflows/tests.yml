@@ -47,6 +47,26 @@ jobs:
       - if: always()
         run: bash .kit/.github/tests/hand-over.sh
 
+  tests:
+    if: inputs.checks || contains(github.event.head_commit.message, '[test]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency: { group: "tests-${{ inputs.branch || github.ref_name }}", cancel-in-progress: true }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ inputs.branch }}", persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: .kit, sparse-checkout: .github/tests, persist-credentials: false }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: ~/.bun/install/cache, key: "bun-${{ hashFiles('bun.lock') }}", restore-keys: bun- }
+      - run: bash .kit/.github/tests/prepare.sh
+      - run: bash .kit/.github/tests/tests.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: tests, path: out, retention-days: 7, if-no-files-found: ignore }
+      - if: always()
+        run: bash .kit/.github/tests/hand-over.sh
+
   pictures:
     if: inputs.pictures != '' || inputs.database || contains(github.event.head_commit.message, '[pictures') || contains(github.event.head_commit.message, '[database]')
     runs-on: ubuntu-24.04
