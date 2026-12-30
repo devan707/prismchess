@@ -43,7 +43,8 @@ into the game. Please keep it that way:
 
 ## Instrument recordings from Versilian Studios (CC0, public domain)
 
-- **What:** the music of the signature games, in `src/assets/music/signature`, was
+- **What:** the music of the signature games, in `src/assets/music/signature`, and of
+  The Escape and The Gate, in `src/quests/frame/music` (`escape-` and `gate-`), was
   written for Prism Chess and is played with recorded notes from two libraries:
   VSCO 2 Community Edition and the Versilian Community Sample Library. The recordings
   themselves aren't in this repository.
