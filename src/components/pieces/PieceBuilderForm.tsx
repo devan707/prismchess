@@ -42,7 +42,7 @@ import { getAccountUser } from "@/lib/guest";
 import { dropDrawn, keepDrawn, loadDrawn, withDrawn } from "@/lib/drawn-pictures";
 import { did } from "@/lib/levels";
 import { dropPieceDraft, loadPieceDraft, pictureToText, rememberThen, savePieceDraft, setWizardTried, takeThen, textToPicture, wizardTried, type PieceDraft, type PieceFields } from "@/lib/piece-draft";
-import { requestPieceAbility, savePiece, updatePiece } from "@/lib/piece-builder.functions";
+import { savePiece, updatePiece } from "@/lib/piece-builder.functions";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
 import { FIRST_SHARE, FIXES, notNow } from "@/lib/shards";
 import { lostDrawing } from "@/lib/chest.functions";
@@ -93,10 +93,10 @@ interface Props {
 export const MAKER_BAR = "piece-maker-bar";
 
 const genId = () => "u:" + Math.random().toString(36).slice(2, 8);
-const EMPTY: PieceFields = { name: "", description: "", emoji: "", iconMode: "library", structure: false, lines: [], needs: [], overrideEnabled: false, overridePts: 3, abilityRequest: "" };
+const EMPTY: PieceFields = { name: "", description: "", emoji: "", iconMode: "library", structure: false, lines: [], needs: [], overrideEnabled: false, overridePts: 3 };
 /** To tell whether anything was changed. */
 const snapshot = (f: PieceFields, picture: boolean) =>
-  JSON.stringify([f.name, f.description, f.look, f.emoji, f.iconMode, f.structure, f.lines, f.overrideEnabled, f.overridePts, f.fx, f.abilityRequest, picture]);
+  JSON.stringify([f.name, f.description, f.look, f.emoji, f.iconMode, f.structure, f.lines, f.overrideEnabled, f.overridePts, f.fx, picture]);
 
 const STARTS = [["K", "King"], ["Q", "Queen"], ["R", "Rook"], ["B", "Bishop"], ["N", "Knight"], ["P", "Pawn"]] as const;
 /** What a visitor is told about the piece he made them. It goes once they have an account. */
@@ -209,7 +209,6 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   const uploadPicture = useServerFn(uploadArt);
   const removePicture = useServerFn(removeArt);
   const myArt = useServerFn(getMyArt);
-  const submitAbility = useServerFn(requestPieceAbility);
   const cast = useServerFn(castSpell);
 
   const editId = initial?.pieceId;
@@ -401,7 +400,8 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   /** "Not what I meant": he asks what was wrong, and puts it right for free. After two tries the shards go back. */
   const [toMaker, setToMaker] = useState<ForMaker | null>(null);
   const [sentTo, setSentTo] = useState<Said | null>(null);
-  const tellBox = () => requestAnimationFrame(() => document.getElementById("tell-wizard")?.focus());
+  const tellBox = () => requestAnimationFrame(() => { const box = document.getElementById("tell-wizard"); box?.scrollIntoView({ block: "center" }); box?.focus({ preventScroll: true }); });
+  const callHim = () => { setCalling(true); tellBox(); };
   const wrong = async (ask: AskMade) => {
     if (ask.left > 0) { heSays(whatsWrong(ask)); toTop(); return tellBox(); }
     const got = await giveUp({ data: { id: ask.id, wish: ask.wish, makes: "piece", made: { structure, lines } } }).catch(() => null);
@@ -573,29 +573,18 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         await removePicture({ data: { kind: "piece", targetId: row.id } });
       }
 
-      // Said together with the save, or one would cover the other.
-      let passedOn: { description: string } | undefined;
-      if (f.abilityRequest.trim()) {
-        try {
-          await submitAbility({ data: { pieceId: row.id, requestText: f.abilityRequest.trim() } });
-          passedOn = { description: "We passed your wish on. The answer comes to your messages here." };
-        } catch (e) {
-          toast.error(e instanceof Error ? e.message : "We couldn't pass your wish on.");
-        }
-      }
-
       if (isEdit) {
         const refreshed = (row as { refreshedGames?: number }).refreshedGames ?? 0;
         toast.success(refreshed > 0
           ? `Saved "${made.name}" and updated it in ${refreshed} of your shared games.`
-          : `Saved changes to "${made.name}". Other people's games keep the old version.`, passedOn);
+          : `Saved changes to "${made.name}". Other people's games keep the old version.`);
       } else {
-        toast.success(visibility === "public" ? `Everyone can use "${made.name}" now` : `Saved "${made.name}" to your pieces`, passedOn);
+        toast.success(visibility === "public" ? `Everyone can use "${made.name}" now` : `Saved "${made.name}" to your pieces`);
       }
       if (waiting) toast.message("You can use your picture right away. Others see it once we've looked at it.");
       if (noPicture) {
         // It waits with the saved piece, along with the ones the Wizard drew.
-        savePieceDraft(`edit:${row.id}`, { ...f, abilityRequest: "", ...artText });
+        savePieceDraft(`edit:${row.id}`, { ...f, ...artText });
         if (drawings.length && !isEdit) await keepDrawn(`edit:${row.id}`, drawings);
       }
       if (draftKey && !(noPicture && isEdit)) {
@@ -861,7 +850,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         ))}
 
         {!withHim && (calling || onUse ? tell : (
-          <button type="button" data-then="tell" className="act mx-auto flex underline underline-offset-4" onClick={() => { setCalling(true); requestAnimationFrame(() => document.getElementById("tell-wizard")?.focus()); }}>Ask the Wizard to change it</button>
+          <button type="button" data-then="tell" className="act mx-auto flex underline underline-offset-4" onClick={callHim}>Ask the Wizard to change it</button>
         ))}
 
         {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
@@ -903,9 +892,9 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
             {!onUse && <PieceSounds value={fx} onChange={(next: PieceFx | undefined) => set({ fx: next })} piece={def} />}
             {!onUse && (
               <div className="space-y-1.5">
-                <Label htmlFor="piece-wish">Ask for something new</Label>
-                <p className="text-sm text-muted-foreground">Something the game can't do yet. We read every one when you save. The answer comes to your messages here and to your email.</p>
-                <Textarea id="piece-wish" value={f.abilityRequest} onChange={(e) => set({ abilityRequest: e.target.value.slice(0, 800) })} maxLength={800} rows={3} placeholder="It attacks with a swarm of bees." />
+                <p className="text-sm font-medium">Want something that isn&rsquo;t here?</p>
+                <p className="text-sm text-muted-foreground">Tell the Wizard in your own words. If the game can&rsquo;t do it yet, you can ask for it to be added.</p>
+                <Button type="button" data-then="tell" variant="outline" className="h-11" onClick={callHim}>Ask the Wizard</Button>
               </div>
             )}
           </div>

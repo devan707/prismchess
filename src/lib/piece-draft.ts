@@ -24,7 +24,6 @@ export interface PieceFields {
   overrideEnabled: boolean;
   overridePts: number;
   fx?: PieceFx;
-  abilityRequest: string;
   /** The Wizard made it. Kept with the piece for the badges, and a visitor needs an account to go on with it. */
   wizard?: boolean;
   /** What they asked him for, in their words. */
