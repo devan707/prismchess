@@ -22,8 +22,9 @@ export type Asked<T> = { ok: true; made: T; chest?: Chest; ask?: string } | { ok
 export interface Fix { id: string; wish: string }
 
 /** An account pays with its own shards, a visitor's try is on the community chest. With `fix` he puts an
- *  earlier answer right, and nobody pays. It counts for the day's limits like any other ask. */
-export async function askWizard<T>(system: string, make: (ask: Ask, look: Look) => Promise<Made<T>>, { words = 1200, wait = WAIT_MS, fix }: { words?: number; wait?: number; fix?: string } = {}): Promise<Asked<T>> {
+ *  earlier answer right, and nobody pays. With `onUs` nobody pays either: they only want to know whether it
+ *  can be done. Both count for the day's limits like any other ask. */
+export async function askWizard<T>(system: string, make: (ask: Ask, look: Look) => Promise<Made<T>>, { words = 1200, wait = WAIT_MS, fix, onUs }: { words?: number; wait?: number; fix?: string; onUs?: boolean } = {}): Promise<Asked<T>> {
   if (!process.env.LOVABLE_API_KEY) return { ok: false };
   let chest: Chest | undefined, back: (() => Promise<Chest | void>) | null = null, ask: string | undefined = fix;
   const no = async (why?: NotCast): Promise<Asked<T>> => {
@@ -34,7 +35,8 @@ export async function askWizard<T>(system: string, make: (ask: Ask, look: Look) 
     const me = await whoAsks();
     if (me) {
       if (!(await playerMay(me, "wizard"))) return await no("resting");
-      if (fix) {
+      if (onUs) ask = undefined;
+      else if (fix) {
         if (!(await shards<boolean>("take_free_fix", { _user: me, _id: fix }))) return await no("fixes");
         back = () => shards<void>("return_free_fix", { _user: me, _id: fix });
         if (!(await withinLimit(`maker:fix:${me}`, FIXES.day, 86_400))) return await no("fixes");
@@ -45,7 +47,7 @@ export async function askWizard<T>(system: string, make: (ask: Ask, look: Look) 
         back = () => giveOneBack(me, id);
       }
     } else {
-      if (fix) return await no("fixes");
+      if (fix || onUs) return await no("fixes");
       if (!(await withinVisitorLimit("wizard", PER_VISITOR, 86_400))) return await no("resting");
       if (!(await shards<boolean>("spend_community_shards", { _shards: SHARDS.ask }))) return await no("empty");
       back = () => shards<void>("return_community_shards", { _shards: SHARDS.ask });
@@ -64,7 +66,7 @@ export async function askWizard<T>(system: string, make: (ask: Ask, look: Look) 
     const got = await make(askHim, look);
     if (!got) return await no();
     // Nothing changed, so it costs nothing. Another try that changes nothing was still a try.
-    if (got.free && !fix) { chest = (await back().catch(() => undefined)) || chest; ask = undefined; }
+    if (got.free && !fix && back) { chest = (await back().catch(() => undefined)) || chest; ask = undefined; }
     else if (!me) { ask = crypto.randomUUID(); await shards("keep_visitor_ask", { _id: ask }).catch(() => { ask = undefined; }); }
     return { ok: true, made: got.made, ...(chest ? { chest } : {}), ...(ask ? { ask } : {}) };
   } catch (e) {

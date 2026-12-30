@@ -122,15 +122,18 @@ async function find(npc: Npc, kind: NpcKind): Promise<Found[]> {
     // What didn't work is a bug, and those are for a person. So is a wish for a whole game.
     return (data ?? []).flatMap((r): Found[] => {
       const talk = (r.talk ?? []) as Talk[], found = { kind, target: r.id, player: r.author_id, round: talk.length };
+      // Something new from the builder comes with the piece as it was, and what the Wizard said about it.
+      const sent = r.kind === "wish" ? wishSent(r.request_text, r.details) : null;
+      if (sent) return [{ ...found, about: () => tryWish(sent.piece, blankEmails(sent.wish), talk, {
+        ...(sent.missing ? { missing: blankEmails(sent.missing) } : {}), ...(sent.offered ? { offered: blankEmails(sent.offered) } : {}),
+      }) }];
       if (r.piece_id) return r.kind === "bug" ? [] : [{ ...found, about: async () => {
         const { data: piece } = await db.from("custom_pieces").select("name, def").eq("id", r.piece_id).maybeSingle();
         if (!piece) return "The piece is gone.";
         const { linesOf } = await import("@/game/sentences");
         return tryWish({ ...linesOf(piece.def as PieceDef), name: piece.name as string }, blankEmails(r.request_text), talk);
       } }];
-      // Sent on from the builder, after the Wizard couldn't make it.
-      const sent = wishSent(r.request_text, r.details);
-      return sent ? [{ ...found, about: () => tryWish(sent.piece, blankEmails(sent.wish), talk, sent.missing && blankEmails(sent.missing)) }] : [];
+      return [];
     });
   }
   // Only what a player with an account asked. Bugs, accounts and copied work go to a person.
@@ -207,7 +210,7 @@ async function stopWaiting(npc: Npc): Promise<void> {
 /** The Wizard tries the wish on their piece first, so nobody is told that something works when it doesn't.
  *  What he can't make is looked at once more, next to everything the game can do: is it clear what they
  *  want, or does it take a question? */
-async function tryWish(piece: { name: string; structure: boolean; lines: Line[] }, wish: string, talk: Talk[] = [], missing?: string): Promise<About | string | ForTheList | ToAsk | Already> {
+async function tryWish(piece: { name: string; structure: boolean; lines: Line[] }, wish: string, talk: Talk[] = [], { missing, offered }: { missing?: string; offered?: string } = {}): Promise<About | string | ForTheList | ToAsk | Already> {
   const [{ pieceInWords }, { pieceRules }, { pictures }, { makePiece, sayable }] = await Promise.all([
     import("@/game/wish-check"), import("@/lib/wizard-rules"), import("@/lib/pictures.server"), import("@/lib/wizard-make"),
   ]);
@@ -216,7 +219,7 @@ async function tryWish(piece: { name: string; structure: boolean; lines: Line[] 
   const text = wishWith(wish, talk);
   // They may only be telling what it does. Then there's nothing to change, to ask or to build.
   const does = pieceInWords(was);
-  if (alreadyDoes(await ask(LOOKS, ALREADY, alreadyAsk(text, does), 2000).catch(() => null), does)) return { already: alreadyLine(piece.name) };
+  if (!offered && alreadyDoes(await ask(LOOKS, ALREADY, alreadyAsk(text, does), 2000).catch(() => null), does)) return { already: alreadyLine(piece.name) };
   const unsure = async (wizard: string): Promise<string | ForTheList | ToAsk> => {
     const { vocabulary } = await import("@/game/wish");
     const got = readClarity(await ask(LOOKS, clarifyRules(vocabulary()), clarifyAsk(wish.slice(0, 800), { talk, piece: `${JSON.stringify(piece.name)}. ${pieceInWords(was)}`, wizard }), 2000), wish, talk.length);
@@ -225,6 +228,7 @@ async function tryWish(piece: { name: string; structure: boolean; lines: Line[] 
     return { list: `${got.want}${got.near ? ` Closest today: ${got.near}` : ""}`, unclear: got.unclear };
   };
   // He tried it a moment ago, and said what's missing. After an answer to a question he tries again.
+  if (offered && !talk.length) return unsure(`He offered them this, and they say it isn't what they meant: ${offered}`);
   if (missing && !talk.length) return unsure(`The game can't do this yet: ${missing}`);
   const got = await makePiece({ text, was: { ...was, name: piece.name } }, (p) => ask(HE, pieceRules(pictures()), p, 1200), (s, p) => ask(LOOKS, s, p, 2000));
   const made = got?.made.spell;

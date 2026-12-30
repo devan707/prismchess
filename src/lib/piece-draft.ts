@@ -26,6 +26,8 @@ export interface PieceFields {
   fx?: PieceFx;
   /** The Wizard made it. Kept with the piece for the badges, and a visitor needs an account to go on with it. */
   wizard?: boolean;
+  /** Built by hand, with something the Wizard added. Kept with the piece for the badges. */
+  helped?: boolean;
   /** What they asked him for, in their words. */
   wish?: string;
   /** He drew its picture. */

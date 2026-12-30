@@ -20,7 +20,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Textarea } from "@/components/ui/textarea";
 import type { PieceFx } from "@/fx/types";
 import { ideaFor } from "@/game/ideas";
 import { OUR_LINES } from "@/game/ours";
@@ -44,7 +43,7 @@ import { did } from "@/lib/levels";
 import { dropPieceDraft, loadPieceDraft, pictureToText, rememberThen, savePieceDraft, setWizardTried, takeThen, textToPicture, wizardTried, type PieceDraft, type PieceFields } from "@/lib/piece-draft";
 import { savePiece, updatePiece } from "@/lib/piece-builder.functions";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
-import { FIRST_SHARE, FIXES, notNow, SHARDS } from "@/lib/shards";
+import { FIRST_SHARE, FIXES, notNow } from "@/lib/shards";
 import { lostDrawing } from "@/lib/chest.functions";
 import { BY_HAND, heSaid, remember, type PieceThen, type Turn } from "@/game/wizard-talk";
 import { castSpell, giveUpAsk, rightAsk, type NotCast } from "@/lib/wizard.functions";
@@ -59,6 +58,7 @@ import { settleLost } from "./maker/usePaidDrawing";
 import type { OwnPieces } from "./maker/PieceChoice";
 import { AbilityCard, CARD, KindPicker, QUIET, Squares, UNDER_BOARD, Way } from "./maker/Sentence";
 import { SceneBoard } from "./maker/SceneBoard";
+import { useSomethingNew } from "./maker/SomethingNew";
 import { ToMaker, type ForMaker } from "./maker/ToMaker";
 import { TryPiece } from "./maker/TryPiece";
 import { askMade, FIX_FREE, forMaker, SENT, freshIdeas, givenUp, Speech, whatsWrong, WizardCard, WizardLine, type AskMade, type Said } from "./maker/Wizard";
@@ -93,8 +93,6 @@ interface Props {
 export const MAKER_BAR = "piece-maker-bar";
 
 const genId = () => "u:" + Math.random().toString(36).slice(2, 8);
-/** Said beside the button, so a tap on it is a yes to the price. */
-const ASK_COSTS = `${SHARDS.ask} shards. Free if he can't do it.`;
 const EMPTY: PieceFields = { name: "", description: "", emoji: "", iconMode: "library", structure: false, lines: [], needs: [], overrideEnabled: false, overridePts: 3 };
 /** To tell whether anything was changed. */
 const snapshot = (f: PieceFields, picture: boolean) =>
@@ -404,9 +402,6 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   const [sentTo, setSentTo] = useState<Said | null>(null);
   const tellBox = () => requestAnimationFrame(() => { const box = document.getElementById("tell-wizard"); box?.scrollIntoView({ block: "center" }); box?.focus({ preventScroll: true }); });
   const callHim = () => { setCalling(true); tellBox(); };
-  /** "Ask for something new", under the sounds. He answers at the top. */
-  const [idea, setIdea] = useState("");
-  const askIdea = () => { const text = idea.trim(); if (!text || busy) return; setIdea(""); void wish(text); };
   const wrong = async (ask: AskMade) => {
     if (ask.left > 0) { heSays(whatsWrong(ask)); toTop(); return tellBox(); }
     const got = await giveUp({ data: { id: ask.id, wish: ask.wish, makes: "piece", made: { structure, lines } } }).catch(() => null);
@@ -514,6 +509,30 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     }
   };
 
+  // ── Ask for something new ──
+  const [more, setMore] = useState(false);
+  const toNew = () => { setMore(true); setTimeout(() => document.getElementById("something-new")?.scrollIntoView({ block: "end", behavior: "smooth" }), 60); };
+  const somethingNew = useSomethingNew({
+    piece: { name, structure, lines, fx }, guest, setChest,
+    onGate: (text) => setGate({ then: `new:${text}` }),
+    onAdd: (spell) => {
+      const was = f;
+      setOpen(null);
+      setBefore(null);
+      if (said) heSays(null);
+      set({ structure: spell.structure, lines: spell.lines, helped: true, ...(spell.fx ? { fx: { ...fx, ...spell.fx } } : {}) });
+      return () => set({ structure: was.structure, lines: was.lines, helped: was.helped, fx: was.fx });
+    },
+    onLook: (what) => { if (what) askDrawing(what); setSheet("look"); },
+  });
+  // The notice that says "We can make that!" opens the piece with the offer.
+  useEffect(() => {
+    if (!ready || !isEdit || onUse || guest !== false) return;
+    const id = new URLSearchParams(window.location.search).get("offer");
+    if (id && /^[0-9a-f-]{36}$/.test(id)) void somethingNew.open(id).then((there) => { if (there) toNew(); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, guest]);
+
   // ── Saving ──
   /** The piece as it goes into a game, without a picture that still has to be uploaded. */
   const finished = (): PieceDef => {
@@ -527,12 +546,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       ...(!isEdit && picture && !art ? { imageUrl: picture } : {}),
     };
   };
-  const askSave = async () => {
-    // Words that were written and never sent.
-    if (idea.trim() && !onUse) {
-      if (await ask({ title: "Ask the Wizard first?", line: `You wrote "${idea.trim().slice(0, 120)}" and didn't send it.${guest === true ? "" : ` ${ASK_COSTS}`}`, yes: "Ask him", no: "Just save" })) return askIdea();
-      setIdea("");
-    }
+  const askSave = () => {
     const wrong = problem ?? (iconMode === "upload" && !picture ? "Add your picture, or pick a look from the gallery." : null);
     if (wrong) { toast.error(wrong); return; }
     if (!name.trim()) {
@@ -552,7 +566,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     setSaving(true);
     try {
       if (!(await getAccountUser())) { setGate({ then: "save" }); return; }
-      const madeWith = [...(f.wizard ? ["wizard" as const] : []), ...(f.drawn && iconMode === "upload" ? ["drawing" as const] : [])];
+      const madeWith = [...(f.wizard || f.helped ? ["wizard" as const] : []), ...(f.drawn && iconMode === "upload" ? ["drawing" as const] : [])];
       const fields = { name: name.trim(), description: description.trim(), def: made as unknown as Record<string, unknown>, visibility, madeWith, ...(visibility === "public" && f.wizard && f.wish ? { wish: showWish ? f.wish : null } : {}) };
       const row = isEdit
         ? await update({ data: { pieceId: initial!.pieceId, ...fields } })
@@ -583,13 +597,15 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         await removePicture({ data: { kind: "piece", targetId: row.id } });
       }
 
+      // Said together with the save, or one would cover the other.
+      const alsoSent = somethingNew.afterSave(row.id) ? { description: "We got your idea too. We'll get back to you." } : undefined;
       if (isEdit) {
         const refreshed = (row as { refreshedGames?: number }).refreshedGames ?? 0;
         toast.success(refreshed > 0
           ? `Saved "${made.name}" and updated it in ${refreshed} of your shared games.`
-          : `Saved changes to "${made.name}". Other people's games keep the old version.`);
+          : `Saved changes to "${made.name}". Other people's games keep the old version.`, alsoSent);
       } else {
-        toast.success(visibility === "public" ? `Everyone can use "${made.name}" now` : `Saved "${made.name}" to your pieces`);
+        toast.success(visibility === "public" ? `Everyone can use "${made.name}" now` : `Saved "${made.name}" to your pieces`, alsoSent);
       }
       if (waiting) toast.message("You can use your picture right away. Others see it once we've looked at it.");
       if (noPicture) {
@@ -657,6 +673,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     else if (what === "try" || what === "look") setSheet(what);
     else if (what === "draw") { setDrawing(rest); setSheet("look"); }
     else if (what === "save") askSave();
+    else if (what === "new") { toNew(); void somethingNew.send(rest); }
     else if (what === "tell") document.getElementById("tell-wizard")?.focus();
     else if (what === "ability") setAdding(true);
     else if (what === "way") setAddingWay(true);
@@ -874,7 +891,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           <Input id="piece-name" value={name} onChange={(e) => set({ name: e.target.value })} aria-label="Name" placeholder="Name it" maxLength={60} autoComplete="off" className="h-14 text-base font-semibold md:text-base" />
         </div>
 
-        <details className="group rounded-lg border">
+        <details className="group rounded-lg border" open={more} onToggle={(e) => setMore(e.currentTarget.open)}>
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-3.5 text-[0.95rem] font-medium [&::-webkit-details-marker]:hidden">
             {onUse ? "Its worth" : "Animations, sounds and more"} <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform group-open:rotate-180" />
           </summary>
@@ -900,23 +917,13 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
             </div>
             {!onUse && <AttackFxPicker value={fx} onChange={(next: PieceFx | undefined) => set({ fx: next })} piece={def} />}
             {!onUse && <PieceSounds value={fx} onChange={(next: PieceFx | undefined) => set({ fx: next })} piece={def} />}
-            {!onUse && (
-              <div className="space-y-1.5">
-                <Label htmlFor="piece-wish">Ask for something new</Label>
-                <p className="text-sm text-muted-foreground">The Wizard tries it right away. If the game can&rsquo;t do it yet, you can send it to us.</p>
-                <Textarea id="piece-wish" value={idea} onChange={(e) => setIdea(e.target.value)} maxLength={400} rows={3} placeholder="It attacks with a swarm of bees." />
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <Button type="button" variant="outline" className="h-11" disabled={busy || !idea.trim()} onClick={askIdea}>Ask for it</Button>
-                  <span className="text-sm tabular-nums">{guest === true ? "You need a free account for this." : ASK_COSTS}</span>
-                </div>
-              </div>
-            )}
+            {!onUse && somethingNew.box}
           </div>
         </details>
 
         {/* On a phone the board stays in view, so this one waits at the end. */}
         <div className="z-20 pt-1 lg:sticky lg:bottom-4">
-          <Button type="button" data-then="save" className="h-[3.25rem] w-full text-base font-bold shadow-lg" disabled={saving} onClick={() => void askSave()}>{saving ? "Saving…" : onUse ? "Put it in my game" : "Save"}</Button>
+          <Button type="button" data-then="save" className="h-[3.25rem] w-full text-base font-bold shadow-lg" disabled={saving} onClick={askSave}>{saving ? "Saving…" : onUse ? "Put it in my game" : "Save"}</Button>
         </div>
       </div>
       </div>
@@ -989,7 +996,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
             {([["private", "Just for me", "It's in your pieces, ready for your games."], ["public", "Share it with everyone", "Others can play it and like it."]] as const).map(([v, title, line]) => (
               <button key={v} type="button" onClick={() => void doSave(v)} className="pick w-full flex-col items-start gap-0.5 px-4 py-3 text-left">
                 <span className="text-base font-semibold text-foreground">{title}</span>
-                <span className="text-sm font-normal">{line}{v === "public" && f.wizard && chest?.to_share && <> Your first one from the Wizard brings you <b className="font-semibold text-foreground">{FIRST_SHARE.shards} shards</b>.</>}</span>
+                <span className="text-sm font-normal">{line}{v === "public" && (f.wizard || f.helped) && chest?.to_share && <> Your first one from the Wizard brings you <b className="font-semibold text-foreground">{FIRST_SHARE.shards} shards</b>.</>}</span>
               </button>
             ))}
           </div>
