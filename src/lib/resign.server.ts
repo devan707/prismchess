@@ -17,4 +17,6 @@ export async function resignAs(userId: string, match: Running): Promise<void> {
   await tellPlayer(isHost ? match.guest_id : match.host_id, {
     kind: "match_over", matchId: match.id, title: "You won", body: `Your opponent resigned "${match.design_name}".`,
   });
+  const { afterAnswer } = await import("./after-answer.server");
+  afterAnswer("turn email", import("./turn-email.server").then((m) => m.noMoreTurns(match.id)));
 }

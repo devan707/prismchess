@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { canonical } from "@/lib/share";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { PieceById } from "@/components/chess/PieceGlyph";
@@ -45,6 +46,7 @@ export const Route = createFileRoute("/learn")({
     ...(s.again === true || s.again === "true" ? { again: true } : {}),
   }),
   head: () => ({
+    links: canonical("/learn"),
     meta: [
       { title: "Make your first piece · Prism Chess" },
       { name: "description", content: "Three short lessons: give a chess piece a new move, make it yours, then play a game with it." },

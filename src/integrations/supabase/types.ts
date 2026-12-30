@@ -1993,6 +1993,7 @@ export type Database = {
           tos_accepted_at: string | null
           tos_version: string | null
           updated_at: string
+          turn_email_opt_in: boolean
           username: string
           welcomed_at: string | null
         }
@@ -2020,6 +2021,7 @@ export type Database = {
           tos_accepted_at?: string | null
           tos_version?: string | null
           updated_at?: string
+          turn_email_opt_in?: boolean
           username: string
           welcomed_at?: string | null
         }
@@ -2046,6 +2048,7 @@ export type Database = {
           tos_accepted_at?: string | null
           tos_version?: string | null
           updated_at?: string
+          turn_email_opt_in?: boolean
           username?: string
           welcomed_at?: string | null
         }

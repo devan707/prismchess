@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { canonical } from "@/lib/share";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { listTopics, readTopics, toggleLike, type ForumTopicList } from "@/lib/forum.functions";
@@ -42,6 +43,7 @@ export const Route = createFileRoute("/forum/")({
   loader: async ({ deps }) =>
     import.meta.env.SSR ? await readTopics({ data: { category: deps.section } }).catch(() => null) : null,
   head: () => ({
+    links: canonical("/forum"),
     meta: [
       { title: "Forum · Prism Chess" },
       { name: "description", content: "Talk strategy, share games and pieces, and get news about Prism Chess." },

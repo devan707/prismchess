@@ -1,3 +1,4 @@
+import { canonical } from "@/lib/share";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -42,6 +43,7 @@ export const Route = createFileRoute("/forum/$topicId")({
     const title = `${topic.title} · Prism Chess`;
     const description = preview(topic.body, 160) || (topic.board?.clip ? "Watch an awesome moment, and play the game yourself." : "A post in the Prism Chess forum.");
     return {
+      links: canonical(`/forum/${topic.id}`),
       meta: [
         { title },
         { name: "description", content: description },

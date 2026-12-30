@@ -53,7 +53,9 @@ import { momentTitle } from "@/lib/moment-words";
 import { mayShareMoment } from "@/lib/moments.functions";
 import { ShareMineLine } from "@/components/designer/ShareAsk";
 import { hostedGame } from "@/lib/share-ask";
+import { TurnAlerts } from "@/components/prompts/TurnAlerts";
 import { YourMove } from "@/components/prompts/YourMove";
+import { meantFor } from "@/lib/maker-challenge";
 import { PresentCard } from "@/components/badges/PresentCard";
 import { usePresent } from "@/components/badges/usePresent";
 import { badgeOf, wasPlayed } from "@/lib/badges";
@@ -513,6 +515,9 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   // Someone who plays by link without an account can't write here, or be written to.
   const canChat = amPlayer && !playingAsGuest && opponentHasAccount && ["ready_check", "active", "finished"].includes(match.status);
   const lastOut = waiting ? lastBackOut(events) : null;
+  /** A challenge to whoever made the game. For a day it's only theirs to take. */
+  const asked = waiting ? meantFor(events) : null;
+  const slow = match.time_control === "3day";
   const leftUs = !!lastOut && lastOut.actor_id !== meId;
 
   // Nobody tapped Ready in time.
@@ -605,21 +610,26 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           <div className="w-full board-width prism-panel rounded-xl border p-3 space-y-2">
             <div className="text-center space-y-1">
               {leftUs && <p role="status" className="text-sm font-semibold">Your opponent backed out before the start. Your game is open again.</p>}
-              <h2 className="title-card">{inLobby ? "Looking for a player" : "Send this link to your friend"}</h2>
+              <h2 className="title-card">{inLobby ? "Looking for a player" : asked ? `Waiting for ${asked.name}` : "Send this link to your friend"}</h2>
               <p className="text-xs text-muted-foreground">
-                {inLobby
+                {asked && !inLobby
+                  ? "We told them. If they haven't joined in a day, anyone can. You don't have to wait here."
+                  : inLobby && slow
+                  ? "Anyone can join in the next 7 days. You don't have to wait here."
+                  : inLobby
                   ? "Your game is in the lobby, and anyone can take it. Or send a friend this link."
                   : "They tap it and play. You can close this page and come back."}
               </p>
             </div>
-            {inviteUrl && <InviteLinkBox url={inviteUrl} gameName={match.design_name} snug />}
+            {inviteUrl && !asked && <InviteLinkBox url={inviteUrl} gameName={match.design_name} snug />}
             <div className="grid auto-cols-fr grid-flow-col gap-2">
               {!standard && <GuideButton id={matchId} name={match.design_name} design={match.design} done="Done" />}
-              <Button variant="ghost" className="min-h-11 w-full px-1" onClick={handleCancelInvite}>{inLobby ? "Stop looking" : "Cancel this invite"}</Button>
+              <Button variant="ghost" className="min-h-11 w-full px-1" onClick={handleCancelInvite}>{inLobby ? "Stop looking" : asked ? "Take it back" : "Cancel this invite"}</Button>
             </div>
-            {!playingAsGuest && <YourMove waiting joining />}
+            {!playingAsGuest && !slow && <YourMove waiting joining />}
           </div>
         )}
+        {waiting && slow && !playingAsGuest && <TurnAlerts matchId={matchId} waiting joining />}
         <PlayerStrip
           name={topName}
           player={topCard}
@@ -806,7 +816,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         )}
         {present && <PresentCard present={present} onKept={badgeKept} className="prism-panel board-width w-full scroll-mb-24" />}
         {!present && playingAsGuest && match.status === "finished" && <GuestAccountCard />}
-        {amPlayer && !playingAsGuest && match.status === "active" && <YourMove waiting={match.turn === opponentColor} />}
+        {amPlayer && !playingAsGuest && match.status === "active" && (slow ? <TurnAlerts matchId={matchId} waiting={match.turn === opponentColor} /> : <YourMove waiting={match.turn === opponentColor} />)}
         {!present && firstGame.progress && (aboutGame || state.history.length === 0) && <div className="prism-panel w-full board-width rounded-xl"><FirstGame progress={firstGame.progress} onClose={firstGame.close} /></div>}
 
         {!oneScreen && (

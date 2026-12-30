@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { canonical } from "@/lib/share";
 import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export const Route = createFileRoute("/help")({
   // The terms and the report box open the form on "Someone copied my work".
   validateSearch: (s: Record<string, unknown>): { topic?: "copyright" } => (s.topic === "copyright" ? { topic: "copyright" } : {}),
   head: () => ({
+    links: canonical("/help"),
     meta: [
       { title: "Help · Prism Chess" },
       { name: "description", content: "Tutorials, game guides, and tips for every Prism Chess variant." },

@@ -18,6 +18,9 @@ export const Route = createFileRoute("/api/public/hooks/cleanup-stale-challenges
         // The Gatekeeper's round, twice a day: what's shared and has a fault, and how the new games play.
         afterAnswer("gatekeeper", import("@/lib/gatekeeper.server").then((m) => m.gateRound()));
 
+        // A maker had a day to take a challenge. Before the sweep, so none is swept on the way.
+        afterAnswer("challenges", import("@/lib/maker-challenge.server").then((m) => m.openToEveryone()));
+
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data, error } = await supabaseAdmin
           .from("matches")

@@ -601,7 +601,15 @@ export const listDiscoveryGames = createServerFn({ method: "GET" })
       void _design;
       return { ...rest, rows: d?.rows ?? null, cols: d?.cols ?? null, author: byId.get(r.author_id) ?? null };
     };
+    // It may be older than everything in these lists.
+    const weekId = await import("@/lib/weekly-game.server").then((m) => m.gameOfTheWeek()).catch(() => null);
+    let week = weekId ? all.find((g) => g.id === weekId) ?? null : null;
+    if (weekId && !week) {
+      week = (await supa.from("published_games").select(cols).eq("is_hidden", false).eq("id", weekId).maybeSingle()).data ?? null;
+      if (week) for (const [id, p] of await publicProfiles([week.author_id])) byId.set(id, p);
+    }
     return {
+      week: week && decorate(week),
       newest: newest.map(decorate),
       popular: popular.map(decorate),
       archive: archive.map(decorate),
