@@ -43,8 +43,6 @@ const dark=new Set();for(const e of document.querySelectorAll('body *')){if(e.cl
  if(img||s.webkitTextFillColor==='rgba(0, 0, 0, 0)'||s.backgroundClip==='text')continue;let bg=[255,255,255];for(const l of layers.reverse())bg=mix(l,bg);const c=rgb(s.color);c[3]*=o;const f=mix(c,bg);const a=lum(f),b=lum(bg),k=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);const px=parseFloat(s.fontSize),big=px>=24||(px>=18.6&&+s.fontWeight>=700);if(k<(big?3:4.5)&&!e.closest('[disabled],[aria-disabled=true]'))out[t.slice(0,40)]=k.toFixed(2)}
 return {low:out,dark:[...dark]}}"""
 KEEP=("home","create","create-in","play","community","pieces","points","profile","more","s-playing","s-moved","s-chest","s-chest-out","s-maker")
-for n in list(P):
-    if n not in KEEP: P.pop(n)
 async def peek(g): await g.locator("button[aria-label^='See how']").first.click(timeout=12000); await g.wait_for_timeout(1800)
 P["s-peek"]=("/pieces",0,1,peek); P["pieces"]=("/pieces",0,1,None); P["give"]=("/give",0,1,None); P["give-in"]=("/give",1,1,None); P["thanks"]=("/give?thanks=11111111-2222-3333-4444-555555555555",1,1,None)
 async def main():
