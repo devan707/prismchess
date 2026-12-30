@@ -28,9 +28,9 @@ function Logo({ tight }: { tight?: boolean }) {
   return (
     <Link to="/" className={cn("flex min-w-0 flex-1 items-center gap-2 sm:gap-3", tight && "max-sm:h-9 max-sm:flex-wrap max-sm:content-start max-sm:overflow-hidden")}>
       <img src={logoUrl} alt="" width={40} height={40} className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
-      {/* The title from the loading screen: silver, and on a light page plain dark outlines, set a bit wider. */}
+      {/* The title from the loading screen: silver, and on a light page plain dark outlines, set a bit wider, with a soft shadow. */}
       <img src={wordmarkUrl} alt="Prism Chess" width={480} height={78} className={cn("h-auto min-w-0 sm:w-48 light:hidden", tight ? "w-20 max-sm:my-3" : "w-32")} />
-      <img src={wordmarkLightUrl} alt="Prism Chess" width={480} height={71} className={cn("h-auto min-w-0 sm:w-52 dark:hidden", tight ? "w-[5.5rem] max-sm:my-3" : "w-[8.75rem]")} />
+      <img src={wordmarkLightUrl} alt="Prism Chess" width={480} height={71} className={cn("h-auto min-w-0 sm:w-52 sm:drop-shadow-[0_1.6px_1.6px_#18182461] dark:hidden", tight ? "w-[5.5rem] drop-shadow-[0_0.9px_0.9px_#1818245c] max-sm:my-3" : "w-[8.75rem] drop-shadow-[0_1.3px_1.3px_#1818245c]")} />
     </Link>
   );
 }
