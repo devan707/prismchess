@@ -29,7 +29,7 @@
 //   beam     on a guard: the Crossbowman who never leaves his post. His light is one long line. He aims at whoever ends a turn in it, and shoots if they end the next one there too.
 //   levels   a level's own drawing and guards, in place of the ones above.
 //   faces    the painted portraits for the story: when it opens, and once he has his sword (img/face-*.webp). Its story cards are in tales.js.
-//   told     in a quest that also stands on its own: the lines of `story` that read differently for somebody who comes to it through the story.
+//   told     in a quest that also stands on its own: the lines of `story` that read differently for somebody who comes to it through the story, and `words` for the pieces that do.
 //   shield   false: the Warrior doesn't have his shield here.
 //
 // More parts, first used in The Road:
@@ -118,6 +118,12 @@ export const DUNGEONS = [
       mission: ["The gate is behind you. The chest is at the far end of this dungeon.", "Find it, and bring it back here to the door."],
       won: "The Prism of Light is yours.",
       on: "Back to the map", // the last level so far
+      // The Archer is the princess there. The other pieces keep what words.js says.
+      words: { arc: { name: "Princess", short: "Steps 1 or jumps 2. Shoots diagonally, 2 or 3 squares away.", lines: [
+        "She goes 1 square in any direction, and can capture that way.",
+        "She can also jump 2 squares forward, back or sideways, but she can't capture that way.",
+        "Instead of moving, she can shoot an enemy 2 or 3 squares away diagonally. She stays where she is.",
+        "The arrow flies over other pieces, but stone stops it."] } },
     },
     // The short intro on the board, see lesson() in game.js. on: what lights up. say: before the tap.
     // knew: said instead to somebody who learned to tap and walk in the practice yard (yard.js). He's chosen already, so it's one tap.
@@ -221,7 +227,7 @@ export const DUNGEONS = [
     ],
     clock: 6 * 60,
     faces: { mission: "captive", armed: "sword" },
-    hint: "The Crossbowman has no shield. Your Archer can shoot him",
+    hint: "The Crossbowman has no shield. The Princess can shoot him",
     prizes: { easy: "Bronze key", normal: "Silver key", hard: "Gold key" },
     // What it says under each level, and in the menu.
     tell: { easy: "4 guards. Unlimited take backs.", normal: "5 guards, closer together. 2 take backs.", hard: "6 guards who run after you. 6 minute clock, no take backs." },
@@ -231,12 +237,12 @@ export const DUNGEONS = [
       hard: "Hard is another puzzle, with 6 guards who run 2 squares a turn once they see you. Two of them are Crossbowmen at the gate. There are no take backs, and you have 6 minutes. The clock runs only on your turns.",
     },
     story: {
-      aim: "Get your sword. Free the Archer. Get out.",
+      aim: "Get your sword. Free the Princess. Get out.",
       heading: "Your quest",
-      mission: ["You woke up in a cell, without your sword or your shield.", "It's dark down here, and the guards carry lanterns. Stay out of their light.", "Pry your door open with the loose bar, get your sword, free the Archer, and get both of you out of the gate."],
+      mission: ["You woke up in a cell, without your sword or your shield.", "It's dark down here, and the guards carry lanterns. Stay out of their light.", "Pry your door open with the loose bar, get your sword, free the Princess, and get both of you out of the gate."],
       armed: ["You have your sword", "Now you can attack. Come at the guards from the side."],
-      freed: "The Archer is free. Her arrows make no noise",
-      freedLast: "The Archer is free. Now get out together",
+      freed: "The Princess is free. Her arrows are silent",
+      freedLast: "The Princess is free. Now get out together",
       won: "The castle is behind you.",
       late: "The gate is locked for the night.",
       lost: "They put you both back in your cells.",
@@ -257,7 +263,7 @@ export const DUNGEONS = [
       { on: "go", at: [9, 3], say: "Run to the next cell! You take 2 steps, he takes 1" },
       { on: "go", at: [8, 2], more: true },
       { on: "rest", more: true },
-      { on: ["sword", "key", "cell", "door"], say: "Get your sword and the key, free the Archer, and get out of the gate" },
+      { on: ["sword", "key", "cell", "door"], say: "Get your sword and the key, free the Princess, and get out of the gate" },
     ],
     guide: [
       "You move one hero, or wait. Then every guard takes one step. Get both heroes out of the gate to win. If either one is taken, it's over.",
@@ -268,7 +274,7 @@ export const DUNGEONS = [
       "The Crossbowman paces at one end of the corridor, and his light is one long line. If he aims at you, end your next turn out of that line, or he shoots. On Medium there is one at each end.",
       "Guards carry shields, so take them from the side or from behind. A sword fight brings the next guard. An arrow makes no noise.",
       "A guard who falls is replaced through the gate 8 turns later.",
-      "You can't attack without your sword. The sword or the Archer: you choose which comes first. The gate opens once you have both.",
+      "You can't attack without your sword. The sword or the Princess: you choose which comes first. The gate opens once you have both.",
     ],
     who: ["war", "arc", "ske", "bow", "sword", "key", "bar", "door"],
     // What reads differently here than in words.js.
@@ -278,7 +284,7 @@ export const DUNGEONS = [
         "Without his sword he can't attack. Once he has it, he can take a guard on either step, from the side or from behind.",
         "Tap a square 2 steps away to go there at once. Or go 1 step, then choose the second, or tap him again to stay there.",
         "His shield is gone, so he can be taken from any side."] },
-      arc: { name: "Archer", short: "Steps 1 or jumps 2. Shoots diagonally, 2 or 3 squares away.", lines: [
+      arc: { name: "Princess", short: "Steps 1 or jumps 2. Shoots diagonally, 2 or 3 squares away.", lines: [
         "She goes 1 square in any direction, and can capture that way.",
         "She can also jump 2 squares forward, back or sideways, but she can't capture that way.",
         "Instead of moving, she can shoot a guard 2 or 3 squares away diagonally. She stays where she is, and nobody hears it.",
@@ -298,10 +304,10 @@ export const DUNGEONS = [
           "He paces side to side at one end of the corridor. His lantern lights one long line, all the way to the other end.",
           "End your turn in his line and he stops and aims. If you end your next turn there too, he shoots.",
           "Get out of his line and he goes back to pacing. He never leaves his post.",
-          "Walls, bars and anyone standing in between stop his bolts. He has no shield, so rush him from the side, or let the Archer shoot him."] } },
-      door: { name: "The gate", short: "Get both heroes out here to win. It opens once you have your sword and the Archer.", lines: [
+          "Walls, bars and anyone standing in between stop his bolts. He has no shield, so rush him from the side, or let the Princess shoot him."] } },
+      door: { name: "The gate", short: "Get both heroes out here to win. It opens once you have your sword and the Princess.", lines: [
         "Both heroes have to go out here. The first one out is safe and waits for the other.",
-        "You can't leave without your sword, or while the Archer is locked in.",
+        "You can't leave without your sword, or while the Princess is locked in.",
         "Enemies can't stand here."] },
       stone: { name: "Wall", short: "Nobody walks through it. It stops arrows and bolts too.", lines: [
         "Nobody can walk through a wall or through bars. The way into a cell is its door.",
@@ -314,11 +320,11 @@ export const DUNGEONS = [
       sword: { name: "Your sword", short: "Step on it to pick it up. Then you can attack.", lines: [
         "The Warrior picks it up by stepping on it. That ends the turn.",
         "From then on he can take enemies. Guards leave it where it is."] },
-      key: { name: "The key", short: "Step on it to pick it up. It opens the Archer's cell.", lines: [
-        "Step on it to pick it up. That ends your turn, and then you can open the Archer's cell.",
+      key: { name: "The key", short: "Step on it to pick it up. It opens the Princess's cell.", lines: [
+        "Step on it to pick it up. That ends your turn, and then you can open the Princess's cell.",
         "Guards leave it where it is."] },
-      cell: { name: "The Archer's cell", short: "Find the key, then step on this door to free the Archer.", lines: [
-        "It's locked until you have the key. Then step on the door and the Archer is free. That ends your turn, and she joins you.",
+      cell: { name: "The Princess's cell", short: "Find the key, then step on this door to free the Princess.", lines: [
+        "It's locked until you have the key. Then step on the door and the Princess is free. That ends your turn, and she joins you.",
         "Guards can't take her while she's locked in."] },
     },
   },
@@ -476,7 +482,7 @@ export const DUNGEONS = [
     intro: [
       { on: "go", by: "W", at: [9, 3], say: "Tap the Warrior, then the torch. Its number is the turns it has left" },
       { on: "go", by: "W", at: [9, 2], say: "A hound, crouched to jump! Step closer, and your light drives it back" },
-      { on: "go", by: "A", at: [7, 1], say: "Now your Archer. Shoot it, 3 squares away" },
+      { on: "go", by: "A", at: [7, 1], say: "Now the Princess. Shoot it, 3 squares away" },
       { on: ["hero"], say: "Stay together in the light. Reach the next torch before yours goes out" },
     ],
     guide: [
@@ -484,13 +490,13 @@ export const DUNGEONS = [
       "A hound that gets near you crouches, and its eyes turn red. On its next turn it jumps at a hero up to 2 squares away.",
       "Step on a torch to take it. No hound goes into its light or takes anybody who stands in it: the hero who carries it, and every square around.",
       "A torch that still stands in the ground doesn't keep them away. It burns down only once somebody has taken it, and its number is how many turns it has left.",
-      "Whoever carries a torch goes 1 square a turn, any way, and can take a hound that way. The Archer can't shoot and the Warrior can't use his shield meanwhile. Handing the torch to the hero beside you takes a turn, and so does putting it down.",
+      "Whoever carries a torch goes 1 square a turn, any way, and can take a hound that way. The Princess can't shoot and the Warrior can't use his shield meanwhile. Handing the torch to the hero beside you takes a turn, and so does putting it down.",
       "Take a new torch while you stand together, and the pack runs off. It comes back.",
       "If a hound gets anyone, it's over. You go on from your last torch.",
     ],
     dry: { who: ["grass", "ember", "planks"], guide: [ // only on a level whose hunt has a flame
       "You can walk through brush, 1 square a turn, but nobody carries a torch into it. Hand the torch over or stand it in the ground first.",
-      "The Archer's arrow burns when she stands beside a torch, beside flames, or on or beside glowing ash. Then she can set brush on fire with it.",
+      "The Princess's arrow burns when she stands beside a torch, beside flames, or on or beside glowing ash. Then she can set brush on fire with it.",
       "The fire goes 1 square further every turn, through brush and footbridges. The squares that glow orange burn next, so don't be there.",
       "Where it has burned, the ash glows for a few turns. No hound comes onto glowing ash or beside flames.",
       "A footbridge burns too. Once it's gone, nobody gets over anymore. Whoever has the torch burns it from the square beside it."] },
@@ -502,7 +508,7 @@ export const DUNGEONS = [
         "He has no shield. If he finds it, it points the way he last stepped, and nothing gets past it from the front or from either front corner.",
         "A hound that jumps into the shield is stunned for 2 turns.",
         "With a torch in his hand he goes 1 square a turn, and the shield is down."] },
-      arc: { name: "Archer", short: "Steps 1 or jumps 2. Shoots diagonally, 2 or 3 squares away.", lines: [
+      arc: { name: "Princess", short: "Steps 1 or jumps 2. Shoots diagonally, 2 or 3 squares away.", lines: [
         "She goes 1 square in any direction, and can take an enemy that way.",
         "She can also jump 2 squares forward, back or sideways, but she can't take anyone that way.",
         "Instead of moving, she can shoot an enemy 2 or 3 squares away diagonally. She stays where she is.",
@@ -540,7 +546,7 @@ export const DUNGEONS = [
       ember: { name: "Glowing ash", short: "No hound comes here while it glows. It lights an arrow too.", lines: [
         "The fire has burned down here. Anybody can walk on it.",
         "No hound comes onto it while it glows, and that lasts only a few turns.",
-        "The Archer's arrow catches fire on it, and beside it."] },
+        "The Princess's arrow catches fire on it, and beside it."] },
       planks: { name: "Footbridge", short: "Over the creek. It burns, and then nobody gets over anymore.", lines: [
         "The only way over the creek, for the hounds too.",
         "Whoever has the torch can burn it from the square beside it: tap that hero, then Burn it. That takes a turn.",
@@ -549,7 +555,7 @@ export const DUNGEONS = [
       torch: { name: "Torch", short: "Step on it to take it. No hound goes into its light.", cold: "The wind blew it out.", held: "The number is how many turns it still burns.", burns: "Yours goes out in $N. The next one is up the road.", final: ["Yours goes out in $N. There is no other.", "That was the last one."], lines: [
         "Any hero takes a burning torch by stepping on it. That ends your turn, and from then on that hero carries it.",
         "Then it lights that square and every square around it. No hound goes in there or takes anybody there.",
-        "While it stands in the ground it keeps nobody away. But the Archer can light her arrow at it from the square beside it.",
+        "While it stands in the ground it keeps nobody away. But the Princess can light her arrow at it from the square beside it.",
         "A hero can also stand it in the ground again, and take it up later. That takes a turn each time, and it keeps burning down.",
         "The number is how many turns it still burns. Some have more left than others. When it's out, the hero moves the usual way again.",
         "Whoever carries it goes 1 square a turn, any way, and can take an enemy that way.",
@@ -660,7 +666,7 @@ export const DUNGEONS = [
     // The first steps, on the board called first above. Its soldiers stay where they are.
     intro: [
       { on: "go", by: "W", at: [4, 2], say: "Tap the Warrior, then the soldier. Standing on him keeps him down" },
-      { on: "go", by: "A", at: [1, 6], say: "Shoot this one with your Archer. Nobody's on him, so he's up in 5 turns" },
+      { on: "go", by: "A", at: [1, 6], say: "Have the Princess shoot him. Nobody's on him, so he's up in 5 turns" },
       { on: "go", by: "A", at: [1, 4], say: "Get her to the gate. End your turn on a stone square to pull a chain" },
       { on: ["gate", "hero"], say: "It stays pulled. The other two must each pull one before they fall" },
     ],
@@ -670,7 +676,7 @@ export const DUNGEONS = [
       "While one of your heroes stands on the bones, the number stands still and he stays down. Everybody can walk over bones.",
       "Your Warrior and your Wizard land on whoever they take, so they can hold him down right away. An arrow leaves the bones free, so the count starts.",
       "A soldier who falls again gets up a turn sooner than the last time.",
-      "The gate hangs on three chains. Your Warrior, your Archer and your Wizard each have to pull one, and it doesn't matter who pulls which.",
+      "The gate hangs on three chains. The Warrior, the Princess and the Wizard each have to pull one, and it doesn't matter who pulls which.",
       "To pull a chain, end your turn with that hero on one of the three stone squares in front of the gate. If they're still there after the soldiers move, they've pulled one.",
       "A pulled chain stays pulled, and shows who pulled it. That hero gets a gold ring, and can hold somebody down or clear the way for the others.",
       "If a hero falls before pulling a chain, it's over.",
@@ -687,7 +693,7 @@ export const DUNGEONS = [
         "The gold arc is his shield. It points the way he last stepped, and no soldier can take him from the front or from either front corner.",
         "To turn around on the spot, step out and back.",
         "He has to pull a chain at the gate. If he falls before that, it's over. If he falls later, he gets up as one of them, unless somebody stands on his bones."] },
-      arc: { name: "Archer", short: "The king's daughter. 1 square, a jump of 2, or an arrow.", freed: "She's pulled a chain. Now she can clear the way.", lines: [
+      arc: { name: "Princess", short: "The king's daughter. 1 square, a jump of 2, or an arrow.", freed: "She's pulled a chain. Now she can clear the way.", lines: [
         "She goes 1 square in any direction, and can take a soldier that way.",
         "She can also jump 2 squares forward, back or sideways, but she can't take anyone that way.",
         "Instead of moving, she can shoot a soldier 2 or 3 squares away diagonally. She stays where she is, so nobody holds that one down.",
