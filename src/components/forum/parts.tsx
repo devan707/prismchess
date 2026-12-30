@@ -16,7 +16,10 @@ import { HouseRulesLink } from "@/components/HouseRulesLink";
 export const errorText = (e: unknown, fallback = "Something went wrong. Try again.") =>
   e instanceof Error && e.message ? e.message : fallback;
 
-export function Avatar({ author, className = "h-8 w-8 text-sm", loaded = true }: { author: ForumAuthor | null; className?: string; loaded?: boolean }) {
+/** What a player's round picture needs. An uploaded picture always goes first. */
+export type Face = Pick<ForumAuthor, "username" | "name" | "avatar"> & { avatar_url?: string | null };
+
+export function Avatar({ author, className = "h-8 w-8 text-sm", loaded = true }: { author: Face | null; className?: string; loaded?: boolean }) {
   return (
     <LitFace name={author?.username} className={className}>
       {loaded && (author?.avatar_url
@@ -39,7 +42,7 @@ export function Byline({ author, at, edited }: { author: ForumAuthor | null; at:
             <span className="truncate">{author?.name ?? "Former player"}</span>
           )}
           {author?.npc ? <NpcTag /> : <LevelTag level={author?.level} />}
-          <NameBadges ids={author?.badges} />
+          <NameBadges ids={author?.badges} featured={author?.featured} />
         </div>
         <time dateTime={at} title={new Date(at).toLocaleString()}>{when(at)}</time>
         {edited && " · edited"}

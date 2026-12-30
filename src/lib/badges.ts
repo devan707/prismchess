@@ -125,6 +125,16 @@ export const BADGES: Badge[] = [
 export const badgesOf = (ids: readonly string[] | undefined): Badge[] =>
   (ids ?? []).flatMap((id) => BADGES.find((b) => b.id === id) ?? []);
 
+/** What shows beside a player's name: the badge they feature, then their newest rare ones. */
+export function nameBadges(ids: readonly string[] | undefined, featured?: string | null, most = 3): Badge[] {
+  const all = badgesOf(ids).reverse();
+  const first = all.find((b) => b.id === featured);
+  return [...(first ? [first] : []), ...all.filter((b) => b.byName && b !== first)].slice(0, most);
+}
+
+/** The one badge where there's room for one, such as beside the board. */
+export const shownBadge = (ids: readonly string[] | undefined, featured?: string | null): Badge | null => nameBadges(ids, featured, 1)[0] ?? null;
+
 export const badgeOf = (id: string | null | undefined): Badge | null => BADGES.find((b) => b.id === id) ?? null;
 
 /** What the badges page shows this player: everything there is, without the limited ones they

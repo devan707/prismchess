@@ -36,7 +36,7 @@ export const listFriends = createServerFn({ method: "GET" })
     const rows = data ?? [];
     const otherIds = Array.from(new Set(rows.map((r) => (r.user_a === userId ? r.user_b : r.user_a))));
     const profiles = otherIds.length
-      ? (await supabase.from("profiles").select("id, username, display_name, avatar").in("id", otherIds)).data ?? []
+      ? (await supabase.from("profiles").select("id, username, display_name, avatar, avatar_url").in("id", otherIds)).data ?? []
       : [];
     const { levelsByPlayer } = await import("@/lib/badges.functions");
     const levels = await levelsByPlayer(supabase, otherIds);
@@ -49,7 +49,7 @@ export const listFriends = createServerFn({ method: "GET" })
         requested_by: r.requested_by,
         incoming: r.status === "pending" && r.requested_by !== userId,
         outgoing: r.status === "pending" && r.requested_by === userId,
-        other: byId.get(otherId) ?? { id: otherId, username: "unknown", display_name: null, avatar: null, level: undefined },
+        other: byId.get(otherId) ?? { id: otherId, username: "unknown", display_name: null, avatar: null, avatar_url: null, level: undefined },
       };
     });
   });
@@ -134,7 +134,7 @@ export const listBlocks = createServerFn({ method: "GET" })
     const ids = (data ?? []).map((r) => r.blocked_id);
     if (!ids.length) return [];
     const { data: profs } = await context.supabase
-      .from("profiles").select("id, username, display_name, avatar").in("id", ids);
+      .from("profiles").select("id, username, display_name, avatar, avatar_url").in("id", ids);
     return (profs ?? []).map((p) => ({ ...p }));
   });
 
@@ -177,7 +177,7 @@ export const listDmThreads = createServerFn({ method: "GET" })
     const rows = threads ?? [];
     const otherIds = Array.from(new Set(rows.map((t) => (t.user_a === userId ? t.user_b : t.user_a))));
     const profiles = otherIds.length
-      ? (await supabase.from("profiles").select("id, username, display_name, avatar").in("id", otherIds)).data ?? []
+      ? (await supabase.from("profiles").select("id, username, display_name, avatar, avatar_url").in("id", otherIds)).data ?? []
       : [];
     const byId = new Map(profiles.map((p) => [p.id, p]));
     // Unread counts via individual selects (small N).
@@ -197,7 +197,7 @@ export const listDmThreads = createServerFn({ method: "GET" })
         last_message_at: t.last_message_at,
         unread: count ?? 0,
         last: last ?? null,
-        other: byId.get(otherId) ?? { id: otherId, username: "unknown", display_name: null, avatar: null },
+        other: byId.get(otherId) ?? { id: otherId, username: "unknown", display_name: null, avatar: null, avatar_url: null },
       };
     }));
     return out;
@@ -248,7 +248,7 @@ export const getDmThread = createServerFn({ method: "POST" })
     if (error || !thread) throw new Error("Thread not found.");
     const otherId = thread.user_a === userId ? thread.user_b : thread.user_a;
     const { data: other } = await supabase
-      .from("profiles").select("id, username, display_name, avatar").eq("id", otherId).maybeSingle();
+      .from("profiles").select("id, username, display_name, avatar, avatar_url").eq("id", otherId).maybeSingle();
     const { data: messages } = await supabase
       .from("dm_messages")
       .select("id, sender_id, body, created_at, read_at")

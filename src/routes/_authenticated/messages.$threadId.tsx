@@ -1,8 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { LitFace } from "@/components/give/Lit";
-import { AvatarFace } from "@/components/profile/AvatarFace";
+import { Avatar } from "@/components/forum/parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Send } from "@/components/icons";
@@ -19,7 +18,7 @@ export const Route = createFileRoute("/_authenticated/messages/$threadId")({
 });
 
 interface Message { id: string; sender_id: string; body: string; created_at: string; read_at: string | null }
-interface Other { id: string; username: string; display_name: string | null; avatar: string | null }
+interface Other { id: string; username: string; display_name: string | null; avatar: string | null; avatar_url: string | null }
 
 function ThreadPage() {
   const { threadId } = Route.useParams();
@@ -81,7 +80,7 @@ function ThreadPage() {
       <div className="px-4 py-2 border-b flex items-center justify-between gap-2">
         {other ? (
           <Link to="/u/$username" params={{ username: other.username }} className="flex min-h-11 min-w-0 items-center gap-2 hover:underline">
-            <LitFace name={other.username} className="h-8 w-8"><AvatarFace avatar={other.avatar} name={other.username} /></LitFace>
+            <Avatar author={{ ...other, name: other.display_name ?? other.username }} className="h-8 w-8" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 font-medium"><span className="truncate">{other.display_name ?? other.username}</span>{npcById(other.id) && <NpcTag />}</div>
               <div className="text-xs text-muted-foreground truncate">@{other.username}</div>

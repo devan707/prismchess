@@ -42,6 +42,8 @@ export interface ForumAuthor {
   avatar_url: string | null;
   /** Badge ids, oldest first. Left out for a visitor. */
   badges?: string[];
+  /** The badge they show first. */
+  featured?: string | null;
   /** Left out for a visitor too. */
   level?: number;
   /** One of the game's own characters. */
@@ -59,7 +61,7 @@ async function authorsOf(ctx: Ctx, ids: string[]): Promise<Record<string, ForumA
   return Object.fromEntries(
     (data ?? []).map((p: any) => [
       p.id,
-      { id: p.id, username: p.username, name: p.display_name || p.username, avatar: p.avatar, avatar_url: p.avatar_url, badges: badges[p.id], ...(isNpc(p.id) ? { npc: true } : { level: levels[p.id] ?? 1 }) },
+      { id: p.id, username: p.username, name: p.display_name || p.username, avatar: p.avatar, avatar_url: p.avatar_url, ...badges[p.id], ...(isNpc(p.id) ? { npc: true } : { level: levels[p.id] ?? 1 }) },
     ]),
   );
 }

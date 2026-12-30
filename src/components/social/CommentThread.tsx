@@ -6,8 +6,7 @@ import { HiddenNote } from "@/components/HiddenNote";
 import { Heart, Send, Trash2, X } from "@/components/icons";
 import { NameBadges } from "@/components/badges/BadgePicture";
 import { LevelTag } from "@/components/levels/LevelTag";
-import { LitFace } from "@/components/give/Lit";
-import { AvatarFace } from "@/components/profile/AvatarFace";
+import { Avatar } from "@/components/forum/parts";
 import { StayInTouchLine } from "@/components/prompts/StayInTouch";
 import { useStayInTouch } from "@/components/prompts/useStayInTouch";
 import { NpcTag } from "@/components/social/NpcTag";
@@ -265,9 +264,7 @@ function One({ c, under, page, fresh, answers, onHeart, onAnswer, onDelete }: {
   const small = "inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1 px-1.5 text-xs font-medium text-muted-foreground hover:text-foreground";
   return (
     <article id={`c-${c.id}`} aria-label={`${under ? "Reply" : "Comment"} by ${name}`} className={cn("flex gap-2.5 rounded-lg pt-2", fresh && "animate-in fade-in slide-in-from-top-1 duration-500 motion-reduce:animate-none")}>
-      <LitFace name={visitor ? null : c.author?.username} className={under ? "h-7 w-7 text-xs" : "h-9 w-9 text-sm"}>
-        <AvatarFace avatar={c.author?.avatar} name={c.author ? name : null} />
-      </LitFace>
+      <Avatar author={c.author && { ...c.author, name, ...(visitor && { username: null }) }} className={under ? "h-7 w-7 text-xs" : "h-9 w-9 text-sm"} />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
           {c.author && !visitor
@@ -275,7 +272,7 @@ function One({ c, under, page, fresh, answers, onHeart, onAnswer, onDelete }: {
             : <span className="truncate text-sm font-semibold text-foreground">{name}</span>}
           {c.maker && <span className="shrink-0 rounded border border-primary/40 px-1.5 text-[0.6875rem] font-semibold leading-[1.125rem] text-primary">Maker</span>}
           {c.npc ? <NpcTag /> : <LevelTag level={c.level} />}
-          <NameBadges ids={c.badges} />
+          <NameBadges ids={c.badges} featured={c.featured} />
           <time dateTime={c.created_at} title={new Date(c.created_at).toLocaleString()} className="shrink-0">{when(c.created_at)}</time>
         </div>
         <p className={cn("mt-0.5 whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]", long && "line-clamp-6")}>
