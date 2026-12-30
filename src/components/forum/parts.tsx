@@ -16,12 +16,12 @@ import { HouseRulesLink } from "@/components/HouseRulesLink";
 export const errorText = (e: unknown, fallback = "Something went wrong. Try again.") =>
   e instanceof Error && e.message ? e.message : fallback;
 
-export function Avatar({ author, className = "h-8 w-8 text-sm" }: { author: ForumAuthor | null; className?: string }) {
+export function Avatar({ author, className = "h-8 w-8 text-sm", loaded = true }: { author: ForumAuthor | null; className?: string; loaded?: boolean }) {
   return (
     <LitFace name={author?.username} className={className}>
-      {author?.avatar_url
+      {loaded && (author?.avatar_url
         ? <img src={author.avatar_url} alt="" loading="lazy" className="h-full w-full object-cover" />
-        : <AvatarFace avatar={author?.avatar} name={author?.name} />}
+        : <AvatarFace avatar={author?.avatar} name={author?.name} />)}
     </LitFace>
   );
 }

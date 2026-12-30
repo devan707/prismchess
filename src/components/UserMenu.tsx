@@ -1,26 +1,24 @@
 import { endArtPass } from "@/lib/art.functions";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { useState } from "react";
-import { Feedback } from "@/components/support/Feedback";
-import { useAccountName } from "@/hooks/useAccountName";
+import { useAccount } from "@/hooks/useAccountName";
+import { Avatar } from "@/components/forum/parts";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { User as UserIcon, LogOut, MessagesSquare, Users, Mail, LifeBuoy, MessageSquarePlus } from "@/components/icons";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { LogOut, Users, Mail } from "@/components/icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { cancelMyOpenChallenges } from "@/lib/push.functions";
 import { NotificationsToggle } from "@/components/NotificationsToggle";
 
 export function UserMenu() {
-  const name = useAccountName();
+  const account = useAccount();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const cancelOpenFn = useServerFn(cancelMyOpenChallenges);
-  const [telling, setTelling] = useState(false);
 
 
-  if (!name) {
+  if (!account) {
     return (
       <Button asChild size="sm" variant="outline" className="h-11">
         <Link to="/auth">Sign in</Link>
@@ -44,34 +42,27 @@ export function UserMenu() {
   };
 
   return (
-    <>
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" aria-label="Your account" className="w-11 px-0 sm:w-auto sm:px-3">
-          <UserIcon />
-          <span className="hidden sm:inline max-w-[10ch] truncate">{name}</span>
+        <Button variant="ghost" aria-label="Your account" className="h-11 min-w-11 rounded-full px-0 sm:rounded-md sm:px-2">
+          <Avatar author={account} loaded={account.loaded} className="h-9 w-9 text-sm" />
+          <span className="hidden sm:inline max-w-[10ch] truncate">{account.name}</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="z-[100]">
-        <DropdownMenuLabel className="truncate max-w-[16rem]">{name}</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => navigate({ to: "/profile" })}>
-          <UserIcon /> Profile
+      <DropdownMenuContent align="end" className="z-[100] min-w-56 max-w-[calc(100vw-2rem)]">
+        <DropdownMenuItem onClick={() => navigate({ to: "/profile" })} className="gap-3 py-2">
+          <Avatar author={account} loaded={account.loaded} className="h-10 w-10 text-sm" />
+          <div className="min-w-0 max-w-[16rem]">
+            <div className="truncate font-semibold">{account.name}</div>
+            <div className="text-xs text-muted-foreground">View profile</div>
+          </div>
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => navigate({ to: "/friends" })}>
           <Users /> Friends
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigate({ to: "/messages" })}>
           <Mail /> Messages
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => navigate({ to: "/forum" })}>
-          <MessagesSquare /> Forum
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTelling(true)}>
-          <MessageSquarePlus /> Give feedback
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => navigate({ to: "/help" })}>
-          <LifeBuoy /> Help &amp; support
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild onSelect={(e) => e.preventDefault()}>
@@ -83,7 +74,5 @@ export function UserMenu() {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-    <Feedback open={telling} onClose={() => setTelling(false)} />
-    </>
   );
 }

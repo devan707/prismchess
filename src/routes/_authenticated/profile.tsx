@@ -24,6 +24,7 @@ import { PieceAvatarPicker } from "@/components/profile/PieceAvatarPicker";
 import { PICTURE_LINE, SYMBOLS } from "@/lib/symbols";
 import { MessageEmailChoice } from "@/components/MessageEmailChoice";
 import { TOS_VERSION, PRIVACY_VERSION } from "@/lib/legal";
+import { accountChanged } from "@/hooks/useAccountName";
 
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => ({ meta: [{ title: "Your profile · Prism Chess" }] }),
@@ -83,6 +84,7 @@ function ProfilePage() {
     setBusy(true);
     try {
       await update({ data: { username: username.toLowerCase().trim(), display_name: displayName.trim() } });
+      accountChanged();
       toast.success("Profile saved");
       navigate({ to: "/" });
     } catch (err) {
@@ -97,6 +99,7 @@ function ProfilePage() {
     if (a) setAvatarUrl(null);
     try {
       await updateAvatar({ data: { avatar: a, avatar_url: a ? null : avatarUrl } });
+      accountChanged();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't save avatar");
     }
@@ -161,12 +164,12 @@ function ProfilePage() {
             onUploaded={async ({ path: _path, signedUrl }) => {
               setAvatarUrl(signedUrl);
               setEmojiAvatar(null);
-              try { await updateAvatar({ data: { avatar: null, avatar_url: signedUrl } }); }
+              try { await updateAvatar({ data: { avatar: null, avatar_url: signedUrl } }); accountChanged(); }
               catch (err) { toast.error(err instanceof Error ? err.message : "Couldn't save"); }
             }}
             onClear={async () => {
               setAvatarUrl(null);
-              try { await updateAvatar({ data: { avatar_url: null } }); }
+              try { await updateAvatar({ data: { avatar_url: null } }); accountChanged(); }
               catch (err) { toast.error(err instanceof Error ? err.message : "Couldn't save"); }
             }}
           />

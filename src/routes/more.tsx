@@ -10,7 +10,8 @@ import { ThemeChoice } from "@/components/shell/ThemeChoice";
 import { VersionLine } from "@/components/shell/VersionLine";
 import { TRAILER_URL } from "@/lib/about";
 import { supabase } from "@/integrations/supabase/client";
-import { useAccountName } from "@/hooks/useAccountName";
+import { useAccount } from "@/hooks/useAccountName";
+import { Avatar } from "@/components/forum/parts";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { cancelMyOpenChallenges } from "@/lib/push.functions";
@@ -65,7 +66,8 @@ function More() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const cancelOpenFn = useServerFn(cancelMyOpenChallenges);
-  const name = useAccountName();
+  const account = useAccount();
+  const name = account?.name ?? null;
   const homeScreen = useAddToHomeScreen();
   const [telling, setTelling] = useState(false);
 
@@ -85,9 +87,7 @@ function More() {
         {name ? (
           <Link to="/profile" className="block">
             <Card className="p-4 flex items-center gap-3 transition hover:border-foreground/40">
-              <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                <UserIcon className="h-6 w-6" />
-              </div>
+              <Avatar author={account} loaded={account?.loaded ?? false} className="h-12 w-12 text-lg" />
               <div className="flex-1 min-w-0">
                 <div className="font-semibold truncate">{name}</div>
                 <div className="text-xs text-muted-foreground">View profile</div>
