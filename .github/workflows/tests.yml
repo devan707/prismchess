@@ -1,0 +1,94 @@
+# Types, all tests and the build, and pictures of the pages when asked for.
+# How to use it: .github/tests/README.md
+#
+# It reads the code and nothing else: no secrets, no live database, no live AI, no deploys.
+# Nobody but the owner can start it: it doesn't run on pull requests.
+name: Tests
+run-name: "${{ inputs.branch || github.ref_name }}: ${{ github.event.head_commit.message && 'asked for in a commit' || 'started by hand' }}"
+
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+    inputs:
+      branch: { description: "Branch or commit to test (empty: the one picked above)", default: "" }
+      checks: { description: "Types, tests and build", type: boolean, default: true }
+      pictures: { description: "Pages to photograph: some, all, or names like: home play pieces", default: "" }
+      compare: { description: "Also photograph this branch and compare, for example main", default: "" }
+      database: { description: "With an empty test database of its own (all database files run, signed-in pages too)", type: boolean, default: false }
+
+permissions:
+  contents: read
+
+env:
+  # A push only starts something when its commit message says so.
+  MESSAGE: ${{ github.event.head_commit.message }}
+  PICTURES: ${{ inputs.pictures }}
+  COMPARE: ${{ inputs.compare }}
+
+jobs:
+  checks:
+    if: inputs.checks || contains(github.event.head_commit.message, '[test]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency: { group: "checks-${{ inputs.branch || github.ref_name }}", cancel-in-progress: true }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ inputs.branch }}", persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: .kit, sparse-checkout: .github/tests, persist-credentials: false }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: ~/.bun/install/cache, key: "bun-${{ hashFiles('bun.lock') }}", restore-keys: bun- }
+      - run: bash .kit/.github/tests/prepare.sh
+      - run: bash .kit/.github/tests/checks.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: checks, path: out, retention-days: 7, if-no-files-found: ignore }
+      - if: always()
+        run: bash .kit/.github/tests/hand-over.sh
+
+  tests:
+    if: inputs.checks || contains(github.event.head_commit.message, '[test]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency: { group: "tests-${{ inputs.branch || github.ref_name }}", cancel-in-progress: true }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ inputs.branch }}", persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: .kit, sparse-checkout: .github/tests, persist-credentials: false }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: ~/.bun/install/cache, key: "bun-${{ hashFiles('bun.lock') }}", restore-keys: bun- }
+      - run: bash .kit/.github/tests/prepare.sh
+      - run: bash .kit/.github/tests/tests.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: tests, path: out, retention-days: 7, if-no-files-found: ignore }
+      - if: always()
+        run: bash .kit/.github/tests/hand-over.sh
+
+  pictures:
+    if: inputs.pictures != '' || inputs.database || contains(github.event.head_commit.message, '[pictures') || contains(github.event.head_commit.message, '[database]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    concurrency: { group: "pictures-${{ inputs.branch || github.ref_name }}", cancel-in-progress: true }
+    env:
+      DATABASE: ${{ inputs.database || contains(github.event.head_commit.message, '[database]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ inputs.branch }}", persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: .kit, sparse-checkout: .github/tests, persist-credentials: false }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: ~/.bun/install/cache, key: "bun-${{ hashFiles('bun.lock') }}", restore-keys: bun- }
+      - id: prepare
+        run: bash .kit/.github/tests/prepare.sh
+      - if: env.DATABASE == 'true'
+        run: bash .kit/.github/tests/database.sh
+      - if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: bash .kit/.github/tests/pictures.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: pictures, path: out, retention-days: 7, if-no-files-found: ignore }
+      - if: always()
+        run: bash .kit/.github/tests/hand-over.sh
