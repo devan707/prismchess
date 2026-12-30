@@ -1,7 +1,7 @@
 import type { Art, LibraryLook, PieceLook, PieceSet } from "./types";
 
 /** What to draw. `side` = made for this color. `shared` = one picture for both
- *  colors, so put it on the set's token. `symbol` = draw a text symbol or emoji. */
+ *  colors, so stand it on the set's base. `symbol` = draw a text symbol or emoji. */
 export type Drawing =
   | { kind: "side"; src: string }
   | { kind: "shared"; src: string }
