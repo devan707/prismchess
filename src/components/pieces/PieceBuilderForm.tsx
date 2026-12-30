@@ -94,7 +94,7 @@ export const MAKER_BAR = "piece-maker-bar";
 
 const genId = () => "u:" + Math.random().toString(36).slice(2, 8);
 /** Said beside the button, so a tap on it is a yes to the price. */
-const ASK_COSTS = `Costs ${SHARDS.ask} shards, only if he changes your piece.`;
+const ASK_COSTS = `${SHARDS.ask} shards. Free if he can't do it.`;
 const EMPTY: PieceFields = { name: "", description: "", emoji: "", iconMode: "library", structure: false, lines: [], needs: [], overrideEnabled: false, overridePts: 3 };
 /** To tell whether anything was changed. */
 const snapshot = (f: PieceFields, picture: boolean) =>
