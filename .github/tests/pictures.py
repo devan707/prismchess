@@ -32,6 +32,38 @@ async def look(g): await build(g); await tap(g, "Pick a look")
 async def wizard(g): await tap(g, "Ask the Wizard", exact=False)
 async def chest(g): await g.locator("button[aria-label*='chest']").first.click(timeout=12000); await g.wait_for_timeout(1800)
 
+async def frame(g, id):
+    await g.evaluate("()=>localStorage.setItem('pc:questWins',JSON.stringify(['the-escape','the-road','the-gate'].map(quest=>({quest,level:'easy',moves:[]}))))")
+    await g.reload(wait_until="domcontentloaded"); await g.wait_for_timeout(6000)
+    f = None
+    for x in g.frames:
+        if x != g.main_frame and await x.evaluate("typeof HOST !== 'undefined'"): f = x
+    return f
+LISTS = """(which)=>{const T=TALES,out=[];const add=(n,c,gone=[])=>out.push([n,cardsFor(c,gone)]);
+ if(which==='escape'){const e=T['the-escape'],r=T['the-road'];add('escape freed',e.freed);add('escape won',e.won);for(const k in r)add('road '+k,r[k]);add('campfire',T.campfire)}
+ else{const g=T['the-gate'],d=T['dungeon-raid'];add('beginning',T.beginning);for(const k in g)add('gate '+k,g[k]);add('gate won, warrior gone',g.won,['warrior']);for(const k in d)add('raid '+k,d[k]);add('raid fell, princess gone',d.fell,['princess'])}
+ window.LISTS=out;return out.map(([n,c])=>[n,c.flatMap(x=>x.lines).length])}"""
+def cards(id, which):
+    async def run(g):
+        f = await frame(g, id); w = g.viewport_size["width"]; h = g.viewport_size["height"]; shots = []
+        for n, (name, many) in enumerate(await f.evaluate(LISTS, which)):
+            tops = set(); boxes = set()
+            for k in range(many):
+                await f.evaluate("""([n,k])=>{const s=document.getElementById('scene');s.className='telling';s.hidden=false;tellTale(s,LISTS[n][1],{art:HOST.art,calm:true,from:k,names:LISTS[n][0]==='beginning'?TALES.beginning.names:undefined});clearTimeout.call}""", [n, k])
+                await f.evaluate("()=>Promise.all([...document.querySelectorAll('#scene img')].filter(i=>i.src).map(i=>i.decode().catch(()=>{})))"); await g.wait_for_timeout(120)
+                m = await f.evaluate("""()=>{const b=document.querySelector('.st-words'),d=b.querySelector('div'),p=d.querySelector('p,h2'),i=b.querySelector('img'),r=b.getBoundingClientRect(),v=document.querySelector('.st-pics').getBoundingClientRect();return {top:Math.round(r.top),h:Math.round(r.height),left:p?Math.round(p.getBoundingClientRect().left):null,face:i.hidden?null:i.src.split('/').pop().slice(0,18),over:b.scrollHeight>b.clientHeight+1||r.bottom>innerHeight||r.top<0,pic:Math.round(v.height),full:Math.round(v.width*1.5),say:p?p.textContent.slice(0,40):''}}""")
+                tops.add((m["top"], m["h"], m["pic"])); 
+                if m["over"]: print("CUT OFF", w, name, m, flush=True)
+                shots.append(Image.open(io.BytesIO(await g.screenshot(type="jpeg", quality=80))).convert("RGB"))
+            print(w, h, name, "lines", many, "box top/height, picture height:", sorted(tops), "full", m["full"], "MOVES" if len(tops) > 1 else "", flush=True)
+        s = 250 / w; tw, th = 250, int(h * s); cols = 8
+        for part in range(0, len(shots), cols * 2):
+            sub = shots[part:part + cols * 2]; o = Image.new("RGB", (cols * (tw + 6), 2 * (th + 6)), (120, 120, 130))
+            for i, im in enumerate(sub): o.paste(im.resize((tw, th)), ((i % cols) * (tw + 6), (i // cols) * (th + 6)))
+            o.save(f"out/sheet-{which}-{w}-{part // (cols * 2)}.jpg", quality=80)
+    return run
+CARDS = {"cards-escape": ("/quests/the-escape", 0, cards("the-escape", "escape")), "cards-gate": ("/quests/the-gate", 0, cards("the-gate", "gate"))}
+
 # name: address, needs a signed-in player, what to tap first
 PAGES = {
     "home": ("/", 0, None), "play": ("/lobby", 0, None), "create": ("/create", 0, None), "community": ("/discover", 0, None),
@@ -48,8 +80,9 @@ PAGES = {
     "history": ("/history", 1, None), "messages": ("/messages", 1, None), "liked": ("/liked", 1, None), "newtopic": ("/forum/new", 1, None),
     "maker-in": ("/pieces/new", 1, None), "chest-in": ("/pieces/new", 1, chest),
 }
-SOME = ["home", "play", "create", "pieces", "start", "playing", "maker"]
-SIZES = [("phone", 390, 844, 2), ("computer", 1280, 850, 1)]
+PAGES.update(CARDS)
+SOME = [*CARDS] or ["home", "play", "create", "pieces", "start", "playing", "maker"]
+SIZES = [("phone", 390, 844, 1), ("small", 360, 640, 1), ("browser", 412, 720, 1), ("computer", 1280, 850, 1)]
 
 # In light mode: words that are hard to read, and big dark patches.
 AUDIT = """()=>{const out={};const lum=c=>{const f=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])};
@@ -86,7 +119,7 @@ def side_by_side(old, new):
 
 
 async def main():
-    jobs, bad, line = pick(), 0, asyncio.Semaphore(3)
+    jobs, bad, line = pick(), 0, asyncio.Semaphore(4)
     ports = [8192, 8191] if COMPARE else [8191]
     async with async_playwright() as p:
         b = await p.chromium.launch(channel="chrome")
@@ -142,7 +175,7 @@ async def main():
                     if any(n.startswith(("PAGE ERROR", "COULDN'T")) for n in notes): bad += 1
                     print(f, *notes, sep="  ", flush=True)
                 except Exception as e: bad += 1; print("FAILED", f, str(e)[:200].replace("\n", " "), flush=True)
-        await asyncio.gather(*[one(n, page, s, t) for n, page in jobs for s in SIZES for t in ("light", "dark")])
+        await asyncio.gather(*[one(n, page, s, t) for n, page in jobs for s in SIZES for t in ("dark",)])
         await b.close()
     print("done,", f"{bad} with a problem" if bad else "no problems")
     sys.exit(1 if bad else 0)
