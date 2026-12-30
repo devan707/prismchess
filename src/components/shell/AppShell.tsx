@@ -30,7 +30,7 @@ function Logo({ tight }: { tight?: boolean }) {
       <img src={logoUrl} alt="" width={40} height={40} className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
       {/* The title from the loading screen: silver, and pale with a dark line around it on a light page. */}
       <img src={wordmarkUrl} alt="Prism Chess" width={480} height={78} className={cn("h-auto min-w-0 sm:w-48 light:hidden", tight ? "w-20 max-sm:my-3" : "w-32")} />
-      <img src={wordmarkLightUrl} alt="Prism Chess" width={480} height={82} className={cn("h-auto min-w-0 sm:w-48 dark:hidden", tight ? "w-20 max-sm:my-3" : "w-32")} />
+      <img src={wordmarkLightUrl} alt="Prism Chess" width={480} height={83} className={cn("h-auto min-w-0 sm:w-48 dark:hidden", tight ? "w-20 max-sm:my-3" : "w-32")} />
     </Link>
   );
 }
@@ -113,7 +113,7 @@ export function AppShell({ children, title, back, intro, actions, tools, width =
       {showPlayCta && (
         <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 lg:hidden">
           <div className="mx-auto max-w-3xl sm:px-4">
-            <Link to="/lobby" className="prism-main flex h-14 items-center justify-center gap-2 sm:rounded-sm">
+            <Link to="/lobby" className="prism-main flex h-14 items-center justify-center gap-2 sm:rounded-sm max-sm:light:[box-shadow:inset_0_1.5px_var(--prism-ink),inset_0_-1.5px_var(--prism-ink)]!">
               <Play className="h-6 w-6" />
               <span className="font-display text-base font-bold uppercase tracking-[0.22em]">Play</span>
             </Link>
