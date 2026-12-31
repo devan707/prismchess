@@ -4,7 +4,7 @@ set -euo pipefail
 K=$(cd "$(dirname "$0")" && pwd); mkdir -p out /tmp/p; export PGPASSWORD=postgres
 JWT=$(sed -n 's/^TEST_JWT_SECRET=//p' .env); D="docker run -d --network host"
 q() { psql -h 127.0.0.1 -p 54322 -v ON_ERROR_STOP=1 -q "$@"; }
-H=public.ecr.aws; for i in $H/supabase/postgres:15.8.1.060 $H/supabase/gotrue:v2.170.0 $H/supabase/postgrest:v12.2.3; do docker pull -q $i & done; wait
+H=public.ecr.aws; for i in $H/supabase/postgres:15.8.1.060 $H/supabase/gotrue:v2.170.0 $H/supabase/postgrest:v12.2.3; do { docker pull -q $i || { docker pull -q docker.io/${i#$H/} && docker tag docker.io/${i#$H/} $i; } || { sleep 15; docker pull -q $i; }; } & done; wait  # Amazon's copy has a limit; Supabase puts the same ones on Docker Hub
 $D --name db -e POSTGRES_PASSWORD=postgres -e JWT_SECRET="$JWT" -e POSTGRES_PORT=54322 -e PGPORT=54322 $H/supabase/postgres:15.8.1.060 postgres -c config_file=/etc/postgresql/postgresql.conf -p 54322
 for _ in $(seq 60); do [[ $(docker logs db 2>&1) == *"pg_cron scheduler started"* ]] && q -U postgres -tc "select 1" >/dev/null 2>&1 && break; sleep 1; done; sleep 1
 q -U supabase_admin -d postgres -c "alter role supabase_auth_admin password 'postgres'; alter role authenticator password 'postgres'"
