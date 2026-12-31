@@ -13,6 +13,14 @@ test("the bell list can scroll, so older notices are not cut off", () => {
 
 test("the bell asks for older notices, and counts every unread one", () => {
   expect(list).toContain("before");
+  expect(list).toContain("beforeId");
   expect(list).toContain('count: "exact"');
   expect(list).toContain("NOTICE_PAGE");
+  expect(list).toContain("NOTICE_PAGE + 1");
+});
+
+test("the bell keeps older notices only when they still meet the newest page", () => {
+  expect(bell).toContain("ownerId");
+  expect(bell).toContain("beforeId");
+  expect(bell).toContain("keepIfJoined");
 });

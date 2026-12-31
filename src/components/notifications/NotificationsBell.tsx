@@ -25,6 +25,14 @@ function keepOlder(head: Notification[], rest: Notification[]) {
   return [...head, ...rest.filter((n) => !seen.has(n.id))];
 }
 
+/** A refresh keeps older pages only when they still meet the newest page. */
+function keepIfJoined(head: Notification[], rest: Notification[]) {
+  if (!rest.length) return head;
+  const seen = new Set(head.map((n) => n.id));
+  if (!rest.some((n) => seen.has(n.id))) return head;
+  return keepOlder(head, rest);
+}
+
 /**
  * Topbar bell that opens an inbox popover. Polls every 60s while mounted so
  * "next time the user opens the app" notifications surface quickly without a
@@ -43,7 +51,14 @@ export function NotificationsBell() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [pops, setPops] = useState(0);
   const sawOlder = useRef(false);
+  const ownerId = useRef<string | null>(null);
+  const itemsRef = useRef<Notification[]>([]);
   const motion = useAnimations();
+
+  const putItems = useCallback((next: Notification[]) => {
+    itemsRef.current = next;
+    setItems(next);
+  }, []);
 
   // One short pulse when the number goes up.
   const show = useCallback((n: number) => {
@@ -57,21 +72,31 @@ export function NotificationsBell() {
       // Skip when signed-out so the protected server fn doesn't 401.
       const { supabase } = await import("@/integrations/supabase/client");
       const { data } = await supabase.auth.getSession();
+      const uid = data.session?.user.id ?? null;
+      if (uid !== ownerId.current) {
+        ownerId.current = uid;
+        putItems([]);
+        setMore(false);
+        sawOlder.current = false;
+      }
       if (!data.session) {
-        setItems([]);
+        putItems([]);
         setMore(false);
         sawOlder.current = false;
         show(0);
         return;
       }
       const res = await fetchList({ data: {} });
-      setItems((prev) => keepOlder(res.items, prev));
+      const prev = itemsRef.current;
+      const next = keepIfJoined(res.items, prev);
+      if (prev.length && next === res.items) sawOlder.current = false;
+      putItems(next);
       if (!sawOlder.current) setMore(res.more);
       show(res.unread);
     } catch {
       // ignore — bell is a passive surface
     }
-  }, [fetchList, show]);
+  }, [fetchList, putItems, show]);
 
   useEffect(() => {
     void load();
@@ -93,12 +118,15 @@ export function NotificationsBell() {
 
   const onItemClick = async (n: Notification) => {
     if (!n.read_at) {
-      setItems((prev) =>
-        prev.map((x) => (x.id === n.id ? { ...x, read_at: new Date().toISOString() } : x)),
+      putItems(
+        itemsRef.current.map((x) =>
+          x.id === n.id ? { ...x, read_at: new Date().toISOString() } : x,
+        ),
       );
       show(Math.max(unread - 1, 0));
       try {
         await markOne({ data: { id: n.id } });
+        void load();
       } catch {
         /* noop */
       }
@@ -107,8 +135,8 @@ export function NotificationsBell() {
   };
 
   const onMarkAll = async () => {
-    setItems((prev) =>
-      prev.map((x) => (x.read_at ? x : { ...x, read_at: new Date().toISOString() })),
+    putItems(
+      itemsRef.current.map((x) => (x.read_at ? x : { ...x, read_at: new Date().toISOString() })),
     );
     show(0);
     try {
@@ -123,9 +151,9 @@ export function NotificationsBell() {
     if (!last || loadingOlder) return;
     setLoadingOlder(true);
     try {
-      const res = await fetchList({ data: { before: last.created_at } });
+      const res = await fetchList({ data: { before: last.created_at, beforeId: last.id } });
       sawOlder.current = true;
-      setItems((prev) => keepOlder(prev, res.items));
+      putItems(keepOlder(itemsRef.current, res.items));
       setMore(res.more);
     } catch {
       /* the next open tries again */

@@ -26,13 +26,18 @@ export type Notification = {
   created_at: string;
 };
 
-/** One page of the bell. Older pages use `before`, the time of the last notice already shown. */
+/** One page of the bell. Older pages use `before` and `beforeId`, the last notice already shown. */
 export const NOTICE_PAGE = 40;
 
 export const listMyNotifications = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) =>
-    z.object({ before: z.string().min(1).max(64).optional() }).parse(i ?? {}),
+    z
+      .object({
+        before: z.string().min(1).max(64).optional(),
+        beforeId: z.string().uuid().optional(),
+      })
+      .parse(i ?? {}),
   )
   .handler(async ({ data, context }) => {
     let query = context.supabase
@@ -40,8 +45,15 @@ export const listMyNotifications = createServerFn({ method: "GET" })
       .select("id, kind, title, body, link, metadata, read_at, created_at")
       .eq("user_id", context.userId)
       .order("created_at", { ascending: false })
-      .limit(NOTICE_PAGE);
-    if (data.before) query = query.lt("created_at", data.before);
+      .order("id", { ascending: false })
+      .limit(NOTICE_PAGE + 1);
+    if (data.before && data.beforeId) {
+      query = query.or(
+        `created_at.lt.${data.before},and(created_at.eq.${data.before},id.lt.${data.beforeId})`,
+      );
+    } else if (data.before) {
+      query = query.lt("created_at", data.before);
+    }
     const [{ data: rows, error }, { count, error: unreadError }] = await Promise.all([
       query,
       context.supabase
@@ -52,8 +64,9 @@ export const listMyNotifications = createServerFn({ method: "GET" })
     ]);
     if (error) throw new Error(error.message);
     if (unreadError) throw new Error(unreadError.message);
-    const items = (rows ?? []) as Notification[];
-    return { items, unread: count ?? 0, more: items.length === NOTICE_PAGE };
+    const found = (rows ?? []) as Notification[];
+    const more = found.length > NOTICE_PAGE;
+    return { items: found.slice(0, NOTICE_PAGE), unread: count ?? 0, more };
   });
 
 export const markNotificationRead = createServerFn({ method: "POST" })
