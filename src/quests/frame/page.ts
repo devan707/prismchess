@@ -91,7 +91,7 @@ const BODY = `<main id="app">
     <button class="corner bl" id="danger" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg><span>Danger</span></button>
     <button class="corner br" id="back"><svg viewBox="0 0 24 24"><path d="M9 6 4.5 10.5 9 15M5 10.5h9a5 5 0 0 1 0 10h-3"/></svg><span>Take back</span><em id="left"></em></button>
   </div></div>
-  <div id="foot"><button id="info" aria-haspopup="dialog"></button><button id="power" hidden></button></div>
+  <div id="foot"><button id="info" aria-haspopup="dialog" aria-label="More about this"></button><button id="power" hidden></button></div>
   <div id="lesson" hidden></div>
 </main>
 <div id="scene" hidden></div>

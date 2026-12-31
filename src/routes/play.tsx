@@ -505,7 +505,6 @@ function GameView({ humanColor, me, both, turnBoard, setTurnBoard, difficulty, c
           running={!!clock?.since && clock.side === far}
           timeLeft={clock ? () => timeLeft(clock, far, Date.now()) : undefined}
           under={<Took state={displayedState} by={far} />}
-          instead={beside ? undefined : tip}
         >
           {reservesFitBars(state) && <BarReserves state={displayedState} color={far} selectedDrop={both && state.turn === far ? selectedDrop : null} onSelectDrop={setSelectedDrop} disabled={!both || viewingPast || terminal || state.turn !== far} />}
         </PlayerStrip>
@@ -545,6 +544,7 @@ function GameView({ humanColor, me, both, turnBoard, setTurnBoard, difficulty, c
           running={!!clock?.since && clock.side === near}
           timeLeft={clock ? () => timeLeft(clock, near, Date.now()) : undefined}
           under={hint.tap ? <TapHint /> : <Took state={displayedState} by={near} />}
+          instead={beside ? undefined : tip}
         >
           {reservesFitBars(state) && <BarReserves state={displayedState} color={near} selectedDrop={both && state.turn !== near ? null : selectedDrop} onSelectDrop={setSelectedDrop} disabled={viewingPast || terminal || state.turn !== near} />}
         </PlayerStrip>
@@ -729,7 +729,7 @@ function GameView({ humanColor, me, both, turnBoard, setTurnBoard, difficulty, c
                 {both && <Toggle id="opt-turn" label="Turn the board after each move" line="The side to move is always at the bottom." checked={turnBoard} onChange={setTurnBoard} />}
                 <Toggle id="opt-hints" label="Show where a piece can go" line="Lights up its squares when you tap it." checked={showHints} onChange={setShowHints} />
                 <Toggle id="opt-inspect" label="Look at the other side's moves" line="Tap one of their pieces to see where it can go." checked={enemyInspect} onChange={setEnemyInspect} />
-                <Toggle id="opt-tips" label="Piece tips" line="What the piece you tap does, above the board." checked={tipsOn} onChange={setTipsOn} />
+                <Toggle id="opt-tips" label="Piece tips" line="What the piece you tap does, under the board." checked={tipsOn} onChange={setTipsOn} />
                 {!beside && <LastMovesSwitch />}
                 <AnimationSwitch />
               </div>
