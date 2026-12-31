@@ -32,6 +32,10 @@ test("a bug draft does not say fixed when it is not", () => {
   expect(keepBugHonest(BUG_FIXED, false)).toBe(BUG_PASSED);
   expect(keepBugHonest(BUG_FIXED, false).toLowerCase()).not.toContain("fixed");
   expect(keepBugHonest("This is fixed. Thank you for telling us.", false)).toBe(BUG_PASSED);
+  expect(keepBugHonest("The bug is now fixed.", false)).toBe(BUG_PASSED);
+  expect(keepBugHonest("I cannot confirm this is fixed.", false)).toBe("I cannot confirm this is fixed.");
+  expect(claimsBugFixed("The bug is now fixed.")).toBe(true);
+  expect(claimsBugFixed("I cannot confirm this is fixed.")).toBe(false);
   expect(keepBugHonest(BUG_PASSED, false)).toBe(BUG_PASSED);
   expect(keepBugHonest(BUG_FIXED, true)).toBe(BUG_FIXED);
 });
@@ -59,7 +63,7 @@ test("assign and send run against a stand-in database", () => {
   });
   const said = `${ran.stdout.toString()}\n${ran.stderr.toString()}`;
   if (ran.exitCode !== 0) console.error(said);
-  expect(said).toContain("3 pass");
+  expect(said).toContain("10 pass");
   expect(ran.exitCode, said).toBe(0);
 }, 60_000);
 
@@ -77,4 +81,10 @@ test("the reports screens keep the typed reply and add Assign", () => {
   expect(ui).toContain("Assign to an NPC");
   expect(ui).toContain("Send");
   expect(ui).toContain("Nothing is sent until you tap Send.");
+  expect(ui).toContain("got.options");
+  expect(ui).toContain("Send will also give these choices:");
+  expect(ui).toContain("Assign keeps those words.");
+  expect(ticket).toContain("can't be assigned to an NPC");
+  expect(ticket).toContain("You can still type a reply.");
+  expect(ticket).toContain("Send answer");
 });

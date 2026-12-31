@@ -123,7 +123,15 @@ export function SupportTicket({ message: m, onChange }: { message: SupportMessag
           </Button>
         </div>
       )}
-      {m.reach === "account" ? <AssignNpc kind="support" id={m.id} onSent={onChange} /> : null}
+      {m.reach === "account" && m.status === "open" && m.answers.length === 0 ? (
+        <AssignNpc kind="support" id={m.id} onSent={onChange} />
+      ) : m.reach === "account" ? (
+        <p className="text-xs text-muted-foreground">
+          {m.status !== "open"
+            ? "This ticket is closed, so it can't be assigned to an NPC. You can still type a reply."
+            : "This ticket already has an answer, so it can't be assigned to an NPC. You can still type a reply."}
+        </p>
+      ) : null}
     </li>
   );
 }

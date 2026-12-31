@@ -9,33 +9,44 @@ import { npcOf } from "@/lib/npcs";
 
 type Kind = "support" | "request";
 
-/** Next to the typed reply: the Blacksmith drafts, the staff read it, and Send is a separate tap. */
-export function AssignNpc({
-  kind,
-  id,
-  onSent,
-}: {
-  kind: Kind;
+type Draft = {
   id: string;
-  onSent: () => void;
-}) {
+  asked: string;
+  reply: string;
+  posted: boolean;
+  options: string[] | null;
+};
+
+/** Next to the typed reply: the Blacksmith drafts, the staff read it, and Send is a separate tap. */
+export function AssignNpc({ kind, id, onSent }: { kind: Kind; id: string; onSent: () => void }) {
   const assign = useServerFn(assignNpcReply);
   const send = useServerFn(sendNpcReply);
-  const [draft, setDraft] = useState<{ id: string; asked: string; reply: string; posted: boolean } | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const blacksmith = npcOf("blacksmith");
+  const edited = !!draft && !draft.posted && text !== draft.reply;
 
   const ask = async () => {
+    if (edited) return;
     setBusy(true);
     setError(null);
     try {
       const got = await assign({ data: { kind, id } });
-      setDraft({ id: got.id, asked: got.asked, reply: got.reply, posted: got.posted });
+      setDraft({
+        id: got.id,
+        asked: got.asked,
+        reply: got.reply,
+        posted: got.posted,
+        options: got.options ?? null,
+      });
       setText(got.reply);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "The Blacksmith couldn't write a draft. You can still type a reply.";
+      const msg =
+        e instanceof Error
+          ? e.message
+          : "The Blacksmith couldn't write a draft. You can still type a reply.";
       setError(msg);
       toast.error(msg);
     } finally {
@@ -65,10 +76,22 @@ export function AssignNpc({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={busy} onClick={() => void ask()}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="min-h-11"
+          disabled={busy || edited}
+          onClick={() => void ask()}
+        >
           {busy && !draft ? "Asking the Blacksmith…" : "Assign to an NPC"}
         </Button>
       </div>
+      {edited ? (
+        <p className="text-xs text-muted-foreground">
+          The draft was edited, so Assign keeps those words.
+        </p>
+      ) : null}
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
       {draft ? (
         <div className="space-y-2 rounded-lg border border-primary/30 p-3">
@@ -93,7 +116,25 @@ export function AssignNpc({
                 value={text}
                 onChange={(e) => setText(e.target.value)}
               />
-              <Button type="button" size="sm" className="min-h-11" disabled={busy || !text.trim()} onClick={() => void go()}>
+              {draft.options?.length ? (
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">
+                    Send will also give these choices:
+                  </p>
+                  <ul className="list-disc space-y-1 pl-5 text-sm">
+                    {draft.options.map((option) => (
+                      <li key={option}>{option}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                className="min-h-11"
+                disabled={busy || !text.trim()}
+                onClick={() => void go()}
+              >
                 {busy ? "Sending…" : "Send"}
               </Button>
             </>

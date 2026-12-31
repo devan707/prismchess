@@ -1,6 +1,7 @@
 // Runs on its own, from npc-assign.test.ts.
 import { beforeAll, expect, test } from "bun:test";
 import { BUG_PASSED } from "../../src/lib/bug-sort";
+import { packAssignOutcome } from "../../src/lib/npc-assign";
 import { npcOf } from "../../src/lib/npcs";
 
 const blacksmith = npcOf("blacksmith");
@@ -8,9 +9,11 @@ const ticket = "00000000-0000-4000-8000-0000000000a1";
 const player = "00000000-0000-4000-8000-0000000000b1";
 const staff = "00000000-0000-4000-8000-0000000000c1";
 const replyId = "00000000-0000-4000-8000-0000000000d1";
+const requestId = "00000000-0000-4000-8000-0000000000e1";
+const otherAsk = "00000000-0000-4000-8000-0000000000e2";
 
 type Row = Record<string, any>;
-const sent: { method: string; path: string; body: any }[] = [];
+const sent: { method: string; path: string; body: any; query: string }[] = [];
 let replies: Row[] = [];
 let ticketRow: Row = {
   id: ticket,
@@ -22,6 +25,25 @@ let ticketRow: Row = {
 };
 let answers: Row[] = [];
 let notices: Row[] = [];
+let requestRow: Row = {
+  id: requestId,
+  author_id: player,
+  request_text: "The rook vanished after I moved it.",
+  piece_id: null,
+  kind: "bug",
+  details: null,
+  talk: [],
+  status: "pending",
+  admin_note: null,
+  list_state: null,
+  list_told_at: null,
+  list_unclear: false,
+  list_same_as: null,
+  list_note: null,
+  reviewed_by: null,
+};
+let failNotice = false;
+let racePosted = false;
 
 const json = (x: unknown, status = 200) =>
   new Response(JSON.stringify(x), { status, headers: { "content-type": "application/json" } });
@@ -30,7 +52,33 @@ const wantsOne = (init: any, input: any) => {
   const headers = new Headers(init.headers ?? input.headers ?? {});
   return (headers.get("accept") ?? "").includes("object");
 };
-const oneOrMany = (row: unknown, one: boolean) => json(one ? row : Array.isArray(row) ? row : [row]);
+const oneOrMany = (row: unknown, one: boolean) =>
+  json(one ? row : Array.isArray(row) ? row : [row]);
+
+const param = (url: URL, key: string) => url.searchParams.get(key);
+const eq = (url: URL, key: string) => {
+  const v = param(url, key);
+  return v?.startsWith("eq.") ? v.slice(3) : null;
+};
+const inList = (url: URL, key: string) => {
+  const v = param(url, key);
+  if (!v?.startsWith("in.(") || !v.endsWith(")")) return null;
+  return v.slice(4, -1).split(",");
+};
+
+function matchReply(url: URL, row: Row): boolean {
+  const id = eq(url, "id");
+  if (id && row.id !== id) return false;
+  const kind = eq(url, "kind");
+  if (kind && row.kind !== kind) return false;
+  const target = eq(url, "target_id");
+  if (target && row.target_id !== target) return false;
+  const statuses = inList(url, "status");
+  if (statuses && !statuses.includes(row.status)) return false;
+  const status = eq(url, "status");
+  if (status && row.status !== status) return false;
+  return true;
+}
 
 beforeAll(() => {
   Object.assign(process.env, {
@@ -45,10 +93,11 @@ beforeAll(() => {
     if (url.host !== "db.test") return json({ error: "blocked" }, 500);
     const path = url.pathname.replace("/rest/v1/", "");
     const one = wantsOne(init, input);
-    if (method !== "GET") sent.push({ method, path, body });
+    if (method !== "GET") sent.push({ method, path, body, query: url.search });
 
     if (path === "rpc/take_rate_limit") return json(true);
     if (url.pathname.includes("/storage/")) return json({ message: "not found" }, 404);
+    if (url.pathname.includes("/auth/")) return json({ user: null });
 
     if (path === "support_messages") {
       if (method === "PATCH") {
@@ -56,13 +105,27 @@ beforeAll(() => {
         return oneOrMany(ticketRow, one);
       }
       const select = url.searchParams.get("select") ?? "";
-      const row = select.includes("support_answers") ? { ...ticketRow, support_answers: answers } : ticketRow;
+      const row = select.includes("support_answers")
+        ? { ...ticketRow, support_answers: answers }
+        : ticketRow;
       return oneOrMany(row, one);
+    }
+    if (path === "piece_ability_requests") {
+      if (method === "PATCH") {
+        const id = eq(url, "id");
+        if (!id || id === requestRow.id) requestRow = { ...requestRow, ...body };
+        return oneOrMany(requestRow, one);
+      }
+      const id = eq(url, "id");
+      if (id && id !== requestRow.id) return one ? json(null) : json([]);
+      if (param(url, "kind") === "eq.bug")
+        return json(requestRow.status === "pending" ? [requestRow] : []);
+      return oneOrMany(requestRow, one);
     }
     if (path === "npc_replies") {
       if (method === "POST") {
         const row = {
-          id: replyId,
+          id: replies.length ? crypto.randomUUID() : replyId,
           npc_id: blacksmith.id,
           kind: body.kind,
           target_id: body.target_id,
@@ -81,15 +144,34 @@ beforeAll(() => {
           round: body.round ?? 0,
           options: body.options ?? null,
           picked: null,
+          facts: body.facts ?? null,
         };
-        replies = [row];
+        replies = [...replies, row];
         return oneOrMany(row, one);
       }
       if (method === "PATCH") {
-        replies = replies.map((r) => ({ ...r, ...body }));
-        return oneOrMany(replies[0] ?? null, one);
+        if (racePosted) {
+          replies = replies.map((r) => ({
+            ...r,
+            status: "posted",
+            posted_at: new Date().toISOString(),
+          }));
+          racePosted = false;
+        }
+        const matched = replies.filter((r) => matchReply(url, r));
+        replies = replies.map((r) => (matched.some((m) => m.id === r.id) ? { ...r, ...body } : r));
+        if (one && !matched.length) return json(null);
+        const row = matched.length ? (replies.find((r) => r.id === matched[0].id) ?? null) : null;
+        return oneOrMany(
+          one ? row : replies.filter((r) => matched.some((m) => m.id === r.id)),
+          one,
+        );
       }
-      return one ? json(replies[0] ?? null) : json(replies);
+      const rows = replies.filter((r) => matchReply(url, r));
+      const ordered = [...rows].sort((a, b) =>
+        String(b.created_at).localeCompare(String(a.created_at)),
+      );
+      return one ? json(ordered[0] ?? null) : json(ordered);
     }
     if (path === "support_answers") {
       if (method === "POST") {
@@ -101,24 +183,71 @@ beforeAll(() => {
     }
     if (path === "notifications") {
       if (method === "POST") {
+        if (failNotice) return json({ message: "notice failed" }, 500);
         notices.push(body);
         return oneOrMany(body, one);
       }
-      return json(notices);
+      const link = eq(url, "link");
+      const user = eq(url, "user_id");
+      return json(
+        notices.filter((n) => (!link || n.link === link) && (!user || n.user_id === user)),
+      );
     }
     if (path === "blocks") return json([]);
-    if (path === "profiles") return json([{ id: player, answer_email_opt_in: false, message_email_opt_in: false, tos_version: "" }]);
+    if (path === "user_roles") return json([{ user_id: staff, role: "admin" }]);
+    if (path === "profiles")
+      return json([
+        { id: player, answer_email_opt_in: false, message_email_opt_in: false, tos_version: "" },
+      ]);
     return json([]);
   }) as typeof fetch;
 });
 
-test("assign drafts a bug reply and does not send it", async () => {
-  const { draftAssigned } = await import("../../src/lib/npc-assign.server");
+function resetSupport() {
   sent.length = 0;
   answers = [];
   notices = [];
   replies = [];
-  ticketRow = { ...ticketRow, status: "open", support_answers: [] };
+  failNotice = false;
+  racePosted = false;
+  ticketRow = {
+    ...ticketRow,
+    status: "open",
+    support_answers: [],
+    topic: "bug",
+    message: "The rook vanished after I moved it.",
+  };
+}
+
+function resetRequest(partial: Row = {}) {
+  sent.length = 0;
+  notices = [];
+  replies = [];
+  failNotice = false;
+  racePosted = false;
+  requestRow = {
+    id: requestId,
+    author_id: player,
+    request_text: "The rook vanished after I moved it.",
+    piece_id: null,
+    kind: "bug",
+    details: null,
+    talk: [],
+    status: "pending",
+    admin_note: null,
+    list_state: null,
+    list_told_at: null,
+    list_unclear: false,
+    list_same_as: null,
+    list_note: null,
+    reviewed_by: null,
+    ...partial,
+  };
+}
+
+test("assign drafts a bug reply and does not send it", async () => {
+  const { draftAssigned } = await import("../../src/lib/npc-assign.server");
+  resetSupport();
   const draft = await draftAssigned("support", ticket);
   expect(draft.reply).toBe(BUG_PASSED);
   expect(draft.reply.toLowerCase()).not.toContain("fixed");
@@ -161,4 +290,155 @@ test("send posts as the Blacksmith on the NPC answer path", async () => {
   expect(notice?.body.title).toContain("Blacksmith");
   expect(notice?.body.title).toContain("NPC");
   expect(ticketRow.status).toBe("closed");
+});
+
+test("assign does not reopen a reply that Send posted in between", async () => {
+  const { draftAssigned } = await import("../../src/lib/npc-assign.server");
+  resetSupport();
+  replies = [
+    {
+      id: replyId,
+      npc_id: blacksmith.id,
+      kind: "support",
+      target_id: ticket,
+      player_id: player,
+      draft: "",
+      body: "",
+      why: "Still thinking.",
+      status: "waiting",
+      round: 0,
+      created_at: new Date().toISOString(),
+      options: null,
+    },
+  ];
+  racePosted = true;
+  await expect(draftAssigned("support", ticket)).rejects.toThrow("couldn't write a draft");
+  expect(replies[0]?.status).toBe("posted");
+  expect(replies[0]?.posted_at).toBeTruthy();
+});
+
+test("a later notice failure keeps the answer posted and retries without writing it twice", async () => {
+  const { draftAssigned, sendAssigned } = await import("../../src/lib/npc-assign.server");
+  resetSupport();
+  await draftAssigned("support", ticket);
+  failNotice = true;
+  await expect(sendAssigned(replies[0].id, BUG_PASSED, staff)).rejects.toThrow();
+  expect(answers).toHaveLength(1);
+  expect(ticketRow.status).toBe("closed");
+  expect(replies[0]?.status).toBe("posted");
+  failNotice = false;
+  sent.length = 0;
+  const again = await sendAssigned(replies[0].id, BUG_PASSED, staff);
+  expect(again.posted).toBe(true);
+  expect(sent.filter((s) => s.path === "support_answers" && s.method === "POST")).toHaveLength(0);
+  expect(answers).toHaveLength(1);
+  expect(notices.length).toBeGreaterThan(0);
+});
+
+test("send rejects a plain fixed claim and allows uncertainty", async () => {
+  const { draftAssigned, sendAssigned } = await import("../../src/lib/npc-assign.server");
+  resetSupport();
+  await draftAssigned("support", ticket);
+  await expect(sendAssigned(replies[0].id, "The bug is now fixed.", staff)).rejects.toThrow(
+    "bug is fixed",
+  );
+  expect(answers).toEqual([]);
+  const posted = await sendAssigned(replies[0].id, "I cannot confirm this is fixed.", staff);
+  expect(posted.posted).toBe(true);
+  expect(answers[0]?.body).toBe("I cannot confirm this is fixed.");
+});
+
+test("assign refuses a closed or already answered ticket", async () => {
+  const { draftAssigned } = await import("../../src/lib/npc-assign.server");
+  resetSupport();
+  ticketRow = { ...ticketRow, status: "closed" };
+  await expect(draftAssigned("support", ticket)).rejects.toThrow("closed");
+  ticketRow = { ...ticketRow, status: "open" };
+  answers = [{ id: "ans", body: "Already said.", sent_by: staff }];
+  await expect(draftAssigned("support", ticket)).rejects.toThrow("already has an answer");
+});
+
+test("a person bug reply stays pending and tells the admins", async () => {
+  const { draftAssigned, sendAssigned } = await import("../../src/lib/npc-assign.server");
+  resetRequest();
+  const draft = await draftAssigned("request", requestId);
+  expect(draft.reply).toBe(BUG_PASSED);
+  const posted = await sendAssigned(draft.id, draft.reply, staff);
+  expect(posted.posted).toBe(true);
+  expect(requestRow.list_unclear).toBe(true);
+  expect(requestRow.status).toBe("pending");
+  expect(requestRow.admin_note).toBe(BUG_PASSED);
+  expect(sent.some((s) => s.path === "notifications" && s.method === "POST")).toBe(true);
+});
+
+test("known, same, list, and no-fit requests close the way a normal reply does", async () => {
+  const { sendAssigned } = await import("../../src/lib/npc-assign.server");
+  const cases: { outcome: Row; status: string; extra?: Row }[] = [
+    { outcome: { known: "The game already has this." }, status: "answered" },
+    { outcome: { explain: "The board was flipped." }, status: "answered" },
+    {
+      outcome: { same: "Someone already sent this.", of: otherAsk },
+      status: "answered",
+      extra: { list_same_as: otherAsk },
+    },
+    { outcome: { noFit: "This doesn't fit how pieces work." }, status: "declined" },
+    {
+      outcome: { list: "The piece hides underground.", say: "It's being looked at." },
+      status: "answered",
+      extra: { list_state: "asked" },
+    },
+  ];
+  for (const one of cases) {
+    resetRequest();
+    replies = [
+      {
+        id: replyId,
+        npc_id: blacksmith.id,
+        kind: "request",
+        target_id: requestId,
+        player_id: player,
+        draft: String(Object.values(one.outcome)[0]),
+        body: String(Object.values(one.outcome)[0]),
+        why: "Sorted.",
+        status: "waiting",
+        round: 0,
+        created_at: new Date().toISOString(),
+        options: null,
+        facts: packAssignOutcome(null, one.outcome),
+      },
+    ];
+    await sendAssigned(replyId, replies[0].body, staff);
+    expect(requestRow.status).toBe(one.status);
+    if (one.extra?.list_same_as) expect(requestRow.list_same_as).toBe(one.extra.list_same_as);
+    if (one.extra?.list_state) expect(requestRow.list_state).toBe(one.extra.list_state);
+  }
+});
+
+test("after a player answers, assign drafts the new round", async () => {
+  const { draftAssigned } = await import("../../src/lib/npc-assign.server");
+  resetRequest({
+    talk: [{ q: "What should the piece do, in one sentence?", a: "It should hide." }],
+    request_text: "The rook vanished after I moved it.",
+  });
+  replies = [
+    {
+      id: replyId,
+      npc_id: blacksmith.id,
+      kind: "request",
+      target_id: requestId,
+      player_id: player,
+      draft: "What should the piece do, in one sentence?",
+      body: "What should the piece do, in one sentence?",
+      why: "Asked.",
+      status: "posted",
+      round: 0,
+      created_at: new Date().toISOString(),
+      options: ["Hide", "Jump"],
+      facts: null,
+    },
+  ];
+  const draft = await draftAssigned("request", requestId);
+  expect(draft.existing).toBe(false);
+  expect(replies.some((r) => r.round === 1)).toBe(true);
+  expect(draft.id).not.toBe(replyId);
 });

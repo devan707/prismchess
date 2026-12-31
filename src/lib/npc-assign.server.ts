@@ -12,13 +12,17 @@ import {
   keepBugHonest,
   looksLikeBug,
   missingAi,
+  packAssignOutcome,
   personLine,
   questionFor,
+  readAssignOutcome,
   tooUnclear,
 } from "@/lib/npc-assign";
 import { speak, wishWith, wrongWith, type About, type Talk, type Think } from "@/lib/npc-voice";
 import { npcOf } from "@/lib/npcs";
 import {
+  answerWentOut,
+  applyRequestOutcome,
   deliverNpc,
   fromBug,
   fromSort,
@@ -27,10 +31,27 @@ import {
   openAsks,
   openBugs,
   tryWish,
+  type Already,
+  type Explained,
+  type ForPerson,
+  type Known,
+  type NoFit,
   type NpcRow,
+  type SameAs,
+  type ToAsk,
 } from "@/lib/npcs.server";
 import { blankEmails } from "@/lib/support-words";
 import { wishSent } from "@/lib/wish-sent";
+
+type RequestOutcome =
+  | Known
+  | SameAs
+  | NoFit
+  | ForPerson
+  | Explained
+  | ToAsk
+  | { list: string; unclear?: boolean; news?: boolean; say?: string }
+  | Already;
 
 export interface AssignedDraft {
   id: string;
@@ -100,13 +121,21 @@ async function saveDraft(
     decided_at: null,
     posted_at: null,
     options: extra.options ?? null,
-    ...(extra.facts ? { facts: extra.facts } : {}),
+    facts: extra.facts ?? null,
   };
-  if (existing && existing.status !== "posted" && existing.status !== "dropped") {
-    const { data, error } = await db.from("npc_replies").update(change).eq("id", existing.id).select("*").maybeSingle();
+  const sameRound = extra.round == null || (existing?.round ?? 0) === extra.round;
+  if (existing && sameRound && (existing.status === "waiting" || existing.status === "ready" || existing.status === "left")) {
+    const { data, error } = await db
+      .from("npc_replies")
+      .update(change)
+      .eq("id", existing.id)
+      .in("status", ["waiting", "ready", "left"])
+      .select("*")
+      .maybeSingle();
     if (error || !data) throw new Error(draftFailed());
     return asDraft(data as NpcRow, asked, false);
   }
+  if (existing && sameRound && existing.status === "posted") throw new Error(draftFailed());
   const round = extra.round ?? (existing ? (existing.round ?? 0) + 1 : 0);
   const { data, error } = await db
     .from("npc_replies")
@@ -144,6 +173,8 @@ async function draftSupport(id: string): Promise<AssignedDraft> {
     .eq("id", id)
     .maybeSingle();
   if (!m) throw new Error("That message is gone.");
+  if (m.status !== "open") throw new Error("This ticket is closed. You can still type a reply.");
+  if (m.support_answers?.length) throw new Error("This ticket already has an answer. You can still type a reply.");
   const asked = text(m.message);
   const had = await latestReply("support", id);
   if (usable(had)) return asDraft(had, asked, true);
@@ -179,7 +210,7 @@ async function aboutRequest(r: {
   kind: string | null;
   details: unknown;
   talk: Talk[] | null;
-}): Promise<{ reply: string; why: string; options?: string[] | null; facts?: string }> {
+}): Promise<{ reply: string; why: string; options?: string[] | null; facts?: string; outcome?: RequestOutcome | null }> {
   const talk = (r.talk ?? []) as Talk[];
   const asked = text(r.request_text);
   if (r.kind === "bug") {
@@ -191,7 +222,7 @@ async function aboutRequest(r: {
     });
     const it = fromBug(sorted);
     const say = "known" in it ? it.known : "explain" in it ? it.explain : "same" in it ? it.same : "noFit" in it ? it.noFit : it.person;
-    return { reply: say, why: sorted.do === "person" ? `It's a bug: ${sorted.why}` : `It's a bug. ${sorted.do}` };
+    return { reply: say, why: sorted.do === "person" ? `It's a bug: ${sorted.why}` : `It's a bug. ${sorted.do}`, outcome: it };
   }
   if (!canSortAsk(r) && tooUnclear(asked)) return { reply: questionFor("request"), why: "It isn't clear what they want." };
 
@@ -204,7 +235,7 @@ async function aboutRequest(r: {
       self: r.id,
     });
     const it = fromSort(sorted);
-    return replyFromSort(it);
+    return { ...replyFromSort(it), outcome: it };
   }
   if (sent) {
     if (!process.env.LOVABLE_API_KEY) throw new Error(missingAi());
@@ -235,23 +266,23 @@ async function aboutRequest(r: {
 
 function replyFromSort(
   it: ReturnType<typeof fromSort>,
-): { reply: string; why: string; options?: string[] | null } {
-  if ("known" in it) return { reply: it.known, why: "The game already has this." };
-  if ("same" in it) return { reply: it.same, why: "The same ask is already on the list." };
-  if ("noFit" in it) return { reply: it.noFit, why: "It does not fit how pieces work." };
-  if ("person" in it) return { reply: it.person, why: `It's one for a person: ${it.why}` };
-  if ("q" in it) return { reply: it.q, why: `It isn't clear what they want. So far: ${it.want}`, options: it.options };
-  return { reply: it.say ?? personLine(false), why: `The game can't do this yet: ${it.list}` };
+): { reply: string; why: string; options?: string[] | null; outcome: RequestOutcome } {
+  if ("known" in it) return { reply: it.known, why: "The game already has this.", outcome: it };
+  if ("same" in it) return { reply: it.same, why: "The same ask is already on the list.", outcome: it };
+  if ("noFit" in it) return { reply: it.noFit, why: "It does not fit how pieces work.", outcome: it };
+  if ("person" in it) return { reply: it.person, why: `It's one for a person: ${it.why}`, outcome: it };
+  if ("q" in it) return { reply: it.q, why: `It isn't clear what they want. So far: ${it.want}`, options: it.options, outcome: it };
+  return { reply: it.say ?? personLine(false), why: `The game can't do this yet: ${it.list}`, outcome: it };
 }
 
 async function replyFromWish(
   it: Awaited<ReturnType<typeof tryWish>>,
   asked: string,
-): Promise<{ reply: string; why: string; options?: string[] | null; facts?: string }> {
+): Promise<{ reply: string; why: string; options?: string[] | null; facts?: string; outcome?: RequestOutcome | null }> {
   if (typeof it === "string") return { reply: personLine(false), why: it };
   if ("known" in it || "same" in it || "noFit" in it || "person" in it || "q" in it || "list" in it)
     return replyFromSort(it as ReturnType<typeof fromSort>);
-  if ("already" in it) return { reply: it.already, why: "The piece already does everything they wrote." };
+  if ("already" in it) return { reply: it.already, why: "The piece already does everything they wrote.", outcome: it };
   const about: About = "kind" in it && "wrote" in it ? it : { kind: "request", wrote: asked };
   const said = await speakDraft(about, false);
   return { reply: said.reply || personLine(false), why: said.why, facts: "facts" in about ? about.facts : undefined };
@@ -265,8 +296,9 @@ async function draftRequest(id: string): Promise<AssignedDraft> {
     .maybeSingle();
   if (!r) throw new Error("That request is gone.");
   const asked = text(r.request_text);
+  const round = ((r.talk ?? []) as Talk[]).length;
   const had = await latestReply("request", id);
-  if (usable(had)) {
+  if (usable(had) && (had.round ?? 0) === round) {
     const reply = keepBugHonest(had.body || had.draft, bugIsFixed(r) || bugCloseReady({ kind: r.kind, status: r.status, list_told_at: r.list_told_at }));
     return asDraft({ ...had, body: reply, draft: reply }, asked, true);
   }
@@ -276,8 +308,8 @@ async function draftRequest(id: string): Promise<AssignedDraft> {
   const reply = bug ? keepBugHonest(made.reply, fixed) : made.reply;
   return saveDraft("request", id, r.author_id, asked, reply, made.why, {
     options: made.options,
-    facts: made.facts,
-    round: ((r.talk ?? []) as Talk[]).length,
+    facts: packAssignOutcome(made.facts, made.outcome ?? null),
+    round,
   });
 }
 
@@ -292,9 +324,12 @@ export async function sendAssigned(replyId: string, body: string, staffId: strin
   const { data } = await db.from("npc_replies").select("*").eq("id", replyId).maybeSingle();
   const row = data as NpcRow | null;
   if (!row || (row.kind !== "support" && row.kind !== "request")) throw new Error("That draft is gone.");
-  if (row.status === "posted") throw new Error("It's already sent.");
   if (row.npc_id !== npc().id) throw new Error("That draft isn't from the Blacksmith.");
-  const wrong = wrongWith(say, row.kind, [], true);
+  const retrying = row.status === "posted";
+  if (!retrying && row.status !== "waiting" && row.status !== "ready" && row.status !== "left")
+    throw new Error("It's already sent.");
+  const outgoing = retrying ? (row.body || say) : say;
+  const wrong = wrongWith(outgoing, row.kind, [], true);
   if (wrong) throw new Error(wrong);
 
   if (row.kind === "request") {
@@ -303,34 +338,58 @@ export async function sendAssigned(replyId: string, body: string, staffId: strin
       .select("kind, status, list_told_at, list_state, request_text")
       .eq("id", row.target_id)
       .maybeSingle();
-    if (req && looksLikeBug(req.kind) && claimsNeedHonesty(say, req)) throw new Error("That draft says the bug is fixed, and it isn't.");
+    if (req && looksLikeBug(req.kind) && claimsNeedHonesty(outgoing, req)) throw new Error("That draft says the bug is fixed, and it isn't.");
   }
   if (row.kind === "support") {
     const { data: m } = await db.from("support_messages").select("topic, message").eq("id", row.target_id).maybeSingle();
-    if (m && looksLikeBug(null, m.topic) && claimsNeedHonesty(say, { kind: "bug", status: "open" }))
+    if (m && looksLikeBug(null, m.topic) && claimsNeedHonesty(outgoing, { kind: "bug", status: "open" }))
       throw new Error("That draft says the bug is fixed, and it isn't.");
   }
 
-  const now = new Date().toISOString();
-  const { data: mine } = await db
-    .from("npc_replies")
-    .update({
-      body: say,
-      status: "posted",
-      posted_at: now,
-      decided_by: staffId,
-      decided_at: now,
-      post_after: now,
-    })
-    .eq("id", replyId)
-    .in("status", ["waiting", "ready", "left"])
-    .select("*")
-    .maybeSingle();
-  if (!mine) throw new Error("Somebody sent that one already.");
-  const posted = { ...(mine as NpcRow), body: say };
+  let posted: NpcRow;
+  if (retrying) {
+    posted = { ...row, body: outgoing };
+  } else {
+    const now = new Date().toISOString();
+    const { data: mine } = await db
+      .from("npc_replies")
+      .update({
+        body: outgoing,
+        status: "posted",
+        posted_at: now,
+        decided_by: staffId,
+        decided_at: now,
+        post_after: now,
+      })
+      .eq("id", replyId)
+      .in("status", ["waiting", "ready", "left"])
+      .select("*")
+      .maybeSingle();
+    if (!mine) throw new Error("Somebody sent that one already.");
+    posted = { ...(mine as NpcRow), body: outgoing };
+  }
+  if (posted.kind === "request") {
+    let stored = readAssignOutcome<RequestOutcome>(posted.facts);
+    if (!stored) {
+      const { data: req } = await db
+        .from("piece_ability_requests")
+        .select("id, author_id, request_text, piece_id, kind, details, talk, status, admin_note, list_state, list_told_at")
+        .eq("id", posted.target_id)
+        .maybeSingle();
+      if (req) stored = (await aboutRequest(req as never)).outcome ?? null;
+    }
+    if (stored) await applyRequestOutcome(posted.target_id, stored);
+  }
   const gone = await deliverNpc(posted, npc()).catch((e) => `It didn't go out: ${(e as Error).message}`);
   if (gone) {
-    await db.from("npc_replies").update({ status: "waiting", posted_at: null, why: gone }).eq("id", replyId);
+    if (await answerWentOut(posted, npc())) {
+      await db.from("npc_replies").update({ why: gone }).eq("id", replyId);
+    } else {
+      await db
+        .from("npc_replies")
+        .update({ status: "waiting", posted_at: null, why: gone })
+        .eq("id", replyId);
+    }
     throw new Error(gone);
   }
   const asked =

@@ -22,7 +22,7 @@ const house = `What's true about the game:\n${HOUSE_FACTS.map((f) => `- ${f}`).j
 
 /** What a waiting line answers, with the facts it was written from. Null when that's gone. */
 export async function aboutOf(row: NpcRow): Promise<About | null> {
-  const { target_id: id } = row, kind = row.kind as NpcTalk, kept = row.facts ?? undefined;
+  const { target_id: id } = row, kind = row.kind as NpcTalk, kept = (await import("@/lib/npc-assign")).spokenFacts(row.facts) ?? undefined;
   const one = async (table: string, columns: string) => (await db.from(table).select(columns).eq("id", id).maybeSingle()).data as Record<string, any> | null;
   if (kind === "topic") {
     const t = await one("forum_topics", "title, body, shared_position, shared_design_name");
