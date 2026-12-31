@@ -46,7 +46,7 @@ export function tellTale(root, cards, { art, calm = false, hear = () => {}, stee
       img.animate([{ transform: FRAMED(from) }, { transform: FRAMED(to) }], { duration: p.takes ?? 14000, easing: p.takes ? "ease-in-out" : "ease-out", fill: "both" });
       if (old.length) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: slow ? 1300 : 550, fill: "both" }).finished.then(() => old.forEach((o) => o.remove()), () => {});
     };
-    /** What stands in the box under the picture. The words start at the same spot with or without a face. */
+    /** What stands in the box under the picture. Without a face the words take the whole box. */
     const write = ({ card, face: src, line: [who, say] }) => {
       const quiet = !say && !card.title; says.innerHTML = ""; face.hidden = !src; if (src && face.getAttribute("src") !== src) face.src = src;
       words.className = `st-words${quiet ? " st-quiet" : ""}${who === SCENE ? " st-scene" : src || quiet ? "" : " st-alone"}${card.title ? " st-end" : ""}`;
