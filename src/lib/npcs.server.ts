@@ -362,7 +362,7 @@ export async function sayAgain(id: string, note: string, from?: string): Promise
     const got = readAgain(await ask(HE, rulesFor(npc, kind, lessons, AGAIN), asked + more, 900, 1), kind, [...old, ...ideas]);
     if (!got.lines.length) continue;
     // An answer to one player is held to its facts by whoever reads it, as before.
-    const fine = most === 1 ? got.lines : passed(await ask(LOOKS, NEW_LOOK, newLookAsk(about, notes, old, got.lines), 2000).catch(() => null), got.lines, got.small);
+    const fine = most === 1 ? got.lines : passed(await ask(LOOKS, NEW_LOOK, newLookAsk(about, notes, [...old, ...ideas], got.lines), 2000).catch(() => null), got.lines, got.small);
     ideas = [...ideas, ...fine].slice(0, most);
   }
   if (!ideas.length) throw new Error(`${npc.name} has nothing better. Write it yourself, or throw it away.`);

@@ -111,6 +111,10 @@ test("what the staff say about one is kept, and goes for all that come after", (
   expect(staffNote("The odd part was the Pawn.")).toBeNull();
   expect(staffNote(why)).toBe("Too long / Don't explain the joke");
   expect(staffNote(withNote("", "x".repeat(900)))!.length).toBe(600);
+  const slash = withNote("", `Avoid "win / lose" wording`);
+  expect(notesOf(slash)).toEqual([`Avoid "win / lose" wording`]);
+  expect(notesOf(withNote(slash, "Shorter"))).toEqual([`Avoid "win / lose" wording`, "Shorter"]);
+  expect(notesOf("Staff: Too long / Don't explain the joke")).toEqual(["Too long", "Don't explain the joke"]);
   // Too many notes: the oldest go, never the newest.
   const many = Array.from({ length: 9 }, (_, i) => `${i} ${"x".repeat(100)}`).reduce((w, n) => withNote(w, n), "");
   expect(staffNote(many)!.length).toBeLessThanOrEqual(600);
