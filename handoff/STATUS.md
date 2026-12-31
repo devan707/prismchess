@@ -15,7 +15,7 @@ Lovable warned that these schema changes were applied directly, and that its own
 
 The live notifications script includes "Show older". The signed-in bell, and the new ability buttons, were not opened in a signed-in session.
 
-All three house characters are on duty. After the publish, the Blacksmith picked up one ability request whose piece could not be read, left that reply, and wrote one staff notice. Five other pending requests were still unsorted a few minutes later. The Blacksmith looks at most once every 10 minutes. The Purple Jester has posted replies today. The Gatekeeper has holds and notes, the latest note on December 31. No player names or messages were copied here.
+All three house characters are on duty. After the publish, the Blacksmith picked up one ability request whose piece could not be read, left that reply, and wrote one staff notice. The other pending requests are not waiting on a stuck sort: two are bug reports, which stay with a person, and three already have a staff note. The Purple Jester has two replies ready and not yet posted. The Gatekeeper has holds and notes, the latest note on December 31. No player names or messages were copied here.
 
 Still open, and not part of this publish: quieter quest music (#8), and Jester notes (#9), which still needs to be combined with NPC teaching.
 
