@@ -45,10 +45,9 @@ test("the game and the database agree on what a chest holds and what comes into 
   expect(share).toContain(`GREATEST(shards, ${SHARDS.monday})`);
   expect(share).toContain(`enough_at <= ${SHARDS.monday}`);
   expect(prices).toContain(`LEAST(${SHARDS.chest}, GREATEST(shards /`);
-  expect(prices).toContain(`GREATEST(${SHARDS.chest} - c.daily, 0), public.part_when_low()`);
-  // Nothing else about filling a chest changed with its size.
-  const fn = (file: string, name: string) => { const at = file.lastIndexOf(`CREATE OR REPLACE FUNCTION public.${name}(`); return file.slice(at, file.indexOf("END $$;", at)); };
-  for (const name of ["open_chest", "part_when_low"]) expect(fn(prices, name).replace(/\b50( - c\.daily|, GREATEST\(shards)/, "100$1")).toBe(fn(share, name));
+  expect(prices).toContain(`'GREATEST(${SHARDS.chest} - c.daily, 0)'`);
+  // It changes the ones that are there, and those say it this way.
+  for (const was of ["GREATEST(100 - c.daily, 0)", "LEAST(100, GREATEST(shards /"]) { expect(share.split(was)).toHaveLength(2); expect(prices).toContain(`'${was}'`); }
   expect(free).toContain(`COALESCE(r.shards, ${BADGE_SHARDS})`);
   expect(free).toContain(`'level:' || n, ${LEVEL_STEP} * (n - 1)`);
   expect(gifts).toContain(`fixes BETWEEN 0 AND ${FIXES.each}`);
