@@ -4,7 +4,9 @@ set -euo pipefail
 K=$(cd "$(dirname "$0")" && pwd); mkdir -p out /tmp/p; export PGPASSWORD=postgres
 JWT=$(sed -n 's/^TEST_JWT_SECRET=//p' .env); D="docker run -d --network host"
 q() { psql -h 127.0.0.1 -p 54322 -v ON_ERROR_STOP=1 -q "$@"; }
-H=public.ecr.aws; for i in $H/supabase/postgres:15.8.1.060 $H/supabase/gotrue:v2.170.0 $H/supabase/postgrest:v12.2.3; do docker pull -q $i & done; wait
+H=public.ecr.aws; docker pull -q $H/supabase/gotrue:v2.170.0 || H=docker.io # busy: the same images from Supabase's own shelf at Docker Hub
+P=$H/supabase/postgrest:v12.2.3; [ $H = public.ecr.aws ] || P=docker.io/postgrest/postgrest:v12.2.3
+for i in $H/supabase/postgres:15.8.1.060 $H/supabase/gotrue:v2.170.0 $P; do docker pull -q $i & done; wait
 $D --name db -e POSTGRES_PASSWORD=postgres -e JWT_SECRET="$JWT" -e POSTGRES_PORT=54322 -e PGPORT=54322 $H/supabase/postgres:15.8.1.060 postgres -c config_file=/etc/postgresql/postgresql.conf -p 54322
 for _ in $(seq 60); do [[ $(docker logs db 2>&1) == *"pg_cron scheduler started"* ]] && q -U postgres -tc "select 1" >/dev/null 2>&1 && break; sleep 1; done; sleep 1
 q -U supabase_admin -d postgres -c "alter role supabase_auth_admin password 'postgres'; alter role authenticator password 'postgres'"
@@ -35,7 +37,7 @@ for f in supabase/migrations/*.sql; do
   [[ $f == */20260617160444* ]] && q -U postgres -c "insert into profiles(id,username) values('035eb47e-13fd-4abd-8658-9ad7709cd3c6','boss') on conflict do nothing" || true
 done 2>&1 | tee out/database.log
 echo "database files: $(ls supabase/migrations/*.sql | wc -l), failed: $(grep -c ^FAILED out/database.log || true)" | tee -a out/database.log
-$D --name rest -e PGRST_DB_URI=postgres://authenticator:postgres@127.0.0.1:54322/postgres -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$JWT" -e PGRST_SERVER_PORT=3001 $H/supabase/postgrest:v12.2.3
+$D --name rest -e PGRST_DB_URI=postgres://authenticator:postgres@127.0.0.1:54322/postgres -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$JWT" -e PGRST_SERVER_PORT=3001 $P
 nohup node "$K/gateway.mjs" > /tmp/p/gateway.log 2>&1 &
 sleep 4; node --env-file=.env "$K/player.mjs" | tee -a out/database.log
 ! grep -q ^FAILED out/database.log # a file that fails makes the run red
