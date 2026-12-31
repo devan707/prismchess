@@ -45,6 +45,7 @@ PAGES = {
     "maker-ability": ("/pieces/new", 0, ability), "maker-look": ("/pieces/new", 0, look), "maker-wizard": ("/pieces/new", 0, wizard), "chest": ("/pieces/new", 0, chest),
     "home-in": ("/", 1, None), "play-in": ("/lobby", 1, None), "create-in": ("/create", 1, None), "more-in": ("/more", 1, None), "online": ("/multiplayer", 1, None),
     "points": ("/points", 1, None), "badges": ("/badges", 1, None), "profile": ("/profile", 1, None), "friends": ("/friends", 1, None),
+    "npc-desk": ("/admin/npcs", 1, None),
     "history": ("/history", 1, None), "messages": ("/messages", 1, None), "liked": ("/liked", 1, None), "newtopic": ("/forum/new", 1, None),
     "maker-in": ("/pieces/new", 1, None), "chest-in": ("/pieces/new", 1, chest),
 }

@@ -38,4 +38,5 @@ echo "database files: $(ls supabase/migrations/*.sql | wc -l), failed: $(grep -c
 $D --name rest -e PGRST_DB_URI=postgres://authenticator:postgres@127.0.0.1:54322/postgres -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$JWT" -e PGRST_SERVER_PORT=3001 $H/supabase/postgrest:v12.2.3
 nohup node "$K/gateway.mjs" > /tmp/p/gateway.log 2>&1 &
 sleep 4; node --env-file=.env "$K/player.mjs" | tee -a out/database.log
+q -U postgres -f "$K/npcs-seed.sql" 2>&1 | tee -a out/database.log
 ! grep -q ^FAILED out/database.log # a file that fails makes the run red
