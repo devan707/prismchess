@@ -5,7 +5,7 @@ import { SHARDS } from "../src/lib/shards";
 /** A stand-in for the database's own functions, by the same rules as 20261231140000_shard_prices.sql. */
 let me: string | null, mine: number, community: number, asks: Map<string, number>, broken: Set<string>, calls: string[];
 beforeEach(() => { me = "u"; mine = 100; community = 1000; asks = new Map(); broken = new Set(); calls = []; process.env.LOVABLE_API_KEY = "x"; });
-const chest = () => ({ daily: 0, size: 50, extra: mine, community, won: [] });
+const chest = () => ({ daily: 0, size: 100, extra: mine, community, won: [] });
 const fails = (what: string) => { calls.push(what); if (broken.has(what)) throw new Error("no database"); };
 const back = (id: string, keep: number) => { const n = Math.max((asks.get(id) ?? 0) - keep, 0); if (keep) asks.has(id) && asks.set(id, (asks.get(id) ?? 0) - n); else asks.delete(id); mine += n; return { ...chest(), back: n }; };
 // Everything else in them stays, because other tests in the same run use it.

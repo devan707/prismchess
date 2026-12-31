@@ -43,7 +43,7 @@ function PointsPage() {
 
 const STEPS = [
   { picture: sharedChest, when: "Every Monday", line: `The community chest is filled up to ${count(SHARDS.monday)} shards.` },
-  { picture: woodChest, when: "Every day", line: "It fills your own chest back up." },
+  { picture: woodChest, when: "Every week", line: `It fills your own chest back up, ${SHARDS.days} days after you first use some.` },
   { picture: wizardFace, when: "Any time", line: "You use your shards when the AI makes something for you." },
 ];
 

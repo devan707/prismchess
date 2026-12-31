@@ -75,13 +75,13 @@ export function useGameWizard() {
     setBusy(true);
     try {
       const idea = was ? undefined : gameIdeaFor(text);
-      let lost: number | null = null, room: number | undefined, took: number | undefined, answer: unknown = idea?.answer, say: string | undefined, missing: string | undefined, not: NotCast | undefined, community = chest?.community, ask: AskMade | undefined;
+      let lost: number | null = null, room: number | undefined, took: number | undefined, answer: unknown = idea?.answer, say: string | undefined, missing: string | undefined, not: NotCast | undefined, mine = chest, ask: AskMade | undefined;
       const id = crypto.randomUUID();
       if (!idea) try {
         if (!visitor && !fix) setAskNow(id);
         const res = await cast({ data: { id, text, was: was && { ...was, design: bare(was.design) } as never, ...(past.length ? { past: past as never } : {}), ...(fix ? { fix: { id: fix.id, wish: fix.wish } } : {}) } });
         setAskNow(null);
-        if (res.chest) { setChest(res.chest); community = res.chest.community; }
+        if (res.chest) { setChest(res.chest); mine = res.chest; }
         if (res.ok && res.answer === null) return { game: null, told: true, said: { you: text, title: "", line: res.say }, past: remember(past, { you: text, he: res.say ?? "" }) };
         if (res.ok) { answer = JSON.parse(res.answer!); ({ say, missing, room, took } = res); ask = askMade(res.ask, text, fix); } else not = res.why;
       } catch {
@@ -93,7 +93,7 @@ export function useGameWizard() {
       // What he missed himself is in his answer. What he found when he looked it over came beside it.
       const read = typeof got === "string" || !missing ? got : { ...got, missing };
       if (typeof read === "string") {
-        const until = notNow(not, visitor, community, gameBase(!!was));
+        const until = notNow(not, visitor, mine, gameBase(!!was));
         if (lost !== null) return { game: null, said: { you: text, title: "The answer didn't come through", line: `${lost ? `Your ${lost} shards are back. ` : ""}Check your connection, then ask me again.`, ...(fix ? { fix } : {}) } };
         if (fix) return { game: null, said: not === "fixes" ? { you: text, title: until!, line: "Say it again as a new wish, or change it yourself." }
           : { you: text, title: until ?? "I couldn't put that right", line: until ? "You can still change it yourself. Tap a piece." : "Say it in other words. It's still free.", ...(until ? {} : { fix }) } };

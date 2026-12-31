@@ -129,7 +129,7 @@ export function NotificationsBell() {
                       {n.body && (
                         <p
                           className={`text-xs text-muted-foreground mt-0.5 ${
-                            n.kind === "ability_reply" || n.kind === "support_reply" ? "whitespace-pre-wrap" : "line-clamp-2"
+                            n.kind === "ability_reply" || n.kind === "support_reply" || n.kind === "art_reviewed" ? "whitespace-pre-wrap" : "line-clamp-2"
                           }`}
                         >
                           {n.body}
@@ -147,7 +147,9 @@ export function NotificationsBell() {
                       type="button"
                       onClick={() => {
                         void onItemClick(n);
-                        if (n.link) router.navigate({ to: n.link as never, hash: spotOf(n.kind) });
+                        if (!n.link) return;
+                        const [to, spot] = n.link.split("#");
+                        router.navigate({ to: to as never, hash: spot ?? spotOf(n.kind) });
                       }}
                       className="block w-full text-left hover:bg-accent/50 transition-colors"
                     >

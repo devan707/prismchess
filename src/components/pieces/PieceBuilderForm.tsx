@@ -286,6 +286,8 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   const [adding, setAdding] = useState(false);
   const [addingWay, setAddingWay] = useState(false);
   const [sheet, setSheet] = useState<"look" | "save" | "try" | null>(null);
+  // Where the notice about a picture that was turned down leads.
+  useEffect(() => { if (window.location.hash === "#look") setSheet("look"); }, []);
   const [said, setSaid] = useState<Said | null>(draft?.talk?.asks?.length ? draft.talk.said : null);
   /** The questions behind what's shown, with what each answer changes. */
   const [asks, setAsks] = useState<Ask[]>(draft?.talk?.asks ?? []);
@@ -433,7 +435,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       let ask: AskMade | undefined;
       let spell: Spell | null = idea ? { name: idea.name, structure: !!idea.structure, lines: idea.lines } : null;
       // A simple guess of ours isn't his, so it isn't a visitor's free try either.
-      let his = !!idea, say: string | undefined, not: NotCast | undefined, community = chest?.community;
+      let his = !!idea, say: string | undefined, not: NotCast | undefined, mine = chest;
       if (!spell) {
         const was = begun ? { structure, lines, name, ...(fx ? { fx } : {}) } : undefined;
         if (!had) try {
@@ -442,7 +444,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
             text: begun && asks[0] ? `${asks[0].q} ${text}`.slice(0, 400) : text, was: was as never, ...(past.length ? { past: past as never } : {}),
             ...(fix ? { fix: { id: fix.id, wish: fix.wish, ...(before?.f.lines.length ? { before: { structure: before.f.structure, lines: before.f.lines } as never } : {}) } } : {}),
           } });
-          if (res.chest) { setChest(res.chest); community = res.chest.community; }
+          if (res.chest) { setChest(res.chest); mine = res.chest; }
           say = res.ok ? res.say : undefined;
           // Only a question. The piece stays as it is, and so does the way back.
           if (res.ok && !res.spell) return heSays({ you: text, title: "", line: say, ...(asks.length ? { asks } : {}), ...(said?.ask ? { ask: said.ask } : {}) }, asks, remember(past, { you: text, he: say ?? "" }));
@@ -451,7 +453,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         // What was wrong isn't a wish of its own, so the plain reader leaves it.
         if (!fix) spell ??= readWish(text, was);
       }
-      const until = notNow(not, visitor, community, pieceBase(begun));
+      const until = notNow(not, visitor, mine, pieceBase(begun));
       if (!spell && fix) {
         return not === "fixes" ? heSays({ you: text, title: until!, line: "Say it again as a new wish, or change it yourself." })
           : heSays({ you: text, title: until ?? "I couldn't answer just now", line: until ? "You can still change it yourself." : "Tell me again. It's still free.", ...(until ? {} : { fix }) });
@@ -587,7 +589,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           made.imageUrl = res.url;
           if (res.black) made.look = { from: "upload", white: res.url, black: res.black };
           waiting = res.status === "pending";
-          if (res.status === "rejected") toast.error(`Your piece is saved. ${playerNote("rejected", res.why)}`);
+          if (res.status === "rejected") toast.error(`Your piece is saved. ${playerNote("rejected", res.why, true)}`);
         } catch (e) {
           // The piece itself is safe, so say what is missing instead of failing it all.
           noPicture = true;
@@ -980,7 +982,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
                 </div>
               )}
               {other === "emoji" && <EmojiFinder value={f.look ? "" : emoji} onPick={(e) => set({ emoji: e, look: undefined, iconMode: "library" })} name={name} description={description} />}
-              {picture && !art && <ArtStatusNote status={artStatus?.status} why={artStatus?.why} again={artStatus?.again} />}
+              {picture && !art && <ArtStatusNote status={artStatus?.status} why={artStatus?.why} again={artStatus?.again} wizard />}
               {iconMode === "library" && (art || kept) && <button type="button" className={QUIET} onClick={() => set({ iconMode: "upload" })}>Back to my picture</button>}
             </section>
           </div>
