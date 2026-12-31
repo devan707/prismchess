@@ -183,8 +183,8 @@ function Waiting({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknow
     setBusy(true);
     try {
       await keepRule();
-      await retryNpc({ data: { id: line.id, note } });
-      toast.success("Here's another try");
+      const { ideas } = await retryNpc({ data: { id: line.id, note, from: text.trim() || undefined } });
+      toast.success(ideas.length > 1 ? `Here are ${ideas.length} new ones. Tap the one you like` : "Here's another try");
       await onDone();
     } catch (e) { problem(e); }
     setBusy(false);
@@ -205,6 +205,15 @@ function Waiting({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknow
     <article className="prism-panel space-y-3 rounded-xl border p-3">
       <About line={line} />
       <div className="flex items-center gap-2"><Face npc={line.npc} small /><span className="text-sm font-semibold">{n.name}</span><NpcTag /></div>
+      {line.ideas.length > 1 && (
+        <div role="group" aria-label={`New lines from ${n.name}`} className="space-y-2">
+          {line.ideas.map((idea) => (
+            <button key={idea} type="button" aria-pressed={text === idea} disabled={busy} onClick={() => setText(idea)}
+              className={`block min-h-11 w-full rounded-lg border p-3 text-left text-sm [overflow-wrap:anywhere] ${text === idea ? "border-foreground bg-muted font-medium" : "border-border"}`}>{idea}</button>
+          ))}
+          <p className="text-xs text-muted-foreground">Tap one. You can change its words below.</p>
+        </div>
+      )}
       <Textarea aria-label={`What ${n.name} says`} rows={Math.max(3, Math.ceil(line.body.length / 32) + 1)} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
       {line.options && <Answers line={line} />}
       {line.liked && <Liked />}
@@ -222,7 +231,7 @@ function Waiting({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknow
         <p className="text-xs text-muted-foreground">It counts for everything written after this too.</p>
       </form>
       <div className="flex gap-2">
-        <Button disabled={busy || !text.trim()} onClick={() => decide(true)}>{text.trim() === line.body ? "Post it" : "Post your version"}</Button>
+        <Button disabled={busy || !text.trim()} onClick={() => decide(true)}>{[line.body, ...line.ideas].includes(text.trim()) ? "Post it" : "Post your version"}</Button>
         <Button variant="ghost" disabled={busy} onClick={() => decide(false)}>Throw it away</Button>
       </div>
     </article>

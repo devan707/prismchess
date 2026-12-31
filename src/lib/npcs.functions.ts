@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { onlyAdmins } from "@/lib/admin-only";
 import { pageOf } from "@/lib/post";
-import { isPrivate, staffNote, withNote, wrongInUpdate, wrongWith, type NpcKind, type NpcPost, type Talk } from "@/lib/npc-voice";
+import { isPrivate, staffNote, triedOf, withNote, wrongInUpdate, wrongWith, type NpcKind, type NpcPost, type Talk } from "@/lib/npc-voice";
 import { FIRST_CHECKED, NPCS, npcById, npcOf, type NpcKey } from "@/lib/npcs";
 import type { NpcRow } from "@/lib/npcs.server";
 
@@ -18,6 +18,8 @@ export interface NpcLine {
   why: string;
   /** What the staff said about it. */
   note: string | null;
+  /** What it brought after the last note, to pick from. */
+  ideas: string[];
   at: string;
   /** When it goes out, or went out. */
   out: string | null;
@@ -60,7 +62,7 @@ export const readNpcDesk = createServerFn({ method: "GET" })
     const gate = await gateLines();
     const list = await buildList();
     const line = (r: NpcRow): NpcLine => ({
-      id: r.id, npc: npcById(r.npc_id)!.key, kind: r.kind, status: r.status, body: r.body, draft: r.draft, liked: r.liked, why: staffNote(r.why) ? "" : r.why, note: staffNote(r.why), at: r.created_at,
+      id: r.id, npc: npcById(r.npc_id)!.key, kind: r.kind, status: r.status, body: r.body, draft: r.draft, liked: r.liked, why: staffNote(r.why) ? "" : r.why, note: staffNote(r.why), ideas: triedOf(r.why).at(-1) ?? [], at: r.created_at,
       out: r.posted_at ?? r.post_after, asked: !!r.asked_person_at, options: r.options, picked: r.picked, about: about.get(r.id) ?? null,
     });
     return {
@@ -195,13 +197,13 @@ export const decideNpc = createServerFn({ method: "POST" })
     return { out: (done[0].post_after as string | null) ?? null };
   });
 
-/** The staff say what's wrong with one that waits, and it's written again at once. */
+/** The staff say what's wrong with one that waits, and get new lines to pick from at once. */
 export const retryNpc = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), note: z.string().trim().min(2, "Say what's wrong first.").max(300) }).parse(i))
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), note: z.string().trim().min(2, "Say what's wrong first.").max(300), from: z.string().trim().max(1000).optional() }).parse(i))
   .handler(async ({ data, context }) => {
     await onlyAdmins(context);
-    return { body: await (await import("@/lib/npcs.server")).sayAgain(data.id, data.note) };
+    return { ideas: await (await import("@/lib/npcs.server")).sayAgain(data.id, data.note, data.from) };
   });
 
 /** Something to remember about one that's decided already. It changes what comes next, not this one. */
