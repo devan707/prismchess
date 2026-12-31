@@ -1,16 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { onlyAdmins } from "@/lib/admin-only";
 import { pageOf } from "@/lib/post";
 import { isPrivate, staffNote, withNote, wrongInUpdate, wrongWith, type NpcKind, type NpcPost, type Talk } from "@/lib/npc-voice";
 import { FIRST_CHECKED, NPCS, npcById, npcOf, type NpcKey } from "@/lib/npcs";
 import type { NpcRow } from "@/lib/npcs.server";
-
-type Ctx = { supabase: any; userId: string };
-async function onlyAdmins(ctx: Ctx) {
-  const { data } = await ctx.supabase.from("user_roles").select("role").eq("user_id", ctx.userId).eq("role", "admin").limit(1);
-  if (!data?.length) throw new Error("Admin only");
-}
 
 export interface NpcLine {
   id: string;
