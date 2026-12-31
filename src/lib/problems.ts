@@ -17,8 +17,8 @@ export function problemName(args: unknown[]): string | null {
   return said.replace(/\s+/g, " ").replace(/\S+@\S+/g, "…").replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, "…").replace(/\d+/g, (n) => (/^[45]\d\d$/.test(n) ? n : "…")).slice(0, 180);
 }
 
-/** The AI is slow or busy now and then. Only many in a day mean that it's broken. */
-const NOW_AND_THEN = /^\[(wizard|pictures|help|new|npcs|gatekeeper)\]/;
+/** The AI is slow or busy now and then, and so is a phone's connection. Only many in a day mean that it's broken. */
+const NOW_AND_THEN = /^\[(wizard|pictures|help|new|npcs|gatekeeper|terms-again)\]/;
 export const worthTelling = (p: { name: string; times: number }): boolean => p.times >= (NOW_AND_THEN.test(p.name) ? 5 : 1);
 
 export const problemLine = (p: { name: string; times: number }): string => `${p.name}${p.times > 1 ? ` (${p.times} times)` : ""}`;
