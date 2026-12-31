@@ -261,6 +261,32 @@ export const answerNpcQuestion = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), answer: z.string().trim().min(1).max(200) }).parse(i))
   .handler(async ({ data, context }) => ({ ok: await (await import("@/lib/npcs.server")).answerQuestion(data.id, context.userId, data.answer) }));
 
+/** Staff ask the Blacksmith to draft a reply. It does not send. */
+export const assignNpcReply = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ kind: z.enum(["support", "request"]), id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await onlyAdmins(context);
+    try {
+      return await (await import("@/lib/npc-assign.server")).draftAssigned(data.kind, data.id);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      if (msg.includes("AI isn't set up") || msg.includes("couldn't write")) throw e instanceof Error ? e : new Error(msg);
+      throw new Error(msg || "The Blacksmith couldn't write a draft. You can still type a reply.");
+    }
+  });
+
+/** Staff send the Blacksmith draft. Nothing goes out until this tap. */
+export const sendNpcReply = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), body: z.string().trim().min(1, "The draft is empty.").max(1000) }).parse(i))
+  .handler(async ({ data, context }) => {
+    await onlyAdmins(context);
+    const sent = await (await import("@/lib/npc-assign.server")).sendAssigned(data.id, data.body, context.userId);
+    await context.supabase.rpc("log_admin_action", { _action: "npc.assign_send", _target_type: "npc_reply", _target_id: data.id, _details: {} as never });
+    return sent;
+  });
+
 export const askPerson = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))

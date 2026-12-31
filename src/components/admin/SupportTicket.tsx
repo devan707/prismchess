@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { adminAnswerSupport, adminSetSupportStatus, topicLabel, type adminListSupportMessages } from "@/lib/support.functions";
+import { AssignNpc } from "@/components/admin/AssignNpc";
 
 const SupportAbout = lazy(() => import("@/components/admin/SupportAbout").then((m) => ({ default: m.SupportAbout })));
 
@@ -102,7 +103,7 @@ export function SupportTicket({ message: m, onChange }: { message: SupportMessag
           }}
         >
           <Textarea autoFocus aria-label="Your answer" rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button type="submit" size="sm" className="min-h-11" disabled={busy || !text.trim()}>{busy ? "Sending…" : "Send answer"}</Button>
             <Button type="button" size="sm" variant="ghost" className="min-h-11" onClick={() => setText(null)}>Cancel</Button>
           </div>
@@ -122,6 +123,7 @@ export function SupportTicket({ message: m, onChange }: { message: SupportMessag
           </Button>
         </div>
       )}
+      {m.reach === "account" ? <AssignNpc kind="support" id={m.id} onSent={onChange} /> : null}
     </li>
   );
 }
