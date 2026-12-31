@@ -46,7 +46,7 @@ PAGES = {
     "home-in": ("/", 1, None), "play-in": ("/lobby", 1, None), "create-in": ("/create", 1, None), "more-in": ("/more", 1, None), "online": ("/multiplayer", 1, None),
     "points": ("/points", 1, None), "badges": ("/badges", 1, None), "profile": ("/profile", 1, None), "friends": ("/friends", 1, None),
     "history": ("/history", 1, None), "messages": ("/messages", 1, None), "liked": ("/liked", 1, None), "newtopic": ("/forum/new", 1, None),
-    "maker-in": ("/pieces/new", 1, None), "chest-in": ("/pieces/new", 1, chest),
+    "create-wizard-in": ("/create", 1, wizard), "maker-wizard-in": ("/pieces/new", 1, wizard), "maker-in": ("/pieces/new", 1, None), "chest-in": ("/pieces/new", 1, chest),
 }
 SOME = ["home", "play", "create", "pieces", "start", "playing", "maker"]
 SIZES = [("phone", 390, 844, 2), ("computer", 1280, 850, 1)]

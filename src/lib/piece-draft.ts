@@ -116,6 +116,19 @@ const TRIED_GAME = "wizard-tried-game";
 export const gameTried = () => { try { return !!localStorage.getItem(TRIED_GAME); } catch { return false; } };
 export const setGameTried = () => { try { localStorage.setItem(TRIED_GAME, "1"); } catch { /* the server has a limit too */ } };
 
+/** The number of an ask for a game that's paid for and hasn't been answered yet, and since when. */
+const ASKING = "wizard-asking";
+export const setAskNow = (id: string | null) => { try { if (id) localStorage.setItem(ASKING, JSON.stringify({ id, at: Date.now() })); else localStorage.removeItem(ASKING); } catch { /* private mode */ } };
+/** Only one that's older than he ever takes: a newer one may still be on its way, on this page or in another tab. */
+export function askLost(now = Date.now()): string | null {
+  try {
+    const it = JSON.parse(localStorage.getItem(ASKING) ?? "null") as { id?: unknown; at?: unknown } | null;
+    return typeof it?.id === "string" && now - Number(it.at) > 180_000 ? it.id : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The number of a drawing that's paid for and hasn't come yet. */
 const DRAWING = "wizard-drawing";
 export const setDrawingNow = (id: string | null) => { try { if (id) localStorage.setItem(DRAWING, id); else localStorage.removeItem(DRAWING); } catch { /* private mode */ } };

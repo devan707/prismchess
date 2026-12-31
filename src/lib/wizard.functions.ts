@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { MOST_TURNS } from "@/game/wizard-talk";
-import { FIXES, type Chest } from "@/lib/shards";
+import { FIXES, pieceBase, type Chest } from "@/lib/shards";
 import { makePiece, sayable, type PieceMade, type PieceWish } from "@/lib/wizard-make";
 
 const LineIn = z.object({ k: z.string().max(12), v: z.record(z.string().max(12), z.string().max(400)) }).passthrough();
@@ -38,7 +38,7 @@ export const castSpell = createServerFn({ method: "POST" })
     const res = await askWizard<PieceMade>(rules(pictures()), async (ask, look) => {
       if (fix) await keepMistake("piece", fix.wish, { before: fix.before, made: was }, data.text);
       return makePiece(wish, ask, look);
-    }, { fix: fix?.id });
+    }, { fix: fix?.id, pays: { base: pieceBase(!!was), each: 0, most: 0, used: () => 0 } });
     return res.ok ? { ok: true, ...res.made, chest: res.chest, ask: res.ask } : res;
   });
 
