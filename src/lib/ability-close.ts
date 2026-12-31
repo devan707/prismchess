@@ -9,8 +9,15 @@ export interface CloseStore {
   markTold(requestId: string): Promise<void>;
 }
 
-/** Written on the reply when the closing post starts. Staff replies do not write this. */
-export const CLOSE_STARTED = "close";
+/** The mark a closing post writes on its own reply. It does not replace the facts a retry uses. */
+export function closeMark(): { close_started: true } {
+  return { close_started: true };
+}
+
+/** Facts a retry reuses. A closing mark must leave these as they were. */
+export function retryFacts(row: { facts?: string | null }): string | null {
+  return row.facts ?? null;
+}
 
 /** A closing reply that didn't finish can go back to the staff. A finished one stays left.
  *  Only the reply marked when its own closing post started can come back.

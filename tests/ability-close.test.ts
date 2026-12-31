@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { finishClosing, shouldReopenClose, type CloseRow, type CloseStore } from "@/lib/ability-close";
+import { closeMark, finishClosing, retryFacts, shouldReopenClose, type CloseRow, type CloseStore } from "@/lib/ability-close";
 
 function memory(failOn?: string) {
   const notices: string[] = [];
@@ -59,6 +59,16 @@ test("a posted first reply stays posted after a staff reply", () => {
   expect(shouldReopenClose({
     status: "posted", why: "The game can't do this yet.", closeStarted: false, unfinished: true,
   })).toBe(false);
+});
+
+test("a retry still sees the saved facts after a closing reply is marked", () => {
+  const saved = "Their piece is called \"Scout\". Now: it moves 2 squares.";
+  const marked = { facts: saved, ...closeMark() };
+  expect(retryFacts(marked)).toBe(saved);
+  expect(marked.close_started).toBe(true);
+  expect(marked.facts).not.toBe("close");
+  expect(shouldReopenClose({ status: "posted", why: "The game can't do this yet.", closeStarted: marked.close_started, unfinished: true })).toBe(true);
+  expect(shouldReopenClose({ status: "posted", why: "The game can't do this yet.", closeStarted: false, unfinished: true })).toBe(false);
 });
 
 test("an earlier posted reply is not reopened just because the request has a closing notice", () => {

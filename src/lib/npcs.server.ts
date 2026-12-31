@@ -8,7 +8,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { askAi, HE, LOOKS } from "@/lib/ask-ai.server";
 import type { BoardPost } from "@/lib/board-post";
 import { canSortAsk, sortAsk, type OpenAsk, type SortedAsk } from "@/lib/ability-sort";
-import { CLOSE_STARTED, finishClosing, shouldReopenClose, type CloseRow } from "@/lib/ability-close";
+import { closeMark, finishClosing, shouldReopenClose, type CloseRow } from "@/lib/ability-close";
 import { ALREADY, alreadyAsk, alreadyDoes, alreadyLine, clarifyAsk, clarifyRules, DOES, ON_THE_LIST, PASSED_ON, againFor, promptFor, readClarity, readSaid, rulesFor, speak, staffNote, withNote, wishWith, wrongInUpdate, wrongWith, type About, type Lesson, type NpcKind, type NpcPost, type NpcTalk, type Talk, type Think } from "@/lib/npc-voice";
 import { taughtTo, type Taught } from "@/lib/npc-book.server";
 import { FIRST_CHECKED, NPCS, npcById, type Npc } from "@/lib/npcs";
@@ -45,6 +45,8 @@ export interface NpcRow {
   options: string[] | null; picked: string | null;
   /** What the owner said was off with it, and the facts it was written from. */
   note?: string | null; facts?: string | null;
+  /** Set when this reply's own closing post starts. */
+  close_started?: boolean;
 }
 /** The game can't do what they asked for yet. `list` is what they want, for whoever builds it. */
 interface ForTheList { list: string; unclear?: boolean; /** The staff haven't heard of it yet. */ news?: boolean; say?: string }
@@ -485,10 +487,12 @@ export async function queueUpdate(npc: Npc, title: string, body: string): Promis
 
 // ── Posting ───────────────────────────────────────────────────────────────
 
+const must = <T extends { error: { message: string } | null }>(r: T): T => { if (r.error) throw new Error(r.error.message); return r; };
+
 /** A closing reply that didn't finish goes back to the staff. True when one did. */
 async function reopenClosing(working: Npc[]): Promise<boolean> {
   for (let from = 0; ; from += 40) {
-    const { data } = await db.from("npc_replies").select("id, target_id, status, why, facts").eq("kind", "request").in("npc_id", working.map((n) => n.id)).in("status", ["left", "posted"]).order("created_at").range(from, from + 39);
+    const { data } = await db.from("npc_replies").select("id, target_id, status, why, close_started").eq("kind", "request").in("npc_id", working.map((n) => n.id)).in("status", ["left", "posted"]).order("created_at").range(from, from + 39);
     const rows = data ?? [];
     for (const row of rows) {
       const unfinished = await closeUnfinished(row.target_id as string);
@@ -496,7 +500,7 @@ async function reopenClosing(working: Npc[]): Promise<boolean> {
       if (!shouldReopenClose({
         status: row.status as string,
         why: (row.why as string | null) ?? null,
-        closeStarted: row.facts === CLOSE_STARTED,
+        closeStarted: row.close_started === true,
         unfinished,
       })) continue;
       const { data: opened } = await db.from("npc_replies").update({ status: "waiting", post_after: null, decided_by: null, decided_at: null, posted_at: null }).eq("id", row.id).in("status", ["left", "posted"]).select("id");
@@ -507,14 +511,12 @@ async function reopenClosing(working: Npc[]): Promise<boolean> {
 }
 
 async function closeUnfinished(id: string): Promise<boolean> {
-  const { data: parent } = await db.from("piece_ability_requests").select("id, list_told_at").eq("id", id).in("list_state", ["live", "no_fit"]).maybeSingle();
+  const { data: parent } = must(await db.from("piece_ability_requests").select("id, list_told_at").eq("id", id).in("list_state", ["live", "no_fit"]).maybeSingle());
   if (!parent) return false;
   if (!parent.list_told_at) return true;
-  const { data: attached } = await db.from("piece_ability_requests").select("id").eq("list_same_as", id).is("list_told_at", null).limit(1);
+  const { data: attached } = must(await db.from("piece_ability_requests").select("id").eq("list_same_as", id).is("list_told_at", null).limit(1));
   return !!attached?.length;
 }
-
-const must = <T extends { error: { message: string } | null }>(r: T): T => { if (r.error) throw new Error(r.error.message); return r; };
 
 /** Posts the one that's been due the longest. True when there was one. */
 async function postDue(working: Npc[]): Promise<boolean> {
@@ -525,7 +527,7 @@ async function postDue(working: Npc[]): Promise<boolean> {
   // Mark a closing post before it goes out, so a crash can still bring it back to the staff.
   // A failed mark must stop here, so the reply stays ready for another try.
   if (row.kind === "request" && await closeUnfinished(row.target_id)) {
-    must(await db.from("npc_replies").update({ facts: CLOSE_STARTED }).eq("id", row.id).eq("status", "ready"));
+    must(await db.from("npc_replies").update(closeMark()).eq("id", row.id).eq("status", "ready"));
   }
   const { data: mine } = await db.from("npc_replies").update({ status: "posted", posted_at: new Date().toISOString() }).eq("id", row.id).eq("status", "ready").select("id");
   if (!mine?.length) return true;
