@@ -13,25 +13,19 @@ import {
   markAllNotificationsRead,
   type Notification,
 } from "@/lib/notifications.functions";
+import {
+  keepIfJoined,
+  keepOlder,
+  olderPageStillFits,
+  withFreshCopies,
+} from "@/lib/notification-pages";
 
 /** The last number shown. The bell is drawn again on each page, and moving
  *  between pages isn't news. */
 let lastUnread = 0;
 
-/** Keep notices already opened further down when the newest page is fetched again. */
-function keepOlder(head: Notification[], rest: Notification[]) {
-  if (!rest.length) return head;
-  const seen = new Set(head.map((n) => n.id));
-  return [...head, ...rest.filter((n) => !seen.has(n.id))];
-}
-
-/** A refresh keeps older pages only when they still meet the newest page. */
-function keepIfJoined(head: Notification[], rest: Notification[]) {
-  if (!rest.length) return head;
-  const seen = new Set(head.map((n) => n.id));
-  if (!rest.some((n) => seen.has(n.id))) return head;
-  return keepOlder(head, rest);
-}
+/** How many kept notices one refresh asks about at a time. */
+const FRESH_IDS = 100;
 
 /**
  * Topbar bell that opens an inbox popover. Polls every 60s while mounted so
@@ -53,6 +47,7 @@ export function NotificationsBell() {
   const sawOlder = useRef(false);
   const ownerId = useRef<string | null>(null);
   const itemsRef = useRef<Notification[]>([]);
+  const loadSeq = useRef(0);
   const motion = useAnimations();
 
   const putItems = useCallback((next: Notification[]) => {
@@ -68,10 +63,12 @@ export function NotificationsBell() {
   }, []);
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     try {
       // Skip when signed-out so the protected server fn doesn't 401.
       const { supabase } = await import("@/integrations/supabase/client");
       const { data } = await supabase.auth.getSession();
+      if (seq !== loadSeq.current) return;
       const uid = data.session?.user.id ?? null;
       if (uid !== ownerId.current) {
         ownerId.current = uid;
@@ -87,12 +84,27 @@ export function NotificationsBell() {
         return;
       }
       const res = await fetchList({ data: {} });
+      if (seq !== loadSeq.current) return;
+      const again = await supabase.auth.getSession();
+      if (seq !== loadSeq.current) return;
+      if ((again.data.session?.user.id ?? null) !== uid) return;
       const prev = itemsRef.current;
       const next = keepIfJoined(res.items, prev);
       if (prev.length && next === res.items) sawOlder.current = false;
-      putItems(next);
+      const headIds = new Set(res.items.map((n) => n.id));
+      const tailIds = next.filter((n) => !headIds.has(n.id)).map((n) => n.id);
+      let shown = next;
+      let unread = res.unread;
+      for (let i = 0; i < tailIds.length; i += FRESH_IDS) {
+        const fresh = await fetchList({ data: { ids: tailIds.slice(i, i + FRESH_IDS) } });
+        if (seq !== loadSeq.current) return;
+        shown = withFreshCopies(shown, fresh.items);
+        unread = fresh.unread;
+      }
+      if (seq !== loadSeq.current) return;
+      putItems(shown);
       if (!sawOlder.current) setMore(res.more);
-      show(res.unread);
+      show(unread);
     } catch {
       // ignore — bell is a passive surface
     }
@@ -123,13 +135,12 @@ export function NotificationsBell() {
           x.id === n.id ? { ...x, read_at: new Date().toISOString() } : x,
         ),
       );
-      show(Math.max(unread - 1, 0));
       try {
         await markOne({ data: { id: n.id } });
-        void load();
       } catch {
         /* noop */
       }
+      void load();
     }
     setOpen(false);
   };
@@ -147,11 +158,14 @@ export function NotificationsBell() {
   };
 
   const onOlder = async () => {
-    const last = items[items.length - 1];
+    const last = itemsRef.current[itemsRef.current.length - 1];
     if (!last || loadingOlder) return;
+    const owner = ownerId.current;
     setLoadingOlder(true);
     try {
       const res = await fetchList({ data: { before: last.created_at, beforeId: last.id } });
+      if (owner !== ownerId.current) return;
+      if (!olderPageStillFits(itemsRef.current, last.id)) return;
       sawOlder.current = true;
       putItems(keepOlder(itemsRef.current, res.items));
       setMore(res.more);

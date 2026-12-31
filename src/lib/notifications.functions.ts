@@ -36,6 +36,7 @@ export const listMyNotifications = createServerFn({ method: "GET" })
       .object({
         before: z.string().min(1).max(64).optional(),
         beforeId: z.string().uuid().optional(),
+        ids: z.array(z.string().uuid()).max(100).optional(),
       })
       .parse(i ?? {}),
   )
@@ -47,7 +48,9 @@ export const listMyNotifications = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .limit(NOTICE_PAGE + 1);
-    if (data.before && data.beforeId) {
+    if (data.ids?.length) {
+      query = query.in("id", data.ids).limit(data.ids.length);
+    } else if (data.before && data.beforeId) {
       query = query.or(
         `created_at.lt.${data.before},and(created_at.eq.${data.before},id.lt.${data.beforeId})`,
       );
@@ -65,6 +68,7 @@ export const listMyNotifications = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     if (unreadError) throw new Error(unreadError.message);
     const found = (rows ?? []) as Notification[];
+    if (data.ids?.length) return { items: found, unread: count ?? 0, more: false };
     const more = found.length > NOTICE_PAGE;
     return { items: found.slice(0, NOTICE_PAGE), unread: count ?? 0, more };
   });
