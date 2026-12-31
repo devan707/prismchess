@@ -43,7 +43,7 @@ import { did } from "@/lib/levels";
 import { dropPieceDraft, loadPieceDraft, pictureToText, rememberThen, savePieceDraft, setWizardTried, takeThen, textToPicture, wizardTried, type PieceDraft, type PieceFields } from "@/lib/piece-draft";
 import { savePiece, updatePiece } from "@/lib/piece-builder.functions";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
-import { FIRST_SHARE, FIXES, notNow } from "@/lib/shards";
+import { FIRST_SHARE, FIXES, notNow, pieceBase } from "@/lib/shards";
 import { lostDrawing } from "@/lib/chest.functions";
 import { BY_HAND, heSaid, remember, type PieceThen, type Turn } from "@/game/wizard-talk";
 import { castSpell, giveUpAsk, rightAsk, type NotCast } from "@/lib/wizard.functions";
@@ -453,7 +453,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         // What was wrong isn't a wish of its own, so the plain reader leaves it.
         if (!fix) spell ??= readWish(text, was);
       }
-      const until = notNow(not, visitor, community);
+      const until = notNow(not, visitor, community, pieceBase(begun));
       if (!spell && fix) {
         return not === "fixes" ? heSays({ you: text, title: until!, line: "Say it again as a new wish, or change it yourself." })
           : heSays({ you: text, title: until ?? "I couldn't answer just now", line: until ? "You can still change it yourself." : "Tell me again. It's still free.", ...(until ? {} : { fix }) });
@@ -718,7 +718,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     <h2><span className="block text-sm font-normal text-muted-foreground">My custom piece</span><span className="block font-display text-[1.35rem] font-bold leading-tight">moves most like a</span></h2>
   );
   const price = guest === true ? (begun || wizardTried() || onUse ? undefined : "Your first one needs no account.")
-    : said?.fix ? FIX_FREE : chest ? <AskPrice chest={chest} /> : undefined;
+    : said?.fix ? FIX_FREE : chest ? <AskPrice chest={chest} change={begun} /> : undefined;
   /** With no way to move yet, how far it goes is the first thing to say. */
   const howFar = (
     <section data-how-far className={cn(CARD, "scroll-mb-24 space-y-2.5 pb-3.5")}>

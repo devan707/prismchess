@@ -26,6 +26,7 @@ export interface Way {
   shards: number;
   /** Where it happens. A friend gets a link instead. */
   to?: string;
+  search?: Record<string, string>;
   badge?: Badge;
   /** About how many minutes it takes. Only for the order. */
   minutes: number;
@@ -39,7 +40,7 @@ function closestLevel({ points, level }: Stand): Way[] {
   const next = toNext(points, level);
   if (!next?.left) return [];
   // A day's play and one shared piece are about 30 points, so a long way takes days.
-  return [{ kind: "level", what: `${next.left.toLocaleString("en-US")} ${next.left === 1 ? "point" : "points"} to level ${next.next}`, line: "See what gives points", shards: levelShards(next.next), to: "/points", minutes: next.left <= 30 ? next.left : next.left * 10 }];
+  return [{ kind: "level", what: `${next.left.toLocaleString("en-US")} ${next.left === 1 ? "point" : "points"} to level ${next.next}`, line: "See what gives points", shards: levelShards(next.next), to: "/points", search: { show: "points" }, minutes: next.left <= 30 ? next.left : next.left * 10 }];
 }
 
 function closestBadge({ badges, counts, sets }: Stand, sharing: boolean): Way[] {
@@ -74,7 +75,7 @@ const quickest = (a: Way, b: Way) => a.minutes - b.minutes || b.shards - a.shard
 /** The quickest ways for this player to get more, one of a kind. */
 export function waysToMore(me: Stand, n = 3): Way[] {
   // Something of his to share, or enough left to ask him for it.
-  const made = (me.counts.spells ?? 0) > 0, share = !!me.toShare && (made || me.shards >= SHARDS.ask);
+  const made = (me.counts.spells ?? 0) > 0, share = !!me.toShare && (made || me.shards >= SHARDS.newPiece);
   return [
     ...closestLevel(me), ...closestBadge(me, share), ...nextQuest(me),
     { kind: "friend" as const, what: "Bring a friend", line: `You both get ${FRIEND.shards} once they finish a game`, shards: FRIEND.shards, minutes: 20 },

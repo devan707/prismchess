@@ -8,11 +8,12 @@ import { SHARDS } from "../src/lib/shards";
 
 const first = readFileSync("supabase/migrations/20261230010000_giving.sql", "utf8");
 const sql = readFileSync("supabase/migrations/20261230021000_giving_slider.sql", "utf8");
+const prices = readFileSync("supabase/migrations/20261231140000_shard_prices.sql", "utf8");
 
 test("the game and the database agree on what a gift brings", () => {
-  const sizes = [...first.matchAll(/WHEN _cents >= (\d+) THEN (\d+)/g)].map((m) => [+m[1] / 100, +m[2]]);
+  const sizes = [...prices.matchAll(/WHEN _cents >= (\d+) THEN (\d+)/g)].map((m) => [+m[1] / 100, +m[2]]);
   expect(sizes).toEqual(CHESTS.slice(1).map((c) => [c.from, c.holds] as [number, number]).reverse());
-  expect(first).toContain(`ELSE ${SHARDS.chest} END\n$$`);
+  expect(prices).toContain(`ELSE ${SHARDS.chest} END\n$$`);
   expect(first).toContain(`cents integer NOT NULL CHECK (cents >= ${GIFT.least * 100})`);
   const [, rates, least] = /_cents \* CASE (.*) ELSE (\d+) END \/ 100/.exec(sql)!;
   const steps = [...rates.matchAll(/WHEN _cents >= (\d+) THEN (\d+)/g)].map((m) => [+m[1] / 100, +m[2]]);
@@ -48,7 +49,7 @@ test("what's shown before paying", () => {
   expect(broughtBy(50, 20).light).toBe(2);
   expect([80, 50, 20, 100, 0, "50", null].map(isKeep)).toEqual([true, true, true, false, false, false, false]);
   expect(chestFor(49).id).toBe("gold");
-  expect(chestOfSize(100).id).toBe("wood");
+  expect(chestOfSize(SHARDS.chest).id).toBe("wood");
   expect(chestOfSize(500).id).toBe("crystal");
 });
 

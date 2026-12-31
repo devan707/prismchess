@@ -134,7 +134,8 @@ function TermsUpdate({ had, onDone }: { had: string | null; onDone: () => void }
             You can read the{" "}
             <Link to="/terms" target="_blank" rel="noreferrer" className="underline">Terms</Link> and{" "}
             <Link to="/privacy" target="_blank" rel="noreferrer" className="underline">Privacy Policy</Link>.
-            They now say how to report copied work and what happens then, that we close the accounts of players who keep copying, and that California law applies.
+            They now say that we can change what things cost in shards, and that no price will more than double within 12 months.
+            {(had ?? "") < "2026-12-28" && " They also say how to report copied work and what happens then, that we close the accounts of players who keep copying, and that California law applies."}
             {(had ?? "") < "2026-12-25" && " They also say we may email you about your account and your requests, that sexual content of any kind is not allowed, and that uploaded pictures are checked automatically."}
           </DialogDescription>
         </DialogHeader>

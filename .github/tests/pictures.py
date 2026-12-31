@@ -35,6 +35,10 @@ async def bell(g):
     await g.locator("button[aria-label*='otification']").first.click(timeout=12000); await g.wait_for_timeout(1500)
 async def belltopiece(g): await bell(g); await g.get_by_text('Your picture for "Test Hawk"').first.click(timeout=12000); await g.get_by_text("The Wizard draws it").first.wait_for(timeout=20000); await g.wait_for_timeout(1200)
 async def belltocover(g): await bell(g); await g.get_by_text('Your picture for "Test Game"').first.click(timeout=12000); await g.get_by_text("What should it look like?").first.wait_for(timeout=20000); await g.wait_for_timeout(1500)
+async def gamewizard(g):
+    ok = g.get_by_role("button", name="Accept", exact=True)
+    if await ok.count(): await ok.first.click(); await g.wait_for_timeout(1200)
+    await g.get_by_text("Ask the Wizard", exact=False).first.click(timeout=12000); await g.wait_for_timeout(1500)
 async def wizard(g): await tap(g, "Ask the Wizard", exact=False)
 async def chest(g): await g.locator("button[aria-label*='chest']").first.click(timeout=12000); await g.wait_for_timeout(1800)
 
@@ -53,7 +57,7 @@ PAGES = {
     "points": ("/points", 1, None), "badges": ("/badges", 1, None), "profile": ("/profile", 1, None), "friends": ("/friends", 1, None),
     "history": ("/history", 1, None), "messages": ("/messages", 1, None), "liked": ("/liked", 1, None), "newtopic": ("/forum/new", 1, None),
     "bell": ("/", 1, bell), "belltopiece": ("/", 1, belltopiece), "belltocover": ("/", 1, belltocover),
-    "maker-in": ("/pieces/new", 1, None), "chest-in": ("/pieces/new", 1, chest),
+    "create-wizard-in": ("/create", 1, gamewizard), "maker-wizard-in": ("/pieces/new", 1, wizard), "maker-in": ("/pieces/new", 1, None), "chest-in": ("/pieces/new", 1, chest),
 }
 SOME = ["home", "play", "create", "pieces", "start", "playing", "maker"]
 SIZES = [("phone", 390, 844, 2), ("computer", 1280, 850, 1)]
