@@ -489,17 +489,39 @@ export async function sayAgain(id: string, note: string, from?: string): Promise
   const notes = [...notesOf(row.why), note.trim()], old = [...new Set([row.draft, row.body, ...triedOf(row.why).flat(), wrote])];
   const asked = [promptFor(about, past), againFor(kind, { wrote, notes, old })].join("\n\n");
   let ideas: string[] = [];
+  let genFail: unknown, checkFail: unknown;
   for (let turn = 0; turn < 2 && ideas.length < most; turn++) {
     const more = ideas.length ? `\n\nThese are taken too:\n${ideas.map((i) => `- ${i}`).join("\n")}` : "";
-    const got = readAgain(await ask(HE, rulesFor(npc, kind, lessons, { voice, rules }, AGAIN), asked + more, 900, 1), kind, [...old, ...ideas]);
+    let raw: unknown;
+    try {
+      raw = await ask(HE, rulesFor(npc, kind, lessons, { voice, rules }, AGAIN), asked + more, 900, 1);
+    } catch (e) {
+      genFail = e;
+      break;
+    }
+    const got = readAgain(raw, kind, [...old, ...ideas]);
     if (!got.lines.length) continue;
     // An answer to one player is held to its facts by whoever reads it, as before.
-    const fine = most === 1 ? got.lines : passed(await ask(LOOKS, NEW_LOOK, newLookAsk(about, notes, [...old, ...ideas], got.lines), 2000).catch(() => null), got.lines, got.small);
+    let fine: string[];
+    if (most === 1) fine = got.lines;
+    else {
+      try {
+        fine = passed(await ask(LOOKS, NEW_LOOK, newLookAsk(about, notes, [...old, ...ideas], got.lines), 2000), got.lines, got.small);
+      } catch (e) {
+        checkFail = e;
+        if (ideas.length) break;
+        continue;
+      }
+    }
     ideas = [...ideas, ...fine].slice(0, most);
   }
-  if (!ideas.length) throw new Error(`${npc.name} has nothing better. Write it yourself, or throw it away.`);
-  must(await db.from("npc_replies").update({ body: ideas[0], why: withNote(row.why, note, ideas) }).eq("id", id).eq("status", "waiting"));
-  return ideas;
+  if (ideas.length) {
+    must(await db.from("npc_replies").update({ body: ideas[0], why: withNote(row.why, note, ideas) }).eq("id", id).eq("status", "waiting"));
+    return ideas;
+  }
+  if (checkFail) throw new Error("Couldn't check those lines. Try again, or write it yourself.");
+  if (genFail) throw genFail;
+  throw new Error(`${npc.name} has nothing better. Write it yourself, or throw it away.`);
 }
 
 /** When the next one goes out: a while from now, and well after the last one. Nobody types two answers at once. */
