@@ -493,11 +493,9 @@ async function reopenClosing(working: Npc[]): Promise<boolean> {
     for (const row of rows) {
       const unfinished = await closeUnfinished(row.target_id as string);
       if (!unfinished) continue;
-      const { data: notice } = await db.from("notifications").select("id").eq("kind", "ability_reply").contains("metadata", { about: row.target_id, close: true }).limit(1);
       if (!shouldReopenClose({
         status: row.status as string,
         why: (row.why as string | null) ?? null,
-        closeNotice: !!notice?.length,
         closeStarted: row.facts === CLOSE_STARTED,
         unfinished,
       })) continue;
@@ -516,6 +514,8 @@ async function closeUnfinished(id: string): Promise<boolean> {
   return !!attached?.length;
 }
 
+const must = <T extends { error: { message: string } | null }>(r: T): T => { if (r.error) throw new Error(r.error.message); return r; };
+
 /** Posts the one that's been due the longest. True when there was one. */
 async function postDue(working: Npc[]): Promise<boolean> {
   const { data } = await db.from("npc_replies").select("*").eq("status", "ready").in("npc_id", working.map((n) => n.id)).lte("post_after", new Date().toISOString()).order("post_after").limit(1);
@@ -523,8 +523,9 @@ async function postDue(working: Npc[]): Promise<boolean> {
   if (!row) return false;
   // Whoever changes the line is the one who posts it.
   // Mark a closing post before it goes out, so a crash can still bring it back to the staff.
+  // A failed mark must stop here, so the reply stays ready for another try.
   if (row.kind === "request" && await closeUnfinished(row.target_id)) {
-    await db.from("npc_replies").update({ facts: CLOSE_STARTED }).eq("id", row.id);
+    must(await db.from("npc_replies").update({ facts: CLOSE_STARTED }).eq("id", row.id).eq("status", "ready"));
   }
   const { data: mine } = await db.from("npc_replies").update({ status: "posted", posted_at: new Date().toISOString() }).eq("id", row.id).eq("status", "ready").select("id");
   if (!mine?.length) return true;
@@ -533,8 +534,6 @@ async function postDue(working: Npc[]): Promise<boolean> {
   if (gone) await db.from("npc_replies").update({ status: "left", posted_at: null, why: gone }).eq("id", row.id);
   return true;
 }
-
-const must = <T extends { error: { message: string } | null }>(r: T): T => { if (r.error) throw new Error(r.error.message); return r; };
 
 /** Null once it's out, or why there's no point any more. */
 async function post(row: NpcRow, npc: Npc): Promise<string | null> {

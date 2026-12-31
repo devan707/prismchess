@@ -26,7 +26,7 @@ test("a failed closing notice can be finished later", async () => {
   expect(first.notices).toEqual([]);
   expect(first.told.has("dup")).toBe(false);
   expect(first.told.has("parent")).toBe(false);
-  expect(shouldReopenClose({ status: "left", why: "It didn't go out: notice failed", closeNotice: false, closeStarted: true, unfinished: true })).toBe(true);
+  expect(shouldReopenClose({ status: "left", why: "It didn't go out: notice failed", closeStarted: true, unfinished: true })).toBe(true);
 
   const later = memory();
   later.notices.push(...first.notices);
@@ -34,7 +34,7 @@ test("a failed closing notice can be finished later", async () => {
   expect(later.notices).toEqual(["dup", "parent"]);
   expect(later.told.has("dup")).toBe(true);
   expect(later.told.has("parent")).toBe(true);
-  expect(shouldReopenClose({ status: "waiting", why: null, closeNotice: false, closeStarted: true, unfinished: false })).toBe(false);
+  expect(shouldReopenClose({ status: "waiting", why: null, closeStarted: true, unfinished: false })).toBe(false);
 });
 
 test("a notice already written is not sent again", async () => {
@@ -43,20 +43,29 @@ test("a notice already written is not sent again", async () => {
   await finishClosing(again.store, parent, [{ ...duplicate, told: true }]);
   expect(again.notices).toEqual(["parent"]);
   expect(again.told.has("parent")).toBe(true);
-  expect(shouldReopenClose({ status: "left", why: "It didn't go out: notice failed", closeNotice: true, closeStarted: true, unfinished: false })).toBe(false);
+  expect(shouldReopenClose({ status: "left", why: "It didn't go out: notice failed", closeStarted: true, unfinished: false })).toBe(false);
 });
 
 test("a posted first reply is not reopened when the request is marked built", () => {
   expect(shouldReopenClose({
-    status: "posted", why: "The game can't do this yet.", closeNotice: false, closeStarted: false, unfinished: true,
+    status: "posted", why: "The game can't do this yet.", closeStarted: false, unfinished: true,
   })).toBe(false);
   expect(shouldReopenClose({
-    status: "posted", why: "The game can't do this yet.", closeNotice: false, closeStarted: true, unfinished: true,
+    status: "posted", why: "The game can't do this yet.", closeStarted: true, unfinished: true,
   })).toBe(true);
 });
 
 test("a posted first reply stays posted after a staff reply", () => {
   expect(shouldReopenClose({
-    status: "posted", why: "The game can't do this yet.", closeNotice: false, closeStarted: false, unfinished: true,
+    status: "posted", why: "The game can't do this yet.", closeStarted: false, unfinished: true,
   })).toBe(false);
+});
+
+test("an earlier posted reply is not reopened just because the request has a closing notice", () => {
+  expect(shouldReopenClose({
+    status: "posted", why: "The game can't do this yet.", closeStarted: false, unfinished: true,
+  })).toBe(false);
+  expect(shouldReopenClose({
+    status: "left", why: "It didn't go out: mark told failed", closeStarted: true, unfinished: true,
+  })).toBe(true);
 });

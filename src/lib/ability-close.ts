@@ -13,16 +13,15 @@ export interface CloseStore {
 export const CLOSE_STARTED = "close";
 
 /** A closing reply that didn't finish can go back to the staff. A finished one stays left.
- *  A posted first reply stays posted, even after staff write a reply of their own. */
+ *  Only the reply marked when its own closing post started can come back.
+ *  A request-level closing notice is not enough, and a posted first reply stays posted. */
 export function shouldReopenClose(reply: {
   status: string;
   why: string | null;
-  closeNotice: boolean;
   closeStarted: boolean;
   unfinished: boolean;
 }): boolean {
-  if (!reply.unfinished) return false;
-  if (!reply.closeNotice && !reply.closeStarted) return false;
+  if (!reply.unfinished || !reply.closeStarted) return false;
   if (reply.status === "left") return String(reply.why ?? "").startsWith("It didn't go out");
   return reply.status === "posted";
 }
