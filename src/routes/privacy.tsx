@@ -121,7 +121,7 @@ function PrivacyPage() {
           <li>To run the core gameplay and community features.</li>
           <li>To authenticate you and keep your account secure.</li>
           <li>To send gameplay-related notifications (your move, challenge accepted, new
-              direct message, friend request, your chest being full again) when you have opted in and granted browser
+              direct message, friend request, a full chest) when you have opted in and granted browser
               permission.</li>
           <li>To email you about your account and things related to it, like an answer to a
               request you made in the piece builder or a message you sent us.</li>

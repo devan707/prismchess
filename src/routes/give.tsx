@@ -170,7 +170,7 @@ function Split({ stop, onStop, dollars: n, often, giving }: { stop: number; onSt
       <div aria-live="polite" className="prism-panel divide-y rounded-xl border">
         <Line picture={pile} got={`${count(b.mine)} bonus shards for you${each}`}>That's {count(drawings(b.mine))} drawings. They go on top of your chest and stay until you use them.</Line>
         <Line picture={CHEST_PICTURES[b.chest.id]} got={b.grows ? `Your own chest becomes a ${b.chest.name.toLowerCase()}` : "Your own chest fills up right away"}>
-          {b.grows ? `Full right away, and yours for good. ${chestLine(b.chest.holds)}` : `Back to ${count(b.chest.holds)}, whatever you've used. After that, it fills up every week as before.`}{often === "weekly" && " Each weekly gift fills it too."}
+          {b.grows ? `Full right away, then up to ${count(b.chest.holds)} every week while the community chest has enough. It's yours for good.` : `Back to ${count(b.chest.holds)}, whatever you've used. After that, it fills up every week as before.`}{often === "weekly" && " Each weekly gift fills it too."}
         </Line>
         <Line picture={sharedChest} got={`${count(b.everybody)} shards for everyone${each}`}>That's {count(drawings(b.everybody))} drawings for all players.</Line>
         <Line face={<MyFace light={b.light} />} got={b.light ? `${LIGHTS[b.light - 1].name} around your picture` : "A glow around your picture"}>
