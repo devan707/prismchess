@@ -67,7 +67,6 @@ export const PAINTED = {
   chest: { file: "tale-raid-end" },
   // The hall after everybody left. Slowly in to his eyes, and on by itself.
   "eyes-open": { file: "tale-raid-king-eyes-open", from: [540, 675, 1.02], to: [440, 420, 1.45], takes: 5200 },
-  castle: { file: "tale-castle-to-be-continued" },
   "journey-chest": { file: "tale-journey-1-chest" },
   "journey-king-out": { file: "tale-journey-2-king-out" },
   "journey-king-back": { file: "tale-journey-3-king-back" },
@@ -172,7 +171,6 @@ export const TALES = {
     won: [
       { pic: "chest", lines: [["princess", "He came all this way for the light."], ["warrior", "And he never got it home."], ["princess", "Then we will."]] },
       { pic: "eyes-open", lines: [[QUIET]] },
-      { pic: "castle", title: "The Castle", lines: [[SCENE, "To be continued"]] },
     ],
   },
   // On the map, with no play. The first comes before the map does, the second lies between The Road and The Gate.

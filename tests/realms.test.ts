@@ -175,7 +175,7 @@ test("nobody in Dungeon Raid hints that the king could get back up or be saved",
 test("the raid ends on the king's open eyes, without a word, after the heroes have left", () => {
   const { won, fell, behind } = TALES["dungeon-raid"] as Record<string, unknown>;
   const cards = cardsFor(won, []);
-  expect(cards.map((c) => c.pic)).toEqual(["chest", "eyes-open", "castle"]);
+  expect(cards.map((c) => c.pic)).toEqual(["chest", "eyes-open"]);
   expect(cards[1].lines).toEqual([[QUIET]]);
   // The same whoever was lost on the way, and never while the heroes still stand around him.
   expect(cardsFor(won, ["princess", "wizard"]).map((c) => c.pic)).toContain("eyes-open");
