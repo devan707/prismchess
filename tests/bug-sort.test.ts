@@ -5,6 +5,7 @@ import type { Design, PieceDef } from "@/game/types";
 import { canSortAsk, nextUnsorted } from "@/lib/ability-sort";
 import {
   BUG_FIXED,
+  BUG_FLIPPED,
   BUG_HAS_IT,
   BUG_PASSED,
   bugCloseReady,
@@ -65,6 +66,22 @@ function blockedStart(): Design {
 
 const flipBoard = (design: Design) => initialStateFromDesign(design).board.slice().reverse();
 
+function classicStart(): Design {
+  const back = ["R", "N", "B", "Q", "K", "B", "N", "R"] as const;
+  return {
+    rows: 8,
+    cols: 8,
+    reserves: { w: {}, b: {} },
+    customPieces: [],
+    placements: [
+      ...back.map((pieceId, c) => ({ r: 0, c, pieceId, color: "w" as const })),
+      ...Array.from({ length: 8 }, (_, c) => ({ r: 1, c, pieceId: "P", color: "w" as const })),
+      ...Array.from({ length: 8 }, (_, c) => ({ r: 6, c, pieceId: "P", color: "b" as const })),
+      ...back.map((pieceId, c) => ({ r: 7, c, pieceId, color: "b" as const })),
+    ],
+  };
+}
+
 test("the Blacksmith can read a bug report", () => {
   expect(canSortAsk({ kind: "bug", piece_id: null })).toBe(true);
   expect(canSortAsk({ kind: "bug", piece_id: "piece" })).toBe(true);
@@ -82,6 +99,29 @@ test("a bug that is really an existing ability points to the card", () => {
   expect(sorted.say).toContain("Dragon flight");
   expect(sorted.say).toContain("tap Edit");
   expect(sorted.say).not.toContain("—");
+  expect(statusAfterBug(sorted)).toBe("answered");
+});
+
+test("a flipped board where only knights can move explains the flip", () => {
+  const design = classicStart();
+  const details = { design, moves: [], board: flipBoard(design) };
+  const look = lookAtBug(details, "My prices won't move");
+  expect(look.readable).toBe(true);
+  expect(look.flipped).toBe(true);
+  expect(look.knightsOnly).toBe(true);
+  const sorted = sortBug({
+    text: "My prices won't move",
+    details,
+    open: [],
+  });
+  expect(sorted.do).toBe("explain");
+  expect(sorted.say).toBe(BUG_FLIPPED);
+  expect(sorted.say).toContain("flipped");
+  expect(sorted.say).toContain("pawns could not move forward");
+  expect(sorted.say).not.toContain("Pieces can move");
+  expect(sorted.say.toLowerCase()).not.toContain("seems fine");
+  expect(sorted.say).not.toContain("—");
+  expect(sorted.say).not.toMatch(/\bPawn\b/);
   expect(statusAfterBug(sorted)).toBe("answered");
 });
 
