@@ -27,10 +27,10 @@ export const faceOf = (pic, who, art) => (who === SCENE || PAINTED[pic]?.shows =
 
 /** Plays the cards one line at a time, a tap for each. Resolves when they're over, and says whether they were skipped.
  *  steer: gets a way to go one line back, which says false on the first line. from: the line to start on, "last" for the last. names: what everybody is called. */
-export function tellTale(root, cards, { art, calm = false, hear = () => {}, steer, from = 0, names = SPEAKERS }) {
+export function tellTale(root, cards, { art, calm = false, hear = () => {}, steer, from = 0, names = SPEAKERS, skip = "Skip" }) {
   return new Promise((done) => {
     const beats = cards.flatMap((c, i) => c.lines.map((line, k) => ({ card: c, first: k === 0, i, line })));
-    root.innerHTML = `<div class="st" role="dialog" aria-modal="true" aria-label="Story"><div class="st-frame"><div class="st-pics"></div><div class="st-words"><img alt="" hidden><div aria-live="polite"></div><button class="st-next" aria-label="Next">${ONWARD}</button></div></div><button class="st-skip">Skip</button></div>`;
+    root.innerHTML = `<div class="st" role="dialog" aria-modal="true" aria-label="Story"><div class="st-frame"><div class="st-pics"></div><div class="st-words"><img alt="" hidden><div aria-live="polite"></div><button class="st-next" aria-label="Next">${ONWARD}</button></div></div><button class="st-skip">${skip}</button></div>`;
     const box = root.firstChild, pics = box.querySelector(".st-pics"), words = box.querySelector(".st-words"), face = words.querySelector("img"), says = words.querySelector("div"), next = box.querySelector(".st-next");
     let past = false, pic; for (const b of beats) { pic = b.card.pic ?? pic; b.face = faceOf(pic, b.line[0], art); }
     let at = (from === "last" ? beats.length - 1 : from) - 1, since = 0, timer = 0, over = false, shown = null;
@@ -77,9 +77,9 @@ export function tellTale(root, cards, { art, calm = false, hear = () => {}, stee
 /** A short painted film: pictures the camera drifts over, a line for each, then the name. Skip is there from the start.
  *  It ends by itself, and waits while the page is out of sight. tape: its music, an Audio or nothing.
  *  Says whether it was skipped. */
-export async function playFilm(root, film, name, { art, tape = null }) {
+export async function playFilm(root, film, name, { art, tape = null, skip = "Skip" }) {
   const src = (q) => art[painted(q.pic).file], ends = (i) => film.shots[i + 1]?.at ?? film.title;
-  root.innerHTML = `<div class="st st-film"><div class="st-reel">${film.shots.map(() => `<img alt="">`).join("")}<i></i>${film.shots.map(() => "<p></p>").join("")}<h2></h2></div><button class="st-skip">Skip</button></div>`;
+  root.innerHTML = `<div class="st st-film"><div class="st-reel">${film.shots.map(() => `<img alt="">`).join("")}<i></i>${film.shots.map(() => "<p></p>").join("")}<h2></h2></div><button class="st-skip">${skip}</button></div>`;
   const box = root.firstChild, reel = box.firstChild, pics = [...reel.querySelectorAll("img")], says = [...reel.querySelectorAll("p")], head = reel.querySelector("h2"), all = [];
   film.shots.forEach((q, i) => { pics[i].src = src(q); says[i].textContent = q.say; }); head.textContent = name;
   let over = false, skipped = false, done; const ended = new Promise((r) => (done = r));

@@ -275,6 +275,8 @@ export const DUNGEONS = [
       "Guards carry shields, so take them from the side or from behind. A sword fight brings the next guard. An arrow makes no noise.",
       "A guard who falls is replaced through the gate 8 turns later.",
       "You can't attack without your sword. The sword or the Princess: you choose which comes first. The gate opens once you have both.",
+      "On a computer you can drag a hero to a square. A tap still works.",
+      "Tap the bar under the board for more.",
     ],
     who: ["war", "arc", "ske", "bow", "sword", "key", "bar", "door"],
     // What reads differently here than in words.js.
@@ -493,6 +495,8 @@ export const DUNGEONS = [
       "Whoever carries a torch goes 1 square a turn, any way, and can take a hound that way. The Princess can't shoot and the Warrior can't use his shield meanwhile. Handing the torch to the hero beside you takes a turn, and so does putting it down.",
       "Take a new torch while you stand together, and the pack runs off. It comes back.",
       "If a hound gets anyone, it's over. You go on from your last torch.",
+      "On a computer you can drag a hero to a square. A tap still works.",
+      "Tap the bar under the board for more.",
     ],
     dry: { who: ["grass", "ember", "planks"], guide: [ // only on a level whose hunt has a flame
       "You can walk through brush, 1 square a turn, but nobody carries a torch into it. Hand the torch over or stand it in the ground first.",
@@ -684,6 +688,8 @@ export const DUNGEONS = [
       "The soldiers near the gate don't go far from it. The others come for whoever still has to pull a chain.",
       "The Wizard's burst of light stops soldiers who are standing. It doesn't stop the count on bones.",
       "A ring or a dot in red means somebody could be taken right after that move. Tap a soldier to see where he can strike.",
+      "On a computer you can drag a hero to a square. A tap still works.",
+      "Tap the bar under the board for more.",
     ],
     who: ["war", "arc", "wiz", "ske", "bones", "door"],
     words: {

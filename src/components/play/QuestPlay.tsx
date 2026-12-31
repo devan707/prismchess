@@ -19,7 +19,7 @@ import { recordCreationPlays } from "@/lib/player-email.functions";
 import { like, openComments, openRating, openShare, usePost, useSocial } from "@/lib/social-store";
 import type { QuestSound } from "@/quests/frame/page";
 import { keepWin, myBadges, standing } from "@/quests/keep";
-import { badgesHere, bringOldRaid, chestOf, levelsOf, levelsWon, rememberWon, sharingOf, savedAt, taleTold, type Level, type Quest } from "@/quests/quests";
+import { badgesHere, bringOldRaid, chestOf, levelsOf, levelsWon, questOf, rememberWon, sharingOf, savedAt, taleTold, type Level, type Quest } from "@/quests/quests";
 import { realmWith } from "@/quests/realms";
 import { chestOfWin, MOST_MOVES, setWaitingWin, waitingWins, type Win } from "@/quests/wins";
 
@@ -35,6 +35,8 @@ interface Said {
   again?: boolean;
   /** Tapped "Go on with the story" after a win. */
   on?: boolean;
+  /** Goes on to the next stop of the castle. */
+  next?: string;
   /** Tapped "See my page", "Sign in or join" or "Finish my account". */
   badge?: boolean;
   /** Tapped the sound switch. */
@@ -47,6 +49,9 @@ interface Said {
   /** Tapped this many prisms there. */
   rate?: number;
 }
+
+/** Pages of their own, see src/quests/castle/page.ts. */
+const IN_CASTLE = ["the-locked-hall", "the-courtyard", "the-doorkeepers", "the-throne-room", "the-roof"];
 
 /** The app's sliders, against where they usually stand. */
 function sound(): QuestSound {
@@ -91,8 +96,8 @@ export function QuestPlay({ quest }: { quest: Quest }) {
     (async () => {
       bringOldRaid(quest.id);
       // Which chests someone has is nice to know, not worth waiting long for.
-      const [{ questPage }, badges] = await Promise.all([
-        import("@/quests/frame/page"),
+      const [questPage, badges] = await Promise.all([
+        IN_CASTLE.includes(quest.id) ? import("@/quests/castle/page").then((m) => m.castlePage) : import("@/quests/frame/page").then((m) => m.questPage),
         Promise.race([myBadges().catch(badgesHere), new Promise<string[]>((r) => setTimeout(() => r(badgesHere()), 1500))]),
       ]);
       const waiting = waitingWins().map((w) => chestOfWin(w).id);
@@ -133,7 +138,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
 
     const hear = (e: MessageEvent<Said>) => {
       if (!e.source || e.source !== frame.current?.contentWindow || e.data?.quest !== quest.id) return;
-      const { open, begun, won, again, on, badge, sound: flip, share, like: heart, talk, rate } = e.data;
+      const { open, begun, won, next, again, on, badge, sound: flip, share, like: heart, talk, rate } = e.data;
       if (typeof open === "boolean") setSheet(open);
       if (begun) recordCreationPlays({ data: { pieceDefIds: [], gameId: null, builtinId: quest.id } }).catch(() => { /* best effort */ });
       if (flip) toggleSound();
@@ -142,6 +147,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       if (talk) openComments(post);
       if (rate && [1, 2, 3, 4, 5].includes(rate)) void openRating(post, rate);
       if (badge) void navigate({ to: "/badge" });
+      if (next && questOf(next) && realmWith(next)) void navigate({ to: "/quests/$id", params: { id: next } });
       const realm = on && realmWith(quest.id);
       if (realm) void navigate({ to: "/realms/$id", params: { id: realm.id } });
       if (won && levelsOf(quest.id).includes(won.level) && Array.isArray(won.moves)) {

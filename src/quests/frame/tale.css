@@ -41,7 +41,11 @@
 .st-next{position:absolute;z-index:3;right:0;bottom:0;width:44px;height:44px;padding:0;border:0;background:none;color:#fff;display:grid;place-items:center;border-radius:50%;cursor:pointer}
 .st-next svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;animation:st-nudge 1.5s ease-in-out infinite alternate}
 @keyframes st-nudge{from{opacity:.45;translate:-2px 0}to{opacity:1;translate:3px 0}}
-.st-skip{position:absolute;z-index:4;right:14px;top:calc(14px + env(safe-area-inset-top));min-width:84px;height:44px;padding:0 16px;border:1px solid #ffffff40;border-radius:12px;background:#0009;color:#fff;font:600 16px/1 Inter,system-ui,sans-serif;cursor:pointer}
+.st-skip{position:absolute;z-index:4;right:14px;top:calc(14px + env(safe-area-inset-top));min-width:84px;height:44px;padding:0 16px;border:1px solid #ffffff40;border-radius:12px;background:#0009;color:#fff;font:600 16px/1 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.st-sound{position:fixed;z-index:70;left:14px;top:calc(14px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.st-sound>button{width:44px;height:44px;padding:0;border:1px solid #ffffff40;border-radius:12px;background:#0009;color:#fff;display:grid;place-items:center;cursor:pointer}
+.st-sound>button svg{width:22px;height:22px}
+.st-sound-panel{width:min(256px,calc(100vw - 28px));padding:14px;border:1px solid #ffffff40;border-radius:12px;background:#101722f2;color:#f3f5f8;text-align:left}
 .st-next:focus-visible,.st-skip:focus-visible{outline:2px solid #fff;outline-offset:2px}
 /* It sits in the corner of the box, so its ring stays inside. */
 .st-next:focus-visible{outline-offset:-8px}

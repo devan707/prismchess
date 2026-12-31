@@ -42,7 +42,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
   const [telling, setTelling] = useState<string>();
   const heard = (tale: string) => { const q = taleAfter(realm, tale); return !q || !progress?.sure || won.includes(q.id) ? undefined : q; };
   const ahead = progress && map.stops.find((s) => !won.includes(s.quest) && !waits(s.quest))?.quest;
-  const tale = progress && map.tales.find((t) => t.before === ahead && !heard(t.tale) && !taleSeen(t.tale));
+  const tale = progress && map.tales.find((t) => (t.before === ahead || (!ahead && !t.before && !!taleAfter(realm, t.tale) && won.includes(taleAfter(realm, t.tale)!.id))) && !heard(t.tale) && !taleSeen(t.tale));
   const next = tale ? undefined : ahead;
   const light = lightOf(realm, won);
 
@@ -88,6 +88,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
           <h1 className="relative z-20 pt-[1.15rem] font-display text-[21px] font-bold leading-tight tracking-wide">
             <span className="mb-2 block font-body text-[10.5px] font-semibold uppercase tracking-[0.25em] text-[#b8c2cf] max-[399px]:opacity-0">Realm</span>
             {realm.name}
+            {realm.subtitle && <span className="mt-1 block font-body text-[11px] font-semibold uppercase tracking-[0.25em] text-[#d9c48a]">{realm.subtitle}</span>}
           </h1>
           <Prism light={light} />
         </header>

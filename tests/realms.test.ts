@@ -8,7 +8,7 @@ import { QUESTS } from "@/quests/quests";
 import { COLS, isOpen, lightOf, mapOf, cardsInOrder, questsIn, REALMS, waitsFor, closedBy, storyBegun, taleAfter, taleSeen, rememberSeen, type Chapter } from "@/quests/realms";
 import { cardsFor, PAINTED, QUIET, SCENE, SPEAKERS, TALES, type Card } from "../src/quests/frame/tales.js";
 import { faceOf, paintings } from "../src/quests/frame/tale.js";
-import { YARD } from "../src/quests/frame/yard.js";
+import { LONG, TARGET, TARGETS, WIDE, YARD } from "../src/quests/frame/yard.js";
 
 const picture = { src: "x", wide: 4, tall: 1, foot: 0.96 };
 const ids = QUESTS.map((q) => q.id);
@@ -117,13 +117,20 @@ test("a realm can be liked and talked about like a quest, and leads to its map",
 test("some story lies between two quests, comes up once the one before it is won, and holds nothing up", () => {
   const r = REALMS[0], { tales, stops, legs } = mapOf(r);
   for (const t of tales) {
-    const to = stops.findIndex((s) => s.quest === t.before), from = stops[to - 1];
-    expect(taleAfter(r, t.tale)?.id).toBe(from.quest);
-    expect(waitsFor(r, t.before, [from.quest])).toBeUndefined();
+    const from = stops.find((s) => s.quest === taleAfter(r, t.tale)?.id)!;
+    expect(from).toBeTruthy();
     expect(t.row).toBeGreaterThan(from.row);
-    expect(t.row).toBeLessThan(stops[to].row);
-    // Beside the path, never on it.
-    for (const [c, row] of legs[to - 1]) if (Math.abs(row - t.row) < 3) expect(Math.abs(c - t.col)).toBeGreaterThanOrEqual(2);
+    if (t.before) {
+      const to = stops.findIndex((s) => s.quest === t.before);
+      expect(taleAfter(r, t.tale)?.id).toBe(stops[to - 1].quest);
+      expect(waitsFor(r, t.before, [from.quest])).toBeUndefined();
+      expect(t.row).toBeLessThan(stops[to].row);
+      // Beside the path, never on it.
+      for (const [c, row] of legs[to - 1]) if (Math.abs(row - t.row) < 3) expect(Math.abs(c - t.col)).toBeGreaterThanOrEqual(2);
+    } else {
+      // After the last quest, before the fog.
+      expect(t.row).toBeGreaterThan(stops.at(-1)!.row);
+    }
   }
   for (const t of [...tales.map((x) => x.tale), r.beginning!]) expect((TALES as Record<string, { cards: unknown[] }>)[t].cards.length).toBeGreaterThan(0);
 });
@@ -168,7 +175,7 @@ test("nobody in Dungeon Raid hints that the king could get back up or be saved",
 test("the raid ends on the king's open eyes, without a word, after the heroes have left", () => {
   const { won, fell, behind } = TALES["dungeon-raid"] as Record<string, unknown>;
   const cards = cardsFor(won, []);
-  expect(cards.map((c) => c.pic)).toEqual(["chest", "eyes-open", "castle"]);
+  expect(cards.map((c) => c.pic)).toEqual(["chest", "eyes-open"]);
   expect(cards[1].lines).toEqual([[QUIET]]);
   // The same whoever was lost on the way, and never while the heroes still stand around him.
   expect(cardsFor(won, ["princess", "wizard"]).map((c) => c.pic)).toContain("eyes-open");
@@ -180,10 +187,12 @@ test("the beginning gives nobody a reason to doubt the king's brother", () => {
   expect(said).not.toMatch(/raven|hawk|cage|Wizard|uncle|never left|study|"ride"/);
   // He's trusted, and he rides along. The last card is the two of them riding out.
   expect(said).toContain("The king trusted his brother to guard it.");
-  expect(cards.map((c) => c.pic)).toEqual(["noon", "yard", "yard-queen", "yard-princess", "yard-warrior", "yard-ride"]);
+  expect(cards.map((c) => c.pic)).toEqual(["yard", "noon", "yard", "yard-queen", "yard-princess", "yard-warrior", "yard-ride"]);
   expect(cards.some((c) => c.past)).toBe(false);
-  // Before the goodbyes it's clear where they're going, and that both of them go.
-  expect(JSON.stringify(cards[0])).toMatch(/ride with me, brother.*dragon to slay.*I'll bring the dark one/);
+  // After the yard they talk, then the goodbyes. Before the goodbyes it's clear where they're going, and that both of them go.
+  expect(JSON.stringify(cards[0])).toMatch(/What is it\?.*The light is leaving the day/);
+  expect(JSON.stringify(cards[0])).not.toContain("Brother, come and see this.");
+  expect(JSON.stringify(cards[1])).toMatch(/ride with me, brother.*dragon to slay.*I'll bring the dark one/);
   // Between the beginning and the campfire nobody says a word against him either.
   expect(JSON.stringify([TALES["the-escape"], TALES["the-road"]])).not.toMatch(/uncle|brother|raven/i);
 });
@@ -232,26 +241,113 @@ test("a story that came up isn't told again in the same visit, even where the br
 
 test("the practice yard teaches the Warrior's taps with one thing to tap at a time, and nothing in it hints at what comes", () => {
   const steps = TALES.beginning.yard!, taps = steps.filter((s) => "say" in s) as { say: string }[];
-  expect(taps.length).toBe(3);
-  for (const s of taps) { expect(s.say.length).toBeLessThan(50); expect(s.say).not.toMatch(/[—–.]$/); }
-  // The Warrior is the only one you play. Nobody walks onto somebody, or further than the Warrior goes in the levels.
+  expect(taps.length).toBe(7);
+  for (const s of taps) { expect(s.say.length).toBeLessThan(55); expect(s.say).not.toMatch(/[—–.]$/); }
+  expect(WIDE).toBe(6);
+  expect(LONG).toBe(7);
+  expect(YARD.warrior).toEqual([4, 2]);
+  expect(YARD.king).toEqual([1, 2]);
+  // You play the Warrior, then the Princess, then the king. Nobody walks onto somebody.
   const at = structuredClone(YARD);
   const walk = (who: string, to: [number, number]) => {
-    expect(Math.max(Math.abs(to[0] - at[who][0]), Math.abs(to[1] - at[who][1]))).toBe(2);
+    expect(to[0]).toBeGreaterThanOrEqual(0); expect(to[0]).toBeLessThan(LONG);
+    expect(to[1]).toBeGreaterThanOrEqual(0); expect(to[1]).toBeLessThan(WIDE);
+    expect(Math.max(Math.abs(to[0] - at[who][0]), Math.abs(to[1] - at[who][1]))).toBeGreaterThanOrEqual(1);
     for (const [other, there] of Object.entries(at)) if (other !== who) expect(String(there)).not.toBe(String(to));
     at[who] = to;
   };
+  expect(TARGETS).toEqual([[2, 3], [2, 4], [2, 5]]);
+  expect(TARGET).toEqual([2, 5]);
+  expect(Math.abs(TARGETS[1][0] - TARGETS[0][0]) + Math.abs(TARGETS[1][1] - TARGETS[0][1])).toBe(1);
+  expect(Math.abs(TARGET[0] - TARGETS[0][0]) + Math.abs(TARGET[1] - TARGETS[0][1])).toBe(2);
+  const tapsWho: string[] = [];
   for (const s of steps) {
-    if ("tap" in s) expect(s.tap).toBe("warrior");
-    if ("strike" in s) { expect(s.strike).toBe("king"); expect(Math.max(Math.abs(at.king[0] - at.warrior[0]), Math.abs(at.king[1] - at.warrior[1]))).toBe(1); }
-    if ("go" in s) walk("warrior", s.go);
-    if ("walks" in s) { expect(s.walks).toBe("king"); walk("king", s.to); }
+    if ("tap" in s) { expect(["warrior", "princess", "king"]).toContain(s.tap); tapsWho.push(s.tap); }
+    if ("shoot" in s) {
+      expect(s.shoot).toEqual(TARGET);
+      expect(Math.abs(TARGET[0] - at.princess[0])).toBe(Math.abs(TARGET[1] - at.princess[1]));
+      expect(Math.abs(TARGET[0] - at.princess[0])).toBeGreaterThanOrEqual(2);
+    }
+    if ("strike" in s) {
+      expect(["king", "warrior"]).toContain(s.strike);
+      const from = s.strike === "king" ? at.warrior : at.king, to = s.strike === "king" ? at.king : at.warrior;
+      expect(Math.max(Math.abs(from[0] - to[0]), Math.abs(from[1] - to[1]))).toBe(1);
+      if (s.strike === "king") expect(s.block).toBe(true);
+    }
+    if ("go" in s) {
+      const who = steps[steps.indexOf(s) - 1];
+      walk("tap" in who && who.tap === "princess" ? "princess" : "warrior", s.go);
+      if ("tap" in who && who.tap === "warrior") expect(s.go).toEqual([2, 2]);
+      if ("tap" in who && who.tap === "princess") expect(Math.max(Math.abs(s.go[0] - YARD.princess[0]), Math.abs(s.go[1] - YARD.princess[1]))).toBe(1);
+    }
+    if ("walks" in s) { expect(["king", "princess"]).toContain(s.walks); walk(s.walks, s.to); }
+    if ("inside" in s) { if (String(at.king) !== String([1, 4])) walk("king", [1, 4]); at.king = [0, 4]; }
   }
-  // The king ends up beside his brother, whose window the first card is painted at.
-  expect(Math.abs(at.king[0] - at.brother[0]) + Math.abs(at.king[1] - at.brother[1])).toBe(1);
-  // The light goes after the joke and before somebody says how early it is, and the king goes to his brother when he's called.
-  const said = steps.map((s) => ("line" in s ? s.line : "dusk" in s ? "dusk" : "walks" in s ? "walks" : "")).filter(Boolean);
-  expect(said).toEqual(["Father, you let him win.", "Did I?", "dusk", "It's barely past noon.", "Brother, come and see this.", "walks"]);
+  expect(tapsWho).toEqual(["warrior", "princess", "king"]);
+  // The Warrior ends beside where the king stood, the king and his brother go inside, and the Princess ends beside the Warrior.
+  expect(Math.max(Math.abs(at.warrior[0] - YARD.king[0]), Math.abs(at.warrior[1] - YARD.king[1]))).toBe(1);
+  expect(steps.some((s) => "inside" in s)).toBe(true);
+  expect(JSON.stringify(steps)).toContain("Brother, come and see this.");
+  expect(Math.max(Math.abs(at.princess[0] - at.warrior[0]), Math.abs(at.princess[1] - at.warrior[1]))).toBe(1);
+  const said = steps.map((s) => ("line" in s ? s.line : "dusk" in s ? "dusk" : "inside" in s ? "inside" : "walks" in s ? `walks ${s.walks}` : "go" in s && s.go[0] === 6 ? "walk princess" : "shoot" in s ? "shoot" : "strike" in s ? (s.block ? "block" : "strike") : "")).filter(Boolean);
+  expect(said).toEqual([
+    "Warrior.",
+    "You've been my most trusted soldier. And you've taught my daughter well.",
+    "She learns quickly, my king.",
+    "Daughter, take the far target.",
+    "walk princess",
+    "shoot",
+    "Nice shot.",
+    "Thanks.",
+    "Now. Spar with me.",
+    "block",
+    "strike",
+    "dusk",
+    "It's barely past noon.",
+    "Brother, come and see this.",
+    "walks king",
+    "inside",
+    "walks princess",
+    "You let him win.",
+    "Did I?",
+    "I hope you're not going easy on me too.",
+    "Of course not, Princess.",
+    "Meet me at the stables in the morning. I want to show you something.",
+    "What could you possibly want to show me at the stables?",
+    "She laughs.",
+    "We're going to ride.",
+    "Your father wouldn't like that.",
+    "He won't know.",
+  ]);
+  const mapTale = readFileSync("src/components/realm/MapTale.tsx", "utf8"), yard = readFileSync("src/quests/frame/yard.js", "utf8");
+  expect(mapTale).toContain('skip: "Skip intro"');
+  expect(mapTale).toContain('skip: "Skip story"');
+  expect(mapTale).toContain("if (tale.yard && !gone)");
+  expect(mapTale).not.toContain("tale.yard && !gone && !skipped");
+  expect(mapTale).toContain("SoundSettings");
+  expect(mapTale).toContain("Volume2");
+  expect(mapTale).not.toContain(">Sound</button>");
+  expect(yard).toContain("Skip yard");
+  expect(yard).toContain('hear("birds", .1)');
+  expect(yard).toContain("Tap the far target");
+  expect(yard).toContain("lastChirp");
+  expect(yard).not.toContain("birds.loop = true");
+  expect(yard).not.toContain('hear("birds", .16)');
+  expect(yard).not.toContain('hear("birds", .5)');
+  expect(yard).toContain("Math.max(3400, 2400 + line.length * 62)");
+  expect(yard).toContain("s.wait");
+  expect(steps.filter((s) => "wait" in s && s.wait).map((s) => "line" in s ? s.line : "")).toEqual([
+    "You let him win.",
+    "Did I?",
+    "I hope you're not going easy on me too.",
+    "Of course not, Princess.",
+    "Meet me at the stables in the morning. I want to show you something.",
+    "What could you possibly want to show me at the stables?",
+    "She laughs.",
+    "We're going to ride.",
+    "Your father wouldn't like that.",
+    "He won't know.",
+  ]);
   // Everybody who speaks has a painted face, and is called what they are, there and on the cards that follow.
   const names = TALES.beginning.names!;
   for (const s of steps) if ("who" in s) expect(existsSync(new URL(`../src/quests/frame/img/who-${s.who}.webp`, import.meta.url))).toBe(true);
@@ -271,6 +367,19 @@ test("the hero has no armor in The Escape and The Road, finds it at the end of t
   expect(page).toContain('const UNARMORED = ["the-escape", "the-road"];');
   for (const f of ["hero", "hero-sword", "tale-campfire-8-camp"]) expect(existsSync(new URL(`../src/quests/frame/img/${f}.webp`, import.meta.url))).toBe(true);
   expect(TALES.campfire.cards.at(-1)).toEqual({ pic: "camp", lines: [["princess", "My father's camp."], ["warrior", "Nobody came back for this."]] });
+});
+
+test("the ending closes the stables thread after the morning", () => {
+  const said = (TALES.ending as { cards: Card[] }).cards.flatMap((c) => c.lines.map(([, line]) => line));
+  expect(said).toEqual([
+    "They belong together.",
+    "I told you to come home before dark.",
+    "Look outside. It's morning.",
+    "The stables. We never got there.",
+    "No.",
+    "Come on. I'll show you now.",
+    "Together, they make day and night.",
+  ]);
 });
 
 test("the campfire doesn't tell the film from the beginning over", () => {

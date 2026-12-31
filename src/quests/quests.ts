@@ -1,3 +1,8 @@
+import hallCover from "@/assets/quests/the-locked-hall.webp";
+import courtyardCover from "@/assets/quests/the-courtyard.webp";
+import doorkeepersCover from "@/assets/quests/the-doorkeepers.webp";
+import throneCover from "@/assets/quests/the-throne-room.webp";
+import roofCover from "@/assets/quests/the-roof.webp";
 import cover from "@/assets/quests/dungeon-raid.webp";
 import escapeCover from "@/assets/quests/the-escape.webp";
 import gateCover from "@/assets/quests/the-gate.webp";
@@ -67,6 +72,48 @@ export const QUESTS: Quest[] = [
     levels: LEVELS,
     // It was here before the story was, so it stays as it is for everybody who came straight to it.
     tale: "the-gate",
+  },
+  {
+    id: "the-locked-hall",
+    name: "The Locked Hall",
+    line: "Get all four of you up to the doors, and bring the key.",
+    cover: hallCover,
+    prize: "lock",
+    share: "/covers/the-locked-hall.jpg",
+  },
+  {
+    id: "the-courtyard",
+    name: "The Courtyard",
+    line: "The Houndmaster stands behind his iron gate. Two hold it open, a third goes in.",
+    cover: courtyardCover,
+    prize: "whistle",
+    share: "/covers/the-courtyard.jpg",
+  },
+  {
+    id: "the-doorkeepers",
+    name: "The Doorkeepers",
+    line: "Two dead guards hold the throne room doors. Strike them both down.",
+    cover: doorkeepersCover,
+    prize: "halberd",
+    share: "/covers/the-doorkeepers.jpg",
+  },
+  {
+    id: "the-throne-room",
+    name: "The Throne Room",
+    line: "Bring the king and queen back to their thrones before the sun goes down.",
+    cover: throneCover,
+    prize: "crown",
+    share: "/covers/the-throne-room.jpg",
+    levels: LEVELS,
+  },
+  {
+    id: "the-roof",
+    name: "The Roof",
+    line: "The sorcerer has the Dark Prism, and a storm is coming.",
+    cover: roofCover,
+    prize: "prisms",
+    share: "/covers/the-roof.jpg",
+    levels: LEVELS,
   },
 ];
 

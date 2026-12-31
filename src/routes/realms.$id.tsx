@@ -13,11 +13,11 @@ export const Route = createFileRoute("/realms/$id")({
     return {
       links: canonical(`/realms/${r.id}`),
       meta: shareMeta({
-        title: `${r.name}, a realm of chess quests | Prism Chess`,
+        title: `${r.subtitle ? `${r.name}: ${r.subtitle}` : r.name}, a realm of chess quests | Prism Chess`,
         description: `${r.line} Chess Quests, for one player.`,
         path: `/realms/${r.id}`,
         image: r.share,
-        imageAlt: `The map of ${r.name}`,
+        imageAlt: `The cover of ${r.name}`,
       }),
     };
   },

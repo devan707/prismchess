@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base href="$BASE">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+$FONTS
+<link rel="stylesheet" href="style.css?v=$V">
+</head>
+<body>
+<main id="all">
+  <header>
+    <h1 id="title">The Throne Room</h1>
+    <button id="level" class="pill" aria-haspopup="dialog">Easy</button>
+    <button id="again" class="round" aria-label="Restart the level"><svg viewBox="0 0 24 24"><path d="M5 12a7.5 7.5 0 1 0 2.4-5.5M7.8 2.6v4.3h4.3"/></svg></button>
+    <button id="menu" class="round" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button id="skip" hidden>Skip</button>
+  </header>
+  <p id="say" role="status"></p>
+  <div id="fit"><div id="board" role="application" aria-label="The board">
+    <img id="floor" src="img/floor.webp" alt="" draggable="false">
+    <div id="tint"></div>
+    <div id="dusk"></div>
+    <svg id="line" viewBox="0 0 11 13" aria-hidden="true"></svg>
+    <div id="hall"></div>
+    <div id="edge"></div>
+    <div id="marks"></div>
+    <div id="men"></div>
+    <div id="lit"></div>
+    <div id="scene" hidden></div>
+    <div id="flash"></div>
+  </div></div>
+  <div id="talk" aria-live="polite" hidden></div>
+  <div id="bar">
+    <div class="corner"><b id="turns">1</b><span>turn</span></div>
+    <button class="corner" id="danger" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg><span>Danger</span></button>
+    <button class="corner" id="wait"><svg viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg><span>Wait</span></button>
+    <button class="corner" id="back"><svg viewBox="0 0 24 24"><path d="M9 6 4.5 10.5 9 15M5 10.5h9a5 5 0 0 1 0 10h-3"/></svg><span>Take back</span></button>
+  </div>
+  <div id="foot"><button id="info" aria-haspopup="dialog"></button><button id="power" hidden></button></div>
+  <div id="lesson" hidden></div>
+</main>
+<div id="front" hidden></div>
+<div id="over"></div>
+<script>const HOST = $HOST;</script>
+<script src="../bridge.js?v=$V"></script>
+<script src="engine.js?v=$V"></script>
+<script src="game.js?v=$V"></script>
+</body>
+</html>

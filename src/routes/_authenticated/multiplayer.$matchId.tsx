@@ -639,7 +639,6 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           timeLeft={() => liveTimeRemaining(match, opponentColor)}
           lowAt={match.time_control === "3day" ? 0 : 30_000}
           under={<Took state={timeline.shown} by={myColor === "w" ? "b" : "w"} />}
-          instead={beside ? undefined : tip}
         >
           {reservesFitBars(state) && <BarReserves state={timeline.shown} color={opponentColor} selectedDrop={null} onSelectDrop={() => {}} disabled onLook={lookAtSpare(opponentColor)} />}
         </PlayerStrip>
@@ -719,6 +718,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           timeLeft={() => liveTimeRemaining(match, myColor)}
           lowAt={match.time_control === "3day" ? 0 : 30_000}
           under={hint.tap ? <TapHint /> : <Took state={timeline.shown} by={myColor} />}
+          instead={beside ? undefined : tip}
         >
           {reservesFitBars(state) && (
             <BarReserves
