@@ -7,6 +7,8 @@ import { sameAsk, type OpenAsk } from "@/lib/ability-sort";
 
 export const BUG_HAS_IT =
   "The game already has this. Look for Magic, Teleport, Anywhere on the cards. That is Dragon flight. Open the piece, tap Edit, add Magic, choose Teleport, and set how far to Anywhere.";
+export const BUG_FLIPPED =
+  "The board saved with the report was flipped, so the pawns could not move forward.";
 export const BUG_PASSED = "I've passed this on to a person. Someone will look at it.";
 export const BUG_FIXED = "This is fixed. Thank you for telling us.";
 export const BUG_SAME =
@@ -28,6 +30,7 @@ export interface BugLook {
   movers: string[];
   stuck: { name: string; stepsOne: boolean; blockedByOwn: boolean } | null;
   flipped: boolean;
+  knightsOnly: boolean;
   over: boolean;
 }
 
@@ -133,6 +136,28 @@ function namesOf(state: GameState, moves: Move[]): string[] {
   return names;
 }
 
+const onlyKnights = (movers: string[]) =>
+  movers.length > 0 && movers.every((name) => name === "Knight");
+
+function moversOnSaved(design: Design, saved: Cell[][] | null): string[] | null {
+  if (!saved || saved.length !== design.rows || saved.some((row) => row.length !== design.cols))
+    return null;
+  const placements = saved.flatMap((row, r) =>
+    row.flatMap((p, c) =>
+      p && (p.color === "w" || p.color === "b")
+        ? [{ r, c, pieceId: p.id, color: p.color as "w" | "b" }]
+        : [],
+    ),
+  );
+  if (!placements.length) return null;
+  try {
+    const state = initialStateFromDesign({ ...design, placements });
+    return namesOf(state, allLegalMoves(state));
+  } catch {
+    return null;
+  }
+}
+
 function namedIn(text: string, state: GameState): string | null {
   const names = Object.values(state.registry)
     .map((p) => p.name)
@@ -158,6 +183,7 @@ export function lookAtBug(details: unknown, text = ""): BugLook {
     movers: [],
     stuck: null,
     flipped: false,
+    knightsOnly: false,
     over: false,
   };
   const d = details && typeof details === "object" ? (details as Record<string, unknown>) : null;
@@ -181,6 +207,8 @@ export function lookAtBug(details: unknown, text = ""): BugLook {
   const flipped =
     designFlipped(design) ||
     (!!saved && keyOf(saved) === keyOf(flipRows(engine)) && keyOf(saved) !== keyOf(engine));
+  const savedMovers = moversOnSaved(design, saved);
+  const knightsOnly = onlyKnights(savedMovers ?? movers);
   const want = namedIn(text, now);
   let stuck: BugLook["stuck"] = null;
   for (let r = 0; r < now.rows; r++)
@@ -202,6 +230,7 @@ export function lookAtBug(details: unknown, text = ""): BugLook {
     movers,
     stuck,
     flipped,
+    knightsOnly,
     over: status.kind !== "playing",
   };
 }
@@ -227,7 +256,7 @@ function tryDesign(d: Record<string, unknown>): Design | null {
 
 function explainMove(look: BugLook): string {
   const bits: string[] = [];
-  if (look.piecesCanMove) {
+  if (look.piecesCanMove && !look.knightsOnly) {
     const who = look.movers.slice(0, 3).join(", ");
     bits.push(
       who
@@ -235,11 +264,11 @@ function explainMove(look: BugLook): string {
         : "Pieces can move.",
     );
   }
-  if (look.stuck?.stepsOne && look.stuck.blockedByOwn) {
+  if (!look.knightsOnly && look.stuck?.stepsOne && look.stuck.blockedByOwn) {
     bits.push(
       `${look.stuck.name} cannot move at the start because its own pieces are in the way and it only steps one square.`,
     );
-  } else if (look.stuck && look.piecesCanMove) {
+  } else if (!look.knightsOnly && look.stuck && look.piecesCanMove) {
     bits.push(`${look.stuck.name} has no move from that square right now.`);
   }
   if (look.flipped) bits.push("The board saved with the report was flipped.");
@@ -280,6 +309,16 @@ export function sortBug({
       list: false,
       notify: true,
     };
+  if (CANT_MOVE.test(text) && look.readable && look.knightsOnly && !look.over) {
+    if (look.flipped) return { do: "explain", say: BUG_FLIPPED, list: false, notify: false };
+    return {
+      do: "person",
+      why: "Only the knights can move, and it is not clear why.",
+      say: BUG_PASSED,
+      list: false,
+      notify: true,
+    };
+  }
   if (CANT_MOVE.test(text) && look.readable && look.piecesCanMove && !look.over) {
     const say = explainMove(look);
     if (!/seems fine|looks fine|it's fine/i.test(say) && say.length > 20)
