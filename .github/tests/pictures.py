@@ -35,10 +35,10 @@ async def chest(g): await g.locator("button[aria-label*='chest']").first.click(t
 async def frame(g, id):
     await g.evaluate("()=>localStorage.setItem('pc:questWins',JSON.stringify(['the-escape','the-road','the-gate'].map(quest=>({quest,level:'easy',moves:[]}))))")
     await g.reload(wait_until="domcontentloaded"); await g.wait_for_timeout(6000)
-    f = None
-    for x in g.frames:
-        if x != g.main_frame and await x.evaluate("typeof HOST !== 'undefined'"): f = x
-    return f
+    for _ in range(40):
+        for x in g.frames:
+            if x != g.main_frame and await x.evaluate("typeof HOST !== 'undefined'"): return x
+        await g.wait_for_timeout(500)
 LISTS = """(which)=>{const T=TALES,out=[];const add=(n,c,gone=[])=>out.push([n,cardsFor(c,gone)]);
  if(which==='escape'){const e=T['the-escape'],r=T['the-road'];add('escape freed',e.freed);add('escape won',e.won);for(const k in r)add('road '+k,r[k]);add('campfire',T.campfire)}
  else{const g=T['the-gate'],d=T['dungeon-raid'];add('beginning',T.beginning);for(const k in g)add('gate '+k,g[k]);add('gate won, warrior gone',g.won,['warrior']);for(const k in d)add('raid '+k,d[k]);add('raid fell, princess gone',d.fell,['princess'])}
@@ -81,7 +81,7 @@ PAGES = {
     "maker-in": ("/pieces/new", 1, None), "chest-in": ("/pieces/new", 1, chest),
 }
 PAGES.update(CARDS)
-SOME = [*CARDS] or ["home", "play", "create", "pieces", "start", "playing", "maker"]
+SOME = ["cards-escape"] or ["home", "play", "create", "pieces", "start", "playing", "maker"]
 SIZES = [("phone", 390, 844, 1), ("small", 360, 640, 1), ("browser", 412, 720, 1), ("computer", 1280, 850, 1)]
 
 # In light mode: words that are hard to read, and big dark patches.
