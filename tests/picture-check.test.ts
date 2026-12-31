@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 let room = true;
 mock.module("../src/lib/rate-limit.server", () => ({ limitFor: async () => 300, withinLimit: async () => room }));
 import { checkPicture } from "../src/lib/picture-check.server";
-import { KINDS, nextTry, playerNote, readAnswer, RULES, staffLine } from "../src/lib/picture-verdict";
+import { KINDS, nextTry, playerNote, readAnswer, RULES, staffLine, wizardDraws } from "../src/lib/picture-verdict";
 
 const PIC = new Uint8Array([1]);
 /** A pretend model that gives these answers, one for each look. */
@@ -102,6 +102,9 @@ describe("words", () => {
   test("a picture that was turned down says what the check saw", () => {
     expect(playerNote("rejected", "blood")).toBe("This picture seems to show blood or wounds, so others can't see it. Try a different one.");
     expect(playerNote("rejected", null)).toBe("This picture wasn't approved, so others can't see it. Try a different one.");
+    // Where the Wizard can draw one, that's the other way on.
+    expect(playerNote("rejected", null, true)).toBe("This picture wasn't approved, so others can't see it. Try a different one, or let the Wizard draw you one.");
+    expect(["piece", "look", "cover", "avatar", "post"].filter(wizardDraws)).toEqual(["piece", "look", "cover"]);
   });
   test("the staff page always says something", () => {
     const line = (answer: any, kind: string | null, reason: string | null, again = false) => staffLine({ answer, kind, reason, again });

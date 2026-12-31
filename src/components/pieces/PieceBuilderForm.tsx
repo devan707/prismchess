@@ -286,6 +286,8 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   const [adding, setAdding] = useState(false);
   const [addingWay, setAddingWay] = useState(false);
   const [sheet, setSheet] = useState<"look" | "save" | "try" | null>(null);
+  // Where the notice about a picture that was turned down leads.
+  useEffect(() => { if (window.location.hash === "#look") setSheet("look"); }, []);
   const [said, setSaid] = useState<Said | null>(draft?.talk?.asks?.length ? draft.talk.said : null);
   /** The questions behind what's shown, with what each answer changes. */
   const [asks, setAsks] = useState<Ask[]>(draft?.talk?.asks ?? []);
@@ -587,7 +589,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           made.imageUrl = res.url;
           if (res.black) made.look = { from: "upload", white: res.url, black: res.black };
           waiting = res.status === "pending";
-          if (res.status === "rejected") toast.error(`Your piece is saved. ${playerNote("rejected", res.why)}`);
+          if (res.status === "rejected") toast.error(`Your piece is saved. ${playerNote("rejected", res.why, true)}`);
         } catch (e) {
           // The piece itself is safe, so say what is missing instead of failing it all.
           noPicture = true;
@@ -980,7 +982,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
                 </div>
               )}
               {other === "emoji" && <EmojiFinder value={f.look ? "" : emoji} onPick={(e) => set({ emoji: e, look: undefined, iconMode: "library" })} name={name} description={description} />}
-              {picture && !art && <ArtStatusNote status={artStatus?.status} why={artStatus?.why} again={artStatus?.again} />}
+              {picture && !art && <ArtStatusNote status={artStatus?.status} why={artStatus?.why} again={artStatus?.again} wizard />}
               {iconMode === "library" && (art || kept) && <button type="button" className={QUIET} onClick={() => set({ iconMode: "upload" })}>Back to my picture</button>}
             </section>
           </div>
