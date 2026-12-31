@@ -49,7 +49,7 @@ export function LevelNews() {
         const now = toNext(news.points, news.level), before = toNext(news.points - news.gained, news.from_level);
         reward({ picture: <Star className="h-5 w-5" aria-hidden />, got: `+${news.gained} ${news.gained === 1 ? "point" : "points"}`, why: did.what, progress: now && before ? [rose ? 0 : before.part, now.part] : undefined, ms: 3500 });
       }
-      // The chest fills up on the first look of a day, and every badge and new level brings some.
+      // The chest may have filled up since the last look, and every badge and new level brings some.
       const packs = news.badges.length > 0 || rose || !!did && /^You shared/.test(did.what);
       // Their first finished game may bring one for a friend's link.
       if (!did || packs || /^You finished/.test(did.what)) {

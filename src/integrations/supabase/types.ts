@@ -428,10 +428,12 @@ export type Database = {
       }
       chests: {
         Row: {
+          came: number
           created_at: string
           daily: number
           extra: number
           filled_on: string
+          fills_at: string | null
           had_part: boolean
           owed: number
           put_back: number
@@ -441,10 +443,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          came?: number
           created_at?: string
           daily?: number
           extra?: number
-          filled_on: string
+          filled_on?: string
+          fills_at?: string | null
           had_part?: boolean
           owed?: number
           put_back?: number
@@ -453,10 +457,12 @@ export type Database = {
           user_id: string
         }
         Update: {
+          came?: number
           created_at?: string
           daily?: number
           extra?: number
           filled_on?: string
+          fills_at?: string | null
           had_part?: boolean
           owed?: number
           put_back?: number

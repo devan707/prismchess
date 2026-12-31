@@ -7,7 +7,7 @@ import { Bar } from "@/components/levels/Bar";
 import { Shards } from "@/components/levels/Shards";
 import { ChestSheet, useChest } from "@/components/pieces/maker/Chest";
 import { communityChest } from "@/lib/chest.functions";
-import { SHARDS, count, inChest } from "@/lib/shards";
+import { SHARDS, count, fullOn, inChest } from "@/lib/shards";
 
 /** On top of Create, where shards are used: what they have, and the chest that all players share, which
  *  fills it up. A tap opens both, with the way to give. */
@@ -34,7 +34,7 @@ export function CreateChest() {
           <span className="block text-sm text-muted-foreground">
             {guest ? "All players share it. It pays for what the Wizard makes."
               : all === 0 ? "The community chest is empty until Monday."
-              : <>The community chest fills it every day.{all !== null && <> {count(all)} left.</>}</>}
+              : <>The community chest fills it {chest?.fills_at ? `on ${fullOn(chest.fills_at, true)}` : "every week"}.{all !== null && <> {count(all)} left.</>}</>}
           </span>
         </span>
         <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-muted-foreground" />

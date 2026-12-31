@@ -433,7 +433,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       let ask: AskMade | undefined;
       let spell: Spell | null = idea ? { name: idea.name, structure: !!idea.structure, lines: idea.lines } : null;
       // A simple guess of ours isn't his, so it isn't a visitor's free try either.
-      let his = !!idea, say: string | undefined, not: NotCast | undefined, community = chest?.community;
+      let his = !!idea, say: string | undefined, not: NotCast | undefined, mine = chest;
       if (!spell) {
         const was = begun ? { structure, lines, name, ...(fx ? { fx } : {}) } : undefined;
         if (!had) try {
@@ -442,7 +442,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
             text: begun && asks[0] ? `${asks[0].q} ${text}`.slice(0, 400) : text, was: was as never, ...(past.length ? { past: past as never } : {}),
             ...(fix ? { fix: { id: fix.id, wish: fix.wish, ...(before?.f.lines.length ? { before: { structure: before.f.structure, lines: before.f.lines } as never } : {}) } } : {}),
           } });
-          if (res.chest) { setChest(res.chest); community = res.chest.community; }
+          if (res.chest) { setChest(res.chest); mine = res.chest; }
           say = res.ok ? res.say : undefined;
           // Only a question. The piece stays as it is, and so does the way back.
           if (res.ok && !res.spell) return heSays({ you: text, title: "", line: say, ...(asks.length ? { asks } : {}), ...(said?.ask ? { ask: said.ask } : {}) }, asks, remember(past, { you: text, he: say ?? "" }));
@@ -451,7 +451,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         // What was wrong isn't a wish of its own, so the plain reader leaves it.
         if (!fix) spell ??= readWish(text, was);
       }
-      const until = notNow(not, visitor, community, pieceBase(begun));
+      const until = notNow(not, visitor, mine, pieceBase(begun));
       if (!spell && fix) {
         return not === "fixes" ? heSays({ you: text, title: until!, line: "Say it again as a new wish, or change it yourself." })
           : heSays({ you: text, title: until ?? "I couldn't answer just now", line: until ? "You can still change it yourself." : "Tell me again. It's still free.", ...(until ? {} : { fix }) });

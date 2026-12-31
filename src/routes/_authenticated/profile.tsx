@@ -254,7 +254,7 @@ function ProfilePage() {
               <span>
                 <span className="font-medium">Gameplay events</span>
                 <span className="block text-xs text-muted-foreground mt-0.5">
-                  Your move, challenge accepted, friend requests, direct messages.
+                  Your move, challenge accepted, friend requests, direct messages, your chest being full again.
                 </span>
               </span>
             </label>
