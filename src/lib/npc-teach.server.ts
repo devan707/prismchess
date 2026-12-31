@@ -59,7 +59,7 @@ export async function aboutOf(row: NpcRow): Promise<About | null> {
   }
   if (kind === "support") {
     const m = await one("support_messages", "message");
-    return m && { kind, wrote: text(m.message), facts: house };
+    return m && { kind, wrote: text(m.message), facts: kept ?? (await (await import("@/lib/support-about.server")).aboutInWords(id)) };
   }
   const m = await one("dm_messages", "thread_id, body, created_at, sender_id");
   if (!m) return null;

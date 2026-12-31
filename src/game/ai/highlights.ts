@@ -29,7 +29,7 @@ export function highlights(ends: GameState[], start: { pieceId: PieceId; color: 
   // For what never moved and what took nothing. Whatever isn't certain counts as if it did.
   const moved = new Set<PieceId>(), hunted = new Set<PieceId>(), wins = { w: 0, b: 0 };
   const from = (q?: { r: number; c: number } | null) => { for (const p of start) if (q && p.r === q.r && p.c === q.c) moved.add(p.pieceId); };
-  let turnsAll = 0, fell = 0;
+  let turnsAll = 0, fell = 0, openMate = false;
   /** The one piece that gives check, when only one does. */
   const checker = (s: GameState, by: Color): Piece | null => {
     const kings = findRoyals(s, other(by));
@@ -68,6 +68,7 @@ export function highlights(ends: GameState[], start: { pieceId: PieceId; color: 
     for (const c of ["w", "b"] as const) if (kings[c] > (king?.n ?? 3)) king = { n: kings[c], say: `${SIDE[c]}'s King took ${kings[c]} pieces himself${one}.` };
     for (const [k, n] of ups) if (n > (grown?.n ?? 1)) { const [from, to] = k.slice(1).split(">"); grown = { n, say: `${n} of ${SIDE[k[0] as Color]}'s ${many(name(from!))} turned into ${many(name(to!))}${one}.` }; }
     const mate = st.kind === "checkmate" && last ? checker(s, last.piece.color) : null;
+    if (st.kind === "checkmate" && !mate) openMate = true;
     if (mate) {
       add(mates, mate);
       const w = worth(s, mate);
@@ -99,7 +100,7 @@ export function highlights(ends: GameState[], start: { pieceId: PieceId; color: 
     ...(n >= 2 && open >= n / 2 ? [`${open === n ? `None of the ${n} games` : `Only ${n - open} of the ${n} games`} had a winner.`] : []),
     ...(turns <= 15 ? [`The games end quickly, after about ${turns} turns for each side.`] : turns >= 65 ? [`The games go on for long, about ${turns} turns for each side.`] : []),
     ...(!fell ? [`Nothing was taken, ${all}.`] : fell / n < 3 ? [`Hardly anything was taken: ${fell} ${fell === 1 ? "piece" : "pieces"}, ${all}.`] : []),
-    ...fresh.map((id) => `The new piece ${name(id)}: ${both(took, id)} ${both(took, id) === 1 ? "piece" : "pieces"} taken${both(mates, id) ? ` and checkmate given ${times(both(mates, id))}` : ", and no checkmate given"}, by both sides together, ${all}.`),
+    ...fresh.map((id) => `The new piece ${name(id)}: ${both(took, id)} ${both(took, id) === 1 ? "piece" : "pieces"} taken${both(mates, id) ? ` and checkmate given ${times(both(mates, id))}` : openMate ? "" : ", and no checkmate given"}, by both sides together, ${all}.`),
     ...(still.length ? [`Never moved, ${all}: ${still.map(name).join(", ")}.`] : []),
     ...(tame.length ? [`Moved but never took anything, ${all}: ${tame.map(name).join(", ")}.`] : []),
   ];
