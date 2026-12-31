@@ -88,7 +88,7 @@ PAGES = {
 }
 PAGES.update(CARDS)
 SOME = ["one-freed", "one-start", "one-late"] or ["home", "play", "create", "pieces", "start", "playing", "maker"]
-SIZES = [("phone", 390, 800, 2), ("sideways", 844, 390, 1)]
+SIZES = [("short", 640, 330, 1), ("phone", 390, 800, 2), ("sideways", 844, 390, 1)]
 
 # In light mode: words that are hard to read, and big dark patches.
 AUDIT = """()=>{const out={};const lum=c=>{const f=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])};
