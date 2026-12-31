@@ -75,6 +75,9 @@ export const PAINTED = {
   "journey-camp": { file: "tale-journey-5-camp" },
   "journey-river": { file: "tale-journey-6-river" },
   "journey-castle": { file: "tale-journey-7-castle" },
+  "ending-prisms": { file: "tale-ending-prisms", shows: "wizard" },
+  "ending-morning": { file: "tale-ending-morning" },
+  "ending-rainbow": { file: "tale-ending-rainbow" },
   noon: { file: "tale-begin-1-window" },
   // The princess hears it from the doorway: it's her who remembers this.
   study: { file: "tale-look-room" },
@@ -259,6 +262,15 @@ export const TALES = {
       { pic: "journey-camp", lines: [["king", "He told me it was a dark sorcerer."], ["princess", "It was him."], ["king", "And I gave him the prism."]] },
       { pic: "journey-river", lines: [["warrior", "They walked right through our torches."], ["wizard", "This isn't a torch."]] },
       { pic: "journey-castle", lines: [["warrior", "The sun is going down."], ["wizard", "It may not come up again. Hurry."]] },
+    ],
+  },
+  // After the castle. The morning lines were already chosen. The stables lines close the thread from the yard.
+  ending: {
+    name: "The ending",
+    cards: [
+      { pic: "ending-prisms", lines: [["wizard", "They belong together."]] },
+      { pic: "ending-morning", lines: [["queen", "I told you to come home before dark."], ["king", "Look outside. It's morning."], ["princess", "The stables. We never got there."], ["warrior", "No."], ["princess", "Come on. I'll show you now."]] },
+      { pic: "ending-rainbow", lines: [[SCENE, "Together, they make day and night."]] },
     ],
   },
 };

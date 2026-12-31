@@ -369,6 +369,19 @@ test("the hero has no armor in The Escape and The Road, finds it at the end of t
   expect(TALES.campfire.cards.at(-1)).toEqual({ pic: "camp", lines: [["princess", "My father's camp."], ["warrior", "Nobody came back for this."]] });
 });
 
+test("the ending closes the stables thread after the morning", () => {
+  const said = (TALES.ending as { cards: Card[] }).cards.flatMap((c) => c.lines.map(([, line]) => line));
+  expect(said).toEqual([
+    "They belong together.",
+    "I told you to come home before dark.",
+    "Look outside. It's morning.",
+    "The stables. We never got there.",
+    "No.",
+    "Come on. I'll show you now.",
+    "Together, they make day and night.",
+  ]);
+});
+
 test("the campfire doesn't tell the film from the beginning over", () => {
   const said = JSON.stringify(TALES.campfire.cards);
   expect(said).not.toMatch(/made day and night|dragon stole|begin-video/);
