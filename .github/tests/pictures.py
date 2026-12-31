@@ -68,7 +68,7 @@ def one(id, tale, k):
         await f.evaluate("([t,k])=>{const s=document.getElementById('scene');s.className='telling';s.hidden=false;const c=t==='campfire'?TALES.campfire:TALES[HOST.quest][t];tellTale(s,cardsFor(c),{art:HOST.art,calm:true,from:k})}", [tale, k])
         await g.evaluate("document.activeElement?.blur()"); await f.evaluate("document.activeElement?.blur()"); await g.wait_for_timeout(1500)
     return run
-CARDS = {"one-freed": ("/quests/the-escape", 0, one("the-escape", "freed", 1)), "one-start": ("/quests/the-road", 0, one("the-road", "start", 0)), "one-late": ("/quests/the-road", 0, one("the-road", "late", 0)), "cards-escape": ("/quests/the-escape", 0, cards("the-escape", "escape")), "cards-gate": ("/quests/the-gate", 0, cards("the-gate", "gate"))}
+CARDS = {"one-freed": ("/quests/the-escape", 0, one("the-escape", "freed", 1)), "one-start": ("/quests/the-road", 0, one("the-road", "start", 0)), "one-late": ("/quests/the-road", 0, one("the-road", "late", 0)), "one-late2": ("/quests/the-road", 0, one("the-road", "late", 1)), "cards-escape": ("/quests/the-escape", 0, cards("the-escape", "escape")), "cards-gate": ("/quests/the-gate", 0, cards("the-gate", "gate"))}
 
 # name: address, needs a signed-in player, what to tap first
 PAGES = {
