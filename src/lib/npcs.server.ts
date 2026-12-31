@@ -720,3 +720,4 @@ export async function askForPerson(rowId: string, playerId: string): Promise<boo
 }
 
 export { db as npcDb };
+export { post as deliverNpc, tryWish, fromBug, fromSort, openBugs, openAsks };
