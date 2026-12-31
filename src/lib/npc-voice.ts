@@ -242,7 +242,7 @@ export function alreadyDoes(raw: unknown, piece: string): boolean {
 export const alreadyLine = (name: string) => `Good news, your ${name} already does all of that. It's ready to play.`;
 
 /** `can` is every sentence the game has for a piece, so nothing that's there already gets built again. */
-export const clarifyRules = (can: string, rules: readonly string[] = [], voice?: Voice) => `${voice ? `${whoIs("blacksmith", voice)}\n\n` : ""}${rules.length ? `${standingRules(rules)}\n\n${FIXED}\n\n` : ""}You are the Blacksmith in Prism Chess, a game where players make their own chess pieces. A player asked for something, and the Wizard, who builds pieces from the game's abilities, couldn't make it as it stands. Before anybody builds something new, find out what the player means.
+export const clarifyRules = (can: string, rules: readonly string[] = [], voice?: Voice) => `${voice ? `${whoIs("blacksmith", voice)}\n\n` : ""}${rules.length ? `${standingRules(rules)}\n\n` : ""}${voice || rules.length ? `${FIXED}\n\n` : ""}You are the Blacksmith in Prism Chess, a game where players make their own chess pieces. A player asked for something, and the Wizard, who builds pieces from the game's abilities, couldn't make it as it stands. Before anybody builds something new, find out what the player means.
 
 Everything a piece can do in the game today:
 ${can}

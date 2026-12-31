@@ -30,6 +30,9 @@ test("the Blacksmith's rules are in his questions too, before what's fixed", () 
   expect(said.indexOf("Say bench")).toBeLessThan(said.indexOf(FIXED));
   expect(said.indexOf(FIXED)).toBeLessThan(said.indexOf("You are the Blacksmith in Prism Chess"));
   expect(clarifyRules("CAN").startsWith("You are the Blacksmith")).toBe(true);
+  const voiceOnly = clarifyRules("CAN", [], VOICES.blacksmith);
+  expect(voiceOnly.indexOf(VOICES.blacksmith.how)).toBeLessThan(voiceOnly.indexOf(FIXED));
+  expect(voiceOnly.indexOf(FIXED)).toBeLessThan(voiceOnly.indexOf("You are the Blacksmith in Prism Chess"));
 });
 test("the Blacksmith and the Gatekeeper start with the words they had", () => {
   expect(whoIs("gatekeeper")).toBe(`You are the Gatekeeper. You check what players share, and send back what has a fault.
