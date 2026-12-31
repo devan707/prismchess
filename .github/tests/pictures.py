@@ -36,8 +36,8 @@ async def main():
 
         async def run(name, *, old=False, admin=False, path="/", wait=0, slow=0, calm=False, before=None, tap=True, after=None, had="2026-12-28"):
             me = sql("select id from auth.users where email='look-test@example.com'")
-            sql(f"update profiles set tos_version='{had}', tos_accepted_at=now()-interval '2 days' where id='{me}'; delete from chests where user_id='{me}'; insert into chests(user_id) values('{me}'); delete from user_roles where user_id='{me}'")
-            if admin: sql(f"insert into user_roles(user_id,role) values('{me}','admin')")
+            sql(f"update profiles set tos_version='{had}', tos_accepted_at=now()-interval '2 days' where id='{me}'; delete from chests where user_id='{me}'; insert into chests(user_id,filled_on) values('{me}',current_date-2); delete from user_roles where user_id='{me}'")
+            if admin: sql(f"insert into user_roles(user_id,role) values('{me}','admin') on conflict do nothing")
             s = sign_in(); s = expired(s) if old else s
             c = await b.new_context(viewport={"width": 412, "height": 840}, device_scale_factor=2, is_mobile=True, has_touch=True, reduced_motion="reduce" if calm else "no-preference",
                 user_agent="Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36")
@@ -66,7 +66,7 @@ async def main():
                 await g.goto(BASE + path, wait_until="domcontentloaded")
                 if before: await before(g, c, s)
                 ok = g.get_by_role("button", name="Accept", exact=True)
-                await ok.wait_for(state="visible", timeout=30000)
+                await ok.wait_for(state="visible", timeout=15000)
                 await g.wait_for_timeout(wait)
                 await g.screenshot(path=f"out/{name}-1.png")
                 if tap is True:
