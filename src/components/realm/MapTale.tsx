@@ -49,7 +49,7 @@ export default function MapTale({ id, first = false, onDone }: { id: string; fir
     };
     const song = tale.film && !still ? tapeOf(tape, loud) : null;
     void (async () => {
-      const how = { art, calm: still, hear, names: tale.names };
+      const how = { art: tale.torn ? { ...art, "who-warrior": art["who-warrior-torn"] } : art, calm: still, hear, names: tale.names };
       let skipped = !!tale.film && (still ? await tellTale(box, filmAsCards(tale.film), how) : await playFilm(box, tale.film, "Dark Prism", { art, tape: song }));
       if (tale.yard && !gone && !skipped) {
         skipped = await playYard(box, tale.yard, how);

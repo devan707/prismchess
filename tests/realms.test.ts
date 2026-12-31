@@ -7,7 +7,7 @@ import { builtinPost, pageOf } from "@/lib/post";
 import { QUESTS } from "@/quests/quests";
 import { COLS, isOpen, lightOf, mapOf, cardsInOrder, questsIn, REALMS, waitsFor, closedBy, storyBegun, taleAfter, taleSeen, rememberSeen, type Chapter } from "@/quests/realms";
 import { cardsFor, PAINTED, QUIET, SCENE, SPEAKERS, TALES, type Card } from "../src/quests/frame/tales.js";
-import { paintings } from "../src/quests/frame/tale.js";
+import { faceOf, paintings } from "../src/quests/frame/tale.js";
 import { YARD } from "../src/quests/frame/yard.js";
 
 const picture = { src: "x", wide: 4, tall: 1, foot: 0.96 };
@@ -278,4 +278,17 @@ test("the campfire doesn't tell the film from the beginning over", () => {
   expect(said).not.toMatch(/made day and night|dragon stole|begin-video/);
   // Whoever skipped the beginning still hears why the king is away.
   expect(TALES.campfire.cards[0].lines[0]).toEqual(["princess", "My father rode out to bring back the light."]);
+});
+
+test("whoever speaks has a small face beside the words, unless the painting is their portrait already", () => {
+  const art = new Proxy({}, { get: (_, k) => String(k) }) as Record<string, string>, without: string[] = [];
+  const look = (cards: Card[]) => { let pic: string | undefined; for (const c of cards) { pic = c.pic ?? pic; for (const [who, say] of c.lines) { if (!say || who === SCENE) { expect(faceOf(pic, SCENE, art)).toBeUndefined(); continue; } const f = faceOf(pic, who, art); if (f) expect(existsSync(`src/quests/frame/img/${f}.webp`)).toBe(true); else without.push(say); } } };
+  for (const tale of [TALES.beginning, TALES.campfire, ...["the-escape", "the-road", "the-gate", "dungeon-raid"].flatMap((q) => Object.values(TALES[q] as Record<string, unknown>))]) look(cardsFor(tale));
+  // The Wizard steps into the light, she stands with her hawk, and the Warrior is alone in the camp.
+  expect(without).toEqual(["His raven never left.", "Fly, my hawk. Find the Wizard.", "Nobody came back for this.", "A hawk brought me your message.", "I know."]);
+  const fell = (TALES["dungeon-raid"] as { fell: { without: Record<string, Card[]> } }).fell.without.princess;
+  expect(faceOf(fell[1].pic, "king", art)).toBeUndefined(); expect(faceOf(fell[1].pic, "warrior", art)).toBe("who-warrior");
+  // Before he finds his armor his small face has none either.
+  expect(existsSync("src/quests/frame/img/who-warrior-torn.webp")).toBe(true); expect(TALES.campfire.torn).toBe(true);
+  expect(readFileSync("src/quests/frame/page.ts", "utf8")).toContain('"who-warrior": art["who-warrior-torn"]');
 });
