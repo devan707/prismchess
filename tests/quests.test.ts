@@ -51,10 +51,12 @@ test("a win on one level isn't one on a harder level", () => {
   expect(Dungeon.check(raid, raids.hard, "impossible")).toBe(false);
 }, 30000);
 
+const CASTLE = ["the-locked-hall", "the-courtyard", "the-doorkeepers", "the-throne-room", "the-roof"];
 test("every quest has a dungeon and a chest for each level, and the database knows them", () => {
   const sql = readdirSync("supabase/migrations").map((f) => readFileSync(`supabase/migrations/${f}`, "utf8")).join("\n");
   for (const q of QUESTS) {
-    expect(DUNGEONS.some((d) => d.id === q.id)).toBe(true);
+    // The castle's stops have pages of their own, see castle.test.ts.
+    expect(DUNGEONS.some((d) => d.id === q.id) || CASTLE.includes(q.id)).toBe(true);
     for (const l of levelsOf(q.id)) {
       expect(BADGES.some((b) => b.id === chestId(q.id, l))).toBe(true);
       expect(chestOf(q.id, l).picture).toBeTruthy();

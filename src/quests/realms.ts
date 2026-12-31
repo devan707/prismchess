@@ -52,6 +52,8 @@ export type Chapter =
 export interface Realm {
   id: string;
   name: string;
+  /** The smaller words under its name. */
+  subtitle?: string;
   /** One sentence, for its card and a shared link. */
   line: string;
   /** The picture on its card. */
@@ -70,6 +72,7 @@ export const REALMS: Realm[] = [
   {
     id: "dark-prism",
     name: "Dark Prism",
+    subtitle: "A Fragile Balance",
     line: "Win its quests to bring back its light.",
     cover,
     share: "/covers/dark-prism.jpg",

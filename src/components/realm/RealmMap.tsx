@@ -88,6 +88,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
           <h1 className="relative z-20 pt-[1.15rem] font-display text-[21px] font-bold leading-tight tracking-wide">
             <span className="mb-2 block font-body text-[10.5px] font-semibold uppercase tracking-[0.25em] text-[#b8c2cf] max-[399px]:opacity-0">Realm</span>
             {realm.name}
+            {realm.subtitle && <span className="mt-1 block font-body text-[11px] font-semibold uppercase tracking-[0.25em] text-[#d9c48a]">{realm.subtitle}</span>}
           </h1>
           <Prism light={light} />
         </header>

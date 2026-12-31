@@ -382,9 +382,9 @@ const AFTER = [
 const GAP = { pic: "", part: true, auto: 2600 };
 const ENDING = [
   { pic: "c-t4", tune: "dawn", later: 7.619, fx: "gold", cam: [.5, .7, 1.7, .5, .45, 1.03], ms: 12000, who: "wizard", alone: true, say: "They belong together." },
-  { pic: "c-t3", tune: "dawn", fx: "gold", cam: [.4, .4, 1.5, .5, .42, 1.12], ms: 13000, who: "king", alone: true, say: "And my brother?" },
-  { pic: "c-t3", who: "princess", alone: true, say: "I held out my hand. He reached for the prism." },
-  { pic: "c-t3", who: "king", alone: true, say: "Then it never let him go." },
+  { pic: "c-n5", tune: "dawn", fx: "gold", cam: [.4, .34, 1.45, .5, .4, 1.08], ms: 13000, who: "king", alone: true, say: "And my brother?" },
+  { pic: "c-n5", who: "princess", alone: true, say: "I held out my hand. He reached for the prism." },
+  { pic: "c-n5", who: "king", alone: true, say: "Then it never let him go." },
   { pic: "c-n3", tune: "dawn", fx: "gold", cam: [.22, .25, 1.45, .48, .5, 1.3], ms: 14000, who: "queen", face: "who-queen", say: "Is it still dark?" },
   { pic: "c-n3", who: "king", say: "Look outside. It's morning." },
   { pic: "c-n3", who: "princess", say: "The stables. We never got there." },
