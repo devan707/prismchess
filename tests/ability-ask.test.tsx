@@ -32,6 +32,9 @@ test("the pair sits under the structure cards and under the character ability ca
   expect(picker).toContain("AbilityAskPair");
   expect(picker).toContain("WIZARD_ADD_FROM_THESE");
   expect(form).toContain("somethingNew.box");
+  expect(form).toContain("somethingNew.afterSave(row.id), sentAbility = abilityNew.afterSave(row.id)");
+  expect(form).toContain('what === "abilityask"');
+  expect(form).toContain("if (!structure) setAdding(true)");
 });
 
 test("an ability the game already has is not kept as a new request, and is not built", () => {
@@ -45,6 +48,8 @@ test("an ability the game already has is not kept as a new request, and is not b
   expect(ui).toContain("GAME_ALREADY_HAS");
   expect(ui).toContain("BACK_TO_CARDS");
   expect(ui).toContain("onlyNew");
+  expect(ui).toContain('res.is === "known"');
+  expect(ui).toContain("picture !== null && !onlyNew");
   const server = readFileSync(new URL("../src/lib/something-new.functions.ts", import.meta.url), "utf8");
   expect(server).toContain("asNewAbility");
   expect(server).toContain("onlyNew");

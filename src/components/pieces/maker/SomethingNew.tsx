@@ -71,6 +71,11 @@ export function useSomethingNew({ piece, guest, setChest, onGate, onAdd, onLook,
   const later = async (pieceId: string, words: string, res: NewAnswer, base: PieceNow) => {
     if (res.is === "limit") { toast(`You've sent ${NEW_A_DAY} ideas today`, { description: `Your piece is saved. Send "${words.slice(0, 80)}" again tomorrow.` }); return; }
     if (res.is === "ask") { await unseen({ data: { id: res.id } }).catch(() => undefined); return; }
+    if (res.is === "known" || (onlyNew && (res.is === "can" || res.is === "same"))) {
+      toast(GAME_ALREADY_HAS, { description: "Pick it from the cards, or ask the Wizard." });
+      if (here.current) setState({ at: "known" });
+      return;
+    }
     if (res.is !== "can") return;
     const kept = await keep({ data: { pieceId, text: words, spell: res.spell as never, base: base.lines as never, ...(res.missing ? { missing: res.missing.slice(0, 400) } : {}) } }).catch(() => null);
     if (kept) toast("We can make that!", { description: `"${words.slice(0, 80)}", for your ${base.name}.`, duration: 12_000, action: { label: "See it", onClick: () => void navigate({ to: kept.link as never }) } });
@@ -107,7 +112,7 @@ export function useSomethingNew({ piece, guest, setChest, onGate, onAdd, onLook,
     if (words.length < 3 || state.at === "busy") return;
     if (guest === true) { onGate(words); return; }
     const picture = pictureWish(words);
-    if (picture !== null) { setText(""); onLook(picture); return; }
+    if (picture !== null && !onlyNew) { setText(""); onLook(picture); return; }
     await look(words, () => ask({ data: { text: words, was: as(piece), ...(onlyNew ? { onlyNew: true } : {}) } }), () => { setText(words); setState({ at: "box" }); });
   };
   const replyTo = (q: Extract<State, { at: "ask" }>, said: string, was: PieceNow) =>

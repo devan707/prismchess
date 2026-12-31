@@ -535,7 +535,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     piece: { name, structure, lines, fx }, guest, setChest, onlyNew: true,
     onGate: (text) => setGate({ then: `abilityask:${text}` }),
     onAdd: () => () => undefined,
-    onLook: () => undefined,
+    onLook: (what) => { if (what) askDrawing(what); setSheet("look"); },
     onCards: () => setAbilityAsk(false),
     onWizard: () => {
       setAbilityAsk(false);
@@ -617,7 +617,8 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       }
 
       // Said together with the save, or one would cover the other.
-      const alsoSent = somethingNew.afterSave(row.id) || abilityNew.afterSave(row.id) ? { description: "We got your idea too. We'll get back to you." } : undefined;
+      const sentGeneral = somethingNew.afterSave(row.id), sentAbility = abilityNew.afterSave(row.id);
+      const alsoSent = sentGeneral || sentAbility ? { description: "We got your idea too. We'll get back to you." } : undefined;
       if (isEdit) {
         const refreshed = (row as { refreshedGames?: number }).refreshedGames ?? 0;
         toast.success(refreshed > 0
@@ -687,7 +688,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     const [what, ...more] = then.split(":"), rest = more.join(":");
     if (what === "wrong") { if (begun) void wrong({ id: more[0], wish: more.slice(1).join(":"), left: FIXES.each }); }
     else if (what === "wish") { if (!begun) onWay?.("wizard", true); void wish(rest); }
-    else if (what === "abilityask") { toAbilityAsk(); void abilityNew.send(rest); }
+    else if (what === "abilityask") { if (!structure) setAdding(true); toAbilityAsk(); void abilityNew.send(rest); }
     else if (!begun) return;
     else if (what === "say") answer(Number(rest) || 0);
     else if (what === "try" || what === "look") setSheet(what);
