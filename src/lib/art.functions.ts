@@ -221,9 +221,11 @@ export const getTurnedDown = createServerFn({ method: "GET" })
     const { data: row } = await (await artTable()).select("kind, target_id, status, verdict, verdict_kind, reviewed_by, second_look_at")
       .eq("id", data.id).eq("owner_id", context.userId).neq("status", "replaced").maybeSingle();
     if (!row) return null;
-    const { whatFor } = await import("@/lib/picture-review.server");
+    const { drawAnother, whatFor } = await import("@/lib/picture-review.server");
     const { name } = await whatFor({ kind: row.kind as ArtKind, target_id: row.target_id });
-    return { name, status: row.status as ArtStatus, why: whyHeld(row), mayAsk: mayAskAgain(row), asked: !!row.second_look_at, wizard: wizardDraws(row.kind) };
+    // A look doesn't say which game or piece it was for, so there is no page that opens the drawing.
+    const wizard = wizardDraws(row.kind) && !!(await drawAnother({ kind: row.kind as ArtKind, target_id: row.target_id }));
+    return { name, status: row.status as ArtStatus, why: whyHeld(row), mayAsk: mayAskAgain(row), asked: !!row.second_look_at, wizard };
   });
 
 /** The player thinks the check got it wrong. The picture waits for a person, who has the last word. */
@@ -377,9 +379,10 @@ export const reviewArt = createServerFn({ method: "POST" })
       if (data.approve) await tellPictureIsUp(row);
       else {
         const { name, link } = await whatFor(row);
+        const draw = await drawAnother(row);
         await db.from("notifications").insert({
           user_id: row.owner_id, kind: "art_reviewed", title: "Your picture wasn't approved",
-          body: `Your picture for ${name}: ${playerNote("rejected", whyHeld(found), wizardDraws(row.kind))}`, link: (await drawAnother(row)) ?? link,
+          body: `Your picture for ${name}: ${playerNote("rejected", whyHeld(found), !!draw)}`, link: draw ?? link,
         });
       }
     }
