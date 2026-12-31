@@ -23,6 +23,14 @@ export interface PushPayload {
   check?: boolean;
 }
 
+/** 404 and 410: the device is gone. 403: it signed up with a key we no longer use. Microsoft says 401 for that;
+ *  from anyone else a 401 is our own mistake, and stays in the report. The device signs up again on its next visit. */
+export function signUpIsOver(endpoint: string, status: number | undefined): boolean {
+  if (status === 403 || status === 404 || status === 410) return true;
+  if (status !== 401) return false;
+  try { return new URL(endpoint).hostname.endsWith(".notify.windows.com"); } catch { return false; }
+}
+
 /** Send a notification to every device a user has registered. Best-effort:
  *  failed sends are logged but never thrown. Expired endpoints are purged. */
 export async function sendPushToUser(userId: string, payload: PushPayload): Promise<{ sent: number; failed: string[] }> {
@@ -70,8 +78,7 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
         sent.push(s.id);
       } catch (err) {
         const status = (err as { statusCode?: number }).statusCode;
-        // 403: it signed up with a key we no longer use. It signs up again on its next visit.
-        if (status === 403 || status === 404 || status === 410) {
+        if (signUpIsOver(s.endpoint, status)) {
           stale.push(s.id);
         } else {
           failed.push(`${status ?? ""} ${(err as Error).message}`.trim());

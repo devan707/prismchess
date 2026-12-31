@@ -103,21 +103,28 @@ export const saveConsent = createServerFn({ method: "POST" })
 export const acceptTerms = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
-    z.object({ tos_version: z.string().max(40), privacy_version: z.string().max(40) }).parse(input),
+    z.object({ tos_version: z.string().max(40), privacy_version: z.string().max(40), after: z.string().max(120).optional() }).parse(input),
   )
   .handler(async ({ data, context }) => {
+    // Every failure is in the log, and so in the daily check. What failed before it got here comes along with the next try.
+    if (data.after) console.warn("[terms-again] saved only after:", data.after);
     if (data.tos_version !== TOS_VERSION || data.privacy_version !== PRIVACY_VERSION) {
+      console.warn("[terms] not saved: the page is from before the newest terms");
       throw new Error("Please review and accept the current Terms and Privacy Policy.");
     }
-    const { error } = await context.supabase
+    const { error, count } = await context.supabase
       .from("profiles")
       .update({
         tos_version: data.tos_version,
         privacy_version: data.privacy_version,
         tos_accepted_at: new Date().toISOString(),
-      })
+      }, { count: "exact" })
       .eq("id", context.userId);
-    if (error) throw new Error(error.message);
+    if (error || count === 0) {
+      const reason = error?.message ?? "no account was changed";
+      console.warn("[terms] not saved:", reason);
+      throw new Error(reason);
+    }
     return { ok: true };
   });
 
