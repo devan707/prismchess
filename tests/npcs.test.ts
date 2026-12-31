@@ -167,6 +167,20 @@ test("what it brought is kept with the notes, and never shows as one", () => {
   expect(triedOf("The odd part.")).toEqual([]);
   expect(ideasOf("The odd part.")).toEqual([]);
 });
+test("a note-only marker does not push an older batch out of the exclusion history", () => {
+  const three = withNote(withNote(withNote("", "One", ["A"]), "Two", ["B"]), "Three", ["C"]);
+  expect(triedOf(three)).toEqual([["A"], ["B"], ["C"]]);
+  const noted = withNote(three, "Note only");
+  expect(triedOf(noted)).toEqual([["A"], ["B"], ["C"], []]);
+  expect(ideasOf(noted)).toEqual([]);
+  const again = withNote(noted, "Still none");
+  expect(triedOf(again)).toEqual([["A"], ["B"], ["C"], []]);
+  expect(ideasOf(again)).toEqual([]);
+  const next = withNote(again, "More", ["D"]);
+  expect(triedOf(next)).toEqual([["A"], ["B"], ["C"], ["D"]]);
+  expect(triedOf(next).flat()).toEqual(["A", "B", "C", "D"]);
+  expect(ideasOf(next)).toEqual(["D"]);
+});
 test("a later retry still keeps accepted ideas, and a checker failure is not 'nothing better'", () => {
   const ran = Bun.spawnSync(["bun", "test", "./tests/fixtures/npc-retry-server.ts"], {
     env: { ...process.env, PATH: `${process.env.HOME}/.bun/bin:${process.env.PATH}` },

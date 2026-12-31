@@ -143,11 +143,11 @@ export function ideasOf(why: string): string[] {
 export function withNote(why: string, note: string, brought?: string[]): string {
   const notes = [...notesOf(why), note.replace(/\s+/g, " ").trim().slice(0, MOST_NOTES)].filter(Boolean);
   while (notes.length > 1 && JSON.stringify(notes).length > MOST_NOTES) notes.shift();
-  const prev = triedOf(why);
+  const prev = triedOf(why), kept = prev.filter((batch) => batch.length);
   const tried = brought
-    ? [...prev, brought].slice(-4)
+    ? [...kept, brought].slice(-4)
     : prev.at(-1)?.length
-      ? [...prev.filter((batch) => batch.length).slice(-4), []]
+      ? [...kept.slice(-4), []]
       : prev;
   return `${STAFF}${JSON.stringify(notes)}${tried.length ? `${TRIED}${JSON.stringify(tried)}` : ""}`;
 }
