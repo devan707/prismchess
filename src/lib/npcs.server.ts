@@ -492,7 +492,7 @@ const must = <T extends { error: { message: string } | null }>(r: T): T => { if 
 /** A closing reply that didn't finish goes back to the staff. True when one did. */
 async function reopenClosing(working: Npc[]): Promise<boolean> {
   for (let from = 0; ; from += 40) {
-    const { data } = await db.from("npc_replies").select("id, target_id, status, why, close_started").eq("kind", "request").in("npc_id", working.map((n) => n.id)).in("status", ["left", "posted"]).order("created_at").range(from, from + 39);
+    const { data } = await db.from("npc_replies").select("id, target_id, status, why, close_started").eq("kind", "request").eq("close_started", true).in("npc_id", working.map((n) => n.id)).in("status", ["left", "posted"]).order("created_at").range(from, from + 39);
     const rows = data ?? [];
     for (const row of rows) {
       const unfinished = await closeUnfinished(row.target_id as string);
