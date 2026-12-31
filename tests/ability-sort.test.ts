@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { GAME_HAS_IT, LOOKING_AT, NOT_SURE, SAME_ASK, noFitLine, sameAsk, sortAsk } from "@/lib/ability-sort";
+import { GAME_HAS_IT, LOOKING_AT, NOT_SURE, PASSED_ON, SAME_ASK, noFitLine, sameAsk, sortAsk, statusAfterAnswer } from "@/lib/ability-sort";
 import { NEW_A_DAY } from "@/lib/something-new";
 
 const open = [{ id: "one", note: "The piece hides underground for 3 turns.", asked: "it hides underground" }];
@@ -33,12 +33,57 @@ test("nonsense is declined, with no list and no admin notice", () => {
   });
   expect(no).toMatchObject({ do: "no_fit", list: false, notify: false });
   expect(no.say).toBe(noFitLine("A piece is not food."));
-  const person = sortAsk({
-    wish: "asdf qwer",
-    clarity: { do: "person", why: "It makes no sense." },
+});
+
+test("a complaint or bug notifies and is not declined", () => {
+  const complaint = sortAsk({
+    wish: "this is unfair",
+    clarity: { do: "person", why: "A complaint." },
     open: [],
   });
-  expect(person).toMatchObject({ do: "no_fit", list: false, notify: false });
+  expect(complaint).toMatchObject({ do: "person", list: false, notify: true, say: PASSED_ON });
+  expect(complaint.say).not.toContain("doesn't fit how pieces work");
+  const bug = sortAsk({
+    wish: "the rook did not move",
+    clarity: { do: "person", why: "A bug." },
+    open: [],
+  });
+  expect(bug).toMatchObject({ do: "person", list: false, notify: true });
+  expect(bug.do).not.toBe("no_fit");
+  expect(bug.say).not.toContain("doesn't fit how pieces work");
+});
+
+test("a known, duplicate, or declined request does not stay on the admin waiting list", () => {
+  const known = sortAsk({
+    already: true, where: "Guard", wish: "it can't be taken",
+    clarity: { do: "list", want: "It can't be taken.", near: "Guard", unclear: false },
+    open: [],
+  });
+  const same = sortAsk({
+    wish: "please make it hide underground",
+    clarity: { do: "list", want: "The piece hides underground for 3 turns.", near: "", unclear: false },
+    open,
+  });
+  const declined = sortAsk({
+    wish: "make it a sandwich",
+    clarity: { do: "no_fit", why: "A piece is not food." },
+    open: [],
+  });
+  const unsure = sortAsk({
+    wish: "make it stronger",
+    clarity: { do: "list", want: "Make it stronger.", near: "", unclear: true },
+    open: [],
+  });
+  const complaint = sortAsk({
+    wish: "this is unfair",
+    clarity: { do: "person", why: "A complaint." },
+    open: [],
+  });
+  expect(statusAfterAnswer(known)).not.toBe("pending");
+  expect(statusAfterAnswer(same)).not.toBe("pending");
+  expect(statusAfterAnswer(declined)).not.toBe("pending");
+  expect(statusAfterAnswer(unsure)).toBe("pending");
+  expect(statusAfterAnswer(complaint)).toBe("pending");
 });
 
 test("a clear request goes on the list without an admin notice", () => {

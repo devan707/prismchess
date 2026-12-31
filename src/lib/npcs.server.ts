@@ -55,9 +55,11 @@ interface Known { known: string }
 interface SameAs { same: string; of: string }
 /** Nonsense, or it does not fit how pieces work. */
 interface NoFit { noFit: string }
+/** A complaint, a bug, or something that isn't about a piece. A person looks at it. */
+interface ForPerson { person: string; why: string }
 /** It isn't clear what they want, so they get a question first. `want` is how it's understood so far. */
 interface ToAsk { q: string; options: string[]; want: string }
-interface Found { kind: NpcTalk; target: string; player: string; round?: number; about: () => Promise<About | string | ForTheList | ToAsk | Already | Known | SameAs | NoFit> }
+interface Found { kind: NpcTalk; target: string; player: string; round?: number; about: () => Promise<About | string | ForTheList | ToAsk | Already | Known | SameAs | NoFit | ForPerson> }
 
 /** Called every few minutes. Posts one that's due, or looks for one thing to answer. */
 export async function npcRound(): Promise<void> {
@@ -238,15 +240,16 @@ async function openAsks(): Promise<OpenAsk[]> {
   return ((data ?? []) as { id: string; list_note: string | null; request_text: string }[]).map((r) => ({ id: r.id, note: r.list_note ?? "", asked: r.request_text }));
 }
 
-function fromSort(sorted: SortedAsk): ForTheList | ToAsk | Known | SameAs | NoFit {
+function fromSort(sorted: SortedAsk): ForTheList | ToAsk | Known | SameAs | NoFit | ForPerson {
   if (sorted.do === "known") return { known: sorted.say };
   if (sorted.do === "same") return { same: sorted.say, of: sorted.of };
   if (sorted.do === "no_fit") return { noFit: sorted.say };
+  if (sorted.do === "person") return { person: sorted.say, why: sorted.why };
   if (sorted.do === "ask") return { q: sorted.q, options: sorted.options, want: sorted.want };
   return { list: sorted.note, unclear: sorted.do === "devan", news: sorted.notify, say: sorted.say };
 }
 
-async function tryWish(piece: { name: string; structure: boolean; lines: Line[] }, wish: string, talk: Talk[] = [], { missing, offered }: { missing?: string; offered?: string } = {}): Promise<About | string | ForTheList | ToAsk | Already | Known | SameAs | NoFit> {
+async function tryWish(piece: { name: string; structure: boolean; lines: Line[] }, wish: string, talk: Talk[] = [], { missing, offered }: { missing?: string; offered?: string } = {}): Promise<About | string | ForTheList | ToAsk | Already | Known | SameAs | NoFit | ForPerson> {
   const [{ pieceInWords }, { pieceRules }, { pictures }, { makePiece, sayable }] = await Promise.all([
     import("@/game/wish-check"), import("@/lib/wizard-rules"), import("@/lib/pictures.server"), import("@/lib/wizard-make"),
   ]);
@@ -256,7 +259,7 @@ async function tryWish(piece: { name: string; structure: boolean; lines: Line[] 
   // They may only be telling what it does. Then there's nothing to change, to ask or to build.
   const does = pieceInWords(was);
   if (!offered && alreadyDoes(await ask(LOOKS, ALREADY, alreadyAsk(text, does), 2000).catch(() => null), does)) return { already: alreadyLine(piece.name) };
-  const unsure = async (wizard: string): Promise<ForTheList | ToAsk | Known | SameAs | NoFit> => {
+  const unsure = async (wizard: string): Promise<ForTheList | ToAsk | Known | SameAs | NoFit | ForPerson> => {
     const { vocabulary } = await import("@/game/wish");
     const taught = await taughtTo("blacksmith");
     const got = readClarity(await ask(LOOKS, clarifyRules(vocabulary(), taught.rules, taught.voice), clarifyAsk(wish.slice(0, 800), { talk, piece: `${JSON.stringify(piece.name)}. ${pieceInWords(was)}`, wizard }), 2000), wish, talk.length);
@@ -332,18 +335,24 @@ async function write(npc: Npc, { kind, target, player, round = 0, about }: Found
     const it = await about();
     if (typeof it === "string") { await keep({ why: it }); return; }
     if ("known" in it) {
-      await db.from("piece_ability_requests").update({ list_state: null, list_note: null, list_unclear: false }).eq("id", target);
+      await db.from("piece_ability_requests").update({ status: "answered", list_state: null, list_note: null, list_unclear: false }).eq("id", target);
       await keep({ draft: it.known, body: it.known, why: "The game already has this.", status: "ready", post_after: new Date().toISOString() });
       return;
     }
     if ("same" in it) {
-      await db.from("piece_ability_requests").update({ list_same_as: it.of, list_state: null, list_note: null, list_unclear: false }).eq("id", target);
+      await db.from("piece_ability_requests").update({ status: "answered", list_same_as: it.of, list_state: null, list_note: null, list_unclear: false }).eq("id", target);
       await keep({ draft: it.same, body: it.same, why: "The same ask is already on the list.", status: "ready", post_after: new Date().toISOString() });
       return;
     }
     if ("noFit" in it) {
-      await db.from("piece_ability_requests").update({ list_state: null, list_note: null, list_unclear: false }).eq("id", target);
+      await db.from("piece_ability_requests").update({ status: "declined", list_state: null, list_note: null, list_unclear: false }).eq("id", target);
       await keep({ draft: it.noFit, body: it.noFit, why: "It does not fit how pieces work.", status: "ready", post_after: new Date().toISOString() });
+      return;
+    }
+    if ("person" in it) {
+      await db.from("piece_ability_requests").update({ list_state: null, list_note: it.why.slice(0, 600), list_unclear: true, list_same_as: null }).eq("id", target);
+      await keep({ draft: it.person, body: it.person, why: `It's one for a person: ${it.why}`.slice(0, 300), status: "ready", post_after: new Date().toISOString() });
+      await (await import("@/lib/notify-admins.server")).notifyAdmins({ kind: "ability_request", title: "A piece request needs a look", body: it.why, link: "/admin/reports?tab=abilities", about: target });
       return;
     }
     if ("list" in it) {
@@ -519,7 +528,12 @@ async function post(row: NpcRow, npc: Npc): Promise<string | null> {
         if (other.author_id) must(await db.from("notifications").insert({ user_id: other.author_id, kind: "ability_reply", title: `${npc.name} (NPC) answered you`, body, link: null }));
       }
     } else {
-      const { data: open } = must(await db.from("piece_ability_requests").update({ status: "answered", admin_note: body, reviewed_by: npc.id, reviewed_at: at }).eq("id", id).eq("status", "pending").is("admin_note", null).select("id"));
+      const { data: now } = await db.from("piece_ability_requests").select("status, list_unclear, list_same_as, admin_note").eq("id", id).maybeSingle();
+      if (!now || now.admin_note) return "Somebody answered it already.";
+      // Known, duplicate, and decline are already closed. A complaint, a bug, or a questionable ask stays waiting.
+      const keepOpen = now.status === "pending" && !!now.list_unclear;
+      const next = keepOpen ? "pending" : now.status === "pending" ? "answered" : now.status;
+      const { data: open } = must(await db.from("piece_ability_requests").update({ status: next, admin_note: body, reviewed_by: npc.id, reviewed_at: at }).eq("id", id).is("admin_note", null).select("id"));
       if (!open?.length) return "Somebody answered it already.";
     }
   } else {
