@@ -1,13 +1,14 @@
 import { SPEAKERS } from "./tales.js";
 
 // The castle's practice yard: a small board to play on in the middle of the story, with the taps and marks of the levels.
-// Nothing can be lost here. The steps, with every word, stand in tales.js. You play whoever they have you tap, so it can be the king when the
-// story comes back here. night: it starts dark, for the same day. at: where everybody stands then.
+// Nothing can be lost here. The steps, with every word, stand in tales.js. You play whoever they have you tap: the Warrior, then the Princess, then the king.
+// night: it starts dark, for the same day. at: where everybody stands then.
 
 const WIDE = 5, LONG = 6, U = 40, SKY = 46, HIGH = SKY + LONG * U;
 /** Where everybody stands, by row and column. Row 0 is the castle wall, and the king's brother stands in its open arch. */
 export const YARD = { warrior: [4, 2], king: [1, 2], princess: [5, 0], hawk: [4, 0], brother: [0, 4] };
-const TARGET = [5, 4], LOOKS = { king: "king", warrior: "war-sword", princess: "princess", hawk: "hawk", brother: "brother" };
+/** The far target, on a diagonal from the Princess, 3 squares away, because that is how she shoots. */
+export const TARGET = [2, 3], LOOKS = { king: "king", warrior: "war-sword", princess: "princess", hawk: "hawk", brother: "brother" };
 
 /** The same dice every time, so the ground is always the same. */
 const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -22,7 +23,7 @@ function ground() {
     h += `<path d="M${x + 1} ${y + U}V${y + 1}h${U - 1}" stroke="#fff3d6" stroke-width=".9" opacity=".35" fill="none"/>`;
   }
   // straw under the target, trodden along where people practise
-  for (let i = 0; i < 46; i++) { const a = i < 30, x = a ? 158 + rnd() * 40 : 60 + rnd() * 70, y = a ? floor + 176 + rnd() * 22 : floor + 40 + rnd() * 80, t = rnd() * 3.14; h += `<path d="M${f(x)} ${f(y)}l${f(Math.cos(t) * 6)} ${f(Math.sin(t) * 3)}" stroke="#ecd07c" stroke-width="1.1" opacity="${a ? .8 : .4}"/>`; }
+  for (let i = 0; i < 46; i++) { const a = i < 30, x = a ? 118 + rnd() * 40 : 60 + rnd() * 70, y = a ? floor + 56 + rnd() * 22 : floor + 40 + rnd() * 80, t = rnd() * 3.14; h += `<path d="M${f(x)} ${f(y)}l${f(Math.cos(t) * 6)} ${f(Math.sin(t) * 3)}" stroke="#ecd07c" stroke-width="1.1" opacity="${a ? .8 : .4}"/>`; }
   // the wall
   h += `<rect y="${SKY - 14}" width="${W}" height="${U + 14}" fill="url(#y-wall)"/>`;
   for (let i = 0; i < 6; i++) h += `<path d="M${i * 38 - 8} ${SKY - 13}v-17h22v17z" fill="#c4b89f" ${S} stroke-width="1.3"/><path d="M${i * 38 - 6} ${SKY - 28.500}h18" stroke="#fff6e0" stroke-width="1.2" opacity=".7"/>`;
@@ -73,15 +74,21 @@ export function playYard(root, steps, { art, calm = false, hear = () => {}, nigh
     const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); end(true); } };
     document.addEventListener("keydown", key, true); document.addEventListener("visibilitychange", seen);
 
-    // she shoots by herself while the two of them are at it
-    let flying = false; const stuck = [];
-    const shoot = async () => {
-      if (over || quiet || flying || calm || document.hidden) return; flying = true;
-      const a = document.createElement("div"), high = [-.1, .06, -.02][stuck.length % 3]; a.className = "yd-man yd-arrow"; a.innerHTML = ARROW; Object.assign(a.style, spot([5 + high, 3.36])); men.append(a); hear("launch-arrow", .16);
+    // she shoots by herself while the two of them are at it, at the far target on her diagonal
+    let flying = false, aimed = false; const stuck = [];
+    const aim = (from, to) => `${Math.atan2(to[0] - from[0], to[1] - from[1]) * 180 / Math.PI}deg`;
+    const fire = async (keep) => {
+      if (over || flying) return; flying = true;
+      const from = at.princess, to = TARGET, a = document.createElement("div"), high = [-.1, .06, -.02][stuck.length % 3];
+      a.className = "yd-man yd-arrow"; a.innerHTML = ARROW; a.style.rotate = aim(from, to); Object.assign(a.style, spot(from)); men.append(a); hear("launch-arrow", .16);
       void move(who.princess.firstChild, [{ translate: "0" }, { translate: "-4% 0" }, { translate: "0" }], 260);
-      await move(a, [{ translate: "-262% 0" }, { translate: "0" }], 300, { easing: "linear" }); if (!over) hear("hit-arrow", .16);
-      stuck.push(a); if (stuck.length > 3) stuck.shift().remove(); flying = false;
+      if (calm) Object.assign(a.style, spot([to[0] + high, to[1]]));
+      else await move(a, [{ ...spot(from) }, { ...spot([to[0] + high, to[1]]) }], 300, { easing: "linear" });
+      if (!over) hear("hit-arrow", .16); Object.assign(a.style, spot([to[0] + high, to[1]]));
+      if (keep) { stuck.push(a); if (stuck.length > 3) stuck.shift().remove(); } else a.remove();
+      flying = false;
     };
+    const shoot = async () => { if (quiet || calm || document.hidden || aimed || String(at.princess) !== String(YARD.princess)) return; await fire(true); };
     const practice = setInterval(shoot, 3600); setTimeout(shoot, 1300);
 
     /** The words under the board. What to tap is a small sign with a finger on it. What somebody says comes with their painted face and who they are. */
@@ -112,14 +119,24 @@ export function playYard(root, steps, { art, calm = false, hear = () => {}, nigh
     };
     const spark = (r, c) => { const s = document.createElement("div"); s.className = "yd-man yd-spark"; s.innerHTML = SPARK; Object.assign(s.style, spot([r, c])); men.append(s); void move(s, [{ scale: .3, opacity: 1 }, { scale: 1.25, opacity: 1, offset: .4 }, { scale: 1.5, opacity: 0 }], 300).then(() => s.remove()); if (calm) setTimeout(() => s.remove(), 300); };
     const shake = (px, ms) => move(board, [{ translate: "0" }, { translate: `${-px}px ${px * .6}px` }, { translate: `${px}px ${-px * .6}px` }, { translate: `${-px * .5}px ${-px * .3}px` }, { translate: "0" }], ms);
+    const lunge = (e, y, turn, ms) => move(e, [{ translate: "0", rotate: "0deg" }, { translate: `0 ${-y * .25}%`, rotate: `${-turn * .5}deg`, offset: .3 }, { translate: `0 ${y}%`, rotate: `${turn}deg`, offset: .62 }, { translate: "0", rotate: "0deg" }], ms);
+    /** One blow. The other one blocks it. This is only for this spar. */
+    const block = async (other) => {
+      const me = who[you], k = me.firstChild, w = who[other].firstChild, [r, c] = at[other]; me.classList.add("yd-up");
+      void lunge(k, -30, 9, 420); void lunge(w, 14, 7, 420); await wait(230); if (over) return; hear("clash-soft", .6); spark(r + .52, c + .05); void shake(2, 160); await wait(420); me.classList.remove("yd-up");
+    };
     /** Two blows. The other one parries the first and goes down on one knee under the second, and you help him up again. */
     const spar = async (other) => {
       const me = who[you], k = me.firstChild, w = who[other].firstChild, [r, c] = at[other]; me.classList.add("yd-up");
-      const lunge = (e, y, turn, ms) => move(e, [{ translate: "0", rotate: "0deg" }, { translate: `0 ${-y * .25}%`, rotate: `${-turn * .5}deg`, offset: .3 }, { translate: `0 ${y}%`, rotate: `${turn}deg`, offset: .62 }, { translate: "0", rotate: "0deg" }], ms);
       void lunge(k, -30, 9, 420); void lunge(w, 14, 7, 420); await wait(230); if (over) return; hear("clash-soft", .6); spark(r + .52, c + .05); void shake(2, 160); await wait(300); if (over) return;
       void lunge(k, -52, -14, 520); await wait(300); if (over) return; hear("clash", .8); spark(r + .45, c - .1); void shake(5, 300);
       w.classList.add("yd-knee"); await wait(150); if (over) return; hear("hit-stone", .28); await wait(1050); if (over) return;
       void move(k, [{ translate: "0" }, { translate: "0 -26%", offset: .4 }, { translate: "0" }], 700); await wait(260); w.classList.remove("yd-knee"); hear("step-stone", .4); await wait(420); me.classList.remove("yd-up");
+    };
+    /** The Princess shoots the marked far target. */
+    const shootAt = async (to) => {
+      idle(); hold(); aimed = true; marks.innerHTML = `<button class="yd-here yd-ring"><i></i></button>`; const b = marks.firstChild; Object.assign(b.style, spot(to));
+      await wait(calm ? 0 : 280); if (over) return; marks.innerHTML = ""; await fire(true); aimed = false; who[you]?.classList.remove("yd-sel");
     };
     /** The light goes, hours too early. First the birds stop, then the dark comes over the yard, and for a moment nobody says a thing. */
     const dusk = async () => { hold(); hush(500); await wait(calm ? 200 : 700); if (over) return; hear("dusk", .6); box.classList.add("yd-night"); await wait(calm ? 1500 : 3500); };
@@ -132,10 +149,11 @@ export function playYard(root, steps, { art, calm = false, hear = () => {}, nigh
         if (over) return;
         if (s.tap) { await ask(at[s.tap], s.say, "", names[s.tap]); if (over) return; hear("move", .3); play(s.tap); who[you].classList.add("yd-sel"); }
         else if (s.go) { await ask(s.go, s.say, "dot", "The glowing square"); if (over) return; idle(); words.innerHTML = ""; await walk(you, s.go); if (steps[steps.indexOf(s) + 1]?.strike === undefined) who[you].classList.remove("yd-sel"); }
-        else if (s.strike) { await ask(at[s.strike], s.say, "ring", names[s.strike]); if (over) return; idle(); words.innerHTML = ""; who[you].classList.remove("yd-sel"); await spar(s.strike); }
+        else if (s.shoot) { await shootAt(s.shoot); }
+        else if (s.strike) { play(s.strike === "king" ? "warrior" : "king"); await ask(at[s.strike], s.say, "ring", names[s.strike]); if (over) return; idle(); words.innerHTML = ""; who[you].classList.remove("yd-sel"); await (s.block ? block : spar)(s.strike); }
         else if (s.walks) { idle(); hold(); await wait(calm ? 0 : 350); await walk(s.walks, s.to); await wait(calm ? 900 : 350); }
         else if (s.line) await speak(s.who, s.line);
-        else if (s.dusk) { idle(); await dusk(); }
+        else if (s.dusk) { idle(); aimed = true; await dusk(); }
       }
       if (over) return; idle(); hold(); await wait(250); box.classList.add("yd-out"); await wait(calm ? 0 : 600); end(false);
     })();

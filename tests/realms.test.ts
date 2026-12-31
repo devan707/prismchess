@@ -8,7 +8,7 @@ import { QUESTS } from "@/quests/quests";
 import { COLS, isOpen, lightOf, mapOf, cardsInOrder, questsIn, REALMS, waitsFor, closedBy, storyBegun, taleAfter, taleSeen, rememberSeen, type Chapter } from "@/quests/realms";
 import { cardsFor, PAINTED, QUIET, SCENE, SPEAKERS, TALES, type Card } from "../src/quests/frame/tales.js";
 import { faceOf, paintings } from "../src/quests/frame/tale.js";
-import { YARD } from "../src/quests/frame/yard.js";
+import { TARGET, YARD } from "../src/quests/frame/yard.js";
 
 const picture = { src: "x", wide: 4, tall: 1, foot: 0.96 };
 const ids = QUESTS.map((q) => q.id);
@@ -232,26 +232,67 @@ test("a story that came up isn't told again in the same visit, even where the br
 
 test("the practice yard teaches the Warrior's taps with one thing to tap at a time, and nothing in it hints at what comes", () => {
   const steps = TALES.beginning.yard!, taps = steps.filter((s) => "say" in s) as { say: string }[];
-  expect(taps.length).toBe(3);
-  for (const s of taps) { expect(s.say.length).toBeLessThan(50); expect(s.say).not.toMatch(/[—–.]$/); }
-  // The Warrior is the only one you play. Nobody walks onto somebody, or further than the Warrior goes in the levels.
+  expect(taps.length).toBe(6);
+  for (const s of taps) { expect(s.say.length).toBeLessThan(55); expect(s.say).not.toMatch(/[—–.]$/); }
+  // You play the Warrior, then the Princess, then the king. Nobody walks onto somebody, or further than the Warrior goes in the levels.
   const at = structuredClone(YARD);
   const walk = (who: string, to: [number, number]) => {
     expect(Math.max(Math.abs(to[0] - at[who][0]), Math.abs(to[1] - at[who][1]))).toBe(2);
     for (const [other, there] of Object.entries(at)) if (other !== who) expect(String(there)).not.toBe(String(to));
     at[who] = to;
   };
+  expect(TARGET).toEqual([2, 3]);
+  expect(Math.abs(TARGET[0] - YARD.princess[0])).toBe(Math.abs(TARGET[1] - YARD.princess[1]));
+  expect(Math.abs(TARGET[0] - YARD.princess[0])).toBeGreaterThanOrEqual(2);
+  expect(Math.abs(TARGET[0] - YARD.princess[0])).toBeLessThanOrEqual(3);
+  const tapsWho: string[] = [];
   for (const s of steps) {
-    if ("tap" in s) expect(s.tap).toBe("warrior");
-    if ("strike" in s) { expect(s.strike).toBe("king"); expect(Math.max(Math.abs(at.king[0] - at.warrior[0]), Math.abs(at.king[1] - at.warrior[1]))).toBe(1); }
+    if ("tap" in s) { expect(["warrior", "princess", "king"]).toContain(s.tap); tapsWho.push(s.tap); }
+    if ("shoot" in s) expect(s.shoot).toEqual(TARGET);
+    if ("strike" in s) {
+      expect(["king", "warrior"]).toContain(s.strike);
+      const from = s.strike === "king" ? at.warrior : at.king, to = s.strike === "king" ? at.king : at.warrior;
+      expect(Math.max(Math.abs(from[0] - to[0]), Math.abs(from[1] - to[1]))).toBe(1);
+      if (s.strike === "king") expect(s.block).toBe(true);
+    }
     if ("go" in s) walk("warrior", s.go);
-    if ("walks" in s) { expect(s.walks).toBe("king"); walk("king", s.to); }
+    if ("walks" in s) { expect(["king", "princess"]).toContain(s.walks); walk(s.walks, s.to); }
   }
-  // The king ends up beside his brother, whose window the first card is painted at.
+  expect(tapsWho).toEqual(["warrior", "princess", "king"]);
+  // The Warrior ends beside the king, the king ends beside his brother, and the Princess ends beside the Warrior.
+  expect(Math.max(Math.abs(at.warrior[0] - YARD.king[0]), Math.abs(at.warrior[1] - YARD.king[1]))).toBe(1);
   expect(Math.abs(at.king[0] - at.brother[0]) + Math.abs(at.king[1] - at.brother[1])).toBe(1);
-  // The light goes after the joke and before somebody says how early it is, and the king goes to his brother when he's called.
-  const said = steps.map((s) => ("line" in s ? s.line : "dusk" in s ? "dusk" : "walks" in s ? "walks" : "")).filter(Boolean);
-  expect(said).toEqual(["Father, you let him win.", "Did I?", "dusk", "It's barely past noon.", "Brother, come and see this.", "walks"]);
+  expect(Math.max(Math.abs(at.princess[0] - at.warrior[0]), Math.abs(at.princess[1] - at.warrior[1]))).toBe(1);
+  const said = steps.map((s) => ("line" in s ? s.line : "dusk" in s ? "dusk" : "walks" in s ? `walks ${s.walks}` : "shoot" in s ? "shoot" : "strike" in s ? (s.block ? "block" : "strike") : "")).filter(Boolean);
+  expect(said).toEqual([
+    "Warrior.",
+    "You've been my most trusted soldier. And you've taught my daughter well.",
+    "She learns quickly, my king.",
+    "Daughter, take the far target.",
+    "shoot",
+    "Nice shot.",
+    "Thanks.",
+    "Now. Spar with me.",
+    "block",
+    "strike",
+    "dusk",
+    "It's barely past noon.",
+    "Brother, come and see this.",
+    "What is it?",
+    "The light is leaving the day. And it's barely past noon.",
+    "walks king",
+    "walks princess",
+    "You let him win.",
+    "Did I?",
+    "I hope you're not going easy on me too.",
+    "Of course not, Princess.",
+    "Meet me at the stables in the morning. I want to show you something.",
+    "What could you possibly want to show me at the stables?",
+    "She laughs.",
+    "We're going to ride.",
+    "Your father wouldn't like that.",
+    "He won't know.",
+  ]);
   // Everybody who speaks has a painted face, and is called what they are, there and on the cards that follow.
   const names = TALES.beginning.names!;
   for (const s of steps) if ("who" in s) expect(existsSync(new URL(`../src/quests/frame/img/who-${s.who}.webp`, import.meta.url))).toBe(true);
