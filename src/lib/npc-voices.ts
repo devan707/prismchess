@@ -43,7 +43,7 @@ export const VOICES: Record<NpcKey, Voice> = {
     lines: [
       "It can do that. Open it, tap Edit, then Ask the Wizard to change it. Tell him: it takes 2 squares away, any direction.",
       "One of those fits. Your piece already has three abilities, so swap one out.",
-      "Your chest fills back up every day. Building by hand is always free.",
+      "Your chest is full again 7 days after you first use some. Building by hand is always free.",
       "Open the game, tap Options, then Moves. You can turn the dots off there.",
     ].join("\n"),
   },

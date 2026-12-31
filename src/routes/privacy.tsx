@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/shell/AppShell";
-import { PRIVACY_VERSION } from "@/lib/legal";
+import { PRIVACY_UPDATED, PRIVACY_VERSION } from "@/lib/legal";
 
 export const Route = createFileRoute("/privacy")({
   head: () => ({
@@ -27,7 +27,7 @@ function PrivacyPage() {
     <AppShell title="Privacy Policy" back="/more" actions={<span />}>
       <article className="prose-page">
         <p className="text-sm text-muted-foreground">
-          Last updated: {PRIVACY_VERSION} · Version {PRIVACY_VERSION}
+          Last updated: {PRIVACY_UPDATED} · Version {PRIVACY_VERSION}
         </p>
 
         <p>
@@ -121,7 +121,7 @@ function PrivacyPage() {
           <li>To run the core gameplay and community features.</li>
           <li>To authenticate you and keep your account secure.</li>
           <li>To send gameplay-related notifications (your move, challenge accepted, new
-              direct message, friend request) when you have opted in and granted browser
+              direct message, friend request, a full chest) when you have opted in and granted browser
               permission.</li>
           <li>To email you about your account and things related to it, like an answer to a
               request you made in the piece builder or a message you sent us.</li>

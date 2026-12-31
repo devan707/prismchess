@@ -74,7 +74,7 @@ export const HOUSE_FACTS = [
   "The Gatekeeper, another NPC, checks what gets shared. A piece that moves exactly like a normal chess piece, or a game that can't be played, is hidden until its maker fixes it. Its page says what to change. After they save the change it shows again right away, and Check again on that page asks for another look.",
   `Shards pay for what the AI makes. ${FREE}`,
   ...PRICES.map((p) => `${p.what}: ${p.n} ${p.n === 1 ? "shard" : "shards"}.${"line" in p ? ` ${p.line}.` : ""}`),
-  `A chest holds ${SHARDS.chest} shards and fills back up every day.`,
+  `Every player starts with a wood chest of ${SHARDS.chest} shards, and a bigger chest holds more. Each one fills back up to the top every week, on its own day: ${SHARDS.days} days after the player first uses some of a full chest. The chest itself says which day. The bell tells them when it's full.`,
   ...SHARD_REWARDS.map((r) => `${r.what}${"n" in r && r.n ? `: +${r.n} shards` : ""}.${r.line ? ` ${r.line}.` : ""}`.replace(/\.\./g, ".")),
 ] as const;
 
@@ -84,8 +84,8 @@ export const ABOUT_THE_GAME = [
   "Prism Chess is a place to make your own chess: your own pieces, boards and rules, to play and to share. Normal chess is here too, against people or the computer.",
   "One person makes it, on his own. In the game he's Random Reasons. He started it because he kept thinking of new chess variants and wanted one place to build them all, and then saw that other people wanted that too.",
   "The goal, said in public: to be the best place on the internet for chess variants, built together with the players. What players ask for decides much of what gets built next.",
-  "It's free while it's being built. Making pieces and games by hand is always free. What the AI makes costs shards, and every chest fills back up each day.",
-  "The community chest pays for everybody's daily shards. Players can give to it. Giving keeps the AI tools open for all.",
+  "It's free while it's being built. Making pieces and games by hand is always free. What the AI makes costs shards, and every chest fills back up each week.",
+  "The community chest pays for everybody's weekly shards. Players can give to it. Giving keeps the AI tools open for all.",
   "The code is public on GitHub under the MIT license, and other developers are welcome to help. It's written in TypeScript with React, and the data is kept in a Postgres database.",
   "The Wizard, the drawings and the NPCs' answers come from an AI service. The Gatekeeper's checks don't: they're fixed rules.",
   "The computer opponent plays any game a player makes, and learns from the games it loses. Classic Chess is played by Stockfish.",

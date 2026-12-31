@@ -17,7 +17,7 @@ const STILL_FREE = "The Wizard can't draw right now. Your free redraw is still t
 const Again = z.object({ id: z.string().uuid(), wrong: z.string().trim().min(2).max(200) }).optional();
 type Again = z.infer<typeof Again>;
 
-/** The player's own chest. The first look each day fills it up. Null for a guest, who has none.
+/** The player's own chest. When its week is over it's filled up, if the server's round didn't get to it yet. Null for a guest, who has none.
  *  `known` is only for one that has been opened before, or that has something coming, as every badge
  *  does: nobody else needs one before they use it. */
 export const openChest = createServerFn({ method: "POST" })
@@ -39,7 +39,7 @@ export const openChest = createServerFn({ method: "POST" })
     const { checkPlayed, shards } = await import("@/lib/shards.server");
     await checkPlayed(context.userId).catch(() => {});
     const chest = await shards<Chest>("open_chest", { _user: context.userId });
-    if (chest.won.length) await shards("chest_told", { _user: context.userId });
+    if (chest.won.length || chest.filled) await shards("chest_told", { _user: context.userId });
     return chest;
   });
 

@@ -168,12 +168,14 @@ function Split({ stop, onStop, dollars: n, often, giving }: { stop: number; onSt
         </div>
       </div>
       <div aria-live="polite" className="prism-panel divide-y rounded-xl border">
-        <Line picture={pile} got={`${count(b.mine)} for you${each}`}>That's {count(drawings(b.mine))} drawings. They stay until you use them.</Line>
-        <Line picture={sharedChest} got={`${count(b.everybody)} for everyone${each}`}>That's {count(drawings(b.everybody))} drawings for all players.</Line>
+        <Line picture={pile} got={`${count(b.mine)} bonus shards for you${each}`}>That's {count(drawings(b.mine))} drawings. They go on top of your chest and stay until you use them.</Line>
+        <Line picture={CHEST_PICTURES[b.chest.id]} got={b.grows ? `Your own chest becomes a ${b.chest.name.toLowerCase()}` : "Your own chest fills up right away"}>
+          {b.grows ? `Full right away, then up to ${count(b.chest.holds)} every week while the community chest has enough. It's yours for good.` : `Back to ${count(b.chest.holds)}, whatever you've used. After that, it fills up every week as before.`}{often === "weekly" && " Each weekly gift fills it too."}
+        </Line>
+        <Line picture={sharedChest} got={`${count(b.everybody)} shards for everyone${each}`}>That's {count(drawings(b.everybody))} drawings for all players.</Line>
         <Line face={<MyFace light={b.light} />} got={b.light ? `${LIGHTS[b.light - 1].name} around your picture` : "A glow around your picture"}>
           {b.light === 0 ? `It starts at ${count(LIGHTS[0].from)} shards for everyone.` : next ? `It gets brighter at ${count(next.from)} shards for everyone.` : "Thank you for all you give."}
         </Line>
-        {b.grows && <Line picture={CHEST_PICTURES[b.chest.id]} got={`Your own chest becomes a ${b.chest.name.toLowerCase()}`}>{chestLine(b.chest.holds)} It's yours for good.</Line>}
       </div>
     </section>
   );
@@ -333,7 +335,7 @@ function ThankYou({ id }: { id: string }) {
         <p className="text-[0.95rem]">You gave <strong>{count(gift.everybody)} shards</strong> to everyone. That's {count(drawings(gift.everybody))} drawings.</p>
       </section>
       <section className="prism-panel divide-y rounded-xl border">
-        <Line picture={CHEST_PICTURES[gift.chest]} got={`${count(gift.mine)} shards for you`}>{chest ? `Your chest has ${count(inChest(chest))} shards now.` : "They're in your chest."} They stay until you use them.</Line>
+        <Line picture={CHEST_PICTURES[gift.chest]} got={`${count(gift.mine)} bonus shards for you`}>{!chest ? "They're in your chest." : chest.daily >= chest.size ? `Your chest is full too, so you have ${count(inChest(chest))} shards now.` : `You have ${count(inChest(chest))} shards now.`} The bonus stays until you use it.</Line>
         {gift.grew && <Line picture={CHEST_PICTURES[gift.chest]} got={`You have a ${gift.chest} chest now`}>{chestLine(gift.holds)}</Line>}
         {gift.brighter && <Line face={<MyFace light={lightFor(gift.light)} />} got={`${LIGHTS[lightFor(gift.light) - 1].name} around your picture`}>Players see it wherever your picture is.</Line>}
         <Line picture={lightKeeper} got="You're a Light keeper">The badge is on your page.</Line>
