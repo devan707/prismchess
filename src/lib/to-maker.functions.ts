@@ -20,7 +20,7 @@ export const sendToMaker = createServerFn({ method: "POST" })
       details: stored,
     } as never).select("id").single();
     if (error) throw new Error("Couldn't send that. Please try again.");
-    // Bugs still go to a person. A wish waits for the Blacksmith, unless the piece that came with it can't be read.
+    // A wish or a bug waits for the Blacksmith. Staff hear when he passes a bug on, or when a wish can't be read.
     const { makerNotice } = await import("./wish-sent");
     const notice = makerNotice(data.kind, data.text, stored);
     if (notice) try {

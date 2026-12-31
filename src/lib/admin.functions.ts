@@ -610,6 +610,10 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
       status: data.status,
       adminNote: data.adminNote ?? null,
     });
+    // After staff mark a real bug fixed, the Blacksmith writes that it is fixed. That line waits for staff okay.
+    if ((data.status === "answered" || data.status === "approved") && (request as { kind?: string }).kind === "bug" && !data.adminNote) {
+      await (await import("@/lib/npcs.server")).queueBugFixed(data.requestId).catch((e) => console.warn("[admin] bug close:", (e as Error).message));
+    }
     return { ok: true, emailed };
   });
 

@@ -152,7 +152,8 @@ test("a newer wish is still found after thirty old bugs", () => {
     ...Array.from({ length: 30 }, (_, i) => ({ id: `bug-${i}`, kind: "bug", piece_id: "piece" })),
     { id: "wish", kind: "wish", piece_id: null },
   ];
-  expect(nextUnsorted(rows, () => false)?.id).toBe("wish");
+  expect(nextUnsorted(rows, () => false)?.id).toBe("bug-0");
+  expect(nextUnsorted(rows, (id) => id.startsWith("bug-"))?.id).toBe("wish");
   const handled = [
     ...Array.from({ length: 30 }, (_, i) => ({ id: `old-${i}`, kind: "wish", piece_id: null })),
     { id: "later", kind: "wish", piece_id: null },

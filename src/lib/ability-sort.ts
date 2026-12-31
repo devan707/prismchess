@@ -44,9 +44,9 @@ export function sameAsk(a: string, b: string): boolean {
   return true;
 }
 
-/** A pending bug is for a person. A wish, or a request on a piece, can be sorted. */
+/** A wish, a request on a piece, or a bug report can be sorted. The Blacksmith reads bugs. He does not fix them. */
 export function canSortAsk(row: { kind: string | null; piece_id: string | null }): boolean {
-  if (row.kind === "bug") return false;
+  if (row.kind === "bug") return true;
   return row.piece_id != null || row.kind === "wish";
 }
 
