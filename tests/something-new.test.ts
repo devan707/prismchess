@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Line } from "@/game/sentences";
 import type { Spell } from "@/game/wish";
-import { asNewAbility, onlyLooks, sameLines, theVeryThing, whatsNew } from "@/lib/something-new";
+import { asNewAbility, keptNewRequest, onlyLooks, sameLines, theVeryThing, whatsNew } from "@/lib/something-new";
 import { wishSent } from "@/lib/wish-sent";
 
 const queen: Line = { k: "own", v: { does: "both", far: "2", dir: "all", jump: "no", when: "any" } } as Line;
@@ -45,6 +45,8 @@ test("an idea we asked about, and got no answer to, is known by what we understo
 test("asking for a new ability does not treat one the game already has as a request", () => {
   expect(asNewAbility({ is: "can", spell: spell({}) })).toEqual({ is: "known" });
   expect(asNewAbility({ is: "can", spell: spell({}), missing: "vanish" })).toEqual({ is: "sent", cant: true });
+  expect(keptNewRequest({ is: "known" }, true)).toBe(false);
+  expect(keptNewRequest({ is: "sent", cant: false }, true)).toBe(true);
 });
 
 test("when the very thing can't be done, nothing else is offered as a part of it", () => {

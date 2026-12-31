@@ -617,7 +617,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       }
 
       // Said together with the save, or one would cover the other.
-      const sentGeneral = somethingNew.afterSave(row.id), sentAbility = abilityNew.afterSave(row.id);
+      const sentGeneral = await somethingNew.afterSave(row.id), sentAbility = await abilityNew.afterSave(row.id);
       const alsoSent = sentGeneral || sentAbility ? { description: "We got your idea too. We'll get back to you." } : undefined;
       if (isEdit) {
         const refreshed = (row as { refreshedGames?: number }).refreshedGames ?? 0;

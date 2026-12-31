@@ -11,7 +11,7 @@ import { pictureWish } from "@/game/spell-extras";
 import type { Spell } from "@/game/wish";
 import { supabase } from "@/integrations/supabase/client";
 import { helpNotNow, SHARDS, type Chest } from "@/lib/shards";
-import { ASK_NEW_ABILITY, BACK_TO_CARDS, GAME_ALREADY_HAS, NEW_A_DAY, onlyLooks, sameLines, whatsNew, type NewAnswer, type Offer } from "@/lib/something-new";
+import { ASK_NEW_ABILITY, BACK_TO_CARDS, GAME_ALREADY_HAS, NEW_A_DAY, keptNewRequest, onlyLooks, sameLines, whatsNew, type NewAnswer, type Offer } from "@/lib/something-new";
 import { answerNew, askForNew, keepOffer, notWhatIMeant, payForNew, undoNew, unseenNew } from "@/lib/something-new.functions";
 
 const GOT = { title: "We got your request." }, NEWS = "We'll write to you when there's news.";
@@ -59,7 +59,9 @@ export function useSomethingNew({ piece, guest, setChest, onGate, onAdd, onLook,
   const undo = useRef<(() => void) | null>(null);
   /** Saved while we were still looking: the answer finds them wherever they are by then. */
   const saved = useRef<string | null>(null);
+  const pending = useRef<Promise<NewAnswer | null> | null>(null);
   const here = useRef(true);
+  const questionId = onlyNew ? "ability-question" : "new-question";
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
 
   // An answer can be taller than the box was, and its buttons shouldn't hide under the tabs.
@@ -86,15 +88,19 @@ export function useSomethingNew({ piece, guest, setChest, onGate, onAdd, onLook,
     const base = piece;
     saved.current = null;
     setState({ at: "busy", text: words });
+    let finish: (res: NewAnswer | null) => void = () => undefined;
+    pending.current = new Promise((resolve) => { finish = resolve; });
     let res: NewAnswer;
     try {
       res = await run();
     } catch {
+      finish(null);
       if (!here.current) { toast.error("Your idea didn't send. Try again later."); return; }
       again();
       toast.error("That didn't send. Try again.");
       return;
     }
+    finish(res);
     if (saved.current) { await later(saved.current, words, res, base); return; }
     if (!here.current) { if (res.is === "ask") await unseen({ data: { id: res.id } }).catch(() => undefined); return; }
     setText(res.is === "limit" ? words : "");
@@ -149,25 +155,46 @@ export function useSomethingNew({ piece, guest, setChest, onGate, onAdd, onLook,
   };
   const wrong = async (about: About) => {
     const from = state;
-    await look(about.text, () => notThat({ data: { text: about.text, offered: about.offered.slice(0, 600), was: as(piece), ...(about.asked ? { asked: true } : {}) } }), () => setState(from), { offer: about.offer });
+    await look(about.text, () => notThat({ data: { text: about.text, offered: about.offered.slice(0, 600), was: as(piece), ...(about.asked ? { asked: true } : {}), ...(onlyNew ? { onlyNew: true } : {}) } }), () => setState(from), { offer: about.offer });
   };
 
-  /** Called with the saved piece. An idea that's still in the box goes along, as it always did. True when one did. */
-  const afterSave = (pieceId: string): boolean => {
-    if (state.at === "busy") { saved.current = pieceId; return true; }
+  /** Called with the saved piece. An idea that's still in the box goes along, as it always did. True when a request was kept. */
+  const afterSave = async (pieceId: string): Promise<boolean> => {
+    const kept = (res: NewAnswer) => keptNewRequest(res, onlyNew);
+    if (state.at === "busy") {
+      saved.current = pieceId;
+      if (!onlyNew) return true;
+      const res = await pending.current;
+      return !!res && kept(res);
+    }
     const base = piece;
     if (state.at === "ask") {
       // We have the idea already. An answer they were still writing goes along.
       const q = state, said = mine.trim();
       setState({ at: "box" });
-      if (said) void replyTo(q, said, base).then((res) => later(pieceId, q.text, res, base), () => undefined);
-      return true;
+      if (!said) return true;
+      if (!onlyNew) { void replyTo(q, said, base).then((res) => later(pieceId, q.text, res, base), () => undefined); return true; }
+      try {
+        const res = await replyTo(q, said, base);
+        await later(pieceId, q.text, res, base);
+        return kept(res);
+      } catch { return true; }
     }
     const words = text.trim();
     if (words.length < 3) return false;
     setText("");
-    void ask({ data: { text: words, was: as(base), pieceId, ...(onlyNew ? { onlyNew: true } : {}) } }).then((res) => later(pieceId, words, res, base), () => { toast.error("Your piece is saved, but your idea didn't send."); });
-    return true;
+    if (!onlyNew) {
+      void ask({ data: { text: words, was: as(base), pieceId } }).then((res) => later(pieceId, words, res, base), () => { toast.error("Your piece is saved, but your idea didn't send."); });
+      return true;
+    }
+    try {
+      const res = await ask({ data: { text: words, was: as(base), pieceId, onlyNew: true } });
+      await later(pieceId, words, res, base);
+      return kept(res);
+    } catch {
+      toast.error("Your piece is saved, but your idea didn't send.");
+      return false;
+    }
   };
 
   /** From the notice under their bell. */
@@ -198,15 +225,15 @@ export function useSomethingNew({ piece, guest, setChest, onGate, onAdd, onLook,
     inside = card(
       <>
         <p className="text-muted-foreground [overflow-wrap:anywhere]">{q.text}</p>
-        <p id="new-question" className="text-[0.95rem] font-semibold leading-snug">{q.q}</p>
+        <p id={questionId} className="text-[0.95rem] font-semibold leading-snug">{q.q}</p>
         {!own ? (
-          <div className="flex flex-wrap gap-2" role="group" aria-labelledby="new-question">
+          <div className="flex flex-wrap gap-2" role="group" aria-labelledby={questionId}>
             {q.options.map((o) => <Button key={o} type="button" variant="outline" className="h-auto min-h-11 whitespace-normal py-2 text-left" onClick={() => void reply(o)}>{o}</Button>)}
             <Button type="button" variant="outline" className="h-11" onClick={() => setState({ ...q, own: true })}>Something else</Button>
           </div>
         ) : (
           <div className="flex gap-2">
-            <Input autoFocus={q.own} aria-labelledby="new-question" value={mine} maxLength={200} onChange={(e) => setMine(e.target.value)}
+            <Input autoFocus={q.own} aria-labelledby={questionId} value={mine} maxLength={200} onChange={(e) => setMine(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void reply(mine); } }} />
             <Button type="button" variant="outline" className="h-11 shrink-0" disabled={!mine.trim()} onClick={() => void reply(mine)}>Send</Button>
           </div>

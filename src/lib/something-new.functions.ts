@@ -62,7 +62,7 @@ async function lookAt(id: string, row: Row, { said, offer, offered, mayAsk, only
       if (say?.trim().endsWith("?") && !said) return done(await askOr(`He asked: ${say}`, false, undefined, say.trim().slice(0, 200)));
       if (!say || said) return done(await keep(false));
       await (await requests()).delete().eq("id", id);
-      return { is: "says", say };
+      return done({ is: "says", say });
     }
     // The very thing they didn't mean.
     if (offer && sameLines(spell.lines, offer.lines as unknown as Line[])) return done(await keep(false, spell.missing));
@@ -164,21 +164,23 @@ export const undoNew = createServerFn({ method: "POST" })
  *  look at it instead. */
 export const notWhatIMeant = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ text: Text, was: PieceIn, offered: z.string().max(600), asked: z.boolean().optional() }).parse(i))
+  .inputValidator((i: unknown) => z.object({ text: Text, was: PieceIn, offered: z.string().max(600), asked: z.boolean().optional(), onlyNew: z.boolean().optional() }).parse(i))
   .handler(async ({ data, context }): Promise<NewAnswer> => {
     if (context.claims.is_anonymous) throw new Error("This needs a free account.");
     const { withinLimit } = await import("@/lib/rate-limit.server");
     if (!(await withinLimit(`not-meant:${context.userId}`, NEW_A_DAY * 2, 86_400))) return { is: "limit" };
-    const { offered } = data, was = data.was as unknown as PieceNow;
+    const { offered, onlyNew } = data, was = data.was as unknown as PieceNow;
     const asking = data.asked ? null : await (await import("@/lib/quick-question.server")).quickQuestion({
       wish: data.text, piece: was, wizard: `He offered them this, and they say it isn't what they meant: ${offered}`, anyway: "What should be different?",
     });
     const { data: row, error } = await (await requests()).insert({
-      piece_id: null, author_id: context.userId, request_text: data.text, kind: "wish", details: details(data, { offered, ...(asking ? { asking } : {}) }),
+      piece_id: null, author_id: context.userId, request_text: data.text, kind: "wish", details: details(data, { offered, ...(asking ? { asking } : {}), ...(onlyNew ? { onlyNew: true } : {}) }),
     } as never).select("id").single();
     if (error || !row) throw new Error("That didn't send. Please try again.");
     const id = (row as { id: string }).id;
     if (asking) return { is: "ask", id, q: asking.q, options: asking.options };
+    // An ability-only correction still has to be looked at, or a known ability would be kept as a new request.
+    if (onlyNew) return lookAt(id, data, { offered, onlyNew: true });
     await tell(id, data.text, data.was.name);
     return { is: "sent", cant: false };
   });

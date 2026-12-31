@@ -32,6 +32,13 @@ export function asNewAbility(answer: NewAnswer): NewAnswer {
   return answer;
 }
 
+/** After a save, a follow-up is promised only when a request was actually kept. */
+export function keptNewRequest(answer: NewAnswer, onlyNew?: boolean): boolean {
+  if (answer.is === "limit") return false;
+  if (onlyNew && (answer.is === "known" || answer.is === "can" || answer.is === "same" || answer.is === "says")) return false;
+  return true;
+}
+
 /** Ideas in a day. We pay for looking into them. */
 export const NEW_A_DAY = 3;
 
