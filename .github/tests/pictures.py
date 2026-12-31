@@ -34,7 +34,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(channel="chrome")
 
-        async def run(name, *, old=False, admin=False, path="/", wait=0, slow=0, calm=False, before=None, tap=True, after=None, had="2026-12-28"):
+        async def run(name, *, old=False, admin=False, path="/", wait=0, slow=0, calm=False, before=None, tap=True, broken=None, after=None, had="2026-12-28"):
             me = sql("select id from auth.users where email='look-test@example.com'")
             sql(f"update profiles set tos_version='{had}', tos_accepted_at=now()-interval '2 days' where id='{me}'; delete from chests where user_id='{me}'; insert into chests(user_id,filled_on) values('{me}',current_date-2); delete from user_roles where user_id='{me}'")
             if admin: sql(f"insert into user_roles(user_id,role) values('{me}','admin') on conflict do nothing")
@@ -46,7 +46,7 @@ async def main():
             g = await c.new_page(); notes = []
             t0 = time.time()
             g.on("pageerror", lambda e: notes.append("PAGE ERROR " + str(e)[:200]))
-            g.on("console", lambda m: notes.append(f"console.{m.type} {m.text[:200]}") if m.type in ("error",) else None)
+            g.on("console", lambda m: notes.append(f"console.{m.type} {m.text[:200]}") if m.type == "error" and "WebSocket" not in m.text else None)
             async def answered(r):
                 q = r.request
                 try: body = q.post_data or ""
@@ -58,6 +58,16 @@ async def main():
                 if "/token" in r.url: notes.append(f"{time.time()-t0:.1f}s refresh {r.status}")
             g.on("response", lambda r: asyncio.ensure_future(answered(r)))
             g.on("requestfailed", lambda q: notes.append("FAILED " + q.url[-80:] + " " + str(q.failure)) if "tos" in (q.post_data or "") else None)
+            if broken:
+                seen = []
+                async def bad(route):
+                    if "tos_version" not in (route.request.post_data or ""): return await route.fallback()
+                    seen.append(1); notes.append(f"{time.time()-t0:.1f}s try {len(seen)}")
+                    if broken == "never" or (broken == "hangs-once" and len(seen) == 1): return  # no answer, ever
+                    if broken == "fails-once" and len(seen) == 1: return await route.abort("connectionreset")
+                    if broken == "unknown-once" and len(seen) == 1: return await route.continue_(headers={**route.request.headers, "authorization": "Bearer " + expired(s)["access_token"]})
+                    await route.continue_()
+                await g.route(lambda u: "_serverFn" in u, bad)
             if slow:
                 async def late(route): await asyncio.sleep(slow); await route.continue_()
                 await g.route(lambda u: "_serverFn" in u or ":54321" in u, late)
@@ -77,7 +87,7 @@ async def main():
                         says.append("under the finger: " + await g.evaluate("([x,y])=>{const e=document.elementFromPoint(x,y);return e?e.tagName+':'+e.textContent.slice(0,30):'nothing'}", [x, y]))
                         await g.evaluate("__say('TAP')"); await g.touchscreen.tap(x, y)
                 elif tap: await tap(g, c, ok)
-                for _ in range(60):
+                for _ in range(110):
                     if not await ok.count(): break
                     if await g.get_by_text("Couldn't save that").count(): says.append("COULDN'T SAVE SHOWN"); break
                     await g.wait_for_timeout(250)
@@ -131,8 +141,14 @@ async def main():
         async def again(g, c, ok, says):
             await g.reload(wait_until="domcontentloaded"); await g.wait_for_timeout(6000); says.append("after a reload: box " + ("there" if await ok.count() else "NOT there"))
 
+        async def under(g, c, ok):
+            r = await g.get_by_role("dialog").bounding_box(); await g.evaluate("__say('TAP right under the box')"); await g.touchscreen.tap(200, r["y"] + r["height"] + 8); await g.wait_for_timeout(1000)
+            if await ok.count(): await press(g, ok)
+        async def cross(g, c, ok): await g.get_by_role("button", name="Close", exact=True).tap()
         only = os.environ["PICTURES"].split()
         jobs = {
+            "hangs-once": dict(broken="hangs-once"), "fails-once": dict(broken="fails-once"), "unknown-once": dict(broken="unknown-once"), "never": dict(broken="never"),
+            "under-the-box": dict(tap=under, after=again), "cross": dict(tap=cross),
             "plain": {}, "plain-3s": dict(wait=3000), "slow-line": dict(slow=0.6), "admin": dict(admin=True), "admin-expired": dict(admin=True, old=True), "admin-expired-slow": dict(admin=True, old=True, slow=0.6),
             "expired": dict(old=True), "expired-slow": dict(old=True, slow=0.6), "expired-3s": dict(old=True, wait=3000), "calm": dict(calm=True),
             "away-back": dict(tap=back(False)), "away-back-late": dict(tap=back(False, 2500)), "away-expired-back": dict(tap=back(True)), "away-expired-back-slow": dict(tap=back(True), slow=0.6), "away-expired-back-late": dict(tap=back(True, 2500)),
