@@ -8,7 +8,9 @@ export const ASK_SUPPORT = "What happened, and what did you want the game to do?
 export const ASK_REQUEST = "What should the piece do, in one sentence?";
 
 const FIXED_CLAIM =
-  /\b((?:this|it|the bug) is fixed|it's fixed|it is fixed|has been fixed|we've fixed|we fixed|bug is fixed|fixed now)\b/i;
+  /\b((?:this|it|the bug)(?:'s| is| is now) fixed|it's fixed|it is fixed|has been fixed|we've fixed|we fixed|bug is (?:now )?fixed|(?:is|are) now fixed|fixed now)\b/i;
+const UNSURE_FIXED =
+  /\b(?:cannot|can't|can not|could not|couldn't|unable to|not sure|don't know|do not know|won't say|will not say|no way to)\b[^.!?\n]{0,48}\bfixed\b/gi;
 
 /** What the player asked, in ordinary words the staff can read. */
 export function askedPlainly(text: string): string {
@@ -20,7 +22,38 @@ export function askedPlainly(text: string): string {
 }
 
 export function claimsBugFixed(text: string): boolean {
-  return FIXED_CLAIM.test(text);
+  return FIXED_CLAIM.test(text.replace(UNSURE_FIXED, " "));
+}
+
+const ASSIGN_MARK = "#assign-outcome ";
+
+/** Facts the Blacksmith may speak from. The assign outcome stays on the first line for Send. */
+export function spokenFacts(facts?: string | null): string | null {
+  if (!facts) return facts ?? null;
+  if (!facts.startsWith(ASSIGN_MARK)) return facts;
+  const next = facts.indexOf("\n");
+  return next < 0 ? null : facts.slice(next + 1) || null;
+}
+
+/** New drafts always record whether Send has an outcome, including an explicit none. */
+export function packAssignOutcome(facts: string | null | undefined, outcome: unknown): string | null {
+  const rest = spokenFacts(facts ?? null);
+  const line = `${ASSIGN_MARK}${JSON.stringify(outcome ?? null)}`;
+  return rest ? `${line}\n${rest}` : line;
+}
+
+export function hasAssignOutcome(facts?: string | null): boolean {
+  return !!facts?.startsWith(ASSIGN_MARK);
+}
+
+export function readAssignOutcome<T>(facts?: string | null): T | null {
+  if (!hasAssignOutcome(facts)) return null;
+  const line = facts!.slice(ASSIGN_MARK.length).split("\n")[0] ?? "";
+  try {
+    return JSON.parse(line) as T;
+  } catch {
+    return null;
+  }
 }
 
 /** A bug draft must not say the bug is fixed unless the game change is actually in. */

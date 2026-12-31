@@ -16,7 +16,10 @@ export function closeMark(): { close_started: true } {
 
 /** Facts a retry reuses. A closing mark must leave these as they were. */
 export function retryFacts(row: { facts?: string | null }): string | null {
-  return row.facts ?? null;
+  const facts = row.facts ?? null;
+  if (!facts?.startsWith("#assign-outcome ")) return facts;
+  const next = facts.indexOf("\n");
+  return next < 0 ? null : facts.slice(next + 1) || null;
 }
 
 /** A closing reply that didn't finish can go back to the staff. A finished one stays left.
