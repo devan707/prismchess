@@ -2,7 +2,7 @@ import { MAX_NEW } from "@/game/limits";
 import { badgeOf } from "@/lib/badges";
 
 /** Shards of light pay for everything the AI does for a player. The numbers are the same as in the
- *  database, in 20261231140000_shard_prices.sql. A test keeps them alike. */
+ *  database, in 20261231140000_shard_prices.sql and 20261231200000_weekly_chest.sql. A test keeps them alike. */
 export const SHARDS = {
   /** A new piece from the Wizard, alone or in a game he makes or changes. */
   newPiece: 12,
@@ -20,8 +20,10 @@ export const SHARDS = {
   small: 1,
   /** A picture of their own, because it's checked before anyone else sees it. */
   picture: 1,
-  /** What a chest holds to begin with. */
-  chest: 50,
+  /** What a chest holds to begin with. It fills up to that every week. */
+  chest: 100,
+  /** Days from the first use of a full chest until it's full again. */
+  days: 7,
   /** The community chest is filled up to this every Monday. */
   monday: 10_000,
 } as const;
@@ -65,7 +67,7 @@ export const FIXES = { each: 2, day: 6 } as const;
 export const REDRAWS = { each: 1, day: 3 } as const;
 
 export interface Chest {
-  /** Today's shards, and how many it fills back up to. */
+  /** This week's shards, and how many it fills back up to. */
   daily: number;
   size: number;
   /** Bonus shards, won or given. They sit on top, have no limit, and stay until they're used. */
@@ -76,8 +78,10 @@ export interface Chest {
   won: { what: string; shards: number }[];
   /** They haven't shared anything of the Wizard's yet, so the first time brings shards. */
   to_share?: boolean;
-  /** How many came in just now, for a new day. */
+  /** How many came in since the last look, because its week was over. */
   filled?: number;
+  /** By when it's full again. Null while it's full: its week starts when they use some. */
+  fills_at?: string | null;
   /** The community chest is low, so everybody gets the same part of it until it's fuller. */
   low?: boolean;
 }
@@ -88,38 +92,48 @@ export const count = (n: number) => n.toLocaleString("en-US");
 /** What players gave on top of a full community chest. */
 export const overflow = (shards: number) => Math.max(shards - SHARDS.monday, 0);
 
+/** "in 3 days". Nobody's clock matters for that, so the server can say it too. */
+export function fillsIn(at: string, now = Date.now()): string {
+  const hours = (Date.parse(at) - now) / 3_600_000;
+  return hours < 1.5 ? "within the hour" : hours < 36 ? `in ${Math.round(hours)} hours` : `in ${Math.round(hours / 24)} days`;
+}
+/** "Thursday, January 7", for a page on the player's own screen. */
+export const fullOn = (at: string, short = false) => new Date(at).toLocaleDateString("en-US", short ? { weekday: "short", month: "short", day: "numeric" } : { weekday: "long", month: "long", day: "numeric" });
+/** When there's more, for someone who doesn't have enough. */
+export const whenMore = (c: Pick<Chest, "fills_at">) => (c.fills_at ? `Your chest fills up ${fillsIn(c.fills_at)}.` : "");
+
 /** Why he didn't do it, when shards or the day's limit are the reason. */
-export const notNow = (why: "resting" | "empty" | "fixes" | undefined, visitor: boolean, community: number | undefined, price: number) =>
+export const notNow = (why: "resting" | "empty" | "fixes" | undefined, visitor: boolean, chest: Pick<Chest, "fills_at"> | null | undefined, price: number) =>
   why === "fixes" ? "That was the last free try for today"
   : why === "resting" ? "The Wizard is resting until tomorrow"
-  : why && (visitor || !community) ? "The community chest is empty until Monday"
-  : why && `The Wizard takes ${price} shards, and your chest fills up tomorrow`;
+  : why && visitor ? "The community chest is empty until Monday"
+  : why && `The Wizard takes ${price} shards, and ${chest?.fills_at ? `your chest fills up ${fillsIn(chest.fills_at)}` : "you don't have enough"}`;
 
 /** What an ask about a piece takes: for a new one, or for a change to the one that's there. */
 export const pieceBase = (change: boolean) => (change ? SHARDS.ask : SHARDS.newPiece);
 /** What an ask takes, next to the box, and when there's enough for one again. */
-export const askLine = (c: Pick<Chest, "daily" | "extra" | "community">, change: boolean) => {
+export const askLine = (c: Pick<Chest, "daily" | "extra" | "fills_at">, change: boolean) => {
   const n = inChest(c), price = pieceBase(change), what = change ? "A change" : "A new piece";
-  return n >= price ? `${what} takes ${price} of your ${count(n)} shards.` : tooFew(what, price, n, c.community);
+  return n >= price ? `${what} takes ${price} of your ${count(n)} shards.` : tooFew(what, price, n, c);
 };
-const tooFew = (what: string, price: number, n: number, community: number) =>
-  `${what} takes ${price} shards, and you have ${n || "none"} left. ${community ? "Your chest fills up tomorrow." : "The community chest is empty until Monday."}`;
+const tooFew = (what: string, price: number, n: number, c: Pick<Chest, "fills_at">) =>
+  `${what} takes ${price} shards, and you have ${n || "none"} left. ${whenMore(c)}`.trim();
 
 /** The same for a game, without its new pieces. */
 export const gameBase = (change: boolean) => (change ? SHARDS.ask : SHARDS.game);
 /** How many new pieces these shards pay for. */
 export const roomForNew = (have: number, change: boolean) => Math.min(MAX_NEW, Math.max(0, Math.floor((have - gameBase(change)) / SHARDS.newPiece)));
 /** The same next to the box for a game. How many new pieces he'll make isn't known yet, so it says what each one takes. */
-export const gameAskLine = (c: Pick<Chest, "daily" | "extra" | "community">, change: boolean) => {
+export const gameAskLine = (c: Pick<Chest, "daily" | "extra" | "fills_at">, change: boolean) => {
   const n = inChest(c), price = gameBase(change), what = change ? "A change" : "A new game", room = roomForNew(n, change);
-  if (n < price) return tooFew(what, price, n, c.community);
+  if (n < price) return tooFew(what, price, n, c);
   const each = `${what} takes ${price} shards, and each new piece ${SHARDS.newPiece} more.`;
   return `${each} ${room === MAX_NEW ? `You have ${count(n)}.` : room ? `Your ${n} are enough for ${room} new ${room === 1 ? "piece" : "pieces"}.` : `Your ${n} aren't enough for a new piece.`}`;
 };
 
 /** Why the coach or a guide has to wait. */
-export const helpNotNow = (price: number, c: Pick<Chest, "community">) =>
-  `That takes ${price} ${price === 1 ? "shard" : "shards"}. ${c.community ? "Your chest fills up tomorrow." : "The community chest is empty until Monday."}`;
+export const helpNotNow = (price: number, c: Pick<Chest, "fills_at">) =>
+  `That takes ${price} ${price === 1 ? "shard" : "shards"}. ${whenMore(c)}`.trim();
 
 export const THEY_STAY = "They stay until you use them.";
 /** What to say about shards that came since the last time. */
@@ -136,9 +150,9 @@ export function shardNews(won: Chest["won"]): { got: string; why: string } | nul
   const all = [...new Set([...(earned ? [`For ${earned}`] : []), ...other.map((w) => (w.what.startsWith("friend:") ? "A friend joined from your link and played" : w.what.startsWith("gift:") ? "For your gift to the community chest" : CAME[w.what]) ?? "A reward for you")])];
   return { got: `+${count(sum)} bonus shards`, why: `${all.join(". ")}. ${THEY_STAY}` };
 }
-/** The chest filled up again today, and who from: the chest that everybody shares. */
+/** The chest filled up again, and who from: the chest that everybody shares. */
 export const fillLine = (c: Pick<Chest, "filled" | "daily" | "size" | "low">) =>
-  c.filled ? { got: `+${count(c.filled)} daily shards`, why: `From the community chest. ${c.daily >= c.size ? "Yours is full again." : c.low ? "It's low, so everyone gets the same." : "Yours filled up a little."}` } : null;
+  c.filled ? { got: `+${count(c.filled)} shards`, why: `From the community chest. ${c.daily >= c.size ? "Yours is full again." : c.low ? "It's low, so everyone gets the same part for now." : "Yours filled up a little."}` } : null;
 
 /** What takes shards, in one list for every place that says it. */
 export const PRICES = [
@@ -155,7 +169,7 @@ export const PRICES = [
 export const FREE = "Playing, building by hand, the Wizard's ready answers, saving and sharing are free.";
 /** What gives shards. A new reward is one more line. */
 export const SHARD_REWARDS = [
-  { what: `Your chest fills back up to ${SHARDS.chest} every day`, line: "Whatever you used the day before comes back." },
+  { what: "Your chest fills back up to the top every week", line: `${SHARDS.days} days after you first use some` },
   { what: "Share your first piece or game from the Wizard", n: FIRST_SHARE.shards, line: "Once" },
   { what: "Bring a friend", n: FRIEND.shards, line: `They join from your link and finish a game. They get ${FRIEND.shards} too. Up to ${FRIEND.month} friends a month.` },
   ...(Date.now() < EARLY.until ? [{ what: "Join before 2027", n: EARLY.shards, line: "Our thank you for being here early" }] : []),

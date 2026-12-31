@@ -44,8 +44,8 @@ export function CommunityChest({ shards, mine, low, title: Title = "h3", about, 
         {shards === 0
           ? mine ? "It's empty until Monday, so yours won't fill up before then. The shards you still have work as always."
             : "It's empty until Monday. Then it fills up each player's own chest again."
-          : low ? "It's low, so everyone's chest fills up less, all the same. Bonus shards stay as they are. On Monday it's full again."
-          : about ?? `One chest for all players. It fills ${mine ? "yours" : "each player's own chest"} up every day, and it's full again every Monday.`}
+          : low ? "It's low, so everyone's chest gets the same part for now, and the rest on Monday at the latest. Bonus shards stay as they are."
+          : about ?? `One chest for all players. It fills ${mine ? "yours" : "each player's own chest"} up every week, and it's full again every Monday.`}
       </p>
       {/* On Home a tap opens the chest, and the button is there. */}
       {!onOpen && <GiveLink className="mt-3 w-full" />}

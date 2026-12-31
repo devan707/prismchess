@@ -69,7 +69,7 @@ export function checkoutFor(g: Start, managed = true): Fields {
         unit_amount: g.dollars * 100,
         // $5 is $5: a tax comes out of it, not on top.
         tax_behavior: "inclusive",
-        product_data: { name: "Shards for Prism Chess", description: `${count(b.mine)} shards for you and ${count(b.everybody)} for everyone${weekly ? ", every week" : ""}`, tax_code: TAX_CODE },
+        product_data: { name: "Shards for Prism Chess", description: `Your own chest filled up, ${count(b.mine)} bonus shards for you and ${count(b.everybody)} for everyone${weekly ? ", every week" : ""}`, tax_code: TAX_CODE },
         ...(weekly ? { recurring: { interval: "week" } } : {}),
       },
     } },

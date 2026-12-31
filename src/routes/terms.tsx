@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/shell/AppShell";
-import { TOS_VERSION } from "@/lib/legal";
+import { TOS_UPDATED, TOS_VERSION } from "@/lib/legal";
 import { CHECKS } from "@/lib/house-rules";
 
 export const Route = createFileRoute("/terms")({
@@ -28,7 +28,7 @@ function TermsPage() {
     <AppShell title="Terms of Service" back="/more" actions={<span />}>
       <article className="prose-page">
         <p className="text-sm text-muted-foreground">
-          Last updated: {TOS_VERSION} · Version {TOS_VERSION}
+          Last updated: {TOS_UPDATED} · Version {TOS_VERSION}
         </p>
 
         <p>
@@ -165,7 +165,7 @@ function TermsPage() {
         </p>
         <p>
           We fill the community chest and decide how its shards are shared and refilled. We can
-          change that at any time, including how much your chest fills each day. Shards you
+          change that at any time, including how much your chest fills and how often. Shards you
           bought for yourself stay yours.
         </p>
         <p>
