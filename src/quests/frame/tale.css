@@ -49,4 +49,6 @@
 .st-reel p{position:absolute;inset:auto 6% 7%;z-index:1;max-width:none;margin:0 auto;font:700 clamp(20px,6vw,30px)/1.3 Cinzel,Georgia,serif;color:#f6e8c8;text-shadow:0 0 12px #000,0 2px 4px #000;opacity:0;text-wrap:balance}
 .st-reel h2{position:absolute;inset:0;z-index:2;display:grid;place-items:center;margin:0;opacity:0;font:700 clamp(36px,11vw,58px)/1.1 Cinzel,Georgia,serif;color:#f6e3b4;text-shadow:0 0 26px #eea64a99,0 2px 3px #000}
 @media (max-height:480px) and (orientation:landscape){.st-reel{width:min(100vw,150dvh);aspect-ratio:auto;height:100dvh}/* the words beside the painting */.st-frame{--w:min(46vw,80dvh);flex-direction:row;gap:14px;padding:0}.st-pics{flex:none;height:min(100dvh,calc(var(--w)*1.5))}.st-words{width:min(46vw,420px)}}
+/* A short landscape screen: a smaller face and smaller words, so the whole line stays on the screen. */
+@media (max-height:360px) and (orientation:landscape){.st-frame{--w:min(40vw,80dvh);gap:8px}.st-words{--face:64px;width:min(56vw,360px);max-height:100dvh}.st-words img{min-height:0}.st-words div{padding:6px 28px 6px 10px}.st-words p{font-size:15px;line-height:1.25}}
 @media (prefers-reduced-motion:reduce){.st,.st-next svg{animation:none}}
