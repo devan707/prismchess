@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import type { Line } from "@/game/sentences";
 import type { Spell } from "@/game/wish";
 import { asNewAbility, keptNewRequest, onlyLooks, sameLines, theVeryThing, whatsNew } from "@/lib/something-new";
-import { wishSent } from "@/lib/wish-sent";
+import { makerNotice, wishSent } from "@/lib/wish-sent";
 
 const queen: Line = { k: "own", v: { does: "both", far: "2", dir: "all", jump: "no", when: "any" } } as Line;
 const jump: Line = { k: "own", v: { does: "take", far: "x4", dir: "all", jump: "yes", when: "any" } } as Line;
@@ -40,6 +40,13 @@ test("an idea we asked about, and got no answer to, is known by what we understo
   expect(wishSent("freezes", { wish: "freezes", asking: { q: "For how long?" }, made })).toMatchObject({ unsaid: "freezes" });
   // Answered, or never asked.
   expect(wishSent("freezes", { wish: "freezes", made })).not.toHaveProperty("unsaid");
+});
+
+test("an unreadable wish notifies staff, and a bug still does", () => {
+  expect(makerNotice("wish", "it sings", null)).toEqual({ title: "A piece request needs a look", body: "it sings" });
+  expect(makerNotice("wish", "it sings", { wish: "it sings" })).toEqual({ title: "A piece request needs a look", body: "it sings" });
+  expect(makerNotice("bug", "the rook did not move", null)).toEqual({ title: "Something's wrong with a piece", body: "the rook did not move" });
+  expect(makerNotice("wish", "throws bees", { wish: "throws bees", made: { name: "Bee Keeper", structure: false, lines: [queen] } })).toBeNull();
 });
 
 test("asking for a new ability does not treat one the game already has as a request", () => {

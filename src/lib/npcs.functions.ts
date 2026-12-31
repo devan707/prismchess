@@ -74,7 +74,7 @@ export const readNpcDesk = createServerFn({ method: "GET" })
 
 async function buildList(): Promise<ListLine[]> {
   const { npcDb: db } = await import("@/lib/npcs.server");
-  const { data } = await db.from("piece_ability_requests").select("id, list_state, list_note, list_unclear, talk, request_text, created_at, author_id, piece:custom_pieces(name)").not("list_state", "is", null)
+  const { data } = await db.from("piece_ability_requests").select("id, list_state, list_note, list_unclear, list_same_as, talk, request_text, created_at, author_id, piece:custom_pieces(name)").not("list_state", "is", null).is("list_same_as", null)
     .order("created_at", { ascending: false }).limit(100);
   const rows = (data ?? []) as unknown as { id: string; list_state: ListLine["state"]; list_note: string | null; list_unclear: boolean; talk: Talk[] | null; request_text: string; created_at: string; author_id: string; piece: { name: string } | null }[];
   if (!rows.length) return [];

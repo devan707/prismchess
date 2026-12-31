@@ -181,7 +181,7 @@ test("they know what the game is, and keep quiet about what's under the hood", (
     for (const k of NPC_KINDS) expect(rulesFor(n, k)).toContain("Which AI company or model");
   }
   expect(UNDER_THE_HOOD).toContain("no promises");
-  expect(ON_THE_LIST).toBe("The game can't do that yet. It's on the list. I'll write to you when it's built.");
+  expect(ON_THE_LIST).toBe("It's being looked at. I'll write to you when there's news.");
 });
 
 // ── Making sure what a player wants ──
