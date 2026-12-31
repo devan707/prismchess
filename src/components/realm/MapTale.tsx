@@ -1,7 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { musicByItself, SOUND_DEFAULTS, soundPrefs } from "@/audio/prefs";
+import { HAS_MUSIC } from "@/audio/music";
+import { musicByItself, onSoundPrefs, SOUND_DEFAULTS, soundPrefs, useSoundPrefs } from "@/audio/prefs";
 import { tapeOf } from "@/audio/tape";
+import { SoundSettings } from "@/components/audio/SoundSettings";
+import { Volume2, VolumeX } from "@/components/icons";
 import { animationsOn } from "@/fx/prefs";
 import { useBackCloses } from "@/hooks/useBackCloses";
 import { filmAsCards, playFilm, tellTale } from "@/quests/frame/tale.js";
@@ -29,7 +32,32 @@ const art = Object.fromEntries(
     .map(([path, url]) => [path.replace(/^.*\/|\.\w+$/g, ""), url]),
 );
 
-/** Story on the map, over the whole screen: its film if it has one, a little to play, then its cards. Skip ends it all.
+const effectGain = (loudness: number) => {
+  const { effects } = soundPrefs();
+  return effects.on ? Math.min(1, loudness * (effects.volume / SOUND_DEFAULTS.effects.volume)) : 0;
+};
+const musicGain = () => {
+  const { effects, music } = soundPrefs();
+  return Math.min(1, 0.8 * Math.max(music.on ? music.volume / SOUND_DEFAULTS.music.volume : 0, effects.on ? effects.volume / SOUND_DEFAULTS.effects.volume : 0));
+};
+
+/** The same sound settings as the rest of the game, on the intro and the yard. */
+function StorySound() {
+  const [open, setOpen] = useState(false);
+  const { effects, music } = useSoundPrefs();
+  const silent = !effects.on && !(HAS_MUSIC && music.on);
+  return (
+    <div className="st-sound">
+      <button type="button" aria-expanded={open} aria-label={silent ? "Sound, off" : "Sound"} onClick={() => setOpen((v) => !v)}>
+        {silent ? <VolumeX /> : <Volume2 />}
+      </button>
+      {open && <div className="st-sound-panel"><SoundSettings /></div>}
+    </div>
+  );
+}
+
+/** Story on the map, over the whole screen: its film if it has one, a little to play, then its cards.
+ *  Skip on the film ends only the film. Skip on the yard leaves the yard.
  *  first: the map hasn't shown yet, so the phone's back button leaves the realm. */
 export default function MapTale({ id, first = false, onDone }: { id: string; first?: boolean; onDone: () => void }) {
   const root = useRef<HTMLDivElement>(null), done = useRef(onDone);
@@ -39,26 +67,42 @@ export default function MapTale({ id, first = false, onDone }: { id: string; fir
     const box = root.current!, tale = TALES[id] as Tale, still = !animationsOn();
     let gone = false;
     musicByItself(true);
-    const { effects, music } = soundPrefs(), loud = Math.min(1, 0.8 * Math.max(music.on ? music.volume / SOUND_DEFAULTS.music.volume : 0, effects.on ? effects.volume / SOUND_DEFAULTS.effects.volume : 0));
+    const heard = new Map<HTMLAudioElement, number>();
     const hear = (sound: string, loudness = 0.5) => {
-      if (!SOUNDS[sound] || !effects.on) return;
+      if (!SOUNDS[sound]) return;
+      const gain = effectGain(loudness);
+      if (gain <= 0) return;
       const a = new Audio(SOUNDS[sound]);
-      a.volume = Math.min(1, loudness * (effects.volume / SOUND_DEFAULTS.effects.volume));
+      a.volume = gain;
+      heard.set(a, loudness);
+      a.addEventListener("ended", () => heard.delete(a));
       void a.play().catch(() => { /* then it stays silent */ });
       return a;
     };
-    const song = tale.film && !still ? tapeOf(tape, loud) : null;
+    const song = tale.film && !still ? tapeOf(tape, musicGain()) : null;
+    const hush = onSoundPrefs(() => {
+      song?.setVolume(musicGain());
+      for (const [a, loudness] of heard) {
+        const gain = effectGain(loudness);
+        a.volume = gain;
+        if (gain <= 0) a.pause();
+      }
+    });
     void (async () => {
       const how = { art: tale.torn ? { ...art, "who-warrior": art["who-warrior-torn"] } : art, calm: still, hear, names: tale.names };
-      let skipped = !!tale.film && (still ? await tellTale(box, filmAsCards(tale.film), how) : await playFilm(box, tale.film, "Dark Prism", { art, tape: song }));
-      if (tale.yard && !gone && !skipped) {
+      if (tale.film) {
+        if (still) await tellTale(box, filmAsCards(tale.film), { ...how, skip: "Skip intro" });
+        else await playFilm(box, tale.film, "Dark Prism", { art, tape: song, skip: "Skip intro" });
+      }
+      let skipped = false;
+      if (tale.yard && !gone) {
         skipped = await playYard(box, tale.yard, how);
         if (!gone && !skipped) rememberSeen("yard");
       }
-      if (!gone && !skipped) await tellTale(box, tale.cards, how);
+      if (!gone && !skipped) await tellTale(box, tale.cards, { ...how, skip: "Skip story" });
       if (!gone) done.current();
     })();
-    return () => { gone = true; box.querySelector<HTMLElement>(".st-skip")?.click(); song?.end(); musicByItself(false); box.innerHTML = ""; };
+    return () => { gone = true; hush(); box.querySelector<HTMLElement>(".st-skip")?.click(); song?.end(); musicByItself(false); box.innerHTML = ""; };
   }, [id]);
-  return createPortal(<div ref={root} className={first ? "st-dark" : undefined} />, document.body);
+  return createPortal(<><div ref={root} className={first ? "st-dark" : undefined} /><StorySound /></>, document.body);
 }

@@ -4,9 +4,9 @@ import { audio } from "./context";
  *  sound, it comes in at the right place on that tap. Until then the film is silent. */
 export function tapeOf(url: string, volume: number) {
   const a = audio();
-  if (!a || volume <= 0) return null;
+  if (!a) return null;
   const gain = a.createGain();
-  gain.gain.value = volume;
+  gain.gain.value = Math.max(0, volume);
   gain.connect(a.destination);
   let piece: AudioBuffer | null = null, source: AudioBufferSourceNode | null = null;
   /** How far the film was at its last stop, and when it went on, in milliseconds. */
@@ -24,6 +24,7 @@ export function tapeOf(url: string, volume: number) {
   fetch(url).then((r) => r.arrayBuffer()).then((b) => a.decodeAudioData(b)).then((b) => { piece = b; sound(); }).catch(() => { /* then it stays silent */ });
   const tape = {
     play() { since ??= performance.now(); sound(); return Promise.resolve(); },
+    setVolume(v: number) { gain.gain.value = Math.max(0, v); },
     pause() {
       if (since !== null) at += performance.now() - since;
       since = null;

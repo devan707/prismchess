@@ -1,12 +1,12 @@
 /* The practice yard (yard.js): a small board in the middle of the story. Its marks are the levels' own, see style.css. */
-.yd{--c:calc(100%/5);position:fixed;touch-action:manipulation;inset:0;z-index:60;background:#05060c;color:#f3f5f8;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;text-align:center}
+.yd{--c:calc(100%/6);position:fixed;touch-action:manipulation;inset:0;z-index:60;background:#05060c;color:#f3f5f8;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;text-align:center}
 .yd *{box-sizing:border-box}.yd i{pointer-events:none}
 .yd-sky,.yd-late{position:absolute;inset:0}.yd-sky{background:linear-gradient(#8fc3e6,#dcebee 42%,#cbb893 60%,#8b7a5e)}
 .yd-late{background:linear-gradient(#0c1330,#27315a 42%,#1c2036 60%,#0b0d18);opacity:0;transition:opacity 2.4s ease-in}
 .yd-all{position:absolute;inset:calc(66px + env(safe-area-inset-top)) 0 calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;opacity:0;transition:opacity .5s}
 .yd-in .yd-all{opacity:1}.yd-sky,.yd-late{transition-property:opacity}.yd:not(.yd-in) .yd-sky{opacity:0}.yd-sky{transition-duration:.5s}
 .yd-out .yd-all,.yd-out .yd-sky,.yd-out .yd-late{opacity:0;transition:opacity .55s}
-.yd-board{position:relative;isolation:isolate;flex:none;width:min(100vw - 14px,460px,(100dvh - 240px)*200/286);aspect-ratio:200/286}
+.yd-board{position:relative;isolation:isolate;flex:none;width:min(100vw - 10px,520px,(100dvh - 228px)*240/326);aspect-ratio:240/326}
 .yd-land,.yd-lamp{position:absolute;inset:0;width:100%;height:100%;display:block;max-width:none}
 .yd-land{border-radius:0 0 4px 4px;overflow:hidden;filter:drop-shadow(0 8px 18px #0007)}
 .yd-men,.yd-marks{position:absolute;inset:0;z-index:2;pointer-events:none}.yd-marks{z-index:3}
@@ -32,7 +32,7 @@
 @keyframes yd-glow{50%{opacity:.5;scale:.95}}
 .yd-dot i{position:absolute;inset:32%;border-radius:50%;background:oklch(.74 .16 220);box-shadow:0 0 0 1.5px #0a1114aa}
 .yd-ring i{position:absolute;inset:5%;border-radius:50%;border:4px solid oklch(.66 .23 25);box-shadow:0 0 0 1px #0009,inset 0 0 0 1px #0009}
-.yd-words{flex:none;width:min(100vw - 14px,460px);height:134px;display:flex;align-items:center;justify-content:center}
+.yd-words{flex:none;width:min(100vw - 10px,520px);height:134px;display:flex;align-items:center;justify-content:center}
 .yd-words p{margin:0;font:600 clamp(18px,5vw,21px)/1.32 Inter,system-ui,sans-serif;color:#fff;text-wrap:balance}
 /* what to tap: a small sign */
 .yd-sign{display:flex;align-items:center;gap:10px;max-width:100%;padding:12px 20px 12px 14px;border-radius:32px;background:#101722d9;text-align:left}
@@ -42,6 +42,7 @@
 .yd-said img{flex:none;height:100%;aspect-ratio:7/8;object-fit:cover;border-right:1px solid #eebb5566}
 .yd-said div{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:8px 14px}
 .yd-said b{font:700 16px/1.2 Cinzel,Georgia,serif;letter-spacing:.05em;color:#f0cf86}
+.yd-tap{align-self:flex-end;font:600 13px/1 Inter,system-ui,sans-serif;color:#f0cf86;opacity:.8}
 /* whoever speaks stands in the light, and the others step back */
 .yd-talk .yd-you:after{opacity:0;animation:none}
 .yd-man.yd-speaks:after{content:"";position:absolute;inset:-26%;z-index:-1;border-radius:50%;background:radial-gradient(rgb(255 214 120/.98) 14%,rgb(255 200 90/.6) 42%,#0000 70%);opacity:1;animation:none}
@@ -50,5 +51,5 @@
 .yd-talk .yd-man.yd-speaks img,.yd-night.yd-talk .yd-man.yd-speaks img{filter:drop-shadow(0 0 2px #ffdf94) drop-shadow(0 2px 2px #0008);scale:1.12}
 .yd-calm *,.yd-calm *:before,.yd-calm *:after{animation:none!important}.yd-calm .yd-late,.yd-calm .yd-dark,.yd-calm .yd-lamp{transition-duration:.8s;transition-delay:0s}
 /* a phone held sideways: the words beside the board */
-@media (max-height:480px) and (orientation:landscape){.yd-all{inset:8px 0;flex-direction:row;gap:20px}.yd-board{width:min(50vw,(100dvh - 16px)*200/286)}.yd-words{width:min(42vw,360px)}}
+@media (max-height:480px) and (orientation:landscape){.yd-all{inset:8px 0;flex-direction:row;gap:20px}.yd-board{width:min(52vw,(100dvh - 16px)*240/326)}.yd-words{width:min(42vw,360px)}}
 @media (prefers-reduced-motion:reduce){.yd *,.yd *:before,.yd *:after{animation:none!important}}
