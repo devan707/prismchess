@@ -11,6 +11,7 @@ import {
   adminResolveAbilityRequest,
 } from "@/lib/admin.functions";
 import { SupportTicket, type SupportMessage } from "@/components/admin/SupportTicket";
+import { AssignNpc } from "@/components/admin/AssignNpc";
 import { adminListSupportMessages } from "@/lib/support.functions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -91,6 +92,7 @@ function ReportsPage() {
     <AbilityRow
       key={r.id}
       row={r}
+      onChange={reload}
       onResolve={async (status, note) => {
         try {
           const { emailed } = await resolveAbility({ data: { requestId: r.id, status, adminNote: note || undefined } });
@@ -194,7 +196,7 @@ function ReportsPage() {
   );
 }
 
-function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "pending" | "answered" | "approved" | "declined", note: string) => void }) {
+function AbilityRow({ row, onResolve, onChange }: { row: AbilityReq; onResolve: (status: "pending" | "answered" | "approved" | "declined", note: string) => void; onChange: () => void }) {
   const [note, setNote] = useState("");
   const r = row as any;
   return (
@@ -242,6 +244,7 @@ function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "
             <Button size="sm" variant="outline" onClick={() => onResolve("approved", note)}>Approve</Button>
             <Button size="sm" variant="outline" onClick={() => onResolve("declined", note)}>Decline</Button>
           </div>
+          <AssignNpc kind="request" id={row.id} onSent={onChange} />
         </div>
       ) : (
         <div className="flex items-center justify-between gap-2">

@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { playItself, playedInWords } from "../src/game/ai/self-play";
 import { standardDesign } from "../src/game/standard";
 import { boardFacts, gameFacts } from "../src/lib/npc-facts";
-import { againFor, staffNote, withNote, DOES, NPC_KINDS, npcFor, readCheck, readSaid, rulesFor, speak, wrongWith, type About } from "../src/lib/npc-voice";
+import { againFor, ideasOf, newLookAsk, notesOf, passed, readAgain, soundsLike, staffNote, triedOf, withNote, DOES, NPC_KINDS, npcFor, readCheck, readSaid, rulesFor, speak, wrongWith, type About } from "../src/lib/npc-voice";
 import { ABOUT_NPCS, isNpc, NPCS, npcByUsername, npcOf } from "../src/lib/npcs";
 import { isReservedUsername } from "../src/lib/legal";
 
@@ -110,12 +110,86 @@ test("what the staff say about one is kept, and goes for all that come after", (
   const why = withNote(withNote("The odd part was the Pawn.", "Too long"), "Don't explain\n the joke");
   expect(staffNote("The odd part was the Pawn.")).toBeNull();
   expect(staffNote(why)).toBe("Too long / Don't explain the joke");
-  expect(withNote("", "x".repeat(900)).length).toBe(600);
+  expect(staffNote(withNote("", "x".repeat(900)))!.length).toBe(600);
+  const slash = withNote("", `Avoid "win / lose" wording`);
+  expect(notesOf(slash)).toEqual([`Avoid "win / lose" wording`]);
+  expect(notesOf(withNote(slash, "Shorter"))).toEqual([`Avoid "win / lose" wording`, "Shorter"]);
+  expect(notesOf("Staff: Too long / Don't explain the joke")).toEqual(["Too long", "Don't explain the joke"]);
+  // Too many notes: the oldest go, never the newest.
+  const many = Array.from({ length: 9 }, (_, i) => `${i} ${"x".repeat(100)}`).reduce((w, n) => withNote(w, n), "");
+  expect(staffNote(many)!.length).toBeLessThanOrEqual(600);
+  expect(notesOf(many).at(-1)).toStartWith("8 ");
   const rules = rulesFor(npcOf("jester"), "game", [{ wrote: "A", became: "A", note: "Funnier" }, { wrote: "C", became: null, note: "Too mean" }]);
   expect(rules).toContain('You wrote "A". It went out. They said: "Funnier"');
   expect(rules).toContain('It was thrown away. They said: "Too mean"');
-  expect(againFor("A", "Shorter")).toContain('says: "Shorter"');
+  expect(rulesFor(npcOf("jester"), "game", [{ wrote: "A", became: "B", note: "Funnier", open: true }])).toContain('You wrote "A". They sent it back. They said: "Funnier"');
 });
+
+const OLD = ["The Rook left the corner on move nine and Black never found it again. A map is cheap when the Rook is the one drawing."];
+test("after a note every note counts, and the old joke is off limits", () => {
+  const ask = againFor("topic", { wrote: "New one", notes: ["Too literal", "Another angle"], old: OLD });
+  expect(ask).toContain('The newest note counts most: "Another angle"');
+  expect(ask).toContain("- Too literal");
+  expect(ask).toContain(`- ${OLD[0]}`);
+  expect(ask).not.toContain("Add no new facts");
+  // An answer to one player stays with its facts.
+  expect(againFor("support", { wrote: "A", notes: ["Shorter"] })).toContain("Add no new facts");
+});
+test("the same joke in other words doesn't count as a new one", () => {
+  expect(soundsLike("A map is fine until the Rook is the one drawing.", OLD[0])).toBe(true);
+  expect(soundsLike("The Rook left on move nine and Black never found it.", OLD[0])).toBe(true);
+  expect(soundsLike("Nobody told the King. He still guards the corner.", OLD[0])).toBe(false);
+  const raw = { small: false, lines: ["A map is cheap when the Rook is the one drawing.", "The Pawns saw it all and said nothing.", "The Pawns saw it all and said nothing at all.", "Great game.", "The other corner is jealous.", 7] };
+  expect(readAgain(raw, "topic", OLD)).toEqual({ small: false, lines: ["The Pawns saw it all and said nothing.", "Great game.", "The other corner is jealous."] });
+  // A staff note can ask for a question, so a public retry is not thrown out for asking one.
+  expect(readAgain({ small: false, lines: ["Did the Rook draw that map?", "See www.example.com?"] }, "topic", OLD).lines).toEqual(["Did the Rook draw that map?"]);
+  expect(readAgain({ small: false, lines: ["Should it jump over one piece?"] }, "request", []).lines).toEqual(["Should it jump over one piece?"]);
+  // Only a small fix keeps the joke.
+  expect(readAgain({ small: true, lines: [OLD[0], "A map is cheap when the Rook draws."] }, "topic", OLD)).toEqual({ small: true, lines: ["A map is cheap when the Rook draws."] });
+  expect(readAgain(null, "topic", OLD).lines).toEqual([]);
+});
+test("the second look drops what's made up or old", () => {
+  const lines = ["One", "Two", "Three"], raw = { lines: [{ n: 1, true: true, new: true, kind: true }, { n: 2, true: true, new: false, kind: true }, { n: 3, true: false, new: true, kind: true }] };
+  expect(passed(raw, lines, false)).toEqual(["One"]);
+  expect(passed(raw, lines, true)).toEqual(["One", "Two"]);
+  expect(passed({}, lines, false)).toEqual([]);
+  expect(newLookAsk({ kind: "topic", wrote: "hi" }, ["Shorter"], OLD, lines)).toContain("2. Two");
+});
+test("what it brought is kept with the notes, and never shows as one", () => {
+  const why = withNote(withNote("The odd part.", "Shorter", ["A", "B"]), "Funnier", ["C / D", "E"]);
+  expect(staffNote(why)).toBe("Shorter / Funnier");
+  expect(triedOf(why)).toEqual([["A", "B"], ["C / D", "E"]]);
+  expect(ideasOf(why)).toEqual(["C / D", "E"]);
+  const noted = withNote(why, "Good one");
+  expect(triedOf(noted)).toEqual([["A", "B"], ["C / D", "E"], []]);
+  expect(triedOf(noted).flat()).toEqual(["A", "B", "C / D", "E"]);
+  expect(ideasOf(noted)).toEqual([]);
+  expect(triedOf("The odd part.")).toEqual([]);
+  expect(ideasOf("The odd part.")).toEqual([]);
+});
+test("a note-only marker does not push an older batch out of the exclusion history", () => {
+  const three = withNote(withNote(withNote("", "One", ["A"]), "Two", ["B"]), "Three", ["C"]);
+  expect(triedOf(three)).toEqual([["A"], ["B"], ["C"]]);
+  const noted = withNote(three, "Note only");
+  expect(triedOf(noted)).toEqual([["A"], ["B"], ["C"], []]);
+  expect(ideasOf(noted)).toEqual([]);
+  const again = withNote(noted, "Still none");
+  expect(triedOf(again)).toEqual([["A"], ["B"], ["C"], []]);
+  expect(ideasOf(again)).toEqual([]);
+  const next = withNote(again, "More", ["D"]);
+  expect(triedOf(next)).toEqual([["A"], ["B"], ["C"], ["D"]]);
+  expect(triedOf(next).flat()).toEqual(["A", "B", "C", "D"]);
+  expect(ideasOf(next)).toEqual(["D"]);
+});
+test("a later retry still keeps accepted ideas, and a checker failure is not 'nothing better'", () => {
+  const ran = Bun.spawnSync(["bun", "test", "./tests/fixtures/npc-retry-server.ts"], {
+    env: { ...process.env, PATH: `${process.env.HOME}/.bun/bin:${process.env.PATH}` },
+  });
+  const said = `${ran.stdout.toString()}\n${ran.stderr.toString()}`;
+  if (ran.exitCode !== 0) console.error(said);
+  expect(said).toContain("5 pass");
+  expect(ran.exitCode, said).toBe(0);
+}, 60_000);
 test("the Blacksmith knows the prices as they are", () => {
   expect(rulesFor(npcOf("blacksmith"), "support")).toContain("fills back up to the top every week");
 });
@@ -181,7 +255,7 @@ test("they know what the game is, and keep quiet about what's under the hood", (
     for (const k of NPC_KINDS) expect(rulesFor(n, k)).toContain("Which AI company or model");
   }
   expect(UNDER_THE_HOOD).toContain("no promises");
-  expect(ON_THE_LIST).toBe("The game can't do that yet. It's on the list. I'll write to you when it's built.");
+  expect(ON_THE_LIST).toBe("It's being looked at. I'll write to you when there's news.");
 });
 
 // ── Making sure what a player wants ──

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { onlyAdmins } from "@/lib/admin-only";
 import { pageOf } from "@/lib/post";
-import { isPrivate, staffNote, withNote, wrongInUpdate, wrongWith, type NpcKind, type NpcPost, type Talk } from "@/lib/npc-voice";
+import { ideasOf, isPrivate, staffNote, withNote, wrongInUpdate, wrongWith, type NpcKind, type NpcPost, type Talk } from "@/lib/npc-voice";
 import { FIRST_CHECKED, NPCS, npcById, npcOf, type NpcKey } from "@/lib/npcs";
 import type { NpcRow } from "@/lib/npcs.server";
 
@@ -18,6 +18,8 @@ export interface NpcLine {
   why: string;
   /** What the staff said about it. */
   note: string | null;
+  /** What it brought after the last note, to pick from. */
+  ideas: string[];
   at: string;
   /** When it goes out, or went out. */
   out: string | null;
@@ -60,7 +62,7 @@ export const readNpcDesk = createServerFn({ method: "GET" })
     const gate = await gateLines();
     const list = await buildList();
     const line = (r: NpcRow): NpcLine => ({
-      id: r.id, npc: npcById(r.npc_id)!.key, kind: r.kind, status: r.status, body: r.body, draft: r.draft, liked: r.liked, why: staffNote(r.why) ? "" : r.why, note: staffNote(r.why), at: r.created_at,
+      id: r.id, npc: npcById(r.npc_id)!.key, kind: r.kind, status: r.status, body: r.body, draft: r.draft, liked: r.liked, why: staffNote(r.why) ? "" : r.why, note: staffNote(r.why), ideas: ideasOf(r.why), at: r.created_at,
       out: r.posted_at ?? r.post_after, asked: !!r.asked_person_at, options: r.options, picked: r.picked, about: about.get(r.id) ?? null,
     });
     return {
@@ -74,7 +76,7 @@ export const readNpcDesk = createServerFn({ method: "GET" })
 
 async function buildList(): Promise<ListLine[]> {
   const { npcDb: db } = await import("@/lib/npcs.server");
-  const { data } = await db.from("piece_ability_requests").select("id, list_state, list_note, list_unclear, talk, request_text, created_at, author_id, piece:custom_pieces(name)").not("list_state", "is", null)
+  const { data } = await db.from("piece_ability_requests").select("id, list_state, list_note, list_unclear, list_same_as, talk, request_text, created_at, author_id, piece:custom_pieces(name)").not("list_state", "is", null).is("list_same_as", null)
     .order("created_at", { ascending: false }).limit(100);
   const rows = (data ?? []) as unknown as { id: string; list_state: ListLine["state"]; list_note: string | null; list_unclear: boolean; talk: Talk[] | null; request_text: string; created_at: string; author_id: string; piece: { name: string } | null }[];
   if (!rows.length) return [];
@@ -195,13 +197,13 @@ export const decideNpc = createServerFn({ method: "POST" })
     return { out: (done[0].post_after as string | null) ?? null };
   });
 
-/** The staff say what's wrong with one that waits, and it's written again at once. */
+/** The staff say what's wrong with one that waits, and get new lines to pick from at once. */
 export const retryNpc = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), note: z.string().trim().min(2, "Say what's wrong first.").max(300) }).parse(i))
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), note: z.string().trim().min(2, "Say what's wrong first.").max(300), from: z.string().trim().max(1000).optional() }).parse(i))
   .handler(async ({ data, context }) => {
     await onlyAdmins(context);
-    return { body: await (await import("@/lib/npcs.server")).sayAgain(data.id, data.note) };
+    return { ideas: await (await import("@/lib/npcs.server")).sayAgain(data.id, data.note, data.from) };
   });
 
 /** Something to remember about one that's decided already. It changes what comes next, not this one. */
@@ -258,6 +260,32 @@ export const answerNpcQuestion = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), answer: z.string().trim().min(1).max(200) }).parse(i))
   .handler(async ({ data, context }) => ({ ok: await (await import("@/lib/npcs.server")).answerQuestion(data.id, context.userId, data.answer) }));
+
+/** Staff ask the Blacksmith to draft a reply. It does not send. */
+export const assignNpcReply = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ kind: z.enum(["support", "request"]), id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await onlyAdmins(context);
+    try {
+      return await (await import("@/lib/npc-assign.server")).draftAssigned(data.kind, data.id);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      if (msg.includes("AI isn't set up") || msg.includes("couldn't write")) throw e instanceof Error ? e : new Error(msg);
+      throw new Error(msg || "The Blacksmith couldn't write a draft. You can still type a reply.");
+    }
+  });
+
+/** Staff send the Blacksmith draft. Nothing goes out until this tap. */
+export const sendNpcReply = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), body: z.string().trim().min(1, "The draft is empty.").max(1000) }).parse(i))
+  .handler(async ({ data, context }) => {
+    await onlyAdmins(context);
+    const sent = await (await import("@/lib/npc-assign.server")).sendAssigned(data.id, data.body, context.userId);
+    await context.supabase.rpc("log_admin_action", { _action: "npc.assign_send", _target_type: "npc_reply", _target_id: data.id, _details: {} as never });
+    return sent;
+  });
 
 export const askPerson = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

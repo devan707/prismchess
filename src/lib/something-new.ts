@@ -9,12 +9,35 @@ export type NewAnswer =
   | { is: "sent"; cant: boolean }
   /** The piece does that already. */
   | { is: "same" }
+  /** They asked for a new ability, and the game already has it. */
+  | { is: "known" }
   /** It was a question, and this is the answer. */
   | { is: "says"; say: string }
   /** It could mean different things, so they get one question. We have the idea either way. No options: they write it. */
   | { is: "ask"; id: string; q: string; options: string[] }
   /** That was all for today. */
   | { is: "limit" };
+
+/** Words on the two jobs under the ability cards. */
+export const ASK_NEW_ABILITY = "Ask for a new ability";
+export const WIZARD_MAKE_FROM_THESE = "Ask the Wizard to make it from these";
+export const WIZARD_ADD_FROM_THESE = "Ask the Wizard to add one from these";
+export const GAME_ALREADY_HAS = "The game already has this.";
+export const BACK_TO_CARDS = "Back to the cards";
+
+/** A request for a new ability: if the game can already do it, say so. Don't offer to build it, and don't keep it as a new request. */
+export function asNewAbility(answer: NewAnswer): NewAnswer {
+  if (answer.is === "can" && answer.missing) return { is: "sent", cant: true };
+  if (answer.is === "can" || answer.is === "same") return { is: "known" };
+  return answer;
+}
+
+/** After a save, a follow-up is promised only when a request was actually kept. */
+export function keptNewRequest(answer: NewAnswer, onlyNew?: boolean): boolean {
+  if (answer.is === "limit") return false;
+  if (onlyNew && (answer.is === "known" || answer.is === "can" || answer.is === "same" || answer.is === "says")) return false;
+  return true;
+}
 
 /** Ideas in a day. We pay for looking into them. */
 export const NEW_A_DAY = 3;

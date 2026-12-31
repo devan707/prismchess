@@ -47,7 +47,7 @@ test("another try changes the waiting line and never posts it", async () => {
   expect(await tryAgain(row.id, "First.", "Too long.")).toEqual({ body: line });
   const saved = sent.filter((s) => s.path !== "rpc/take_rate_limit");
   expect(saved).toHaveLength(1);
-  expect(saved[0]).toMatchObject({ method: "PATCH", path: "npc_replies", body: { body: line, why: "Staff: Too long." } });
+  expect(saved[0]).toMatchObject({ method: "PATCH", path: "npc_replies", body: { body: line, why: 'Staff: ["Too long."]' } });
   expect(JSON.stringify(saved[0]!.body)).not.toContain("praise");
   for (const k of ["status", "draft", "decided_by", "post_after"]) expect(saved[0]!.body).not.toHaveProperty(k);
   // Nothing passes: the old one stays.
