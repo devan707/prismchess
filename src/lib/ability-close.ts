@@ -9,9 +9,21 @@ export interface CloseStore {
   markTold(requestId: string): Promise<void>;
 }
 
-/** A closing reply that didn't finish can go back to the staff. A finished one stays left. */
-export function closeNeedsStaff(status: string, unfinished: boolean): boolean {
-  return unfinished && (status === "left" || status === "posted");
+/** A closing reply that didn't finish can go back to the staff. A finished one stays left.
+ *  A posted first reply is not reopened just because the request was marked built or declined. */
+export function shouldReopenClose(reply: {
+  status: string;
+  why: string | null;
+  body: string;
+  adminNote: string | null;
+  closeNotice: boolean;
+  unfinished: boolean;
+}): boolean {
+  if (!reply.unfinished) return false;
+  const started = reply.closeNotice || (!!reply.adminNote && reply.body !== reply.adminNote);
+  if (!started) return false;
+  if (reply.status === "left") return String(reply.why ?? "").startsWith("It didn't go out");
+  return reply.status === "posted";
 }
 
 /** Tell each unfinished parent and duplicate. Look at the duplicates first.

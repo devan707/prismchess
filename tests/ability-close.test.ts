@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { closeNeedsStaff, finishClosing, type CloseRow, type CloseStore } from "@/lib/ability-close";
+import { finishClosing, shouldReopenClose, type CloseRow, type CloseStore } from "@/lib/ability-close";
 
 function memory(failOn?: string) {
   const notices: string[] = [];
@@ -26,7 +26,7 @@ test("a failed closing notice can be finished later", async () => {
   expect(first.notices).toEqual([]);
   expect(first.told.has("dup")).toBe(false);
   expect(first.told.has("parent")).toBe(false);
-  expect(closeNeedsStaff("left", true)).toBe(true);
+  expect(shouldReopenClose({ status: "left", why: "It didn't go out: notice failed", body: "It's built.", adminNote: "It's being looked at.", closeNotice: false, unfinished: true })).toBe(true);
 
   const later = memory();
   later.notices.push(...first.notices);
@@ -34,7 +34,7 @@ test("a failed closing notice can be finished later", async () => {
   expect(later.notices).toEqual(["dup", "parent"]);
   expect(later.told.has("dup")).toBe(true);
   expect(later.told.has("parent")).toBe(true);
-  expect(closeNeedsStaff("waiting", false)).toBe(false);
+  expect(shouldReopenClose({ status: "waiting", why: null, body: "It's built.", adminNote: "It's being looked at.", closeNotice: false, unfinished: false })).toBe(false);
 });
 
 test("a notice already written is not sent again", async () => {
@@ -43,6 +43,15 @@ test("a notice already written is not sent again", async () => {
   await finishClosing(again.store, parent, [{ ...duplicate, told: true }]);
   expect(again.notices).toEqual(["parent"]);
   expect(again.told.has("parent")).toBe(true);
-  expect(closeNeedsStaff("left", false)).toBe(false);
-  expect(closeNeedsStaff("posted", true)).toBe(true);
+  expect(shouldReopenClose({ status: "left", why: "It didn't go out: notice failed", body: "It's built.", adminNote: "It's built.", closeNotice: true, unfinished: false })).toBe(false);
+});
+
+test("a posted first reply is not reopened when the request is marked built", () => {
+  const first = "It's being looked at. I'll write to you when there's news.";
+  expect(shouldReopenClose({
+    status: "posted", why: "The game can't do this yet.", body: first, adminNote: first, closeNotice: false, unfinished: true,
+  })).toBe(false);
+  expect(shouldReopenClose({
+    status: "posted", why: "The game can't do this yet.", body: "It's built.", adminNote: first, closeNotice: false, unfinished: true,
+  })).toBe(true);
 });

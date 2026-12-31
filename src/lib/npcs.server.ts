@@ -8,7 +8,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { askAi, HE, LOOKS } from "@/lib/ask-ai.server";
 import type { BoardPost } from "@/lib/board-post";
 import { sortAsk, type OpenAsk, type SortedAsk } from "@/lib/ability-sort";
-import { closeNeedsStaff, finishClosing, type CloseRow } from "@/lib/ability-close";
+import { finishClosing, shouldReopenClose, type CloseRow } from "@/lib/ability-close";
 import { ALREADY, alreadyAsk, alreadyDoes, alreadyLine, clarifyAsk, clarifyRules, DOES, ON_THE_LIST, PASSED_ON, againFor, promptFor, readClarity, readSaid, rulesFor, speak, staffNote, withNote, wishWith, wrongInUpdate, wrongWith, type About, type Lesson, type NpcKind, type NpcPost, type NpcTalk, type Talk, type Think } from "@/lib/npc-voice";
 import { taughtTo, type Taught } from "@/lib/npc-book.server";
 import { FIRST_CHECKED, NPCS, npcById, type Npc } from "@/lib/npcs";
@@ -474,11 +474,20 @@ export async function queueUpdate(npc: Npc, title: string, body: string): Promis
 
 /** A closing reply that didn't finish goes back to the staff. True when one did. */
 async function reopenClosing(working: Npc[]): Promise<boolean> {
-  const { data } = await db.from("npc_replies").select("id, target_id, status, why").eq("kind", "request").in("npc_id", working.map((n) => n.id)).in("status", ["left", "posted"]).order("created_at", { ascending: false }).limit(40);
+  const { data } = await db.from("npc_replies").select("id, target_id, status, why, body").eq("kind", "request").in("npc_id", working.map((n) => n.id)).in("status", ["left", "posted"]).order("created_at", { ascending: false }).limit(40);
   for (const row of data ?? []) {
-    if (row.status === "left" && !String(row.why ?? "").startsWith("It didn't go out")) continue;
     const unfinished = await closeUnfinished(row.target_id as string);
-    if (!closeNeedsStaff(row.status as string, unfinished)) continue;
+    if (!unfinished) continue;
+    const { data: request } = await db.from("piece_ability_requests").select("admin_note").eq("id", row.target_id).maybeSingle();
+    const { data: notice } = await db.from("notifications").select("id").eq("kind", "ability_reply").contains("metadata", { about: row.target_id, close: true }).limit(1);
+    if (!shouldReopenClose({
+      status: row.status as string,
+      why: (row.why as string | null) ?? null,
+      body: String(row.body ?? ""),
+      adminNote: (request?.admin_note as string | null) ?? null,
+      closeNotice: !!notice?.length,
+      unfinished,
+    })) continue;
     const { data: opened } = await db.from("npc_replies").update({ status: "waiting", post_after: null, decided_by: null, decided_at: null, posted_at: null }).eq("id", row.id).in("status", ["left", "posted"]).select("id");
     if (opened?.length) return true;
   }
