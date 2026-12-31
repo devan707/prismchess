@@ -44,6 +44,7 @@ import { dropPieceDraft, loadPieceDraft, pictureToText, rememberThen, savePieceD
 import { savePiece, updatePiece } from "@/lib/piece-builder.functions";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
 import { FIRST_SHARE, FIXES, notNow, pieceBase } from "@/lib/shards";
+import { WIZARD_ADD_FROM_THESE, WIZARD_MAKE_FROM_THESE } from "@/lib/something-new";
 import { lostDrawing } from "@/lib/chest.functions";
 import { BY_HAND, heSaid, remember, type PieceThen, type Turn } from "@/game/wizard-talk";
 import { castSpell, giveUpAsk, rightAsk, type NotCast } from "@/lib/wizard.functions";
@@ -58,6 +59,7 @@ import { settleLost } from "./maker/usePaidDrawing";
 import type { OwnPieces } from "./maker/PieceChoice";
 import { AbilityCard, CARD, KindPicker, QUIET, Squares, UNDER_BOARD, Way } from "./maker/Sentence";
 import { SceneBoard } from "./maker/SceneBoard";
+import { AbilityAskPair } from "./maker/AbilityAsk";
 import { useSomethingNew } from "./maker/SomethingNew";
 import { ToMaker, type ForMaker } from "./maker/ToMaker";
 import { TryPiece } from "./maker/TryPiece";
@@ -527,6 +529,21 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     },
     onLook: (what) => { if (what) askDrawing(what); setSheet("look"); },
   });
+  const [abilityAsk, setAbilityAsk] = useState(false);
+  const toAbilityAsk = () => { setAbilityAsk(true); setTimeout(() => document.getElementById("ability-new")?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60); };
+  const abilityNew = useSomethingNew({
+    piece: { name, structure, lines, fx }, guest, setChest, onlyNew: true,
+    onGate: (text) => setGate({ then: `abilityask:${text}` }),
+    onAdd: () => () => undefined,
+    onLook: (what) => { if (what) askDrawing(what); setSheet("look"); },
+    onCards: () => setAbilityAsk(false),
+    onWizard: () => {
+      setAbilityAsk(false);
+      if (!begun) { heSays(null); onWay?.("wizard", true); }
+      else callHim();
+    },
+    wizardWords: structure ? WIZARD_MAKE_FROM_THESE : WIZARD_ADD_FROM_THESE,
+  });
   // The notice that says "We can make that!" opens the piece with the offer.
   useEffect(() => {
     if (!ready || !isEdit || onUse || guest !== false) return;
@@ -600,7 +617,8 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       }
 
       // Said together with the save, or one would cover the other.
-      const alsoSent = somethingNew.afterSave(row.id) ? { description: "We got your idea too. We'll get back to you." } : undefined;
+      const sentGeneral = await somethingNew.afterSave(row.id), sentAbility = await abilityNew.afterSave(row.id);
+      const alsoSent = sentGeneral || sentAbility ? { description: "We got your idea too. We'll get back to you." } : undefined;
       if (isEdit) {
         const refreshed = (row as { refreshedGames?: number }).refreshedGames ?? 0;
         toast.success(refreshed > 0
@@ -670,6 +688,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     const [what, ...more] = then.split(":"), rest = more.join(":");
     if (what === "wrong") { if (begun) void wrong({ id: more[0], wish: more.slice(1).join(":"), left: FIXES.each }); }
     else if (what === "wish") { if (!begun) onWay?.("wizard", true); void wish(rest); }
+    else if (what === "abilityask") { if (!structure) setAdding(true); toAbilityAsk(); void abilityNew.send(rest); }
     else if (!begun) return;
     else if (what === "say") answer(Number(rest) || 0);
     else if (what === "try" || what === "look") setSheet(what);
@@ -752,6 +771,12 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
             <section className="space-y-2">
               <h2 className="title-card">What does it do?</h2>
               <KindPicker structure onPick={addAbility} me={{ ...def, look: STILL_LOOKS.boost }} />
+              {!onUse && (
+                <>
+                  <AbilityAskPair wizard={WIZARD_MAKE_FROM_THESE} onAsk={toAbilityAsk} onWizard={() => { heSays(null); onWay?.("wizard", true); }} />
+                  {abilityAsk && abilityNew.box}
+                </>
+              )}
             </section>
           ) : (
             <section className="space-y-2">
@@ -762,7 +787,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           )}
         </>
       )}
-      {way && !onUse && (
+      {way && !onUse && !(way === "hand" && structure) && (
         <button type="button" className="act mx-auto flex underline underline-offset-4" onClick={() => { heSays(null); onWay?.(way === "hand" ? "wizard" : "hand", true); }}>
           {way === "hand" ? "Ask the Wizard instead" : "Build it yourself instead"}
         </button>
@@ -873,6 +898,12 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           <section className={cn(UNDER_BOARD, "space-y-2")} id="ability-kinds">
             <div className="flex items-center justify-between"><h2 className="title-card">What kind of ability?</h2><button type="button" className={QUIET} onClick={() => setAdding(false)}>Close</button></div>
             <KindPicker onPick={addAbility} me={def} />
+            {!onUse && (
+              <>
+                <AbilityAskPair wizard={WIZARD_ADD_FROM_THESE} onAsk={toAbilityAsk} onWizard={callHim} />
+                {abilityAsk && abilityNew.box}
+              </>
+            )}
           </section>
         ) : used < MAX_ABILITIES && (
           <Button type="button" data-then="ability" variant="outline" className="h-12 w-full text-[0.95rem]" onClick={() => { setAdding(true); setAddingWay(false); setOpen(null); show("#ability-kinds"); }}><Plus /> Add an ability</Button>

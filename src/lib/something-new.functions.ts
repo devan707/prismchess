@@ -5,7 +5,7 @@ import type { Line } from "@/game/sentences";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { SHARDS, type Chest } from "@/lib/shards";
 import type { Talk } from "@/lib/npc-voice";
-import { NEW_A_DAY, onlyLooks, sameLines, theVeryThing, whatsNew, type Asking, type NewAnswer, type Offer } from "@/lib/something-new";
+import { NEW_A_DAY, asNewAbility, onlyLooks, sameLines, theVeryThing, whatsNew, type Asking, type NewAnswer, type Offer } from "@/lib/something-new";
 import { makePiece, sayable, type PieceMade, type PieceNow } from "@/lib/wizard-make";
 
 const LineIn = z.object({ k: z.string().max(12), v: z.record(z.string().max(12), z.string().max(400)) }).passthrough();
@@ -14,7 +14,7 @@ const Text = z.string().trim().min(3, "Say a little more.").max(400);
 
 type Piece = z.infer<typeof PieceIn>;
 type Row = { text: string; was: Piece };
-const details = ({ text, was }: Row, more: { missing?: string; offered?: string; asking?: Asking } = {}) => ({ wish: text, ...more, made: { name: was.name, structure: was.structure, lines: was.lines } });
+const details = ({ text, was }: Row, more: { missing?: string; offered?: string; asking?: Asking; onlyNew?: boolean } = {}) => ({ wish: text, ...more, made: { name: was.name, structure: was.structure, lines: was.lines } });
 const tell = async (id: string, text: string, name?: string) => {
   // The request is saved. A failed notice must never look like a lost one.
   try {
@@ -26,8 +26,9 @@ const now = async (id: string, change: object) => { await (await requests()).upd
 
 /** What comes of an idea that's saved as a request already. It goes when it isn't one after all. `said` is
  *  their answer to our question, and then there isn't another one here. `offer` is what they didn't mean. */
-async function lookAt(id: string, row: Row, { said, offer, offered, mayAsk }: { said?: Talk; offer?: Piece; offered?: string; mayAsk?: boolean }): Promise<NewAnswer> {
-  const { text } = row, was = row.was as unknown as PieceNow, more = offered ? { offered } : {};
+async function lookAt(id: string, row: Row, { said, offer, offered, mayAsk, onlyNew }: { said?: Talk; offer?: Piece; offered?: string; mayAsk?: boolean; onlyNew?: boolean }): Promise<NewAnswer> {
+  const { text } = row, was = row.was as unknown as PieceNow, more = { ...(offered ? { offered } : {}), ...(onlyNew ? { onlyNew: true } : {}) };
+  const done = (answer: NewAnswer) => (onlyNew ? asNewAbility(answer) : answer);
   const keep = async (cant: boolean, missing?: string): Promise<NewAnswer> => {
     if (missing) await now(id, { details: details(row, { ...more, missing }) });
     await tell(id, said ? `${text}\n${said.q} ${said.a}` : text, row.was.name);
@@ -37,7 +38,7 @@ async function lookAt(id: string, row: Row, { said, offer, offered, mayAsk }: { 
   const askOr = async (wizard: string, cant: boolean, missing?: string, anyway?: string): Promise<NewAnswer> => {
     const asking = mayAsk ? await (await import("@/lib/quick-question.server")).quickQuestion({ wish: text, piece: was, wizard, anyway }) : null;
     if (!asking) return keep(cant, missing);
-    await now(id, { details: details(row, { ...(missing ? { missing } : {}), asking }) });
+    await now(id, { details: details(row, { ...more, ...(missing ? { missing } : {}), asking }) });
     return { is: "ask", id, q: asking.q, options: asking.options };
   };
   // An older ability isn't one of the Wizard's sentences, so a person looks at it.
@@ -52,30 +53,30 @@ async function lookAt(id: string, row: Row, { said, offer, offered, mayAsk }: { 
       ? { text: `Asked "${said.q}" they said: ${said.a}`, was: offer as unknown as PieceNow, fix: { wish: text, before: was } }
       : { text: said ? wishWith(text, [said]) : text, was };
     const res = await askWizard<PieceMade>(pieceRules(pictures()), (ask, look) => makePiece(wish, ask, look), { onUs: true });
-    if (!res.ok) return res.why ? await keep(false) : await askOr("The Wizard had no answer to it.", false);
+    if (!res.ok) return done(res.why ? await keep(false) : await askOr("The Wizard had no answer to it.", false));
     const { spell, say } = res.made;
     // In their words, without our question in it.
     if (spell?.missing) spell.missing = spell.missing.replace(/\.? ?Asked ".*?" they said: /g, ": ").replace(/^: /, "");
     if (!spell) {
       // He'd rather know more first.
-      if (say?.trim().endsWith("?") && !said) return await askOr(`He asked: ${say}`, false, undefined, say.trim().slice(0, 200));
-      if (!say || said) return await keep(false);
+      if (say?.trim().endsWith("?") && !said) return done(await askOr(`He asked: ${say}`, false, undefined, say.trim().slice(0, 200)));
+      if (!say || said) return done(await keep(false));
       await (await requests()).delete().eq("id", id);
-      return { is: "says", say };
+      return done({ is: "says", say });
     }
     // The very thing they didn't mean.
-    if (offer && sameLines(spell.lines, offer.lines as unknown as Line[])) return await keep(false, spell.missing);
+    if (offer && sameLines(spell.lines, offer.lines as unknown as Line[])) return done(await keep(false, spell.missing));
     const changes = whatsNew(spell, was.lines, was.fx).length > 0 || onlyLooks(spell, was.lines, was.fx);
     if (spell.missing) {
-      if (!changes || theVeryThing(spell.missing, text, said?.a)) return await askOr(`The game can't do this yet: ${spell.missing}`, true, spell.missing);
+      if (!changes || theVeryThing(spell.missing, text, said?.a)) return done(await askOr(`The game can't do this yet: ${spell.missing}`, true, spell.missing));
       await keep(true, spell.missing);
-      return { is: "can", spell, missing: spell.missing };
+      return done({ is: "can", spell, missing: spell.missing });
     }
     await (await requests()).delete().eq("id", id);
-    return changes ? { is: "can", spell } : { is: "same" };
+    return done(changes ? { is: "can", spell } : { is: "same" });
   } catch (e) {
     console.warn("[new] not looked at:", (e as Error).message);
-    return keep(false);
+    return done(await keep(false));
   }
 }
 
@@ -83,7 +84,7 @@ async function lookAt(id: string, row: Row, { said, offer, offered, mayAsk }: { 
  *  until they say yes to what he'd make. What the game can't do is a request, with nothing else to tap. */
 export const askForNew = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ text: Text, was: PieceIn, pieceId: z.string().uuid().optional() }).parse(i))
+  .inputValidator((i: unknown) => z.object({ text: Text, was: PieceIn, pieceId: z.string().uuid().optional(), onlyNew: z.boolean().optional() }).parse(i))
   .handler(async ({ data, context }): Promise<NewAnswer> => {
     if (context.claims.is_anonymous) throw new Error("This needs a free account.");
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
@@ -96,11 +97,11 @@ export const askForNew = createServerFn({ method: "POST" })
 
     // It's a request from the start, so it isn't lost when they close the page.
     const { data: row, error } = await db.from("piece_ability_requests").insert({
-      piece_id: data.pieceId ?? null, author_id: context.userId, request_text: data.text, kind: "wish", details: details(data),
+      piece_id: data.pieceId ?? null, author_id: context.userId, request_text: data.text, kind: "wish", details: details(data, data.onlyNew ? { onlyNew: true } : {}),
     } as never).select("id").single();
     if (error || !row) throw new Error("That didn't send. Please try again.");
     // With a saved piece they've gone on already, so a question comes from the Blacksmith.
-    return lookAt((row as { id: string }).id, data, { mayAsk: !data.pieceId });
+    return lookAt((row as { id: string }).id, data, { mayAsk: !data.pieceId, onlyNew: data.onlyNew });
   });
 
 /** Their answer to our question. It's part of the same idea, so it doesn't count as another one. */
@@ -112,19 +113,19 @@ export const answerNew = createServerFn({ method: "POST" })
     const { withinLimit } = await import("@/lib/rate-limit.server");
     if (!(await withinLimit(`answer-new:${context.userId}`, NEW_A_DAY * 4, 86_400))) return { is: "sent", cant: false };
     const { data: found } = await (await requests()).select("request_text, details, talk").eq("id", data.id).eq("author_id", context.userId).maybeSingle();
-    const row = found as unknown as { request_text: string; details: { missing?: string; offered?: string; asking?: Asking } | null; talk: Talk[] | null } | null;
+    const row = found as unknown as { request_text: string; details: { missing?: string; offered?: string; asking?: Asking; onlyNew?: boolean } | null; talk: Talk[] | null } | null;
     const asking = row?.details?.asking;
     // Answered already, or it's gone.
     if (!row || !asking || row.talk?.length) return { is: "sent", cant: false };
     const { blankEmails } = await import("@/lib/support-words");
-    const said: Talk = { q: asking.q, a: blankEmails(data.answer) }, { missing, offered } = row.details!, idea = { text: row.request_text, was: data.was };
+    const said: Talk = { q: asking.q, a: blankEmails(data.answer) }, { missing, offered, onlyNew } = row.details!, idea = { text: row.request_text, was: data.was };
     // It may be on the list as unclear by now. Then it's open again.
     const { data: open } = await (await requests()).update({
       status: "pending", admin_note: null, list_state: null, list_unclear: false, heard_at: new Date().toISOString(), talk: [said],
-      details: details(idea, { ...(missing ? { missing } : {}), ...(offered ? { offered } : {}) }),
+      details: details(idea, { ...(missing ? { missing } : {}), ...(offered ? { offered } : {}), ...(onlyNew ? { onlyNew: true } : {}) }),
     } as never).eq("id", data.id).or("status.eq.pending,list_unclear.is.true").select("id");
     if (!open?.length) return { is: "sent", cant: false };
-    return lookAt(data.id, idea, { said, offer: data.offer, offered });
+    return lookAt(data.id, idea, { said, offer: data.offer, offered, onlyNew });
   });
 
 /** They never saw the question, because they had gone on. So the Blacksmith asks them when he gets to it. */
@@ -163,21 +164,23 @@ export const undoNew = createServerFn({ method: "POST" })
  *  look at it instead. */
 export const notWhatIMeant = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ text: Text, was: PieceIn, offered: z.string().max(600), asked: z.boolean().optional() }).parse(i))
+  .inputValidator((i: unknown) => z.object({ text: Text, was: PieceIn, offered: z.string().max(600), asked: z.boolean().optional(), onlyNew: z.boolean().optional() }).parse(i))
   .handler(async ({ data, context }): Promise<NewAnswer> => {
     if (context.claims.is_anonymous) throw new Error("This needs a free account.");
     const { withinLimit } = await import("@/lib/rate-limit.server");
     if (!(await withinLimit(`not-meant:${context.userId}`, NEW_A_DAY * 2, 86_400))) return { is: "limit" };
-    const { offered } = data, was = data.was as unknown as PieceNow;
+    const { offered, onlyNew } = data, was = data.was as unknown as PieceNow;
     const asking = data.asked ? null : await (await import("@/lib/quick-question.server")).quickQuestion({
       wish: data.text, piece: was, wizard: `He offered them this, and they say it isn't what they meant: ${offered}`, anyway: "What should be different?",
     });
     const { data: row, error } = await (await requests()).insert({
-      piece_id: null, author_id: context.userId, request_text: data.text, kind: "wish", details: details(data, { offered, ...(asking ? { asking } : {}) }),
+      piece_id: null, author_id: context.userId, request_text: data.text, kind: "wish", details: details(data, { offered, ...(asking ? { asking } : {}), ...(onlyNew ? { onlyNew: true } : {}) }),
     } as never).select("id").single();
     if (error || !row) throw new Error("That didn't send. Please try again.");
     const id = (row as { id: string }).id;
     if (asking) return { is: "ask", id, q: asking.q, options: asking.options };
+    // An ability-only correction still has to be looked at, or a known ability would be kept as a new request.
+    if (onlyNew) return lookAt(id, data, { offered, onlyNew: true });
     await tell(id, data.text, data.was.name);
     return { is: "sent", cant: false };
   });
