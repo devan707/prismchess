@@ -47,7 +47,7 @@ export function Personality({ npc, saved, original, onSaved }: { npc: NpcKey; sa
       {fields.map(([k, label, rows, hint]) => (
         <div key={k}>
           <label htmlFor={`${id}-${k}`} className="mb-1 block text-sm font-medium">{label}</label>
-          <Textarea id={`${id}-${k}`} rows={rows} className="[field-sizing:content]" maxLength={VOICE_MOST[k]} value={now[k]} onChange={(e) => setNow({ ...now, [k]: e.target.value })} aria-describedby={hint && `${id}-${k}-hint`} />
+          <Textarea id={`${id}-${k}`} rows={rows} className="[field-sizing:content]" maxLength={VOICE_MOST[k]} value={now[k]} disabled={!!busy} onChange={(e) => setNow({ ...now, [k]: e.target.value })} aria-describedby={hint && `${id}-${k}-hint`} />
           {hint && <p id={`${id}-${k}-hint`} className="mt-1 text-xs text-muted-foreground">{hint}</p>}
         </div>
       ))}

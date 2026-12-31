@@ -28,7 +28,7 @@ export const readNpcBook = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<NpcBook> => {
     const [v, r] = await Promise.all([
       (await table("npc_voices")).select("how, likes, cold, lines").eq("npc_key", data.key).maybeSingle(),
-      (await table("npc_rules")).select("id, body, active").eq("npc_key", data.key).order("created_at").limit(200),
+      (await table("npc_rules")).select("id, body, active").eq("npc_key", data.key).order("created_at"),
     ]);
     if (v.error || r.error) throw new Error("Couldn't read what's saved. Try again.");
     return { voice: (v.data as Voice | null) ?? VOICES[data.key], original: !v.data, rules: (r.data ?? []) as NpcRule[] };

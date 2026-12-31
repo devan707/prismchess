@@ -36,6 +36,7 @@ function Book({ npc }: { npc: Npc }) {
         <span aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted"><AvatarFace npc={npc.key} /></span>
         <div className="min-w-0"><NpcTag /><p className="mt-1 text-sm text-muted-foreground">{npc.job}</p></div>
       </div>
+      {wrong && <p role="alert" className="text-sm text-destructive">{wrong} <Button variant="outline" onClick={load}>Try again</Button></p>}
       <Personality npc={npc.key} saved={book.voice} original={book.original} onSaved={load} />
       <Rules npc={npc.key} rules={book.rules} onChange={load} />
     </div>

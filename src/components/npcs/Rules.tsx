@@ -34,9 +34,9 @@ export function Rules({ npc, rules, onChange }: { npc: NpcKey; rules: NpcRule[];
             <li key={r.id} className="prism-panel rounded-xl border p-3 text-sm">
               {edit?.id === r.id ? (
                 <div className="space-y-2">
-                  <Textarea aria-label="The rule" autoFocus rows={3} maxLength={RULE_MOST} value={edit.text} onChange={(e) => setEdit({ id: r.id, text: e.target.value })} />
+                  <Textarea aria-label="The rule" autoFocus rows={3} maxLength={RULE_MOST} value={edit.text} disabled={busy} onChange={(e) => setEdit({ id: r.id, text: e.target.value })} />
                   <div className="flex gap-2">
-                    <Button disabled={busy || !edit.text.trim()} onClick={() => go(() => changeNpcRule({ data: { id: r.id, body: edit.text } }), () => setEdit(null))}>Save</Button>
+                    <Button disabled={busy || !edit.text.trim()} onClick={() => { const saved = edit; void go(() => changeNpcRule({ data: { id: saved.id, body: saved.text } }), () => setEdit((now) => (now?.id === saved.id && now.text === saved.text ? null : now))); }}>Save</Button>
                     <Button variant="ghost" onClick={() => setEdit(null)}>Cancel</Button>
                   </div>
                 </div>
@@ -57,8 +57,8 @@ export function Rules({ npc, rules, onChange }: { npc: NpcKey; rules: NpcRule[];
         </ul>
       )}
       <label htmlFor={box} className="mb-1 block text-sm font-medium">New rule</label>
-      <Textarea id={box} rows={2} maxLength={RULE_MOST} placeholder="Never joke about how long a game took" value={text} onChange={(e) => setText(e.target.value)} />
-      <Button variant="outline" className="mt-2" disabled={busy || !text.trim()} onClick={() => go(() => addNpcRule({ data: { key: npc, body: text } }), () => setText(""))}>Add rule</Button>
+      <Textarea id={box} rows={2} maxLength={RULE_MOST} placeholder="Never joke about how long a game took" value={text} disabled={busy} onChange={(e) => setText(e.target.value)} />
+      <Button variant="outline" className="mt-2" disabled={busy || !text.trim()} onClick={() => { const body = text; void go(() => addNpcRule({ data: { key: npc, body } }), () => setText((now) => (now === body ? "" : now))); }}>Add rule</Button>
       {wrong && <p role="alert" className="mt-2 text-sm text-destructive">{wrong}</p>}
     </section>
   );

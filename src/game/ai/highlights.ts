@@ -1,6 +1,8 @@
 /** What really happened while the computer played a game against itself, one plain sentence each. Every
  *  sentence stands alone and comes from the moves, so whoever tells of it has nothing to guess. */
 import { isFirst } from "../big";
+import { findRoyals } from "../board";
+import { attackersOf } from "./evaluate";
 import { getPiecePoints, ROYAL_OR_FIXTURE_IDS } from "../pieceValue";
 import { gameStatus } from "../rules";
 import type { Color, GameState, Move, Piece, PieceId } from "../types";
@@ -27,11 +29,17 @@ export function highlights(ends: GameState[], start: { pieceId: PieceId; color: 
   // For what never moved and what took nothing. Whatever isn't certain counts as if it did.
   const moved = new Set<PieceId>(), hunted = new Set<PieceId>(), wins = { w: 0, b: 0 };
   const from = (q?: { r: number; c: number } | null) => { for (const p of start) if (q && p.r === q.r && p.c === q.c) moved.add(p.pieceId); };
-  let plies = 0, fell = 0;
+  let turnsAll = 0, fell = 0;
+  /** The one piece that gives check, when only one does. */
+  const checker = (s: GameState, by: Color): Piece | null => {
+    const kings = findRoyals(s, other(by));
+    if (kings.length !== 1) return null;
+    const hit = attackersOf(s, kings[0]!, by);
+    return hit.length === 1 ? s.board[hit[0]!.from.r]?.[hit[0]!.from.c] ?? null : null;
+  };
   for (const s of ends) {
     const st = gameStatus(s), moves = s.history, winner = "winner" in st ? st.winner : null, kings = { w: 0, b: 0 }, ups = new Map<string, number>();
     let turn = 0;
-    plies += moves.length;
     if (winner) wins[winner]++;
     moves.forEach((m, i) => {
       if (m.piece.color === "w" && moves[i - 1]?.piece.color !== "w") turn++;
@@ -55,15 +63,17 @@ export function highlights(ends: GameState[], start: { pieceId: PieceId; color: 
       if (m.turned?.length && !turned) turned = `${SIDE[other(m.turned[0]!.piece.color)]}'s ${name(m.turned[0]!.piece.id)} was turned to ${SIDE[m.turned[0]!.piece.color]}'s side${one}.`;
       if (m.promotion) { const k = `${m.piece.color}${m.piece.id}>${m.promotion}`; ups.set(k, (ups.get(k) ?? 0) + 1); }
     });
-    const turns = Math.ceil(moves.length / 2), last = moves[moves.length - 1];
+    const turns = turn, last = moves[moves.length - 1];
+    turnsAll += turns;
     for (const c of ["w", "b"] as const) if (kings[c] > (king?.n ?? 3)) king = { n: kings[c], say: `${SIDE[c]}'s King took ${kings[c]} pieces himself${one}.` };
     for (const [k, n] of ups) if (n > (grown?.n ?? 1)) { const [from, to] = k.slice(1).split(">"); grown = { n, say: `${n} of ${SIDE[k[0] as Color]}'s ${many(name(from!))} turned into ${many(name(to!))}${one}.` }; }
-    if (st.kind === "checkmate" && last) {
-      add(mates, last.piece);
-      const w = worth(s, last.piece);
-      if (w > 0 && w < (small?.worth ?? 4)) small = { worth: w, key: `${last.piece.color}${last.piece.id}` };
+    const mate = st.kind === "checkmate" && last ? checker(s, last.piece.color) : null;
+    if (mate) {
+      add(mates, mate);
+      const w = worth(s, mate);
+      if (w > 0 && w < (small?.worth ?? 4)) small = { worth: w, key: `${mate.color}${mate.id}` };
     }
-    if (winner && turns < (quick?.turns ?? Infinity)) quick = { turns, say: `The quickest ending: ${SIDE[winner]} won on turn ${turns}${st.kind === "checkmate" && last ? `, and the ${name(last.piece.id)} gave checkmate` : ""}.` };
+    if (winner && turns < (quick?.turns ?? Infinity)) quick = { turns, say: `The quickest ending: ${SIDE[winner]} won on turn ${turns}${st.kind === "checkmate" ? mate ? `, and the ${name(mate.id)} gave checkmate` : ", and it ended in checkmate" : ""}.` };
     const left = { w: 0, b: 0 };
     for (const row of s.board) for (const p of row) if (p && p.id !== "Y" && isFirst(p)) left[p.color]++;
     if (winner) { const gap = left[other(winner)] - left[winner]; if (gap > (few?.gap ?? 1)) few = { gap, say: `${SIDE[winner]} won${one} with ${left[winner]} ${left[winner] === 1 ? "piece" : "pieces"} left against ${left[other(winner)]}.` }; }
@@ -77,7 +87,7 @@ export function highlights(ends: GameState[], start: { pieceId: PieceId; color: 
   // What can't move by its own rules isn't worth a word.
   const still = kinds.filter((id) => !moved.has(id) && !ends[0]!.registry[id]?.immobile), idle = kinds.filter((id) => !busy.has(id) && !still.includes(id));
   const tame = kinds.filter((id) => moved.has(id) && !hunted.has(id) && !idle.includes(id));
-  const n = ends.length, turns = Math.round(plies / n / 2), open = n - wins.w - wins.b;
+  const n = ends.length, turns = Math.round(turnsAll / n), open = n - wins.w - wins.b;
   const side = n < 4 ? null : (["w", "b"] as const).find((c) => wins[c] >= n * 0.8 || (wins[c] >= 3 && !wins[other(c)]));
   const both = (of: Map<string, number>, id: PieceId) => (of.get(`w${id}`) ?? 0) + (of.get(`b${id}`) ?? 0);
   // Pieces that aren't the game's own. How they do is what a maker wants to hear.

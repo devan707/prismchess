@@ -234,7 +234,8 @@ async function tryWish(piece: { name: string; structure: boolean; lines: Line[] 
   if (!offered && alreadyDoes(await ask(LOOKS, ALREADY, alreadyAsk(text, does), 2000).catch(() => null), does)) return { already: alreadyLine(piece.name) };
   const unsure = async (wizard: string): Promise<string | ForTheList | ToAsk> => {
     const { vocabulary } = await import("@/game/wish");
-    const got = readClarity(await ask(LOOKS, clarifyRules(vocabulary(), (await taughtTo("blacksmith")).rules), clarifyAsk(wish.slice(0, 800), { talk, piece: `${JSON.stringify(piece.name)}. ${pieceInWords(was)}`, wizard }), 2000), wish, talk.length);
+    const taught = await taughtTo("blacksmith");
+    const got = readClarity(await ask(LOOKS, clarifyRules(vocabulary(), taught.rules, taught.voice), clarifyAsk(wish.slice(0, 800), { talk, piece: `${JSON.stringify(piece.name)}. ${pieceInWords(was)}`, wizard }), 2000), wish, talk.length);
     if (got.do === "person") return `${wizard} ${got.why}`.slice(0, 300);
     if (got.do === "ask") return { q: got.q, options: got.options, want: got.want };
     return { list: `${got.want}${got.near ? ` Closest today: ${got.near}` : ""}`, unclear: got.unclear };
@@ -358,12 +359,9 @@ export async function sayAgain(id: string, note: string): Promise<string> {
   if (!row || !npc) throw new Error("That one isn't waiting anymore.");
   if (row.kind === "update" || row.options) throw new Error("This one can't be written again. Change the words yourself.");
   const kind = row.kind as NpcTalk;
-  // What it's about, read again where that's quick. The Wizard doesn't try a wish twice.
-  let about: About = { kind, wrote: "", facts: "What you wrote before was checked, so its facts are right. Use only those." };
-  if (kind !== "request" && kind !== "message") {
-    const it = await find(npc, kind).then((all) => all.find((f) => f.target === row.target_id)?.about()).catch(() => null);
-    if (it && typeof it === "object" && "wrote" in it) about = it;
-  }
+  // What it's about, including the facts saved with the line. The Wizard doesn't try a wish twice.
+  const about = await (await import("@/lib/npc-teach.server")).aboutOf(row)
+    ?? { kind, wrote: "", facts: "What you wrote before was checked, so its facts are right. Use only those." };
   const { past, lessons, voice, rules } = await memoryOf(npc, id);
   const asked = [promptFor(about, past.filter((p) => p !== row.body)), againFor(row.body, note)].join("\n\n");
   for (let turn = 0; turn < 2; turn++) {

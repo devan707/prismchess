@@ -18,7 +18,8 @@ export async function quickQuestion({ wish, piece, wizard, anyway }: { wish: str
   try {
     if (!(await withinLimit("new:question", A_DAY, 86_400))) return plain;
     const [{ vocabulary }, { pieceInWords }] = await Promise.all([import("@/game/wish"), import("@/game/wish-check")]);
-    const got = readClarity(await askAi(LOOKS, clarifyRules(vocabulary(), (await taughtTo("blacksmith")).rules), clarifyAsk(blankEmails(wish), {
+    const taught = await taughtTo("blacksmith");
+    const got = readClarity(await askAi(LOOKS, clarifyRules(vocabulary(), taught.rules, taught.voice), clarifyAsk(blankEmails(wish), {
       talk: [], piece: `${JSON.stringify(piece.name ?? "their piece")}. ${pieceInWords(piece)}`, wizard,
     }), 2_000, AbortSignal.timeout(10_000)), wish, 0);
     return got.do === "ask" ? { q: got.q, options: got.options, want: got.want } : plain;

@@ -24,9 +24,11 @@ test("personality, rules, reasons and what's fixed come in that order", () => {
   expect(said).not.toContain(VOICES.jester.how);
 });
 test("the Blacksmith's rules are in his questions too, before what's fixed", () => {
-  const said = clarifyRules("CAN", ["Say bench, not page."]);
+  const said = clarifyRules("CAN", ["Say bench, not page."], { ...VOICES.blacksmith, how: "Like a pirate." });
+  expect(said).toContain("Like a pirate.");
+  expect(said.indexOf("Like a pirate.")).toBeLessThan(said.indexOf("Say bench"));
   expect(said.indexOf("Say bench")).toBeLessThan(said.indexOf(FIXED));
-  expect(said.indexOf(FIXED)).toBeLessThan(said.indexOf("You are the Blacksmith"));
+  expect(said.indexOf(FIXED)).toBeLessThan(said.indexOf("You are the Blacksmith in Prism Chess"));
   expect(clarifyRules("CAN").startsWith("You are the Blacksmith")).toBe(true);
 });
 test("the Blacksmith and the Gatekeeper start with the words they had", () => {
