@@ -1,153 +1,78 @@
-"""Opens the game's pages in Chrome and photographs them.
-
-PICTURES: "some", "all", names from PAGES, or addresses such as /forum/new.
-COMPARE: if set, the same pages of that branch run on port 8192; each picture then shows old and new side by side.
-"""
-import asyncio, io, json, os, sys
-from PIL import Image, ImageChops, ImageDraw
+"""Only for the weekly chest: puts the made-up player's chest into a state, then photographs a page. NEVER merge this."""
+import asyncio, json, subprocess, sys
 from playwright.async_api import async_playwright
-
-COMPARE, WANT = os.environ.get("COMPARE", ""), os.environ["PICTURES"].split()
-SESSION = json.load(open("/tmp/p/session.json")) if os.path.exists("/tmp/p/session.json") else None
-START = "/start?game=builtin%3Amenagerie-8"
-
-
-async def tap(g, name, exact=True, last=False, ms=1500):
-    found = g.get_by_role("button", name=name, exact=exact)
-    await (found.last if last else found.first).click(timeout=12000)
-    await g.wait_for_timeout(ms)
-async def playing(g):
-    await tap(g, "Play", last=True, ms=3000)
-    skip = g.get_by_text("Skip to the game", exact=True)
-    if await skip.count(): await skip.first.click(); await g.wait_for_timeout(4000)
-async def options(g): await playing(g); await tap(g, "Options")
-async def resign(g): await options(g); await tap(g, "Resign")
-async def over(g): await resign(g); await tap(g, "Resign", last=True, ms=5000)
-async def looks(g): await tap(g, "Change", exact=False)
-async def feedback(g): await tap(g, "Give feedback", exact=False)
-async def build(g): await tap(g, "Build it yourself", exact=False); await tap(g, "Knight", exact=False)
-async def tryit(g): await build(g); await tap(g, "Try it", exact=False, ms=2500)
-async def ability(g): await build(g); await tap(g, "Add an ability", exact=False)
-async def look(g): await build(g); await tap(g, "Pick a look")
-async def gamewizard(g):
-    ok = g.get_by_role("button", name="Accept", exact=True)
-    if await ok.count(): await ok.first.click(); await g.wait_for_timeout(1200)
-    await g.get_by_text("Ask the Wizard", exact=False).first.click(timeout=12000); await g.wait_for_timeout(1500)
-async def wizard(g): await tap(g, "Ask the Wizard", exact=False)
-async def chest(g): await g.locator("button[aria-label*='chest']").first.click(timeout=12000); await g.wait_for_timeout(1800)
-
-# name: address, needs a signed-in player, what to tap first
-PAGES = {
-    "home": ("/", 0, None), "play": ("/lobby", 0, None), "create": ("/create", 0, None), "community": ("/discover", 0, None),
-    "games": ("/discover?show=games", 0, None), "pieces": ("/pieces", 0, None), "forum": ("/forum", 0, None), "more": ("/more", 0, None),
-    "help": ("/help", 0, None), "about": ("/about", 0, None), "auth": ("/auth", 0, None), "learn": ("/learn", 0, None),
-    "chess": ("/chess", 0, None), "make": ("/make", 0, None), "maker": ("/pieces/new", 0, None), "game": ("/v/menagerie-8", 0, None),
-    "start": (START, 0, None), "realm": ("/realms/dark-prism", 0, None), "quest": ("/quests/dungeon-raid", 0, None), "give": ("/give", 0, None),
-    "notfound": ("/nothing-here", 0, None),
-    "playing": (START, 0, playing), "options": (START, 0, options), "resign": (START, 0, resign), "over": (START, 0, over), "looks": (START, 0, looks),
-    "feedback": ("/more", 0, feedback), "maker-build": ("/pieces/new", 0, build), "maker-try": ("/pieces/new", 0, tryit),
-    "maker-ability": ("/pieces/new", 0, ability), "maker-look": ("/pieces/new", 0, look), "maker-wizard": ("/pieces/new", 0, wizard), "chest": ("/pieces/new", 0, chest),
-    "home-in": ("/", 1, None), "play-in": ("/lobby", 1, None), "create-in": ("/create", 1, None), "more-in": ("/more", 1, None), "online": ("/multiplayer", 1, None),
-    "points": ("/points", 1, None), "badges": ("/badges", 1, None), "profile": ("/profile", 1, None), "friends": ("/friends", 1, None),
-    "history": ("/history", 1, None), "messages": ("/messages", 1, None), "liked": ("/liked", 1, None), "newtopic": ("/forum/new", 1, None),
-    "create-wizard-in": ("/create", 1, gamewizard), "maker-wizard-in": ("/pieces/new", 1, wizard), "maker-in": ("/pieces/new", 1, None), "chest-in": ("/pieces/new", 1, chest),
-}
-SOME = ["home", "play", "create", "pieces", "start", "playing", "maker"]
-SIZES = [("phone", 390, 844, 2), ("computer", 1280, 850, 1)]
-
-# In light mode: words that are hard to read, and big dark patches.
-AUDIT = """()=>{const out={};const lum=c=>{const f=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])};
-const cv=document.createElement('canvas');cv.width=cv.height=1;const x=cv.getContext('2d',{willReadFrequently:true});const rgb=s=>{x.clearRect(0,0,1,1);x.fillStyle=s;x.fillRect(0,0,1,1);const d=x.getImageData(0,0,1,1).data;return [d[0],d[1],d[2],d[3]/255]};
-const mix=(a,b)=>[0,1,2].map(i=>a[i]*a[3]+b[i]*(1-a[3]));
-const dark=new Set();for(const e of document.querySelectorAll('body *')){if(e.closest('#pc-loading'))continue;const r=e.getBoundingClientRect(),s=getComputedStyle(e);if(s.visibility==='hidden'||r.width<4||r.height<4)continue;
- if(r.width>90&&r.height>70){const b=rgb(s.backgroundColor);if(b[3]>.6&&lum(b)<.12)dark.add((e.className.baseVal??e.className).toString().slice(0,90)+' '+Math.round(r.width)+'x'+Math.round(r.height))}
- const t=[...e.childNodes].filter(n=>n.nodeType===3&&n.textContent.trim()).map(n=>n.textContent.trim()).join(' ');if(!t)continue;let o=1,layers=[],img=false;for(let p=e;p;p=p.parentElement){const q=getComputedStyle(p);o*=+q.opacity;if(q.backgroundImage!=='none'){img=true;break}const b=rgb(q.backgroundColor);if(b[3]>0)layers.push(b);if(b[3]===1)break}
- if(img||s.webkitTextFillColor==='rgba(0, 0, 0, 0)'||s.backgroundClip==='text')continue;let bg=[255,255,255];for(const l of layers.reverse())bg=mix(l,bg);const c=rgb(s.color);c[3]*=o;const f=mix(c,bg);const a=lum(f),b=lum(bg),k=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);const px=parseFloat(s.fontSize),big=px>=24||(px>=18.6&&+s.fontWeight>=700);if(k<(big?3:4.5)&&!e.closest('[disabled],[aria-disabled=true]'))out[t.slice(0,40)]=k.toFixed(2)}
-return {'hard to read':out,'dark patches':[...dark]}}"""
-
-
-def pick():
-    names = {"some": SOME, "all": list(PAGES)}.get(WANT[0], WANT)
-    jobs = []
-    for n in names:
-        if n.startswith("/"): jobs.append((n.strip("/").replace("/", "-").split("?")[0] or "home", (n, 0, None)))
-        elif n not in PAGES: sys.exit(f"No page called {n}. There are: {' '.join(PAGES)}, or give an address that starts with /")
-        elif PAGES[n][1] and not SESSION: print("LEFT OUT", n, "needs a signed-in player: run it with the test database")
-        else: jobs.append((n, PAGES[n]))
-    return jobs
-
-
-def side_by_side(old, new):
-    a, b = (Image.open(io.BytesIO(x)).convert("RGB") for x in (old, new))
-    h = min(a.height, b.height)
-    diff = ImageChops.difference(a.crop((0, 0, a.width, h)), b.crop((0, 0, b.width, h))).convert("L").point(lambda v: 255 * (v > 12))
-    part = 100 * diff.histogram()[255] / (diff.width * diff.height)
-    says = "SAME" if part == 0 and a.height == b.height else f"{part:.2f}% differs" + ("" if a.height == b.height else f", height {a.height} -> {b.height}")
-    o = Image.new("RGB", (a.width + b.width + 24, max(a.height, b.height) + 40), (120, 120, 130))
-    ImageDraw.Draw(o).text((8, 12), f"OLD ({COMPARE})", fill="white"); ImageDraw.Draw(o).text((a.width + 32, 12), "NEW", fill="white")
-    o.paste(a, (0, 40)); o.paste(b, (a.width + 24, 40)); buf = io.BytesIO(); o.save(buf, "JPEG", quality=82)
-    return buf.getvalue(), says
-
-
+S = json.load(open("/tmp/p/session.json")); ME = S["session"]["user"]["id"]
+GIFT = "10000000-0000-4000-8000-00000000000a"
+def q(sql):
+    r = subprocess.run(["psql", "-h", "127.0.0.1", "-p", "54322", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-qAtc", sql.replace("ME", f"'{ME}'")], capture_output=True, text=True)
+    if r.returncode: print("SQL", r.stderr[:300], flush=True)
+    return r.stdout
+def chest(daily, extra=225, size=100, days=None, community=9493, had=False):
+    q(f"select open_chest(ME); select chest_told(ME); update community_chest set shards={community}, low={community < 2500} where one; update shard_packs set told=true where user_id=ME;"
+      f"update chests set size={size}, daily={size}, extra={extra} where user_id=ME; update chests set daily={daily}, extra={extra} where user_id=ME;"
+      + (f"update chests set fills_at=now()+interval '{days} days', had_part={had} where user_id=ME;" if days is not None else "") + "update chests set came=0 where user_id=ME")
+full = lambda: chest(100)
+run = lambda: chest(62, days=4.3)
+few = lambda: chest(3, extra=0, days=2.2)
+low = lambda: chest(35, days=-0.1, community=800, had=True)
+silver = lambda: chest(96, size=150, days=5.1)
+def came(): run(); q("update chests set fills_at=now() where user_id=ME; select fill_due_chests()")
+def gift(cents, kind="null", starts="false"):
+    def go():
+        q("delete from gifts where true; delete from weekly_gifts where true"); run()
+        q(f"select take_gift('{GIFT}', ME, 'cs_1', 'pi_1', {kind}, {starts}, {cents}, true, false, 80)")
+    return go
+async def sheet(g): await g.locator("button:has-text('Your chest')").first.click(timeout=12000); await g.wait_for_timeout(1500)
+async def sheet_down(g): await sheet(g); await g.get_by_text("All prices, and how to get more").scroll_into_view_if_needed(); await g.wait_for_timeout(500)
+async def home_card(g): await g.locator("h2:has-text('Community chest')").first.scroll_into_view_if_needed(); await g.wait_for_timeout(900)
+async def visitor_sheet(g): await g.locator("button:has-text('Community chest')").first.click(timeout=12000); await g.wait_for_timeout(1500)
+async def bell(g): await g.locator("button[aria-label^='Notifications']").first.click(timeout=12000); await g.wait_for_timeout(1200)
+async def bar(g): await g.wait_for_selector("text=/shards/", timeout=9000); await g.wait_for_timeout(300)
+async def five(g): await g.get_by_role("button", name="$5", exact=False).first.click(); await g.wait_for_timeout(500)
+async def fifty_weekly(g): await g.get_by_role("button", name="Every week", exact=True).click(); await g.get_by_role("button", name="$50", exact=False).first.click(); await g.wait_for_timeout(500)
+async def wizard(g): await g.get_by_role("button", name="Ask the Wizard", exact=False).first.click(timeout=12000); await g.wait_for_timeout(1500)
+async def to_gifts(g): await g.evaluate("document.getElementById('gifts').scrollIntoView()"); await g.wait_for_timeout(500)
+async def to_notices(g): await g.get_by_text("Gameplay events").first.scroll_into_view_if_needed(); await g.wait_for_timeout(500)
+none = lambda: None
+def no_gifts(f): return lambda: (q("delete from gifts where true"), f())
+# name, state, address, signed in, steps, whole page
+SHOTS = [
+    ("home-visitor", none, "/", 0, home_card, 0), ("sheet-visitor", none, "/create", 0, visitor_sheet, 0),
+    ("create-running", run, "/create", 1, None, 0), ("create-full", full, "/create", 1, None, 0), ("sheet-running", run, "/create", 1, sheet, 0), ("sheet-down", run, "/create", 1, sheet_down, 0),
+    ("sheet-full", full, "/create", 1, sheet, 0), ("sheet-low", low, "/create", 1, sheet, 0), ("sheet-silver", silver, "/create", 1, sheet, 0),
+    ("points", run, "/points", 1, None, 1), ("wizard-few", few, "/pieces/new", 1, wizard, 0), ("bell", came, "/", 1, bell, 0), ("home-came", came, "/create", 1, bar, 0),
+    ("give-15", no_gifts(run), "/give", 1, None, 1), ("give-5", no_gifts(run), "/give", 1, five, 1), ("give-50-weekly", no_gifts(run), "/give", 1, fifty_weekly, 1),
+    ("thanks-15", gift(1500), f"/give?thanks={GIFT}", 1, None, 1), ("thanks-5", gift(500), f"/give?thanks={GIFT}", 1, None, 1),
+    ("terms", none, "/terms", 0, to_gifts, 0), ("notices", run, "/profile", 1, to_notices, 0),
+]
 async def main():
-    jobs, bad, line = pick(), 0, asyncio.Semaphore(3)
-    ports = [8192, 8191] if COMPARE else [8191]
+    bad = 0
     async with async_playwright() as p:
         b = await p.chromium.launch(channel="chrome")
-
-        async def context(theme, w, h, scale, signed):
-            c = await b.new_context(viewport={"width": w, "height": h}, reduced_motion="reduce", device_scale_factor=scale)
-            js = f"localStorage.setItem('play:theme',{json.dumps(theme)});" if theme == "light" else ""
-            if signed: js += f"localStorage.setItem({json.dumps(SESSION['key'])},{json.dumps(json.dumps(SESSION['session']))});"
-            await c.add_init_script("try{" + js + "}catch(e){}")
-            return c
-
-        async def ready(g, ms):
-            await g.wait_for_function("document.documentElement.hasAttribute('data-app-ready')", timeout=ms)
-            await g.wait_for_timeout(600)
-
-        async def warm(port):  # the server prepares each page the first time somebody asks for it
-            c = await context("dark", 390, 844, 1, False); g = await c.new_page()
-            for again in (0, 1):
-                for a in dict.fromkeys(j[1][0] for j in jobs):
-                    try: await g.goto(f"http://127.0.0.1:{port}{a}", wait_until="domcontentloaded", timeout=60000); await ready(g, 45000)
-                    except Exception as e: again and print("SLOW", port, a, str(e)[:120].replace("\n", " "))
-            await c.close()
-        await asyncio.gather(*map(warm, ports)); print("pages warmed up", flush=True)
-
-        async def shot(port, page, theme, w, h, scale):
-            address, signed, steps = page; notes = []
-            c = await context(theme, w, h, scale, signed)
-            try:
-                g = await c.new_page(); g.on("pageerror", lambda e: notes.append("PAGE ERROR " + str(e)[:160]))
-                await g.goto(f"http://127.0.0.1:{port}{address}", wait_until="domcontentloaded"); await ready(g, 60000); await g.wait_for_timeout(2000)
-                if steps:
-                    try: await steps(g)
-                    except Exception as e: notes.append("COULDN'T TAP " + str(e)[:140].replace("\n", " "))
-                else:  # pictures further down load when they come into view
-                    for y in range(0, min(await g.evaluate("document.documentElement.scrollHeight"), 9000), 600): await g.evaluate(f"scrollTo(0,{y})"); await g.wait_for_timeout(120)
-                    await g.evaluate("scrollTo(0,0)"); await g.wait_for_timeout(400)
-                if await g.evaluate("document.documentElement.scrollWidth>innerWidth"): notes.append("WIDER THAN THE SCREEN")
-                if theme == "light":
-                    a = {k: v for k, v in (await g.evaluate(AUDIT)).items() if v}
-                    if a: notes.append(json.dumps(a))
-                return await g.screenshot(full_page=not steps, type="jpeg", quality=82), notes
-            finally: await c.close()
-
-        async def one(name, page, size, theme):
-            nonlocal bad
-            async with line:
-                f = f"{name}-{size[0]}-{theme}"
+        for size, theme, only in (("phone", "dark", None), ("phone", "light", {"sheet-running", "give-15", "create-running"}), ("computer", "dark", {"give-15", "points", "create-running"})):
+            w, h, k = (390, 844, 2) if size == "phone" else (1280, 850, 1)
+            for name, state, address, signed, steps, whole in SHOTS:
+                if only and name not in only: continue
+                state(); notes = []
+                c = await b.new_context(viewport={"width": w, "height": h}, reduced_motion="reduce", device_scale_factor=k, timezone_id="America/Los_Angeles")
+                js = f"localStorage.setItem('play:theme','light');" if theme == "light" else ""
+                js += f"localStorage.setItem('pc:gift','{GIFT}');" if name.startswith("thanks") else ""
+                if signed: js += f"localStorage.setItem({json.dumps(S['key'])},{json.dumps(json.dumps(S['session']))});"
+                await c.add_init_script("try{" + js + "}catch(e){}")
+                g = await c.new_page(); g.on("pageerror", lambda e: notes.append("PAGE ERROR " + str(e)[:200]))
                 try:
-                    shots = [await shot(port, page, theme, *size[1:]) for port in ports]
-                    pic, notes = shots[-1]
-                    if COMPARE: pic, says = side_by_side(shots[0][0], pic); notes = [says] + notes
-                    open(f"out/{f}.jpg", "wb").write(pic)
-                    if any(n.startswith(("PAGE ERROR", "COULDN'T")) for n in notes): bad += 1
-                    print(f, *notes, sep="  ", flush=True)
-                except Exception as e: bad += 1; print("FAILED", f, str(e)[:200].replace("\n", " "), flush=True)
-        await asyncio.gather(*[one(n, page, s, t) for n, page in jobs for s in SIZES for t in ("light", "dark")])
+                    for again in range(2 if size == "phone" and theme == "dark" else 1):
+                        await g.goto("http://127.0.0.1:8191" + address, wait_until="domcontentloaded", timeout=60000)
+                        await g.wait_for_function("document.documentElement.hasAttribute('data-app-ready')", timeout=60000)
+                        if not again and name == "home-came": break
+                        await g.wait_for_timeout(2500)
+                    if steps: await steps(g)
+                    if name == "home-came":
+                        for i in range(4): await g.screenshot(path=f"out/{name}-{i}.jpg", type="jpeg", quality=82); await g.wait_for_timeout(700)
+                    if await g.evaluate("document.documentElement.scrollWidth>innerWidth"): notes.append("WIDER THAN THE SCREEN")
+                except Exception as e: bad += 1; notes.append("COULDN'T " + str(e)[:200].replace("\n", " "))
+                await g.screenshot(path=f"out/{name}-{size}-{theme}.jpg", full_page=bool(whole), type="jpeg", quality=82)
+                print(name, size, theme, *notes, flush=True); await c.close()
         await b.close()
-    print("done,", f"{bad} with a problem" if bad else "no problems")
     sys.exit(1 if bad else 0)
 asyncio.run(main())
