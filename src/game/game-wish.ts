@@ -14,6 +14,7 @@ import { BRINGABLE, build, FAR_END, isWay, linesOf, MAX_WAYS, plainLine, START_W
 import { stepsSaid } from "./spell-extras";
 import { MAX_CHECKS, MAX_TURNS, withRules } from "./game-rules";
 import { goneSquares, MAX_SIDE, MIN_SIDE, withSquares } from "./squares";
+import { MAX_NEW } from "./limits";
 import type { Design, Color, GameRules, GameState, PieceDef, PieceId, Placement, SquareRule } from "./types";
 import { checkSpell, FX_WORDS, partsWords, undone, vocabulary } from "./wish";
 
@@ -25,6 +26,8 @@ export interface GameSpell {
   missing?: string;
   /** What the names he gave to new pieces stand for. */
   ids: Map<string, PieceId>;
+  /** How many pieces he made up for it. Each takes shards. */
+  fresh: number;
 }
 
 const MAX_BESIDE = 16;
@@ -33,8 +36,6 @@ const sayable = (d: PieceDef) => {
   const { lines } = linesOf(d);
   return lines.length > 0 && lines.filter(isWay).length <= MAX_WAYS && !lines.some((l) => l.k === "kept" || (l.k === "path" && !stepsSaid(l.steps ?? [])));
 };
-/** New pieces in one game. */
-export const MAX_NEW = 6;
 const KINGS: PieceId[] = ["K", "G", "L"];
 /** The game's own pieces that he can put on a board. A Juggernaut needs a twin beside it, so that one is placed by hand. */
 export const STOCK: PieceId[] = [...KINGS, ...BRINGABLE];
@@ -179,6 +180,7 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
     const id = ownId(words(p!.name, 40) ?? "New piece", i, taken);
     taken.add(id); ids.set(key, id); also.set(key, id);
   }
+  const names = new Set([...had.values()].map((d) => d.name.toLowerCase())), added: PieceId[] = [];
   let fresh = 0, missing = undone(r.parts) ?? words(r.missing, 300);
   for (const x of list(r.pieces)) {
     const p = x as { id?: unknown; name?: unknown; structure?: unknown; king?: unknown; lines?: unknown; fx?: unknown } | null;
@@ -193,6 +195,8 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
     if (!spell) return `The new piece ${name} has no sentences that work.`;
     if (!old && ++fresh > MAX_NEW) return `A game can have ${MAX_NEW} new pieces at most.`;
     const id = ids.get(key)!;
+    // One that was there already and only came back under a new id isn't new.
+    if (!old && !names.has(name.toLowerCase())) added.push(id);
     const { royal: _r, options: _o, rangedCapture: _c, abilities: _a, power: _p, promotes: _t, immobile: _i, special: _s, falls: _f, turnsOnly: _u, faces: _w, size: _z, defaultReserve: _d, inFront: _n, __rangedSource: _q, ...keep } = (old ?? {}) as Partial<PieceDef> & { __rangedSource?: unknown };
     made.set(id, {
       glyph: "♟", emoji: true, facesForward: true, description: "", builtinCustom: false, ...keep, id, name,
@@ -310,7 +314,7 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
   const crowns = (["w", "b"] as const).map((c) => placements.filter((p) => p.color === c && royal(p.pieceId)).length);
   const more = (many && Math.max(...crowns) > 1) || rules.royals ? undefined : list(r.parts).map((x) => String(list(x)[0] ?? "")).find((x) => /\b(two|three|four|[2-9]|second|more|extra) (extra )?kings?\b/i.test(x));
   if (more) missing ??= more.slice(0, 100);
-  return { name: words(r.name, 60) ?? "New game", about: honest(words(r.about, 300), missing), design, missing, ids: also };
+  return { name: words(r.name, 60) ?? "New game", about: honest(words(r.about, 300), missing), design, missing, ids: also, fresh: added.filter(stays).length };
 }
 
 /** What he says about a game, without the sentences on what it can't do: they'd be read as its rules. */

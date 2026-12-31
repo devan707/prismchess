@@ -3,7 +3,7 @@ import { buildDefaultDesign } from "../src/game/design";
 import { doubts, gameInWords, lookedOver, pieceInWords, theirsOnly, theySaid, wrongFrom } from "../src/game/wish-check";
 import { MOST_TURNS, remember, sayFrom, talkSoFar, type Turn } from "../src/game/wizard-talk";
 import { checkSpell } from "../src/game/wish";
-import { checkGame, gameAsAnswer, looksPicked } from "../src/game/game-wish";
+import { checkGame, gameAsAnswer, looksPicked, type GameSpell } from "../src/game/game-wish";
 import type { Design } from "../src/game/types";
 import { makeGame, makePiece } from "../src/lib/wizard-make";
 
@@ -176,6 +176,26 @@ describe("whole games", () => {
     const a = him([{ name: "Broken", size: [99, 1] }, chess], [wrong]);
     expect((await makeGame({ text: "chess with no queens" }, a.ask, a.look))!.made.missing).toBe("no queens");
     expect(a.asked).toHaveLength(2);
+  });
+  test("as many new pieces as the player's shards pay for", async () => {
+    const lines = [{ k: "own", v: { far: "1", dir: "all" } }], piece = (id: string, name: string) => ({ id, name, structure: false, look: "frog", lines });
+    const rows = (...ids: string[]) => [chess.rows[0].map((x, i) => (i && i <= ids.length ? ids[i - 1] : x)), chess.rows[1]];
+    const two = { ...chess, rows: rows("n1", "n2"), pieces: [piece("n1", "Frog"), piece("n2", "Toad")] }, one = { ...chess, rows: rows("n1"), pieces: [piece("n1", "Frog")] };
+    const enough = him([two]);
+    expect((await makeGame({ text: "frogs and toads" }, enough.ask, null, 2))!.made.fresh).toBe(2);
+    expect(enough.asked[0]).toContain("pay for 2 new pieces at most");
+    // Too many: he's told, and has one try.
+    const less = him([two, one]);
+    expect((await makeGame({ text: "frogs and toads" }, less.ask, null, 1))!.made.fresh).toBe(1);
+    expect(less.asked[1]).toContain("the player's shards pay for 1");
+    expect(await makeGame({ text: "frogs and toads" }, him([two, two]).ask, null, 1)).toBeNull();
+    // With room for all of them nothing is said about it, and one that's there already isn't new.
+    const all = him([two]), got = checkGame(two) as GameSpell;
+    await makeGame({ text: "frogs and toads" }, all.ask, null);
+    expect(all.asked[0]).not.toContain("shards");
+    expect(got.fresh).toBe(2);
+    expect((checkGame(one, got.design) as GameSpell).fresh).toBe(0);
+    expect((checkGame(gameAsAnswer(got.design, "x"), got.design) as GameSpell).fresh).toBe(0);
   });
   test("a question about a game", async () => {
     const was = { design: buildDefaultDesign(), name: "Chess" };

@@ -169,6 +169,10 @@ function TermsPage() {
           bought for yourself stay yours.
         </p>
         <p>
+          We can change what things cost in shards. You always see the price before you spend any.
+          No price will more than double within 12 months.
+        </p>
+        <p>
           When you give, you buy shards. You choose how many are yours and how many go into the
           community chest for all players, and you see both before you pay. The
           money goes to the developer of Prism Chess, who pays for the AI and the work on the

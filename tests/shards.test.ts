@@ -5,7 +5,8 @@ import { badgeOf, BADGES } from "../src/lib/badges";
 import { KEEP_DRAWN, withDrawn } from "../src/lib/drawn-pictures";
 import { drawingNow, rememberThen, setDrawingNow, setWizardTried, takeThen, wizardTried } from "../src/lib/piece-draft";
 import { keepRedraw, redrawFor } from "../src/lib/free-redraw";
-import { askLine, BADGE_SHARDS, EARLY, fillLine, FIRST_SHARE, FIXES, FRIEND, LEVEL_STEP, levelShards, notNow, overflow, PRICES, RAID_SHARDS, REDRAWS, SHARD_REWARDS, runsLow, SHARDS, shardNews, shardsFor } from "../src/lib/shards";
+import { MAX_NEW } from "../src/game/limits";
+import { gameAskLine, roomForNew, askLine, BADGE_SHARDS, EARLY, fillLine, FIRST_SHARE, FIXES, FRIEND, LEVEL_STEP, levelShards, notNow, overflow, PRICES, RAID_SHARDS, REDRAWS, SHARD_REWARDS, runsLow, SHARDS, shardNews, shardsFor } from "../src/lib/shards";
 
 const sql = readFileSync("supabase/migrations/20261228220000_shards.sql", "utf8");
 /** Two gifts and the free fixes. It replaces open_chest. */
@@ -14,6 +15,8 @@ const gifts = readFileSync("supabase/migrations/20261229200000_gifts_and_fixes.s
 const free = readFileSync("supabase/migrations/20261229230000_free_shards.sql", "utf8");
 /** Everybody's part when the community chest is low. It replaces open_chest once more. */
 const share = readFileSync("supabase/migrations/20261230030000_share_when_low.sql", "utf8");
+/** Today's prices, and the free chest of 50. It replaces open_chest, part_when_low and take_free_fix. */
+const prices = readFileSync("supabase/migrations/20261231140000_shard_prices.sql", "utf8");
 const kept = new Map<string, string>();
 beforeEach(() => {
   kept.clear();
@@ -21,9 +24,9 @@ beforeEach(() => {
 });
 
 test("the game and the database agree on what a chest holds and what comes into it", () => {
-  expect(sql).toContain(`size integer NOT NULL DEFAULT ${SHARDS.chest}`);
-  expect(sql).toContain(`daily integer NOT NULL DEFAULT ${SHARDS.chest}`);
-  expect(sql).toContain(`take_community_shards(${SHARDS.chest})`);
+  expect(prices).toContain(`ALTER COLUMN size SET DEFAULT ${SHARDS.chest}, ALTER COLUMN daily SET DEFAULT ${SHARDS.chest};`);
+  expect(prices).toContain(`CHECK (size >= ${SHARDS.chest})`);
+  expect(prices).toContain(`SET size = ${SHARDS.chest}, daily = LEAST(daily, ${SHARDS.chest}), owed = LEAST(owed, ${SHARDS.chest}) WHERE size = 100;`);
   expect(sql).toContain(`GREATEST(shards, ${SHARDS.monday})`);
   // A free drawing from before is worth what a drawing took then. Nobody loses by the lower price.
   expect(sql).toContain("a.credits * 80");
@@ -41,7 +44,10 @@ test("the game and the database agree on what a chest holds and what comes into 
   expect(packs(share)).toBe(packs(free));
   expect(share).toContain(`GREATEST(shards, ${SHARDS.monday})`);
   expect(share).toContain(`enough_at <= ${SHARDS.monday}`);
-  expect(share).toContain(`LEAST(${SHARDS.chest}, GREATEST(shards /`);
+  expect(prices).toContain(`LEAST(${SHARDS.chest}, GREATEST(shards /`);
+  expect(prices).toContain(`'GREATEST(${SHARDS.chest} - c.daily, 0)'`);
+  // It changes the ones that are there, and those say it this way.
+  for (const was of ["GREATEST(100 - c.daily, 0)", "LEAST(100, GREATEST(shards /"]) { expect(share.split(was)).toHaveLength(2); expect(prices).toContain(`'${was}'`); }
   expect(free).toContain(`COALESCE(r.shards, ${BADGE_SHARDS})`);
   expect(free).toContain(`'level:' || n, ${LEVEL_STEP} * (n - 1)`);
   expect(gifts).toContain(`fixes BETWEEN 0 AND ${FIXES.each}`);
@@ -53,9 +59,10 @@ test("each raid pack goes with the badge of its level", () => {
   for (const r of RAID_SHARDS) expect(badgeOf(r.badge)?.line).toBe(`Dungeon Raid, ${r.level}`);
 });
 
-test("a full chest is six drawings and two asks", () => {
-  expect(Math.floor(SHARDS.chest / SHARDS.drawing)).toBe(6);
-  expect(Math.floor((SHARDS.chest - 6 * SHARDS.drawing) / SHARDS.ask)).toBe(2);
+test("a free day is one piece, its drawing and one change, and a big game takes many of them", () => {
+  expect(SHARDS.newPiece + SHARDS.drawing + SHARDS.ask).toBeLessThanOrEqual(SHARDS.chest);
+  const big = SHARDS.game + MAX_NEW * (SHARDS.newPiece + SHARDS.drawing) + SHARDS.drawing;
+  expect(big / SHARDS.chest).toBeGreaterThan(5);
 });
 
 test("on the busiest day the AI costs about what the community chest gets in a week", () => {
@@ -150,7 +157,7 @@ test("a visitor's one try is remembered, and a browser that stores nothing still
 });
 
 test("Supabase turns down an UPDATE or DELETE without a WHERE, so there is none", () => {
-  const plain = (sql + gifts + free).replace(/--.*$/gm, "");
+  const plain = (sql + gifts + free + prices).replace(/--.*$/gm, "");
   const changes = [...plain.matchAll(/\b(?:UPDATE public\.\w+(?:\s+AS)?(?:\s+\w+)? SET|DELETE FROM)\b[^;$]*/g)].map((m) => m[0]);
   expect(changes.length).toBeGreaterThan(8);
   for (const c of changes) expect(c).toMatch(/\bWHERE\b/);
@@ -169,25 +176,31 @@ test("a drawing on its way is remembered until it's here", () => {
 });
 
 test("the page with the prices names everything that takes shards", () => {
-  const { ask, drawing, coach, guide, small, picture } = SHARDS;
-  expect(PRICES.map((p) => p.n).sort()).toEqual([ask, drawing, coach, guide, small, picture].sort());
+  const { ask, game, newPiece, drawing, coach, guide, small, picture } = SHARDS;
+  expect(PRICES.map((p) => p.n).sort()).toEqual([ask, game, newPiece, newPiece, drawing, coach, guide, small, picture].sort());
+  expect(new Set(PRICES.map((p) => p.what)).size).toBe(PRICES.length);
   expect(SHARD_REWARDS.flatMap((r) => ("n" in r ? [r.n] : []))).toEqual([FIRST_SHARE.shards, FRIEND.shards, ...(Date.now() < EARLY.until ? [EARLY.shards] : []), BADGE_SHARDS, ...RAID_SHARDS.map((r) => r.shards)]);
   expect(runsLow({ daily: 10, extra: 4 })).toBe(true);
-  expect(runsLow({ daily: 0, extra: 15 })).toBe(false);
-  expect(SHARD_REWARDS[0].what).toContain("100");
-  expect(askLine({ daily: 90, extra: 6, community: 9 })).toBe("An ask takes 4 of your 96 shards.");
-  expect(askLine({ daily: 0, extra: 0, community: 9 })).toBe("An ask takes 4 shards, and you have none left. Your chest fills up tomorrow.");
-  expect(askLine({ daily: 3, extra: 0, community: 0 })).toBe("An ask takes 4 shards, and you have 3 left. The community chest is empty until Monday.");
+  expect(runsLow({ daily: 0, extra: SHARDS.drawing })).toBe(false);
+  expect(SHARD_REWARDS[0].what).toContain("50");
+  expect(askLine({ daily: 50, extra: 46, community: 9 }, false)).toBe(`A new piece takes ${newPiece} of your 96 shards.`);
+  expect(askLine({ daily: 50, extra: 46, community: 9 }, true)).toBe(`A change takes ${ask} of your 96 shards.`);
+  expect(askLine({ daily: 0, extra: 0, community: 9 }, true)).toBe(`A change takes ${ask} shards, and you have none left. Your chest fills up tomorrow.`);
+  expect(askLine({ daily: 3, extra: 0, community: 0 }, false)).toBe(`A new piece takes ${newPiece} shards, and you have 3 left. The community chest is empty until Monday.`);
   expect(fillLine({ filled: 0, daily: 40, size: 100 })).toBeNull();
   expect(fillLine({ filled: 60, daily: 100, size: 100 })).toEqual({ got: "+60 daily shards", why: "From the community chest. Yours is full again." });
   expect(fillLine({ filled: 57, daily: 57, size: 500, low: true })?.why).toBe("From the community chest. It's low, so everyone gets the same.");
   expect([0, 10_000, 12_400].map(overflow)).toEqual([0, 0, 2400]);
 });
 
-test("a day of ordinary use fits in a full chest", () => {
-  // One piece from start to end: made, changed five times, drawn once. Or a day with the coach and no drawing.
-  expect(SHARDS.ask * 5 + SHARDS.drawing).toBeLessThanOrEqual(SHARDS.chest);
-  expect(SHARDS.ask * 8 + SHARDS.coach * 8 + SHARDS.guide + SHARDS.small * 4 + SHARDS.picture * 4).toBeLessThanOrEqual(SHARDS.chest);
+test("a game's price is said before they ask: what it takes, each new piece, and how many they can pay for", () => {
+  const { game, ask, newPiece } = SHARDS, has = (n: number, community = 9) => ({ daily: 0, extra: n, community });
+  expect(gameAskLine(has(game + newPiece * 9), false)).toBe(`A new game takes ${game} shards, and each new piece ${newPiece} more. You have ${game + newPiece * 9}.`);
+  expect(gameAskLine(has(game + newPiece * 2 + 1), false)).toBe(`A new game takes ${game} shards, and each new piece ${newPiece} more. Your ${game + newPiece * 2 + 1} are enough for 2 new pieces.`);
+  expect(gameAskLine(has(ask + newPiece), true)).toBe(`A change takes ${ask} shards, and each new piece ${newPiece} more. Your ${ask + newPiece} are enough for 1 new piece.`);
+  expect(gameAskLine(has(ask), true)).toContain(`Your ${ask} aren't enough for a new piece.`);
+  expect(gameAskLine(has(game - 1), false)).toBe(`A new game takes ${game} shards, and you have ${game - 1} left. Your chest fills up tomorrow.`);
+  expect([0, game - 1, game, game + newPiece - 1, game + newPiece, 1e6].map((n) => roomForNew(n, false))).toEqual([0, 0, 0, 0, 1, MAX_NEW]);
 });
 
 /** One free redraw for each paid picture. It replaces three functions of the files before. */
@@ -197,9 +210,9 @@ test("the game and the database agree on the free redraws, and only the server c
   expect(REDRAWS.each).toBe(1);
   expect(redraw).toContain(`count(*) >= ${REDRAWS.day}`);
   expect(redraw).toContain(`fixes < ${FIXES.each}`);
-  // An ask of the Wizard is told from a drawing by what it takes.
-  expect(redraw).toContain(`daily + extra <= ${SHARDS.ask}`);
-  expect(SHARDS.ask).toBeLessThan(SHARDS.drawing);
+  // An ask of the Wizard has a mark that a drawing hasn't. Those from before the mark took 4.
+  expect(prices).toContain("AND NOT redraw AND (is_ask OR daily + extra <= 4)");
+  for (const [, name] of prices.matchAll(/CREATE OR REPLACE FUNCTION public\.(\w+)\(/g)) expect(prices).toContain(`'${name}(`);
   const made = [...redraw.matchAll(/CREATE OR REPLACE FUNCTION public\.(\w+)\(/g)].map((m) => m[1]);
   const locked = [...redraw.match(/ARRAY\[(.*?)\]/)![1].matchAll(/'(\w+)\(/g)].map((m) => m[1]);
   expect(locked.sort()).toEqual(made.sort());
