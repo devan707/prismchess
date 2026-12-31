@@ -6,7 +6,7 @@ function hear(name, vol = .55, rate = 1) { const v = Math.min(1, vol * HOST.soun
 
 // ---- Music: one loop for each stage. Each file has a quarter second extra at both ends,
 // so the loop joins up without a gap.
-const LOUD = [0, .3, .3, .34], loud = stage => Math.min(1, LOUD[stage] * HOST.sound.music), tapes = []; let room = null, playing = null;
+const LOUD = [0, .18, .18, .2], loud = stage => Math.min(1, LOUD[stage] * HOST.sound.music), tapes = []; let room = null, playing = null;
 /** Phones only allow sound after a tap, so nothing plays before the first one. */
 function openSound() { SOUND.open = true; music(SOUND.stage, true); }
 async function music(stage, again) {
