@@ -20,7 +20,7 @@ const music = byName(import.meta.glob<string>("./music/*.mp3", { eager: true, qu
 /** In the story the Archer is the princess, with a piece of her own. */
 const PRINCESS = Object.fromEntries(Object.entries({ arc: "princess", "big-arc": "big-princess", uarc: "uprincess" }).flatMap(([k, own]) => (art[own] ? [[k, art[own]]] : [])));
 /** In The Escape and The Road the Warrior wears a torn shirt: he finds his armor after them, at the end of the campfire. */
-const TORN: Record<string, string> = { war: art.hero, "war-sword": art["hero-sword"] };
+const TORN: Record<string, string> = { war: art.hero, "war-sword": art["hero-sword"], "who-warrior": art["who-warrior-torn"] };
 const UNARMORED = ["the-escape", "the-road"];
 /** The sounds only a quest makes. */
 const own = byName(import.meta.glob<string>("./sfx/*.mp3", { eager: true, query: "?url&no-inline", import: "default" }));

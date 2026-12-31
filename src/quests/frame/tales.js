@@ -1,7 +1,8 @@
 // The story of Dark Prism, card by card. A card is a painted picture and what somebody says over it.
 //   pic    which painting, see PAINTED. A card without one stays on the picture before it.
-//   lines  [who, words]. The words are typed over the picture, so they can change without a new painting.
+//   lines  [who, words]. The words are typed under the picture, so they can change without a new painting.
 //          SCENE is for what can be heard or seen and nobody says. QUIET is a beat with no words at all.
+// The words stand in a box under the painting, never on it. Beside them is a small face of whoever speaks (who-*.webp), unless the painting is a portrait of them already, see shows in PAINTED.
 //   title  a last card, with its name on it.
 //   past   a look back: somebody remembers this. It looks and sounds different from what happens now, see tale.js.
 // While a quest is played, a line is left out once whoever says it has fallen. `without` lists other cards for that.
@@ -13,6 +14,7 @@ const NEWCOMERS = { ...SPEAKERS, princess: "The princess", warrior: "The Warrior
 
 /** Each painting, by what it shows: its file in img/, and how it's framed (centre and closeness, from and to, on 1080x1350).
  *  takes: how long the camera needs for it, in ms, on a card with no words. It fades in slowly then, and the next card comes just before it's there.
+ *  shows: the only one in it, and up close. When that's who speaks, no small face comes with the words.
  *  vivid: keeps its colors in a look back, because the light in it is what matters.
  *  moves: what moves in it, see tale.js. under and grows: the painting it starts from and how the change spreads, for one that changes before your eyes. */
 export const PAINTED = {
@@ -26,7 +28,7 @@ export const PAINTED = {
   ashes: { file: "tale-road-shield-back", to: [600, 640, 1.12] },
   river: { file: "tale-road-bridge-gone", from: [540, 675, 1], to: [540, 620, 1.06] },
   eyes: { file: "tale-road-torch-dead", to: [540, 560, 1.1] },
-  late: { file: "tale-road-wizard", to: [560, 520, 1.14] },
+  late: { file: "tale-road-wizard", shows: "wizard", to: [560, 520, 1.14] },
   across: { file: "tale-road-end" },
   fire: { file: "tale-campfire-3-fire" },
   close: { file: "tale-campfire-4-closer" },
@@ -34,7 +36,7 @@ export const PAINTED = {
   embers: { file: "tale-campfire-6-embers" },
   mountain: { file: "tale-campfire-7-mountain", to: [620, 560, 1.12] },
   // He finds his armor here. Before it he wears the torn shirt, on the board too (see TORN in page.ts).
-  camp: { file: "tale-campfire-8-camp", from: [540, 660, 1.02], to: [500, 600, 1.12] },
+  camp: { file: "tale-campfire-8-camp", shows: "warrior", from: [540, 660, 1.02], to: [500, 600, 1.12] },
   gate: { file: "tale-gate-start" },
   risen: { file: "tale-gate-gets-up" },
   // The same one, without the Warrior in it.
@@ -51,11 +53,11 @@ export const PAINTED = {
   // First what fell off him: the skull was a mask.
   mask: { file: "tale-raid-fall", from: [330, 990, 1.85], to: [440, 1000, 2.05] },
   // Without the princess. The two differ only in his eyes, so the first ends close to him and the second stays there.
-  "fallen-alone": { file: "tale-raid-fall-alone", from: [480, 675, 1.06], to: [400, 470, 1.7] },
+  "fallen-alone": { file: "tale-raid-fall-alone", shows: "king", from: [480, 675, 1.06], to: [400, 470, 1.7] },
   "still-alone": { file: "tale-raid-fall-still-alone", from: [400, 470, 1.7], to: [400, 455, 1.8] },
   // Back from his look back, as close as before it.
   "fallen-after": { file: "tale-raid-fall", from: [490, 540, 1.2], to: [488, 528, 1.25] },
-  "fallen-alone-after": { file: "tale-raid-fall-alone", from: [400, 470, 1.7], to: [400, 462, 1.75] },
+  "fallen-alone-after": { file: "tale-raid-fall-alone", shows: "king", from: [400, 470, 1.7], to: [400, 462, 1.75] },
   // At the mountain's gate, with his brother.
   "at-the-gate": { file: "tale-look-gate-1", to: [600, 600, 1.14] },
   "in-the-dark": { file: "tale-look-gate-2", to: [551, 600, 1.12], vivid: true, moves: "drains" },
@@ -75,8 +77,8 @@ export const PAINTED = {
   "yard-princess": { file: "tale-begin-3b-princess", from: [580, 620, 1.06], to: [640, 520, 1.18] },
   "yard-warrior": { file: "tale-begin-3c-warrior", from: [500, 620, 1.04], to: [540, 520, 1.14] },
   "yard-ride": { file: "tale-begin-3d-ride", from: [560, 640, 1.03], to: [570, 520, 1.14] },
-  "hawk-near": { file: "tale-begin-5a-hawk", from: [560, 675, 1.02], to: [600, 690, 1.12] },
-  "hawk-flies": { file: "tale-begin-5b-hawk", from: [580, 640, 1.03], to: [600, 560, 1.14] },
+  "hawk-near": { file: "tale-begin-5a-hawk", shows: "princess", from: [560, 675, 1.02], to: [600, 690, 1.12] },
+  "hawk-flies": { file: "tale-begin-5b-hawk", shows: "princess", from: [580, 640, 1.03], to: [600, 560, 1.14] },
   ride: { file: "tale-begin-4-raven", from: [420, 620, 1.04], to: [660, 600, 1.18] },
   "long-1": { file: "tale-begin-video-1-prisms" },
   "long-2": { file: "tale-begin-video-2-day-and-night" },
@@ -84,9 +86,9 @@ export const PAINTED = {
   "long-4": { file: "tale-begin-video-4-gate" },
   "long-5": { file: "tale-begin-video-5-trust" },
   // On their own, for when somebody in the painting has fallen.
-  "the-princess": { file: "face-princess" },
-  "the-warrior": { file: "face-armed" },
-  "the-wizard": { file: "face-wizard" },
+  "the-princess": { file: "face-princess", shows: "princess" },
+  "the-warrior": { file: "face-armed", shows: "warrior" },
+  "the-wizard": { file: "face-wizard", shows: "wizard" },
 };
 
 const MASK = { pic: "mask", lines: [[QUIET]] };
@@ -200,6 +202,7 @@ export const TALES = {
   },
   campfire: {
     name: "The campfire",
+    torn: true, // he finds his armor at the end of it
     cards: [
       // The prisms and the dragon were in the film at the beginning, so nobody tells it over.
       { pic: "fire", lines: [["princess", "My father rode out to bring back the light."], ["princess", "My uncle was supposed to send his raven for you."]] },
