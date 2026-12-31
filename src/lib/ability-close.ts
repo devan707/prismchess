@@ -1,0 +1,31 @@
+/** One request that still needs the closing reply, or already has it. */
+export interface CloseRow { id: string; author_id: string | null; told: boolean }
+
+export interface CloseStore {
+  blocked(player: string): Promise<boolean>;
+  /** True when this player's closing notice for that request is already written. */
+  noticeWritten(player: string, requestId: string): Promise<boolean>;
+  writeNotice(player: string, requestId: string): Promise<void>;
+  markTold(requestId: string): Promise<void>;
+}
+
+/** A closing reply that didn't finish can go back to the staff. A finished one stays left. */
+export function closeNeedsStaff(status: string, unfinished: boolean): boolean {
+  return unfinished && (status === "left" || status === "posted");
+}
+
+/** Tell each unfinished parent and duplicate. Look at the duplicates first.
+ *  A request is marked told only after its own notice is written. A notice already written is not sent again.
+ *  A failed notice throws, and that request stays untold. */
+export async function finishClosing(store: CloseStore, parent: CloseRow, duplicates: CloseRow[]): Promise<void> {
+  for (const row of duplicates) await tellOne(store, row);
+  await tellOne(store, parent);
+}
+
+async function tellOne(store: CloseStore, row: CloseRow): Promise<void> {
+  if (row.told) return;
+  if (row.author_id && !(await store.blocked(row.author_id))) {
+    if (!(await store.noticeWritten(row.author_id, row.id))) await store.writeNotice(row.author_id, row.id);
+  }
+  await store.markTold(row.id);
+}

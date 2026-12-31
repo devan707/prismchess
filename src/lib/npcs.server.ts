@@ -8,6 +8,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { askAi, HE, LOOKS } from "@/lib/ask-ai.server";
 import type { BoardPost } from "@/lib/board-post";
 import { sortAsk, type OpenAsk, type SortedAsk } from "@/lib/ability-sort";
+import { closeNeedsStaff, finishClosing, type CloseRow } from "@/lib/ability-close";
 import { ALREADY, alreadyAsk, alreadyDoes, alreadyLine, clarifyAsk, clarifyRules, DOES, ON_THE_LIST, PASSED_ON, againFor, promptFor, readClarity, readSaid, rulesFor, speak, staffNote, withNote, wishWith, wrongInUpdate, wrongWith, type About, type Lesson, type NpcKind, type NpcPost, type NpcTalk, type Talk, type Think } from "@/lib/npc-voice";
 import { taughtTo, type Taught } from "@/lib/npc-book.server";
 import { FIRST_CHECKED, NPCS, npcById, type Npc } from "@/lib/npcs";
@@ -66,6 +67,7 @@ export async function npcRound(): Promise<void> {
   const { data: on } = await db.from("npcs").select("id").eq("on_duty", true);
   const working = NPCS.filter((n) => on?.some((o) => o.id === n.id));
   if (!working.length) return;
+  if (await reopenClosing(working)) return;
   if (await postDue(working)) return;
   if (!process.env.LOVABLE_API_KEY) return;
   // Somebody who wrote to one of them in private is waiting, so that comes before looking around.
@@ -470,6 +472,27 @@ export async function queueUpdate(npc: Npc, title: string, body: string): Promis
 
 // ── Posting ───────────────────────────────────────────────────────────────
 
+/** A closing reply that didn't finish goes back to the staff. True when one did. */
+async function reopenClosing(working: Npc[]): Promise<boolean> {
+  const { data } = await db.from("npc_replies").select("id, target_id, status, why").eq("kind", "request").in("npc_id", working.map((n) => n.id)).in("status", ["left", "posted"]).order("created_at", { ascending: false }).limit(40);
+  for (const row of data ?? []) {
+    if (row.status === "left" && !String(row.why ?? "").startsWith("It didn't go out")) continue;
+    const unfinished = await closeUnfinished(row.target_id as string);
+    if (!closeNeedsStaff(row.status as string, unfinished)) continue;
+    const { data: opened } = await db.from("npc_replies").update({ status: "waiting", post_after: null, decided_by: null, decided_at: null, posted_at: null }).eq("id", row.id).in("status", ["left", "posted"]).select("id");
+    if (opened?.length) return true;
+  }
+  return false;
+}
+
+async function closeUnfinished(id: string): Promise<boolean> {
+  const { data: parent } = await db.from("piece_ability_requests").select("id, list_told_at").eq("id", id).in("list_state", ["live", "no_fit"]).maybeSingle();
+  if (!parent) return false;
+  if (!parent.list_told_at) return true;
+  const { data: attached } = await db.from("piece_ability_requests").select("id").eq("list_same_as", id).is("list_told_at", null).limit(1);
+  return !!attached?.length;
+}
+
 /** Posts the one that's been due the longest. True when there was one. */
 async function postDue(working: Npc[]): Promise<boolean> {
   const { data } = await db.from("npc_replies").select("*").eq("status", "ready").in("npc_id", working.map((n) => n.id)).lte("post_after", new Date().toISOString()).order("post_after").limit(1);
@@ -543,20 +566,28 @@ async function post(row: NpcRow, npc: Npc): Promise<string | null> {
     const { data: attached } = built ? must(await db.from("piece_ability_requests").select("id, author_id").eq("list_same_as", id).is("list_told_at", null)) : { data: [] as { id: string; author_id: string }[] };
     if (built && (!built.list_told_at || (attached ?? []).length)) {
       const title = `${npc.name} (NPC) answered you`;
-      for (const other of attached ?? []) {
-        if (other.author_id && !(await blocked(other.author_id))) {
-          must(await db.from("notifications").insert({ user_id: other.author_id, kind: "ability_reply", title, body, link: null }));
-        }
-        must(await db.from("piece_ability_requests").update({ list_state: built.list_state, admin_note: body, reviewed_at: at, list_told_at: at, status: "answered" }).eq("id", other.id).is("list_told_at", null));
-      }
-      if (!built.list_told_at) {
-        if (built.author_id && !(await blocked(built.author_id))) {
-          must(await db.from("notifications").insert({ user_id: built.author_id, kind: "ability_reply", title, body, link: null }));
-          const { emailAnswer } = await import("@/lib/player-message.server");
-          await emailAnswer({ subject: title, body: `${body}\n\n${npc.name} is an NPC, an automated character who works at Prism Chess. If you'd rather hear from a person, you can say so on the page below.`, path: `/answers/${row.id}` }, built.author_id)
-            .catch((e) => console.warn("[npcs] email:", (e as Error).message));
-        }
-        must(await db.from("piece_ability_requests").update({ admin_note: body, reviewed_at: at, list_told_at: at }).eq("id", id).is("list_told_at", null));
+      const parent: CloseRow = { id: built.id, author_id: built.author_id, told: !!built.list_told_at };
+      const duplicates: CloseRow[] = (attached ?? []).map((other) => ({ id: other.id, author_id: other.author_id, told: false }));
+      await finishClosing({
+        blocked,
+        noticeWritten: async (player, requestId) => {
+          const { data } = must(await db.from("notifications").select("id").eq("user_id", player).eq("kind", "ability_reply").contains("metadata", { about: requestId, close: true }).limit(1));
+          return !!data?.length;
+        },
+        writeNotice: async (player, requestId) => {
+          must(await db.from("notifications").insert({ user_id: player, kind: "ability_reply", title, body, link: null, metadata: { about: requestId, close: true } }));
+        },
+        markTold: async (requestId) => {
+          const change = requestId === id
+            ? { admin_note: body, reviewed_at: at, list_told_at: at }
+            : { list_state: built.list_state, admin_note: body, reviewed_at: at, list_told_at: at, status: "answered" };
+          must(await db.from("piece_ability_requests").update(change).eq("id", requestId).is("list_told_at", null));
+        },
+      }, parent, duplicates);
+      if (built.author_id && !built.list_told_at && !(await blocked(built.author_id))) {
+        const { emailAnswer } = await import("@/lib/player-message.server");
+        await emailAnswer({ subject: title, body: `${body}\n\n${npc.name} is an NPC, an automated character who works at Prism Chess. If you'd rather hear from a person, you can say so on the page below.`, path: `/answers/${row.id}` }, built.author_id)
+          .catch((e) => console.warn("[npcs] email:", (e as Error).message));
       }
       return null;
     }

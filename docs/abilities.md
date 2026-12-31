@@ -36,4 +36,5 @@ the game already has, or that does not fit, never goes on the list, and it leave
 once he answers. A complaint or a bug is for a person: he notifies, and it stays waiting. Only an
 unclear or too strong ask notifies. He does not add the ability. When it's built, or doesn't fit, set
 `list_state`, and put the Blacksmith's answer back in line: set that request's row in `npc_replies` to
-`waiting` with the new `draft` and `body`. It goes out once the staff okay it.
+`waiting` with the new `draft` and `body`. It goes out once the staff okay it. If that closing
+reply does not finish, it comes back to the staff. A notice already written is not sent again.
