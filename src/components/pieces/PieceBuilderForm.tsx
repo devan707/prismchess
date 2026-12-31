@@ -44,6 +44,7 @@ import { dropPieceDraft, loadPieceDraft, pictureToText, rememberThen, savePieceD
 import { savePiece, updatePiece } from "@/lib/piece-builder.functions";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
 import { FIRST_SHARE, FIXES, notNow, pieceBase } from "@/lib/shards";
+import { WIZARD_ADD_FROM_THESE, WIZARD_MAKE_FROM_THESE } from "@/lib/something-new";
 import { lostDrawing } from "@/lib/chest.functions";
 import { BY_HAND, heSaid, remember, type PieceThen, type Turn } from "@/game/wizard-talk";
 import { castSpell, giveUpAsk, rightAsk, type NotCast } from "@/lib/wizard.functions";
@@ -58,6 +59,7 @@ import { settleLost } from "./maker/usePaidDrawing";
 import type { OwnPieces } from "./maker/PieceChoice";
 import { AbilityCard, CARD, KindPicker, QUIET, Squares, UNDER_BOARD, Way } from "./maker/Sentence";
 import { SceneBoard } from "./maker/SceneBoard";
+import { AbilityAskPair } from "./maker/AbilityAsk";
 import { useSomethingNew } from "./maker/SomethingNew";
 import { ToMaker, type ForMaker } from "./maker/ToMaker";
 import { TryPiece } from "./maker/TryPiece";
@@ -286,6 +288,8 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   const [adding, setAdding] = useState(false);
   const [addingWay, setAddingWay] = useState(false);
   const [sheet, setSheet] = useState<"look" | "save" | "try" | null>(null);
+  // Where the notice about a picture that was turned down leads.
+  useEffect(() => { if (window.location.hash === "#look") setSheet("look"); }, []);
   const [said, setSaid] = useState<Said | null>(draft?.talk?.asks?.length ? draft.talk.said : null);
   /** The questions behind what's shown, with what each answer changes. */
   const [asks, setAsks] = useState<Ask[]>(draft?.talk?.asks ?? []);
@@ -433,7 +437,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       let ask: AskMade | undefined;
       let spell: Spell | null = idea ? { name: idea.name, structure: !!idea.structure, lines: idea.lines } : null;
       // A simple guess of ours isn't his, so it isn't a visitor's free try either.
-      let his = !!idea, say: string | undefined, not: NotCast | undefined, community = chest?.community;
+      let his = !!idea, say: string | undefined, not: NotCast | undefined, mine = chest;
       if (!spell) {
         const was = begun ? { structure, lines, name, ...(fx ? { fx } : {}) } : undefined;
         if (!had) try {
@@ -442,7 +446,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
             text: begun && asks[0] ? `${asks[0].q} ${text}`.slice(0, 400) : text, was: was as never, ...(past.length ? { past: past as never } : {}),
             ...(fix ? { fix: { id: fix.id, wish: fix.wish, ...(before?.f.lines.length ? { before: { structure: before.f.structure, lines: before.f.lines } as never } : {}) } } : {}),
           } });
-          if (res.chest) { setChest(res.chest); community = res.chest.community; }
+          if (res.chest) { setChest(res.chest); mine = res.chest; }
           say = res.ok ? res.say : undefined;
           // Only a question. The piece stays as it is, and so does the way back.
           if (res.ok && !res.spell) return heSays({ you: text, title: "", line: say, ...(asks.length ? { asks } : {}), ...(said?.ask ? { ask: said.ask } : {}) }, asks, remember(past, { you: text, he: say ?? "" }));
@@ -451,7 +455,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         // What was wrong isn't a wish of its own, so the plain reader leaves it.
         if (!fix) spell ??= readWish(text, was);
       }
-      const until = notNow(not, visitor, community, pieceBase(begun));
+      const until = notNow(not, visitor, mine, pieceBase(begun));
       if (!spell && fix) {
         return not === "fixes" ? heSays({ you: text, title: until!, line: "Say it again as a new wish, or change it yourself." })
           : heSays({ you: text, title: until ?? "I couldn't answer just now", line: until ? "You can still change it yourself." : "Tell me again. It's still free.", ...(until ? {} : { fix }) });
@@ -525,6 +529,21 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     },
     onLook: (what) => { if (what) askDrawing(what); setSheet("look"); },
   });
+  const [abilityAsk, setAbilityAsk] = useState(false);
+  const toAbilityAsk = () => { setAbilityAsk(true); setTimeout(() => document.getElementById("ability-new")?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60); };
+  const abilityNew = useSomethingNew({
+    piece: { name, structure, lines, fx }, guest, setChest, onlyNew: true,
+    onGate: (text) => setGate({ then: `abilityask:${text}` }),
+    onAdd: () => () => undefined,
+    onLook: (what) => { if (what) askDrawing(what); setSheet("look"); },
+    onCards: () => setAbilityAsk(false),
+    onWizard: () => {
+      setAbilityAsk(false);
+      if (!begun) { heSays(null); onWay?.("wizard", true); }
+      else callHim();
+    },
+    wizardWords: structure ? WIZARD_MAKE_FROM_THESE : WIZARD_ADD_FROM_THESE,
+  });
   // The notice that says "We can make that!" opens the piece with the offer.
   useEffect(() => {
     if (!ready || !isEdit || onUse || guest !== false) return;
@@ -587,7 +606,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           made.imageUrl = res.url;
           if (res.black) made.look = { from: "upload", white: res.url, black: res.black };
           waiting = res.status === "pending";
-          if (res.status === "rejected") toast.error(`Your piece is saved. ${playerNote("rejected", res.why)}`);
+          if (res.status === "rejected") toast.error(`Your piece is saved. ${playerNote("rejected", res.why, true)}`);
         } catch (e) {
           // The piece itself is safe, so say what is missing instead of failing it all.
           noPicture = true;
@@ -598,7 +617,8 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       }
 
       // Said together with the save, or one would cover the other.
-      const alsoSent = somethingNew.afterSave(row.id) ? { description: "We got your idea too. We'll get back to you." } : undefined;
+      const sentGeneral = await somethingNew.afterSave(row.id), sentAbility = await abilityNew.afterSave(row.id);
+      const alsoSent = sentGeneral || sentAbility ? { description: "We got your idea too. We'll get back to you." } : undefined;
       if (isEdit) {
         const refreshed = (row as { refreshedGames?: number }).refreshedGames ?? 0;
         toast.success(refreshed > 0
@@ -668,6 +688,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     const [what, ...more] = then.split(":"), rest = more.join(":");
     if (what === "wrong") { if (begun) void wrong({ id: more[0], wish: more.slice(1).join(":"), left: FIXES.each }); }
     else if (what === "wish") { if (!begun) onWay?.("wizard", true); void wish(rest); }
+    else if (what === "abilityask") { if (!structure) setAdding(true); toAbilityAsk(); void abilityNew.send(rest); }
     else if (!begun) return;
     else if (what === "say") answer(Number(rest) || 0);
     else if (what === "try" || what === "look") setSheet(what);
@@ -750,6 +771,12 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
             <section className="space-y-2">
               <h2 className="title-card">What does it do?</h2>
               <KindPicker structure onPick={addAbility} me={{ ...def, look: STILL_LOOKS.boost }} />
+              {!onUse && (
+                <>
+                  <AbilityAskPair wizard={WIZARD_MAKE_FROM_THESE} onAsk={toAbilityAsk} onWizard={() => { heSays(null); onWay?.("wizard", true); }} />
+                  {abilityAsk && abilityNew.box}
+                </>
+              )}
             </section>
           ) : (
             <section className="space-y-2">
@@ -760,7 +787,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           )}
         </>
       )}
-      {way && !onUse && (
+      {way && !onUse && !(way === "hand" && structure) && (
         <button type="button" className="act mx-auto flex underline underline-offset-4" onClick={() => { heSays(null); onWay?.(way === "hand" ? "wizard" : "hand", true); }}>
           {way === "hand" ? "Ask the Wizard instead" : "Build it yourself instead"}
         </button>
@@ -871,6 +898,12 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           <section className={cn(UNDER_BOARD, "space-y-2")} id="ability-kinds">
             <div className="flex items-center justify-between"><h2 className="title-card">What kind of ability?</h2><button type="button" className={QUIET} onClick={() => setAdding(false)}>Close</button></div>
             <KindPicker onPick={addAbility} me={def} />
+            {!onUse && (
+              <>
+                <AbilityAskPair wizard={WIZARD_ADD_FROM_THESE} onAsk={toAbilityAsk} onWizard={callHim} />
+                {abilityAsk && abilityNew.box}
+              </>
+            )}
           </section>
         ) : used < MAX_ABILITIES && (
           <Button type="button" data-then="ability" variant="outline" className="h-12 w-full text-[0.95rem]" onClick={() => { setAdding(true); setAddingWay(false); setOpen(null); show("#ability-kinds"); }}><Plus /> Add an ability</Button>
@@ -980,7 +1013,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
                 </div>
               )}
               {other === "emoji" && <EmojiFinder value={f.look ? "" : emoji} onPick={(e) => set({ emoji: e, look: undefined, iconMode: "library" })} name={name} description={description} />}
-              {picture && !art && <ArtStatusNote status={artStatus?.status} why={artStatus?.why} again={artStatus?.again} />}
+              {picture && !art && <ArtStatusNote status={artStatus?.status} why={artStatus?.why} again={artStatus?.again} wizard />}
               {iconMode === "library" && (art || kept) && <button type="button" className={QUIET} onClick={() => set({ iconMode: "upload" })}>Back to my picture</button>}
             </section>
           </div>

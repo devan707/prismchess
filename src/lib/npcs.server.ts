@@ -7,8 +7,12 @@ import type { Line } from "@/game/sentences";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { askAi, HE, LOOKS } from "@/lib/ask-ai.server";
 import type { BoardPost } from "@/lib/board-post";
+import { canSortAsk, sortAsk, type OpenAsk, type SortedAsk } from "@/lib/ability-sort";
+import { bugCloseReady, bugFixedReply, sortBug, type SortedBug } from "@/lib/bug-sort";
+import { closeMark, finishClosing, shouldReopenClose, type CloseRow } from "@/lib/ability-close";
 import { ALREADY, alreadyAsk, alreadyDoes, alreadyLine, clarifyAsk, clarifyRules, DOES, ON_THE_LIST, PASSED_ON, AGAIN, againFor, ideasFor, NEW_LOOK, newLookAsk, notesOf, passed, promptFor, readAgain, readClarity, rulesFor, speak, staffNote, triedOf, withNote, wishWith, wrongInUpdate, wrongWith, type About, type Lesson, type NpcKind, type NpcPost, type NpcTalk, type Talk, type Think } from "@/lib/npc-voice";
-import { FIRST_CHECKED, NPCS, npcById, type Npc } from "@/lib/npcs";
+import { taughtTo, type Taught } from "@/lib/npc-book.server";
+import { FIRST_CHECKED, NPCS, npcById, npcOf, type Npc } from "@/lib/npcs";
 import { withinLimit } from "@/lib/rate-limit.server";
 import { blankEmails } from "@/lib/support-words";
 
@@ -40,20 +44,35 @@ export interface NpcRow {
   round: number;
   /** For a question: the answers to tap, and what the player said. */
   options: string[] | null; picked: string | null;
+  /** What the owner said was off with it, and the facts it was written from. */
+  note?: string | null; facts?: string | null;
+  /** Set when this reply's own closing post starts. */
+  close_started?: boolean;
 }
 /** The game can't do what they asked for yet. `list` is what they want, for whoever builds it. */
-interface ForTheList { list: string; unclear?: boolean; /** The staff haven't heard of it yet. */ news?: boolean }
+interface ForTheList { list: string; unclear?: boolean; /** The staff haven't heard of it yet. */ news?: boolean; say?: string }
 /** The piece does it all as it is. */
 interface Already { already: string }
+/** The game already has this. Point to the card. Not a new request. */
+interface Known { known: string }
+/** The same new thing is already on the list. */
+interface SameAs { same: string; of: string }
+/** Nonsense, or it does not fit how pieces work. */
+interface NoFit { noFit: string }
+/** A complaint, a bug, or something that isn't about a piece. A person looks at it. */
+interface ForPerson { person: string; why: string }
+/** The game is working, and the report is a misunderstanding. */
+interface Explained { explain: string }
 /** It isn't clear what they want, so they get a question first. `want` is how it's understood so far. */
 interface ToAsk { q: string; options: string[]; want: string }
-interface Found { kind: NpcTalk; target: string; player: string; round?: number; about: () => Promise<About | string | ForTheList | ToAsk | Already> }
+interface Found { kind: NpcTalk; target: string; player: string; round?: number; about: () => Promise<About | string | ForTheList | ToAsk | Already | Known | SameAs | NoFit | ForPerson | Explained> }
 
 /** Called every few minutes. Posts one that's due, or looks for one thing to answer. */
 export async function npcRound(): Promise<void> {
   const { data: on } = await db.from("npcs").select("id").eq("on_duty", true);
   const working = NPCS.filter((n) => on?.some((o) => o.id === n.id));
   if (!working.length) return;
+  if (await reopenClosing(working)) return;
   if (await postDue(working)) return;
   if (!process.env.LOVABLE_API_KEY) return;
   // Somebody who wrote to one of them in private is waiting, so that comes before looking around.
@@ -110,35 +129,60 @@ async function find(npc: Npc, kind: NpcKind, only?: string): Promise<Found[]> {
     return (data ?? []).map((g) => ({
       kind, target: g.id, player: g.author_id, about: async () => {
         const facts = (await import("@/lib/npc-facts")).gameFacts(g.name, blankEmails(g.description ?? ""), g.design as Design);
-        return facts ? { kind, wrote: text(g.name, g.description), facts } : "The computer can't play this one yet.";
+        return facts ? { kind, wrote: text(g.name, g.description), facts, before: await saidUnder(g.id, npc.id) } : "The computer can't play this one yet.";
       },
     }));
   }
   if (kind === "request") {
     await stopWaiting(npc);
-    // New ones, and older ones whose maker just answered a question.
-    const { data } = await db.from("piece_ability_requests").select("id, author_id, request_text, piece_id, kind, details, talk").eq("status", "pending").is("admin_note", null)
-      .or("piece_id.not.is.null,kind.eq.wish").not("author_id", "in", others).or(`created_at.gte.${since},heard_at.gte.${since}`).lte("created_at", until).order("created_at").limit(30);
+    // Unsorted requests stay reachable, even after the 3 days that keep old posts alone.
+    // Old bugs and wishes already handled must not fill the window, or a newer wish is never sorted.
     const { wishSent } = await import("@/lib/wish-sent");
-    // What didn't work is a bug, and those are for a person. So is a wish for a whole game.
-    return (data ?? []).flatMap((r): Found[] => {
-      const talk = (r.talk ?? []) as Talk[], found = { kind, target: r.id, player: r.author_id, round: talk.length };
-      // Something new from the builder comes with the piece as it was, and what the Wizard said about it.
-      const sent = r.kind === "wish" ? wishSent(r.request_text, r.details) : null;
-      // They were asked right there and didn't say, so they aren't asked again.
-      const { unsaid } = sent ?? {};
-      if (unsaid && !talk.length) return [{ ...found, about: async () => ({ list: blankEmails(unsaid), unclear: true, news: true }) }];
-      if (sent) return [{ ...found, about: () => tryWish(sent.piece, blankEmails(sent.wish), talk, {
-        ...(sent.missing ? { missing: blankEmails(sent.missing) } : {}), ...(sent.offered ? { offered: blankEmails(sent.offered) } : {}),
-      }) }];
-      if (r.piece_id) return r.kind === "bug" ? [] : [{ ...found, about: async () => {
-        const { data: piece } = await db.from("custom_pieces").select("name, def").eq("id", r.piece_id).maybeSingle();
-        if (!piece) return "The piece is gone.";
-        const { linesOf } = await import("@/game/sentences");
-        return tryWish({ ...linesOf(piece.def as PieceDef), name: piece.name as string }, blankEmails(r.request_text), talk);
-      } }];
-      return [];
-    });
+    const found: Found[] = [];
+    for (let from = 0; ; from += 30) {
+      const { data } = await db.from("piece_ability_requests").select("id, author_id, request_text, piece_id, kind, details, talk, list_unclear").eq("status", "pending").is("admin_note", null)
+        .or("piece_id.not.is.null,kind.eq.wish,kind.eq.bug").not("author_id", "in", others).lte("created_at", until).order("created_at").range(from, from + 29);
+      const rows = data ?? [];
+      if (!rows.length) return found;
+      // A wish for a whole game still needs a person when the piece can't be read. A bug is read here.
+      const mapped = rows.flatMap((r): Found[] => {
+        if (!canSortAsk(r)) return [];
+        const talk = (r.talk ?? []) as Talk[], one = { kind, target: r.id, player: r.author_id, round: talk.length };
+        if (r.kind === "bug") return [{ ...one, about: async () => fromBug(sortBug({ text: blankEmails(r.request_text), details: r.details, open: await openBugs(r.id), self: r.id })) }];
+        // Something new from the builder comes with the piece as it was, and what the Wizard said about it.
+        const sent = r.kind === "wish" ? wishSent(r.request_text, r.details) : null;
+        // They were asked right there and didn't say, so they aren't asked again.
+        const { unsaid } = sent ?? {};
+        if (unsaid && !talk.length) return [{ ...one, about: async () => fromSort(sortAsk({ clarity: { do: "list", want: blankEmails(unsaid), near: "", unclear: true }, wish: unsaid, open: await openAsks(r.id), self: r.id })) }];
+        if (sent) return [{ ...one, about: () => tryWish(sent.piece, blankEmails(sent.wish), talk, r.id, {
+          ...(sent.missing ? { missing: blankEmails(sent.missing) } : {}), ...(sent.offered ? { offered: blankEmails(sent.offered) } : {}),
+        }) }];
+        if (r.piece_id) return [{ ...one, about: async () => {
+          const { data: piece } = await db.from("custom_pieces").select("name, def").eq("id", r.piece_id).maybeSingle();
+          if (!piece) return "The piece is gone.";
+          const { linesOf } = await import("@/game/sentences");
+          return tryWish({ ...linesOf(piece.def as PieceDef), name: piece.name as string }, blankEmails(r.request_text), talk, r.id);
+        } }];
+        if (r.kind === "wish") return [{ ...one, about: async () => {
+          if (!r.list_unclear) {
+            try {
+              await (await import("@/lib/notify-admins.server")).notifyAdmins({ kind: "ability_request", title: "A piece request needs a look", body: String(r.request_text).slice(0, 400), link: "/admin/reports?tab=abilities", about: r.id });
+              await db.from("piece_ability_requests").update({ list_unclear: true }).eq("id", r.id);
+            } catch (e) {
+              console.warn("[npcs] notice:", (e as Error).message);
+            }
+          }
+          return "The piece that came with this can't be read.";
+        } }];
+        return [];
+      });
+      if (mapped.length) {
+        const { data: seen } = await db.from("npc_replies").select("target_id, round").eq("kind", "request").in("target_id", mapped.map((f) => f.target));
+        found.push(...mapped.filter((f) => !seen?.some((s) => s.target_id === f.target && s.round === (f.round ?? 0))));
+      }
+      if (found.length || rows.length < 30) return found;
+    }
+    return found;
   }
   // Only what a player with an account asked. Bugs, accounts and copied work go to a person.
   const { data } = await db.from("support_messages").select("id, user_id, message, support_answers(id)").eq("status", "open").in("topic", ["idea", "other", "feedback"])
@@ -177,8 +221,14 @@ async function answerMessage(working: Npc[]): Promise<boolean> {
   return true;
 }
 
+/** What others said under a game, oldest first, so nobody hears the same twice. */
+export async function saidUnder(gameId: string, but: string): Promise<string[]> {
+  const { data } = await db.from("game_comments").select("body").eq("game_id", gameId).eq("is_hidden", false).neq("author_id", but).order("created_at", { ascending: false }).limit(6);
+  return (data ?? []).reverse().map((c) => blankEmails(c.body as string).slice(0, 300));
+}
+
 /** What's true about the player who wrote, for the one they wrote to. The Gatekeeper knows what it holds. */
-async function factsFor(npc: Npc, playerId: string): Promise<string | undefined> {
+export async function factsFor(npc: Npc, playerId: string): Promise<string | undefined> {
   if (npc.key !== "gatekeeper") return undefined;
   const { data: held } = await db.from("gate_holds").select("kind, target_id, says, fix").eq("maker_id", playerId).eq("status", "held").limit(10);
   if (!held?.length) return "You hold nothing of theirs back right now.";
@@ -207,14 +257,70 @@ async function passOn(npc: Npc, messageId: string, playerId: string, why: string
 
 /** Who doesn't answer a question for a week: it goes on the list the way it was understood, marked unclear. */
 async function stopWaiting(npc: Npc): Promise<void> {
-  await db.from("piece_ability_requests").update({ status: "answered", asked_at: null, list_state: "asked", list_unclear: true })
-    .eq("status", "pending").eq("reviewed_by", npc.id).lt("asked_at", ago(7 * DAY));
+  const { data } = await db.from("piece_ability_requests").update({ status: "answered", asked_at: null, list_state: "asked", list_unclear: true })
+    .eq("status", "pending").eq("reviewed_by", npc.id).lt("asked_at", ago(7 * DAY)).select("id, list_note, request_text");
+  for (const row of data ?? []) {
+    await (await import("@/lib/notify-admins.server")).notifyAdmins({ kind: "ability_request", title: "A piece request needs a look", body: String(row.list_note || row.request_text).slice(0, 400), link: "/admin/reports?tab=abilities", about: row.id as string })
+      .catch((e) => console.warn("[npcs] notice:", (e as Error).message));
+  }
 }
 
 /** The Wizard tries the wish on their piece first, so nobody is told that something works when it doesn't.
  *  What he can't make is looked at once more, next to everything the game can do: is it clear what they
  *  want, or does it take a question? */
-async function tryWish(piece: { name: string; structure: boolean; lines: Line[] }, wish: string, talk: Talk[] = [], { missing, offered }: { missing?: string; offered?: string } = {}): Promise<About | string | ForTheList | ToAsk | Already> {
+async function openAsks(except: string): Promise<OpenAsk[]> {
+  const out: OpenAsk[] = [];
+  for (let from = 0; ; from += 100) {
+    const { data, error } = await db.from("piece_ability_requests").select("id, list_note, request_text").in("list_state", ["asked", "building"]).is("list_same_as", null).neq("id", except).order("created_at").range(from, from + 99);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as { id: string; list_note: string | null; request_text: string }[];
+    out.push(...rows.map((r) => ({ id: r.id, note: r.list_note ?? "", asked: r.request_text })));
+    if (rows.length < 100) return out;
+  }
+}
+
+function fromSort(sorted: SortedAsk): ForTheList | ToAsk | Known | SameAs | NoFit | ForPerson {
+  if (sorted.do === "known") return { known: sorted.say };
+  if (sorted.do === "same") return { same: sorted.say, of: sorted.of };
+  if (sorted.do === "no_fit") return { noFit: sorted.say };
+  if (sorted.do === "person") return { person: sorted.say, why: sorted.why };
+  if (sorted.do === "ask") return { q: sorted.q, options: sorted.options, want: sorted.want };
+  return { list: sorted.note, unclear: sorted.do === "devan", news: sorted.notify, say: sorted.say };
+}
+
+function fromBug(sorted: SortedBug): Known | SameAs | NoFit | ForPerson | Explained {
+  if (sorted.do === "known") return { known: sorted.say };
+  if (sorted.do === "explain") return { explain: sorted.say };
+  if (sorted.do === "same") return { same: sorted.say, of: sorted.of };
+  if (sorted.do === "no_fit") return { noFit: sorted.say };
+  return { person: sorted.say, why: sorted.why };
+}
+
+async function openBugs(except: string): Promise<OpenAsk[]> {
+  const out: OpenAsk[] = [];
+  for (let from = 0; ; from += 100) {
+    const { data, error } = await db.from("piece_ability_requests").select("id, request_text, list_same_as").eq("kind", "bug").eq("status", "pending").is("list_same_as", null).neq("id", except).order("created_at").range(from, from + 99);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as { id: string; request_text: string }[];
+    out.push(...rows.map((r) => ({ id: r.id, note: r.request_text, asked: r.request_text })));
+    if (rows.length < 100) return out;
+  }
+}
+
+/** After staff mark a real bug fixed, the Blacksmith writes that it is fixed. The line waits for staff okay. */
+export async function queueBugFixed(id: string): Promise<void> {
+  const { data: row } = await db.from("piece_ability_requests").select("id, kind, author_id, status, list_told_at").eq("id", id).maybeSingle();
+  if (!row || !bugCloseReady({ kind: row.kind as string | null, status: row.status as string, list_told_at: (row.list_told_at as string | null) ?? null })) return;
+  const npc = npcOf("blacksmith");
+  const note = bugFixedReply();
+  const { data: reply } = await db.from("npc_replies").select("id").eq("kind", "request").eq("target_id", id).eq("npc_id", npc.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const change = { draft: note.body, body: note.body, why: "The bug is fixed.", status: note.status, post_after: null, decided_by: null, decided_at: null, posted_at: null };
+  if (reply) await db.from("npc_replies").update(change).eq("id", reply.id);
+  else await db.from("npc_replies").insert({ npc_id: npc.id, kind: "request", target_id: id, player_id: row.author_id, round: 1, ...change });
+  await tellStaff(npc);
+}
+
+async function tryWish(piece: { name: string; structure: boolean; lines: Line[] }, wish: string, talk: Talk[] = [], self: string, { missing, offered }: { missing?: string; offered?: string } = {}): Promise<About | string | ForTheList | ToAsk | Already | Known | SameAs | NoFit | ForPerson> {
   const [{ pieceInWords }, { pieceRules }, { pictures }, { makePiece, sayable }] = await Promise.all([
     import("@/game/wish-check"), import("@/lib/wizard-rules"), import("@/lib/pictures.server"), import("@/lib/wizard-make"),
   ]);
@@ -224,12 +330,11 @@ async function tryWish(piece: { name: string; structure: boolean; lines: Line[] 
   // They may only be telling what it does. Then there's nothing to change, to ask or to build.
   const does = pieceInWords(was);
   if (!offered && alreadyDoes(await ask(LOOKS, ALREADY, alreadyAsk(text, does), 2000).catch(() => null), does)) return { already: alreadyLine(piece.name) };
-  const unsure = async (wizard: string): Promise<string | ForTheList | ToAsk> => {
+  const unsure = async (wizard: string): Promise<ForTheList | ToAsk | Known | SameAs | NoFit | ForPerson> => {
     const { vocabulary } = await import("@/game/wish");
-    const got = readClarity(await ask(LOOKS, clarifyRules(vocabulary()), clarifyAsk(wish.slice(0, 800), { talk, piece: `${JSON.stringify(piece.name)}. ${pieceInWords(was)}`, wizard }), 2000), wish, talk.length);
-    if (got.do === "person") return `${wizard} ${got.why}`.slice(0, 300);
-    if (got.do === "ask") return { q: got.q, options: got.options, want: got.want };
-    return { list: `${got.want}${got.near ? ` Closest today: ${got.near}` : ""}`, unclear: got.unclear };
+    const taught = await taughtTo("blacksmith");
+    const got = readClarity(await ask(LOOKS, clarifyRules(vocabulary(), taught.rules, taught.voice), clarifyAsk(wish.slice(0, 800), { talk, piece: `${JSON.stringify(piece.name)}. ${pieceInWords(was)}`, wizard }), 2000), wish, talk.length);
+    return fromSort(sortAsk({ clarity: got, wish, open: await openAsks(self), self }));
   };
   // He tried it a moment ago, and said what's missing. After an answer to a question he tries again.
   if (offered && !talk.length) return unsure(`He offered them this, and they say it isn't what they meant: ${offered}`);
@@ -248,8 +353,8 @@ async function ask(model: string, system: string, prompt: string, words: number,
   return askAi(model, system, prompt, words, AbortSignal.timeout(25_000), temperature);
 }
 
-/** What this one said lately, and what the staff made of it. */
-async function memoryOf(npc: Npc, but?: string): Promise<{ past: string[]; lessons: Lesson[] }> {
+/** What this one said lately, what the staff made of it, and what the owner taught it. `but` is left out. */
+export async function memoryOf(npc: Npc, but?: string): Promise<{ past: string[]; lessons: Lesson[] } & Taught> {
   const said = () => db.from("npc_replies").select("id, draft, body, why, status, decided_by").eq("npc_id", npc.id).in("status", ["waiting", "ready", "posted", "dropped"])
     .neq("draft", "").neq("kind", "update").order("created_at", { ascending: false });
   // What the staff said about one stays, however long ago it was.
@@ -258,6 +363,7 @@ async function memoryOf(npc: Npc, but?: string): Promise<{ past: string[]; lesso
   const rows = ((data ?? []) as Row[]).filter((r) => r.id !== but), noted = ((told ?? []) as Row[]).filter((r) => r.id !== but);
   const changed = rows.filter((r) => r.decided_by && (r.status === "dropped" || r.body !== r.draft) && !noted.some((n) => n.id === r.id)).slice(0, 10);
   return {
+    ...(await taughtTo(npc.key)),
     past: rows.filter((r) => r.status !== "dropped").slice(0, 12).map((r) => r.body),
     lessons: [...noted, ...changed].map((r) => ({ wrote: r.draft, became: r.status === "dropped" ? null : r.body, note: staffNote(r.why) ?? undefined, open: r.status === "waiting" })),
   };
@@ -299,11 +405,38 @@ async function write(npc: Npc, { kind, target, player, round = 0, about }: Found
   try {
     const it = await about();
     if (typeof it === "string") { await keep({ why: it }); return; }
+    if ("known" in it) {
+      await db.from("piece_ability_requests").update({ status: "answered", list_state: null, list_note: null, list_unclear: false }).eq("id", target);
+      await keep({ draft: it.known, body: it.known, why: "The game already has this.", status: "ready", post_after: new Date().toISOString() });
+      return;
+    }
+    if ("explain" in it) {
+      await db.from("piece_ability_requests").update({ status: "answered", list_state: null, list_note: null, list_unclear: false }).eq("id", target);
+      await keep({ draft: it.explain, body: it.explain, why: "The game is working. The report is a misunderstanding.", status: "ready", post_after: new Date().toISOString() });
+      return;
+    }
+    if ("same" in it) {
+      await db.from("piece_ability_requests").update({ status: "answered", list_same_as: it.of, list_state: null, list_note: null, list_unclear: false }).eq("id", target);
+      await keep({ draft: it.same, body: it.same, why: "The same ask is already on the list.", status: "ready", post_after: new Date().toISOString() });
+      return;
+    }
+    if ("noFit" in it) {
+      await db.from("piece_ability_requests").update({ status: "declined", list_state: null, list_note: null, list_unclear: false }).eq("id", target);
+      await keep({ draft: it.noFit, body: it.noFit, why: "It does not fit how pieces work.", status: "ready", post_after: new Date().toISOString() });
+      return;
+    }
+    if ("person" in it) {
+      await db.from("piece_ability_requests").update({ list_state: null, list_note: it.why.slice(0, 600), list_unclear: true, list_same_as: null }).eq("id", target);
+      await keep({ draft: it.person, body: it.person, why: `It's one for a person: ${it.why}`.slice(0, 300), status: "ready", post_after: new Date().toISOString() });
+      await (await import("@/lib/notify-admins.server")).notifyAdmins({ kind: "ability_request", title: "A piece request needs a look", body: it.why, link: "/admin/reports?tab=abilities", about: target });
+      return;
+    }
     if ("list" in it) {
       // On the list of what to build, and the player hears so right away. It's a fixed line, so nobody has to read it first.
-      await db.from("piece_ability_requests").update({ list_state: "asked", list_note: it.list.slice(0, 600), list_unclear: !!it.unclear }).eq("id", target);
-      await keep({ draft: ON_THE_LIST, body: ON_THE_LIST, why: `The game can't do this yet: ${it.list}`.slice(0, 300), status: "ready", post_after: new Date().toISOString() });
-      if (it.news) await (await import("@/lib/notify-admins.server")).notifyAdmins({ kind: "ability_request", title: "New request for a piece, not quite clear", body: it.list, link: "/admin/reports?tab=abilities", about: target });
+      const say = it.say ?? ON_THE_LIST;
+      await db.from("piece_ability_requests").update({ list_state: "asked", list_note: it.list.slice(0, 600), list_unclear: !!it.unclear, list_same_as: null }).eq("id", target);
+      await keep({ draft: say, body: say, why: `The game can't do this yet: ${it.list}`.slice(0, 300), status: "ready", post_after: new Date().toISOString() });
+      if (it.news) await (await import("@/lib/notify-admins.server")).notifyAdmins({ kind: "ability_request", title: "A piece request needs a look", body: it.list, link: "/admin/reports?tab=abilities", about: target });
       return;
     }
     if ("already" in it) {
@@ -320,6 +453,8 @@ async function write(npc: Npc, { kind, target, player, round = 0, about }: Found
       if (!free) await tellStaff(npc);
       return;
     }
+    // For when the owner has him try again.
+    if (it.facts) await keep({ facts: it.facts });
     const voice: Think = (s, p) => ask(HE, s, p, 600, 0.9), check: Think = (s, p) => ask(LOOKS, s, p, 2000);
     const said = await speak(npc, it, { ask: voice, check, ...(await memoryOf(npc)) });
     if (said.left || !said.say) {
@@ -347,19 +482,16 @@ export async function sayAgain(id: string, note: string, from?: string): Promise
   if (!row || !npc) throw new Error("That one isn't waiting anymore.");
   if (row.kind === "update" || row.options) throw new Error("This one can't be written again. Change the words yourself.");
   const kind = row.kind as NpcTalk, most = ideasFor(kind), wrote = from?.trim() || row.body;
-  // What it's about, read again where that's quick. The Wizard doesn't try a wish twice.
-  let about: About = { kind, wrote: "", facts: "What you wrote before was checked, so its facts are right. Use only those." };
-  if (kind !== "request" && kind !== "message") {
-    const it = await find(npc, kind, row.target_id).then((all) => all.find((f) => f.target === row.target_id)?.about()).catch(() => null);
-    if (it && typeof it === "object" && "wrote" in it) about = it;
-  }
-  const { past, lessons } = await memoryOf(npc, id);
+  // What it's about, including the facts saved with the line. The Wizard doesn't try a wish twice.
+  const about = await (await import("@/lib/npc-teach.server")).aboutOf(row)
+    ?? { kind, wrote: "", facts: "What you wrote before was checked, so its facts are right. Use only those." };
+  const { past, lessons, voice, rules } = await memoryOf(npc, id);
   const notes = [...notesOf(row.why), note.trim()], old = [...new Set([row.draft, row.body, ...triedOf(row.why).flat(), wrote])];
   const asked = [promptFor(about, past), againFor(kind, { wrote, notes, old })].join("\n\n");
   let ideas: string[] = [];
   for (let turn = 0; turn < 2 && ideas.length < most; turn++) {
     const more = ideas.length ? `\n\nThese are taken too:\n${ideas.map((i) => `- ${i}`).join("\n")}` : "";
-    const got = readAgain(await ask(HE, rulesFor(npc, kind, lessons, AGAIN), asked + more, 900, 1), kind, [...old, ...ideas]);
+    const got = readAgain(await ask(HE, rulesFor(npc, kind, lessons, { voice, rules }, AGAIN), asked + more, 900, 1), kind, [...old, ...ideas]);
     if (!got.lines.length) continue;
     // An answer to one player is held to its facts by whoever reads it, as before.
     const fine = most === 1 ? got.lines : passed(await ask(LOOKS, NEW_LOOK, newLookAsk(about, notes, [...old, ...ideas], got.lines), 2000).catch(() => null), got.lines, got.small);
@@ -403,12 +535,50 @@ export async function queueUpdate(npc: Npc, title: string, body: string): Promis
 
 // ── Posting ───────────────────────────────────────────────────────────────
 
+const must = <T extends { error: { message: string } | null }>(r: T): T => { if (r.error) throw new Error(r.error.message); return r; };
+
+/** A closing reply that didn't finish goes back to the staff. True when one did. */
+async function reopenClosing(working: Npc[]): Promise<boolean> {
+  for (let from = 0; ; from += 40) {
+    const { data } = await db.from("npc_replies").select("id, target_id, status, why, close_started").eq("kind", "request").eq("close_started", true).in("npc_id", working.map((n) => n.id)).in("status", ["left", "posted"]).order("created_at").range(from, from + 39);
+    const rows = data ?? [];
+    for (const row of rows) {
+      const unfinished = await closeUnfinished(row.target_id as string);
+      if (!unfinished) continue;
+      if (!shouldReopenClose({
+        status: row.status as string,
+        why: (row.why as string | null) ?? null,
+        closeStarted: row.close_started === true,
+        unfinished,
+      })) continue;
+      const { data: opened } = await db.from("npc_replies").update({ status: "waiting", post_after: null, decided_by: null, decided_at: null, posted_at: null }).eq("id", row.id).in("status", ["left", "posted"]).select("id");
+      if (opened?.length) return true;
+    }
+    if (rows.length < 40) return false;
+  }
+}
+
+async function closeUnfinished(id: string): Promise<boolean> {
+  const { data: parent } = must(await db.from("piece_ability_requests").select("id, kind, status, list_state, list_told_at").eq("id", id).maybeSingle());
+  if (!parent) return false;
+  if (bugCloseReady({ kind: parent.kind as string | null, status: parent.status as string, list_told_at: (parent.list_told_at as string | null) ?? null })) return true;
+  if (parent.list_state !== "live" && parent.list_state !== "no_fit") return false;
+  if (!parent.list_told_at) return true;
+  const { data: attached } = must(await db.from("piece_ability_requests").select("id").eq("list_same_as", id).is("list_told_at", null).limit(1));
+  return !!attached?.length;
+}
+
 /** Posts the one that's been due the longest. True when there was one. */
 async function postDue(working: Npc[]): Promise<boolean> {
   const { data } = await db.from("npc_replies").select("*").eq("status", "ready").in("npc_id", working.map((n) => n.id)).lte("post_after", new Date().toISOString()).order("post_after").limit(1);
   const row = data?.[0] as NpcRow | undefined;
   if (!row) return false;
   // Whoever changes the line is the one who posts it.
+  // Mark a closing post before it goes out, so a crash can still bring it back to the staff.
+  // A failed mark must stop here, so the reply stays ready for another try.
+  if (row.kind === "request" && await closeUnfinished(row.target_id)) {
+    must(await db.from("npc_replies").update(closeMark()).eq("id", row.id).eq("status", "ready"));
+  }
   const { data: mine } = await db.from("npc_replies").update({ status: "posted", posted_at: new Date().toISOString() }).eq("id", row.id).eq("status", "ready").select("id");
   if (!mine?.length) return true;
   const bad = row.kind === "update" ? wrongInUpdate(row.title ?? "", row.body) : wrongWith(row.body, row.kind, [], true);
@@ -416,8 +586,6 @@ async function postDue(working: Npc[]): Promise<boolean> {
   if (gone) await db.from("npc_replies").update({ status: "left", posted_at: null, why: gone }).eq("id", row.id);
   return true;
 }
-
-const must = <T extends { error: { message: string } | null }>(r: T): T => { if (r.error) throw new Error(r.error.message); return r; };
 
 /** Null once it's out, or why there's no point any more. */
 async function post(row: NpcRow, npc: Npc): Promise<string | null> {
@@ -435,10 +603,12 @@ async function post(row: NpcRow, npc: Npc): Promise<string | null> {
     must(await db.from("forum_topics").insert({ title: row.title, body, author_id: npc.id, category: "updates", update_kind: "update" }));
     return null;
   }
-  if (row.player_id) {
-    const { data: block } = await db.from("blocks").select("blocker_id").eq("blocker_id", row.player_id).eq("blocked_id", npc.id).limit(1);
-    if (block?.length) return "They blocked it.";
-  }
+  const blocked = async (player: string | null) => {
+    if (!player) return false;
+    const { data: block } = await db.from("blocks").select("blocker_id").eq("blocker_id", player).eq("blocked_id", npc.id).limit(1);
+    return !!block?.length;
+  };
+  if (row.player_id && kind !== "request" && await blocked(row.player_id)) return "They blocked it.";
   if (kind === "topic" || kind === "reply") {
     const { data: above } = kind === "reply" ? await db.from("forum_replies").select("id, topic_id, is_hidden").eq("id", id).maybeSingle() : { data: null };
     const topicId = kind === "topic" ? id : above?.is_hidden ? null : above?.topic_id;
@@ -462,6 +632,7 @@ async function post(row: NpcRow, npc: Npc): Promise<string | null> {
   }
   const at = new Date().toISOString();
   if (kind === "request" && row.options) {
+    if (row.player_id && await blocked(row.player_id)) return "They blocked it.";
     // A question. The request stays open and waits for the player, unless a person answered it. One that's
     // on the list already can still be asked about.
     const { data: open } = must(await db.from("piece_ability_requests").update({ status: "pending", admin_note: body, asked_at: at, reviewed_by: npc.id, reviewed_at: at, list_state: null, list_unclear: false }).eq("id", id)
@@ -469,11 +640,44 @@ async function post(row: NpcRow, npc: Npc): Promise<string | null> {
     if (!open?.length) return "Somebody answered it already.";
   } else if (kind === "request") {
     // What was on the list and is built now gets a second answer. Anything else only while nobody answered.
-    const { data: built } = await db.from("piece_ability_requests").select("id").eq("id", id).in("list_state", ["live", "no_fit"]).is("list_told_at", null).maybeSingle();
-    if (built) {
-      must(await db.from("piece_ability_requests").update({ admin_note: body, reviewed_at: at, list_told_at: at }).eq("id", id));
-    } else {
-      const { data: open } = must(await db.from("piece_ability_requests").update({ status: "answered", admin_note: body, reviewed_by: npc.id, reviewed_at: at }).eq("id", id).eq("status", "pending").is("admin_note", null).select("id"));
+    const { data: request } = must(await db.from("piece_ability_requests").select("id, kind, status, list_state, list_told_at, author_id").eq("id", id).maybeSingle());
+    const built = request && ((request.list_state === "live" || request.list_state === "no_fit") || bugCloseReady({ kind: request.kind as string | null, status: request.status as string, list_told_at: (request.list_told_at as string | null) ?? null })) ? request : null;
+    const { data: attached } = built && (built.list_state === "live" || built.list_state === "no_fit") ? must(await db.from("piece_ability_requests").select("id, author_id").eq("list_same_as", id).is("list_told_at", null)) : { data: [] as { id: string; author_id: string }[] };
+    if (built && (!built.list_told_at || (attached ?? []).length)) {
+      const title = `${npc.name} (NPC) answered you`;
+      const parent: CloseRow = { id: built.id, author_id: built.author_id, told: !!built.list_told_at };
+      const duplicates: CloseRow[] = (attached ?? []).map((other) => ({ id: other.id, author_id: other.author_id, told: false }));
+      await finishClosing({
+        blocked,
+        noticeWritten: async (player, requestId) => {
+          const { data } = must(await db.from("notifications").select("id").eq("user_id", player).eq("kind", "ability_reply").contains("metadata", { about: requestId, close: true }).limit(1));
+          return !!data?.length;
+        },
+        writeNotice: async (player, requestId) => {
+          must(await db.from("notifications").insert({ user_id: player, kind: "ability_reply", title, body, link: null, metadata: { about: requestId, close: true } }));
+        },
+        markTold: async (requestId) => {
+          const change = requestId === id
+            ? { admin_note: body, reviewed_at: at, list_told_at: at }
+            : { list_state: built.list_state, admin_note: body, reviewed_at: at, list_told_at: at, status: "answered" };
+          must(await db.from("piece_ability_requests").update(change).eq("id", requestId).is("list_told_at", null));
+        },
+      }, parent, duplicates);
+      if (built.author_id && !built.list_told_at && !(await blocked(built.author_id))) {
+        const { emailAnswer } = await import("@/lib/player-message.server");
+        await emailAnswer({ subject: title, body: `${body}\n\n${npc.name} is an NPC, an automated character who works at Prism Chess. If you'd rather hear from a person, you can say so on the page below.`, path: `/answers/${row.id}` }, built.author_id)
+          .catch((e) => console.warn("[npcs] email:", (e as Error).message));
+      }
+      return null;
+    }
+    if (row.player_id && await blocked(row.player_id)) return "They blocked it.";
+    {
+      const { data: now } = await db.from("piece_ability_requests").select("status, list_unclear, list_same_as, admin_note").eq("id", id).maybeSingle();
+      if (!now || now.admin_note) return "Somebody answered it already.";
+      // Known, duplicate, and decline are already closed. A complaint, a bug, or a questionable ask stays waiting.
+      const keepOpen = now.status === "pending" && !!now.list_unclear;
+      const next = keepOpen ? "pending" : now.status === "pending" ? "answered" : now.status;
+      const { data: open } = must(await db.from("piece_ability_requests").update({ status: next, admin_note: body, reviewed_by: npc.id, reviewed_at: at }).eq("id", id).is("admin_note", null).select("id"));
       if (!open?.length) return "Somebody answered it already.";
     }
   } else {

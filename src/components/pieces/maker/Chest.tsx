@@ -45,7 +45,7 @@ export function useChest() {
   }, [open]);
   useEffect(() => {
     void look();
-    // Left open overnight, it's full again when they come back to it.
+    // Left open for days, it may be full again when they come back to it.
     const back = () => { if (document.visibilityState === "visible") void look(); };
     document.addEventListener("visibilitychange", back);
     return () => document.removeEventListener("visibilitychange", back);
@@ -114,7 +114,7 @@ export function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: (
         )}
         {!chest && (
           <div className="space-y-2">
-            <p className="text-[0.95rem]">With a free account you get a chest of your own: {SHARDS.chest} shards, every day.</p>
+            <p className="text-[0.95rem]">With a free account you get a chest of your own: {SHARDS.chest} shards, every week.</p>
             <Button asChild className="h-12 w-full text-base font-semibold"><Link {...signUpTo()}>Sign up free</Link></Button>
           </div>
         )}

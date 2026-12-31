@@ -11,6 +11,7 @@ import { StayInTouchBox } from "@/components/prompts/StayInTouch";
 import { useStayInTouch } from "@/components/prompts/useStayInTouch";
 import { promptClosed, usePromptTurn } from "@/lib/prompt-turn";
 import { keepPushWorking } from "@/lib/push-device";
+import { saveTerms } from "@/lib/save-terms";
 import { useSocial } from "@/lib/social-store";
 import { acceptTerms, saveConsent, updateNotificationPrefs } from "@/lib/profile.functions";
 
@@ -107,7 +108,8 @@ export function AccountPrompts() {
   );
 }
 
-/** Closing it without accepting is fine for now. It comes back on the next visit. */
+/** Closing it with the cross, without accepting, is fine for now. It comes back on the next visit.
+ *  A tap beside it does nothing: right under Accept, that looked like a yes and saved nothing. */
 function TermsUpdate({ had, onDone }: { had: string | null; onDone: () => void }) {
   const accept = useServerFn(acceptTerms);
   const [busy, setBusy] = useState(false);
@@ -117,7 +119,7 @@ function TermsUpdate({ had, onDone }: { had: string | null; onDone: () => void }
     setBusy(true);
     setFailed(false);
     try {
-      await accept({ data: { tos_version: TOS_VERSION, privacy_version: PRIVACY_VERSION } });
+      await saveTerms({ tos_version: TOS_VERSION, privacy_version: PRIVACY_VERSION }, (data, signal) => accept({ data, signal }), () => supabase.auth.refreshSession());
       onDone();
     } catch {
       setFailed(true);
@@ -127,7 +129,7 @@ function TermsUpdate({ had, onDone }: { had: string | null; onDone: () => void }
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onDone(); }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" onPointerDownOutside={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle className="font-display">Our terms have been updated</DialogTitle>
           <DialogDescription>

@@ -121,16 +121,21 @@ export function staffLine(v: { answer: Answer | null; kind: string | null; reaso
   }
 }
 
+/** The Wizard draws pieces and covers, not profile pictures or pictures for a post. */
+export const wizardDraws = (kind: string) => kind === "piece" || kind === "look" || kind === "cover";
+
 /** What a player reads about a picture that isn't showing, in our own words. `why` is a kind or
- *  "failed". While a person still has to decide, it doesn't say or hint what about. */
-export function playerNote(status: "pending" | "rejected", why: string | null | undefined): string {
+ *  "failed". While a person still has to decide, it doesn't say or hint what about. `wizard` when
+ *  he can draw one for the same place. */
+export function playerNote(status: "pending" | "rejected", why: string | null | undefined, wizard = false): string {
   if (status === "pending") {
     return why === "failed"
       ? "Our picture check isn't working right now. It isn't about your picture, and we'll try again soon. Until then only you can see it."
       : "A person needs to take a look at this one. Until then only you can see it.";
   }
   const seen = why && Object.hasOwn(KINDS, why) ? KINDS[why as Kind].seen : "";
+  const next = wizard ? "Try a different one, or let the Wizard draw you one." : "Try a different one.";
   return seen
-    ? `This picture seems to show ${seen}, so others can't see it. Try a different one.`
-    : "This picture wasn't approved, so others can't see it. Try a different one.";
+    ? `This picture seems to show ${seen}, so others can't see it. ${next}`
+    : `This picture wasn't approved, so others can't see it. ${next}`;
 }

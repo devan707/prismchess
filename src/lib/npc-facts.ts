@@ -6,6 +6,7 @@ import { gameStatus } from "@/game/rules";
 import type { Color, Design, GameState, Move, Piece } from "@/game/types";
 import { gameInWords } from "@/game/wish-check";
 import type { BoardPost } from "@/lib/board-post";
+import { HAPPENED } from "@/lib/npc-voice";
 
 const SIDE: Record<Color, string> = { w: "White", b: "Black" };
 /** Long rules of a big game would bury the rest. */
@@ -47,5 +48,14 @@ export function boardFacts({ meta, design, moves }: Pick<BoardPost, "meta" | "de
 /** A shared game: what it is, and how it went when the computer played it. Null when it can't. */
 export function gameFacts(name: string, about: string, design: Design, how: Parameters<typeof playItself>[1] = {}): string | null {
   const played = playItself(design, how);
-  return played && [`The game: ${name}.`, ...(about ? [`Its maker says: ${JSON.stringify(about.slice(0, 400))}`] : []), cut(gameInWords(design)), `How it went when you played it against yourself: ${playedInWords(played)}`].join("\n");
+  if (!played) return null;
+  // The score goes in one line. What they may say something about is a list, so two things never run into one.
+  const { games, white, black, draws, turns } = played;
+  return [
+    // So the second look knows what kind of line it is: one about a game that was played.
+    "The player shared this game. The character played it, and says something about one thing that happened there.",
+    `The game: ${name}.`, ...(about ? [`Its maker says: ${JSON.stringify(about.slice(0, 400))}`] : []), cut(gameInWords(design)),
+    `How it went when you played it against yourself: ${playedInWords({ games, white, black, draws, turns, idle: [] })}`,
+    ...(played.happened?.length ? [`${HAPPENED}:\n${played.happened.map((h) => `- ${h}`).join("\n")}`] : []),
+  ].join("\n");
 }

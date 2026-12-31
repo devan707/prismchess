@@ -428,10 +428,12 @@ export type Database = {
       }
       chests: {
         Row: {
+          came: number
           created_at: string
           daily: number
           extra: number
           filled_on: string
+          fills_at: string | null
           had_part: boolean
           owed: number
           put_back: number
@@ -441,10 +443,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          came?: number
           created_at?: string
           daily?: number
           extra?: number
-          filled_on: string
+          filled_on?: string
+          fills_at?: string | null
           had_part?: boolean
           owed?: number
           put_back?: number
@@ -453,10 +457,12 @@ export type Database = {
           user_id: string
         }
         Update: {
+          came?: number
           created_at?: string
           daily?: number
           extra?: number
           filled_on?: string
+          fills_at?: string | null
           had_part?: boolean
           owed?: number
           put_back?: number
@@ -1588,10 +1594,12 @@ export type Database = {
         Row: {
           asked_person_at: string | null
           body: string
+          close_started: boolean
           created_at: string
           decided_at: string | null
           decided_by: string | null
           draft: string
+          facts: string | null
           id: string
           kind: string
           liked: boolean
@@ -1611,10 +1619,12 @@ export type Database = {
         Insert: {
           asked_person_at?: string | null
           body?: string
+          close_started?: boolean
           created_at?: string
           decided_at?: string | null
           decided_by?: string | null
           draft?: string
+          facts?: string | null
           id?: string
           kind: string
           liked?: boolean
@@ -1633,10 +1643,12 @@ export type Database = {
         Update: {
           asked_person_at?: string | null
           body?: string
+          close_started?: boolean
           created_at?: string
           decided_at?: string | null
           decided_by?: string | null
           draft?: string
+          facts?: string | null
           id?: string
           kind?: string
           liked?: boolean
@@ -1729,6 +1741,7 @@ export type Database = {
           id: string
           kind: string | null
           list_note: string | null
+          list_same_as: string | null
           list_state: string | null
           list_told_at: string | null
           list_unclear: boolean
@@ -1751,6 +1764,7 @@ export type Database = {
           id?: string
           kind?: string | null
           list_note?: string | null
+          list_same_as?: string | null
           list_state?: string | null
           list_told_at?: string | null
           list_unclear?: boolean
@@ -1772,6 +1786,7 @@ export type Database = {
           id?: string
           kind?: string | null
           list_note?: string | null
+          list_same_as?: string | null
           list_state?: string | null
           list_told_at?: string | null
           list_unclear?: boolean

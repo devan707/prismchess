@@ -42,7 +42,7 @@ export function SecondLook({ id }: { id: string }) {
       <p className="text-sm">
         {pic.status === "approved" ? "It's up. Everyone can see it."
           : pic.status === "pending" && pic.asked ? "Thanks for telling us. A person will look at it, and the answer comes to your notifications."
-          : playerNote(pic.status, pic.why)}
+          : playerNote(pic.status, pic.why, pic.wizard)}
       </p>
       {pic.mayAsk && (
         <>

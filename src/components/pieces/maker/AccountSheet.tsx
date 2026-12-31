@@ -32,7 +32,7 @@ export function AccountSheet({ name, what = "piece", line, picture, again, onGo,
           </div>
         </div>
         <Button type="button" className="h-[3.25rem] w-full text-base font-bold" onClick={() => onGo("new")}>Sign up free</Button>
-        <p className="text-center text-sm text-muted-foreground">With Google or your email. You get {SHARDS.chest} shards a day.</p>
+        <p className="text-center text-sm text-muted-foreground">With Google or your email. You get {SHARDS.chest} shards a week.</p>
         <button type="button" className="mx-auto flex min-h-11 cursor-pointer items-center text-sm underline underline-offset-4" onClick={() => onGo("back")}>I have an account</button>
       </SheetContent>
     </Sheet>

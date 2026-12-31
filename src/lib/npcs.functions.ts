@@ -1,16 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { onlyAdmins } from "@/lib/admin-only";
 import { pageOf } from "@/lib/post";
 import { isPrivate, staffNote, triedOf, withNote, wrongInUpdate, wrongWith, type NpcKind, type NpcPost, type Talk } from "@/lib/npc-voice";
 import { FIRST_CHECKED, NPCS, npcById, npcOf, type NpcKey } from "@/lib/npcs";
 import type { NpcRow } from "@/lib/npcs.server";
-
-type Ctx = { supabase: any; userId: string };
-async function onlyAdmins(ctx: Ctx) {
-  const { data } = await ctx.supabase.from("user_roles").select("role").eq("user_id", ctx.userId).eq("role", "admin").limit(1);
-  if (!data?.length) throw new Error("Admin only");
-}
 
 export interface NpcLine {
   id: string;
@@ -81,7 +76,7 @@ export const readNpcDesk = createServerFn({ method: "GET" })
 
 async function buildList(): Promise<ListLine[]> {
   const { npcDb: db } = await import("@/lib/npcs.server");
-  const { data } = await db.from("piece_ability_requests").select("id, list_state, list_note, list_unclear, talk, request_text, created_at, author_id, piece:custom_pieces(name)").not("list_state", "is", null)
+  const { data } = await db.from("piece_ability_requests").select("id, list_state, list_note, list_unclear, list_same_as, talk, request_text, created_at, author_id, piece:custom_pieces(name)").not("list_state", "is", null).is("list_same_as", null)
     .order("created_at", { ascending: false }).limit(100);
   const rows = (data ?? []) as unknown as { id: string; list_state: ListLine["state"]; list_note: string | null; list_unclear: boolean; talk: Talk[] | null; request_text: string; created_at: string; author_id: string; piece: { name: string } | null }[];
   if (!rows.length) return [];

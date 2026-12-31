@@ -8,12 +8,12 @@ import { SHARDS } from "../src/lib/shards";
 
 const first = readFileSync("supabase/migrations/20261230010000_giving.sql", "utf8");
 const sql = readFileSync("supabase/migrations/20261230021000_giving_slider.sql", "utf8");
-const prices = readFileSync("supabase/migrations/20261231140000_shard_prices.sql", "utf8");
+const weekly = readFileSync("supabase/migrations/20261231200000_weekly_chest.sql", "utf8");
 
 test("the game and the database agree on what a gift brings", () => {
-  const sizes = [...prices.matchAll(/WHEN _cents >= (\d+) THEN (\d+)/g)].map((m) => [+m[1] / 100, +m[2]]);
+  const sizes = [...weekly.matchAll(/WHEN _cents >= (\d+) THEN (\d+)/g)].map((m) => [+m[1] / 100, +m[2]]);
   expect(sizes).toEqual(CHESTS.slice(1).map((c) => [c.from, c.holds] as [number, number]).reverse());
-  expect(prices).toContain(`ELSE ${SHARDS.chest} END\n$$`);
+  expect(weekly).toContain(`ELSE ${SHARDS.chest} END\n$$`);
   expect(first).toContain(`cents integer NOT NULL CHECK (cents >= ${GIFT.least * 100})`);
   const [, rates, least] = /_cents \* CASE (.*) ELSE (\d+) END \/ 100/.exec(sql)!;
   const steps = [...rates.matchAll(/WHEN _cents >= (\d+) THEN (\d+)/g)].map((m) => [+m[1] / 100, +m[2]]);
@@ -235,7 +235,7 @@ test("what the payment page is asked for", () => {
   expect(once).toMatchObject({
     mode: "payment", "line_items[0][price_data][unit_amount]": "1500", "line_items[0][price_data][currency]": "usd", "line_items[0][price_data][tax_behavior]": "inclusive",
     "line_items[0][price_data][product_data][tax_code]": "txcd_10105001", "managed_payments[enabled]": "true", "metadata[cents]": "1500", "metadata[name]": "no", "metadata[keep]": "50",
-    "line_items[0][price_data][product_data][description]": "2,250 shards for you and 2,250 for everyone",
+    "line_items[0][price_data][product_data][description]": "Your own chest filled up, 2,250 bonus shards for you and 2,250 for everyone",
     success_url: `https://www.prismchess.app/give?thanks=${GIFT_ID}`, cancel_url: "https://www.prismchess.app/give",
   });
   expect(Object.keys(once).some((k) => k.includes("recurring") || k.startsWith("subscription_data"))).toBe(false);

@@ -21,6 +21,9 @@ export const Route = createFileRoute("/api/public/hooks/cleanup-stale-challenges
         // A maker had a day to take a challenge. Before the sweep, so none is swept on the way.
         afterAnswer("challenges", import("@/lib/maker-challenge.server").then((m) => m.openToEveryone()));
 
+        // Chests whose week is over fill up, and their players hear about it.
+        afterAnswer("chests", import("@/lib/chest-round.server").then((m) => m.chestRound()));
+
         // Once a day: the emails about plays, and a look at whether everything still works.
         afterAnswer("daily check", import("@/lib/daily-check.server").then((m) => m.dailyRound()));
 
