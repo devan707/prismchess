@@ -11,7 +11,7 @@ import { pictureWish } from "@/game/spell-extras";
 import type { Spell } from "@/game/wish";
 import { supabase } from "@/integrations/supabase/client";
 import { helpNotNow, SHARDS, type Chest } from "@/lib/shards";
-import { NEW_A_DAY, onlyLooks, sameLines, whatsNew, type NewAnswer, type Offer } from "@/lib/something-new";
+import { ASK_NEW_ABILITY, BACK_TO_CARDS, GAME_ALREADY_HAS, NEW_A_DAY, onlyLooks, sameLines, whatsNew, type NewAnswer, type Offer } from "@/lib/something-new";
 import { answerNew, askForNew, keepOffer, notWhatIMeant, payForNew, undoNew, unseenNew } from "@/lib/something-new.functions";
 
 const GOT = { title: "We got your request." }, NEWS = "We'll write to you when there's news.";
@@ -26,7 +26,9 @@ type State =
   | { at: "offer"; text: string; spell: Spell; missing?: string; base: Line[]; asked?: boolean; problem?: string; paying?: boolean }
   | { at: "added"; paid: string; lines: Line[] }
   /** Something to read. With `about` they can still say that it isn't what they meant. */
-  | { at: "note"; title: string; line?: string; about?: About };
+  | { at: "note"; title: string; line?: string; about?: About }
+  /** They asked for a new ability, and the game already has it. */
+  | { at: "known" };
 
 interface Props {
   piece: PieceNow;
@@ -38,11 +40,16 @@ interface Props {
   onAdd: (spell: Spell) => () => void;
   /** It's about the picture, which has its own place. */
   onLook: (what: string) => void;
+  /** Asking for an ability the game does not already have. A known one sends them back. */
+  onlyNew?: boolean;
+  onCards?: () => void;
+  onWizard?: () => void;
+  wizardWords?: string;
 }
 
 /** "Ask for something new": they type an idea and send it. Asking costs nothing. If the game can do it they
  *  see what they'd get, and only then a price. If it can't, we have their request and they're done. */
-export function useSomethingNew({ piece, guest, setChest, onGate, onAdd, onLook }: Props) {
+export function useSomethingNew({ piece, guest, setChest, onGate, onAdd, onLook, onlyNew, onCards, onWizard, wizardWords }: Props) {
   const navigate = useNavigate();
   const ask = useServerFn(askForNew), pay = useServerFn(payForNew), takeBack = useServerFn(undoNew), notThat = useServerFn(notWhatIMeant), keep = useServerFn(keepOffer), answer = useServerFn(answerNew), unseen = useServerFn(unseenNew);
   const [text, setText] = useState("");
@@ -56,7 +63,7 @@ export function useSomethingNew({ piece, guest, setChest, onGate, onAdd, onLook 
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
 
   // An answer can be taller than the box was, and its buttons shouldn't hide under the tabs.
-  useEffect(() => { if (state.at !== "box") requestAnimationFrame(() => document.getElementById("something-new")?.scrollIntoView({ block: "nearest", behavior: "smooth" })); }, [state.at]);
+  useEffect(() => { if (state.at !== "box") requestAnimationFrame(() => document.getElementById(onlyNew ? "ability-new" : "something-new")?.scrollIntoView({ block: "nearest", behavior: "smooth" })); }, [state.at, onlyNew]);
 
   const as = ({ name, structure, lines, fx }: PieceNow) => ({ structure, lines, ...(name.trim() ? { name: name.trim().slice(0, 60) } : {}), ...(fx ? { fx } : {}) }) as never;
 
@@ -87,7 +94,8 @@ export function useSomethingNew({ piece, guest, setChest, onGate, onAdd, onLook 
     if (!here.current) { if (res.is === "ask") await unseen({ data: { id: res.id } }).catch(() => undefined); return; }
     setText(res.is === "limit" ? words : "");
     setMine("");
-    setState(res.is === "can" ? { at: "offer", text: words, spell: res.spell, missing: res.missing, base: base.lines, asked }
+    setState(res.is === "known" || (onlyNew && (res.is === "can" || res.is === "same")) ? { at: "known" }
+      : res.is === "can" ? { at: "offer", text: words, spell: res.spell, missing: res.missing, base: base.lines, asked }
       : res.is === "ask" ? { at: "ask", text: words, id: res.id, q: res.q, options: res.options, offer }
       : res.is === "sent" ? { at: "note", ...(res.cant ? { title: "We can't do that yet, but we got your request." } : GOT), line: NEWS }
       : res.is === "same" ? { at: "note", title: "Your piece already does that.", about: { text: words, offered: "Nothing, because the piece seems to do it already.", asked } }
@@ -100,7 +108,7 @@ export function useSomethingNew({ piece, guest, setChest, onGate, onAdd, onLook 
     if (guest === true) { onGate(words); return; }
     const picture = pictureWish(words);
     if (picture !== null) { setText(""); onLook(picture); return; }
-    await look(words, () => ask({ data: { text: words, was: as(piece) } }), () => { setText(words); setState({ at: "box" }); });
+    await look(words, () => ask({ data: { text: words, was: as(piece), ...(onlyNew ? { onlyNew: true } : {}) } }), () => { setText(words); setState({ at: "box" }); });
   };
   const replyTo = (q: Extract<State, { at: "ask" }>, said: string, was: PieceNow) =>
     answer({ data: { id: q.id, answer: said.slice(0, 200), was: as(was), ...(q.offer ? { offer: q.offer as never } : {}) } });
@@ -153,7 +161,7 @@ export function useSomethingNew({ piece, guest, setChest, onGate, onAdd, onLook 
     const words = text.trim();
     if (words.length < 3) return false;
     setText("");
-    void ask({ data: { text: words, was: as(base), pieceId } }).then((res) => later(pieceId, words, res, base), () => { toast.error("Your piece is saved, but your idea didn't send."); });
+    void ask({ data: { text: words, was: as(base), pieceId, ...(onlyNew ? { onlyNew: true } : {}) } }).then((res) => later(pieceId, words, res, base), () => { toast.error("Your piece is saved, but your idea didn't send."); });
     return true;
   };
 
@@ -175,7 +183,7 @@ export function useSomethingNew({ piece, guest, setChest, onGate, onAdd, onLook 
   let inside: ReactNode;
   if (state.at === "box") inside = (
     <>
-      <Textarea id="piece-wish" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} rows={3} placeholder="It attacks with a swarm of bees." />
+      <Textarea id={onlyNew ? "ability-wish" : "piece-wish"} value={text} onChange={(e) => setText(e.target.value)} maxLength={400} rows={3} placeholder="It attacks with a swarm of bees." />
       <Button type="button" variant="outline" className="h-11" disabled={text.trim().length < 3} onClick={() => void send()}>Send</Button>
     </>
   );
@@ -203,6 +211,15 @@ export function useSomethingNew({ piece, guest, setChest, onGate, onAdd, onLook 
       </>
     );
   }
+  else if (state.at === "known") inside = card(
+    <>
+      <p className="font-semibold">{GAME_ALREADY_HAS}</p>
+      <div className="flex flex-col items-start">
+        {onCards && <button type="button" className="act -ml-2 underline underline-offset-4" onClick={() => { setState({ at: "box" }); onCards(); }}>{BACK_TO_CARDS}</button>}
+        {onWizard && wizardWords && <button type="button" className="act -ml-2 underline underline-offset-4" onClick={() => { setState({ at: "box" }); onWizard(); }}>{wizardWords}</button>}
+      </div>
+    </>
+  );
   else if (state.at === "note") inside = card(<><div><p className="font-semibold">{state.title}</p>{state.line && <p className="mt-0.5 text-muted-foreground">{state.line}</p>}</div><div className="flex flex-col items-start">{state.about && notMeant(state.about)}{again}</div></>);
   else if (state.at === "added") inside = card(
     <>
@@ -241,8 +258,8 @@ export function useSomethingNew({ piece, guest, setChest, onGate, onAdd, onLook 
   return {
     send, open, afterSave, setText,
     box: (
-      <div id="something-new" className="scroll-mb-28 space-y-2 lg:scroll-mb-24">
-        {state.at === "box" ? <Label htmlFor="piece-wish">Ask for something new</Label> : <p className="text-sm font-medium">Ask for something new</p>}
+      <div id={onlyNew ? "ability-new" : "something-new"} className="scroll-mb-28 space-y-2 lg:scroll-mb-24">
+        {state.at === "box" ? <Label htmlFor={onlyNew ? "ability-wish" : "piece-wish"}>{onlyNew ? ASK_NEW_ABILITY : "Ask for something new"}</Label> : <p className="text-sm font-medium">{onlyNew ? ASK_NEW_ABILITY : "Ask for something new"}</p>}
         {inside}
       </div>
     ),
