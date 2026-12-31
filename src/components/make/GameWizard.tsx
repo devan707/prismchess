@@ -18,9 +18,10 @@ import type { Design, PieceDef } from "@/game/types";
 import { castGame } from "@/lib/game-wizard.functions";
 import { getAccountUser } from "@/lib/guest";
 import { dropDraft, openDrafts, roomFor, saveDraft } from "@/lib/make-draft";
-import { gameTried, rememberThen, setGameTried, takeThen } from "@/lib/piece-draft";
+import { askLost, gameTried, rememberThen, setAskNow, setGameTried, takeThen } from "@/lib/piece-draft";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
-import { askLine, notNow, runsLow } from "@/lib/shards";
+import { lostDrawing } from "@/lib/chest.functions";
+import { gameAskLine, gameBase, notNow, runsLow, SHARDS } from "@/lib/shards";
 import type { NotCast } from "@/lib/wizard.functions";
 import { BY_HAND, heSaid, remember, type Turn } from "@/game/wizard-talk";
 import { wordsFor } from "@/game/which-maker";
@@ -54,29 +55,46 @@ export function useGameWizard() {
   const cast = useServerFn(castGame);
   const { chest, setChest, guest, look } = useChest();
   const [busy, setBusy] = useState(false);
+  const lose = useServerFn(lostDrawing);
+  /** His answer never came, so what it took goes back. */
+  const giveBack = async (id: string) => {
+    const res = await lose({ data: { id } });
+    setAskNow(null);
+    if (res.chest) setChest(res.chest);
+    return res.back;
+  };
+  // They closed the page while he was at it.
+  useEffect(() => {
+    const id = guest === false && askLost();
+    if (id) void giveBack(id).then((n) => { if (n) toast.message("The Wizard's answer got lost on the way", { id: "lost-ask", description: `Your ${n} shards are back in your chest.` }); }, () => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guest]);
 
   const wish = async (text: string, was?: { design: Design; name: string; about?: string }, past: Turn[] = [], fix?: AskMade): Promise<{ game: GameSpell | null; said: Said; asks?: GameAsk[]; past?: Turn[]; /** He only answered a question. */ told?: true }> => {
     const visitor = guest ?? !(await getAccountUser().catch(() => null));
     setBusy(true);
     try {
       const idea = was ? undefined : gameIdeaFor(text);
-      let lost = false, answer: unknown = idea?.answer, say: string | undefined, missing: string | undefined, not: NotCast | undefined, community = chest?.community, ask: AskMade | undefined;
+      let lost: number | null = null, room: number | undefined, took: number | undefined, answer: unknown = idea?.answer, say: string | undefined, missing: string | undefined, not: NotCast | undefined, community = chest?.community, ask: AskMade | undefined;
+      const id = crypto.randomUUID();
       if (!idea) try {
-        const res = await cast({ data: { text, was: was && { ...was, design: bare(was.design) } as never, ...(past.length ? { past: past as never } : {}), ...(fix ? { fix: { id: fix.id, wish: fix.wish } } : {}) } });
+        if (!visitor && !fix) setAskNow(id);
+        const res = await cast({ data: { id, text, was: was && { ...was, design: bare(was.design) } as never, ...(past.length ? { past: past as never } : {}), ...(fix ? { fix: { id: fix.id, wish: fix.wish } } : {}) } });
+        setAskNow(null);
         if (res.chest) { setChest(res.chest); community = res.chest.community; }
         if (res.ok && res.answer === null) return { game: null, told: true, said: { you: text, title: "", line: res.say }, past: remember(past, { you: text, he: res.say ?? "" }) };
-        if (res.ok) { answer = JSON.parse(res.answer!); ({ say, missing } = res); ask = askMade(res.ask, text, fix); } else not = res.why;
+        if (res.ok) { answer = JSON.parse(res.answer!); ({ say, missing, room, took } = res); ask = askMade(res.ask, text, fix); } else not = res.why;
       } catch {
-        // No word from him: he may have made it, and then it was paid for. So nothing is said about that.
-        lost = true;
-        void look();
+        // No word from him: he may have made it, and then it was paid for. When there's no connection for this either, it goes back later.
+        lost = visitor || fix ? 0 : await giveBack(id).catch(() => 0);
+        if (!lost) void look();
       }
       const got = answer === undefined ? "" : checkGame(answer, was?.design);
       // What he missed himself is in his answer. What he found when he looked it over came beside it.
       const read = typeof got === "string" || !missing ? got : { ...got, missing };
       if (typeof read === "string") {
-        const until = notNow(not, visitor, community);
-        if (lost) return { game: null, said: { you: text, title: "The answer didn't come through", line: "Check your connection, then ask me again.", ...(fix ? { fix } : {}) } };
+        const until = notNow(not, visitor, community, gameBase(!!was));
+        if (lost !== null) return { game: null, said: { you: text, title: "The answer didn't come through", line: `${lost ? `Your ${lost} shards are back. ` : ""}Check your connection, then ask me again.`, ...(fix ? { fix } : {}) } };
         if (fix) return { game: null, said: not === "fixes" ? { you: text, title: until!, line: "Say it again as a new wish, or change it yourself." }
           : { you: text, title: until ?? "I couldn't put that right", line: until ? "You can still change it yourself. Tap a piece." : "Say it in other words. It's still free.", ...(until ? {} : { fix }) } };
         return { game: null, said: { you: text, title: until ?? "I couldn't make that one", line: until
@@ -90,10 +108,12 @@ export function useGameWizard() {
       const design = game.design, raw = gameAsksFrom((answer as { asks?: unknown } | undefined)?.asks, design, read.ids, read.missing);
       // A change was said in so many words, so only he asks about that.
       const asks = raw.length || was ? raw : openGameAsks(design, text, design.customPieces.map((d) => d.id));
+      // As many new pieces as they could pay for, and the wish needed more. That's nothing for the maker of the game to add.
+      const short = !!read.missing && room !== undefined && read.fresh >= room;
       const said: Said = {
-        ...(asks.length ? { asks } : {}), you: text, ...(read.missing ? { missing: read.missing } : {}), ...(ask ? { ask } : {}),
-        title: read.missing ? "The game can't do all of that yet" : was ? (same ? `It's called ${read.name} now` : "Done") : `Here's ${read.name}`,
-        line: [read.missing ? `Here's the closest I can make. What's missing: ${read.missing.replace(/[.\s]+$/, "")}.` : "", say ?? read.about ?? "", visitor || was || asks.length ? "" : "Tap a piece to change it, or tell me."].filter(Boolean).join(" "),
+        ...(asks.length ? { asks } : {}), you: text, ...(took ? { took } : {}), ...(read.missing && !short ? { missing: read.missing } : {}), ...(ask ? { ask } : {}),
+        title: short ? "Your shards weren't enough for all of it" : read.missing ? "The game can't do all of that yet" : was ? (same ? `It's called ${read.name} now` : "Done") : `Here's ${read.name}`,
+        line: [read.missing ? `Here's the closest I can make. What's missing: ${read.missing.replace(/[.\s]+$/, "")}.${short ? ` Each new piece takes ${SHARDS.newPiece} shards.` : ""}` : "", say ?? read.about ?? "", visitor || was || asks.length ? "" : "Tap a piece to change it, or tell me."].filter(Boolean).join(" "),
       };
       const from: Turn[] = was && !past.length ? [{ you: BY_HAND, he: "", made: gameAsAnswer(was.design, was.name, was.about) }] : past;
       return { game, asks, said, past: remember(from, { you: text, he: heSaid(said), made: gameAsAnswer(design, game.name, game.about) }) };
@@ -102,10 +122,10 @@ export function useGameWizard() {
     }
   };
 
-  /** What an ask costs. */
-  const price = (free: boolean) => (chest || (guest && free)) && (
+  /** What an ask costs: for a change to the game that's there, or for a new one. */
+  const price = (free: boolean, change = true) => (chest || (guest && free)) && (
     <>
-      <div className="flex min-h-9 items-center">{chest ? askLine(chest) : free ? "Your first one needs no account." : ""}</div>
+      <div className="flex min-h-9 items-center">{chest ? gameAskLine(chest, change) : free ? "Your first one needs no account." : ""}</div>
       {chest && runsLow(chest) && <MoreShards chest={chest} className="mt-1.5" />}
     </>
   );
@@ -171,7 +191,7 @@ export function MakeGame() {
         title="What game do you want to make?"
         line="The Wizard sets up the board and the pieces."
         hint="Chess with..."
-        ideas={ideas} onWish={(t) => void make(t)} busy={busy} said={said} price={price(!tried)}
+        ideas={ideas} onWish={(t) => void make(t)} busy={busy} said={said} price={price(!tried, false)}
       />}
       {busy && <p role="status" className="px-1 text-sm text-muted-foreground">The Wizard is setting up the board. This can take half a minute.</p>}
       {going.length > 0 && (

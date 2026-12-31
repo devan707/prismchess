@@ -1,6 +1,7 @@
 /** What the Wizard does with an ask, from the wish to an answer he has looked over himself. No server
  *  parts in here, so tests run all of it: `ask` is him, and `look` reads over what he made. */
-import { checkGame, gameAsAnswer, alsoOn, type GameSpell } from "@/game/game-wish";
+import { checkGame as readGame, gameAsAnswer, alsoOn, type GameSpell } from "@/game/game-wish";
+import { MAX_NEW } from "@/game/limits";
 import type { Line } from "@/game/sentences";
 import { stepsSaid } from "@/game/spell-extras";
 import type { Design } from "@/game/types";
@@ -103,15 +104,22 @@ Find what you got wrong, and send the whole piece again, put right.`}`;
 
 export interface GameWish { text: string; was?: { design: Design; name: string; about?: string }; past?: Turn[]; fix?: { wish: string } }
 /** The answer is his own, for the page to read again with the pictures. Null when he only answered a question. */
-export interface GameMade { answer: unknown; missing?: string; say?: string }
+export interface GameMade { answer: unknown; missing?: string; say?: string; /** How many pieces he made up for it. */ fresh?: number }
 
-export async function makeGame({ text, was, past, fix }: GameWish, askHim: Ask, look: Look | null): Promise<Made<GameMade>> {
+/** `room` is how many new pieces the player's shards pay for. */
+export async function makeGame({ text, was, past, fix }: GameWish, askHim: Ask, look: Look | null, room = MAX_NEW): Promise<Made<GameMade>> {
+  const checkGame = (raw: unknown): GameSpell | string => {
+    const got = readGame(raw, was?.design);
+    return typeof got !== "string" && got.fresh > room ? `It has ${got.fresh} new pieces, and the player's shards pay for ${room || "none"}. ${room ? "Keep the ones that matter most, and use" : "Use"} the game's own pieces for the others.` : got;
+  };
   const said = allSaid(text, past, fix), ask: Ask = async (p) => theirsOnly(await askHim(p), said, look);
   const now = was && JSON.stringify(gameAsAnswer(was.design, was.name, was.about)), others = was && alsoOn(was.design);
-  const wish = `${others ? `Also on this board:\n${others}\n` : ""}${talkSoFar(past, "game", 6000)}${now ? `The game now: ${now}\n` : ""}${!fix ? `The player's wish for a game: ${JSON.stringify(text)}` : `You made this game for the player's wish: ${JSON.stringify(fix.wish)}
+  // What he can't make for that reason is named like anything else he can't do, and the page says why.
+  const paid = room >= MAX_NEW ? "" : `\nThe player's shards pay for ${room ? `${room} new ${room === 1 ? "piece" : "pieces"} at most` : "no new pieces"}. ${room ? "When the wish needs more, make the ones that matter most, and use" : "Use"} the game's own pieces for the others. A new piece that the wish asks for and that's left out is done by "nothing" in "parts".`;
+  const wish = `${others ? `Also on this board:\n${others}\n` : ""}${talkSoFar(past, "game", 6000)}${now ? `The game now: ${now}\n` : ""}${!fix ? `The player's wish for a game: ${JSON.stringify(text)}${paid}` : `You made this game for the player's wish: ${JSON.stringify(fix.wish)}
 That's not what they meant. What they say about it: ${JSON.stringify(text)}
 Find what you got wrong, and send the whole game again, put right.`}`;
-  let answer = await ask(wish), read = checkGame(answer, was?.design), tries = 1;
+  let answer = await ask(wish), read = checkGame(answer), tries = 1;
   const say = sayFrom(answer), plainGame = (d: Design) => JSON.stringify(gameAsAnswer(d, ""));
   if (say && !fix && (typeof read === "string" || (was && (!read.missing || (asking(text) && idle(answer))) && plainGame(read.design) === plainGame(was.design)))) return { made: { answer: null, say }, free: true };
   if (typeof read === "string") {
@@ -119,7 +127,7 @@ Find what you got wrong, and send the whole game again, put right.`}`;
     if (!Object.values(answer ?? {}).some((x) => x !== null)) return null;
     // He gets one chance to put it right.
     answer = await ask(`${wish}\nYou answered: ${JSON.stringify(answer).slice(0, 6000)}\nThat can't be played: ${read} Send the whole game again, put right.`);
-    read = checkGame(answer, was?.design);
+    read = checkGame(answer);
     tries--;
   }
   if (typeof read === "string") return null;
@@ -131,7 +139,7 @@ Find what you got wrong, and send the whole game again, put right.`}`;
     look: async (g) => { const wrong = await seen(look, "game", readerAsk(both(text, fix), gameInWords(g.design), { before: was && !fix ? gameInWords(was.design) : undefined, missing: g.missing, tells: tells(g) }), (w) => !plainChess(w.wish) && ((!!tells(g) && alike(tells(g)!, w.wish)) || !little)); found.push(...wrong.map((w) => w.wish)); return wrong; },
     again: async (wrong) => {
       if (!tries) return null;
-      const second = theirWords(await ask(againAsk(wish, answer, gameInWords(first.design), wrong)), wrong), got = checkGame(second, was?.design);
+      const second = theirWords(await ask(againAsk(wish, answer, gameInWords(first.design), wrong)), wrong), got = checkGame(second);
       return typeof got === "string" ? null : { ...got, answer: second };
     },
     stands: (g, wrong) => (plainGame(g.design) === plainGame(first.design) && !first.missing ? stays(look, "game", readerAsk(both(text, fix), gameInWords(g.design), { tells: tells(g) }), wrong) : null),
@@ -141,5 +149,5 @@ Find what you got wrong, and send the whole game again, put right.`}`;
   const missing = lies.reduce((m, x) => m.replace(x, ""), game.missing ?? "").replace(/^(, )+|(, )+$/g, "").replace(/(, ){2,}/g, ", ");
   const told = truthful(sayFrom(game.answer), lies), about = truthful(game.about, lies);
   const sent = lies.length ? { ...(game.answer as object), about: about ?? null, say: told ?? null } : game.answer;
-  return { made: { answer: sent, ...(missing ? { missing } : {}), ...(told ? { say: told } : {}) }, free: !!was && plainGame(game.design) === plainGame(was.design) };
+  return { made: { answer: sent, ...(missing ? { missing } : {}), ...(told ? { say: told } : {}), ...(game.fresh ? { fresh: game.fresh } : {}) }, free: !!was && plainGame(game.design) === plainGame(was.design) };
 }

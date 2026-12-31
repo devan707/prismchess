@@ -43,6 +43,8 @@ export interface Said {
   ask?: AskMade;
   /** They said it isn't, and what they say next puts it right. */
   fix?: AskMade;
+  /** How many shards it took, once that's known. */
+  took?: number;
   /** What they had asked for, when he gives up. */
   wish?: string;
 }
@@ -212,6 +214,7 @@ export function Speech({ said, earlier, onAnswer, onEnough, onUndo, onDraw, onAs
         <div role="status" className="min-w-0 pt-0.5">
           {said.title && <p className="font-display text-base font-bold leading-snug">{said.title}</p>}
           {said.line && <p className="mt-0.5 text-[0.95rem] leading-snug text-foreground/85">{said.line}</p>}
+          {said.took && <p className="mt-0.5 text-sm tabular-nums text-muted-foreground">It took {said.took} shards.</p>}
           {!more && question}
         </div>
         {onUndo && <button type="button" onClick={onUndo} className="act -my-1 ml-auto shrink-0 underline underline-offset-4">Undo</button>}

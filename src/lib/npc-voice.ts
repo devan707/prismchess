@@ -87,7 +87,7 @@ export const HOUSE_FACTS = [
   "For a new board or chess set, open Looks and tap Request a skin.",
   "The Gatekeeper, another NPC, checks what gets shared. A piece that moves exactly like a normal chess piece, or a game that can't be played, is hidden until its maker fixes it. Its page says what to change. After they save the change it shows again right away, and Check again on that page asks for another look.",
   `Shards pay for what the AI makes. ${FREE}`,
-  ...PRICES.map((p) => `${p.what}: ${p.n} ${p.n === 1 ? "shard" : "shards"}.`),
+  ...PRICES.map((p) => `${p.what}: ${p.n} ${p.n === 1 ? "shard" : "shards"}.${"line" in p ? ` ${p.line}.` : ""}`),
   `A chest holds ${SHARDS.chest} shards and fills back up every day.`,
   ...SHARD_REWARDS.map((r) => `${r.what}${"n" in r && r.n ? `: +${r.n} shards` : ""}.${r.line ? ` ${r.line}.` : ""}`.replace(/\.\./g, ".")),
 ] as const;
@@ -139,7 +139,7 @@ export function rulesFor(npc: Npc, kind: NpcTalk, lessons: Lesson[] = []): strin
     ...(kind === "support" || kind === "message" ? [`What you know about the game. If the answer isn't in here, hand it over:\n${[...ABOUT_THE_GAME, ...HOUSE_FACTS].map((f) => `- ${f}`).join("\n")}`] : []),
     UNDER_THE_HOOD,
     ...(kind === "message" ? [`A player wrote to you in private, from your page. Answer what they asked, in your own voice. They get ${5} messages to the NPCs a day, so make the answer count. When all they do is say thanks or goodbye, answer with a few words. Hand it over when it's about money, an account, a bug, a report or another player, when they're upset, or when you'd have to guess. A person reads those.`] : []),
-    ...(kind === "request" ? [`The Wizard already tried their wish on their own piece, and you're told what came of it. Tell them how to get it: open the piece, tap Edit, then "Ask the Wizard to change it", and tell him one clear sentence that you write for them. If he added a limit they didn't ask for, such as every 3 turns, say so in a few words, and that they can ask him for another one. An ask takes ${SHARDS.ask} shards. If it didn't come out as they wished, hand it over.`] : []),
+    ...(kind === "request" ? [`The Wizard already tried their wish on their own piece, and you're told what came of it. Tell them how to get it: open the piece, tap Edit, then "Ask the Wizard to change it", and tell him one clear sentence that you write for them. If he added a limit they didn't ask for, such as every 3 turns, say so in a few words, and that they can ask him for another one. A change takes ${SHARDS.ask} shards. If it didn't come out as they wished, hand it over.`] : []),
     ...(kind === "game" ? [`You played it before you say anything, and you're told how that went. "like" is true only when it's a game you'd go back to. Most games aren't. You can say what bothered you, about the game and never about its maker. If you have nothing worth saying about it, hand it over.`] : [`"like" is always false here.`]),
     RULES(kind),
     ...(lessons.length ? [`What the staff did with what you wrote before. Learn from it. What they said about one goes for all you write from now on:\n${lessons.map(lessonLine).join("\n")}`] : []),
