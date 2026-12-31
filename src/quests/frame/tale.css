@@ -43,6 +43,8 @@
 @keyframes st-nudge{from{opacity:.45;translate:-2px 0}to{opacity:1;translate:3px 0}}
 .st-skip{position:absolute;z-index:4;right:14px;top:calc(14px + env(safe-area-inset-top));min-width:84px;height:44px;padding:0 16px;border:1px solid #ffffff40;border-radius:12px;background:#0009;color:#fff;font:600 16px/1 Inter,system-ui,sans-serif;cursor:pointer}
 .st-next:focus-visible,.st-skip:focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* It sits in the corner of the box, so its ring stays inside. */
+.st-next:focus-visible{outline-offset:-8px}
 .st-film{background:#000;cursor:default}.st-reel img{opacity:0;will-change:transform,opacity}.st-reel i{position:absolute;inset:0;background:#000c;opacity:0;z-index:1}
 .st-reel p{position:absolute;inset:auto 6% 7%;z-index:1;max-width:none;margin:0 auto;font:700 clamp(20px,6vw,30px)/1.3 Cinzel,Georgia,serif;color:#f6e8c8;text-shadow:0 0 12px #000,0 2px 4px #000;opacity:0;text-wrap:balance}
 .st-reel h2{position:absolute;inset:0;z-index:2;display:grid;place-items:center;margin:0;opacity:0;font:700 clamp(36px,11vw,58px)/1.1 Cinzel,Georgia,serif;color:#f6e3b4;text-shadow:0 0 26px #eea64a99,0 2px 3px #000}
