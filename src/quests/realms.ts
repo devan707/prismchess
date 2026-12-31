@@ -4,6 +4,7 @@ import inTheDoorkeepers from "@/assets/realms/the-doorkeepers.webp";
 import inTheThroneRoom from "@/assets/realms/the-throne-room.webp";
 import inTheRoof from "@/assets/realms/the-roof.webp";
 import cover from "@/assets/realms/dark-prism.webp";
+import title from "@/assets/realms/dark-prism-cover.webp";
 import country from "@/assets/realms/country.webp";
 import dungeonRaid from "@/assets/realms/dungeon-raid.webp";
 import campfire from "@/assets/realms/campfire.webp";
@@ -36,6 +37,8 @@ export type Chapter =
       col?: number;
       /** Anyone can play it, whatever they've won. The others open one by one, each on a win in the one before. */
       free?: true;
+      /** It could once be played without the story, so having played it doesn't mean the story has begun. */
+      alone?: true;
       /** The quest that opens it, when it isn't simply the last one before it that isn't free. */
       after?: string;
     }
@@ -58,6 +61,8 @@ export interface Realm {
   line: string;
   /** The picture on its card. */
   cover: string;
+  /** The wide one with the name painted on it, for its big card. */
+  title: string;
   /** The picture for a shared link, name included. */
   share: string;
   /** The land under it all. It repeats every 16 rows. */
@@ -75,6 +80,7 @@ export const REALMS: Realm[] = [
     subtitle: "A Fragile Balance",
     line: "Win its quests to bring back its light.",
     cover,
+    title,
     share: "/covers/dark-prism.jpg",
     country,
     beginning: "beginning",
@@ -83,12 +89,12 @@ export const REALMS: Realm[] = [
       { quest: "the-road", picture: { src: theRoad, wide: 3.6, tall: 539 / 600, foot: 0.93 } },
       { tale: "campfire", name: "The campfire", picture: { src: campfire, wide: 1.9, tall: 229 / 340, foot: 0.9 } },
       { quest: "the-gate", picture: { src: theGate, wide: 3.8, tall: 505 / 620, foot: 0.965 } },
-      // Free: it came out first, before there was a story around it.
-      { quest: "dungeon-raid", free: true, picture: { src: dungeonRaid, wide: 4.2, tall: 629 / 714, foot: 0.965 } },
+      // It came out first, before there was a story around it. Now it waits its turn like the others.
+      { quest: "dungeon-raid", alone: true, picture: { src: dungeonRaid, wide: 4.2, tall: 629 / 714, foot: 0.965 } },
       // The map picture is the campfire marker until a journey map picture is chosen.
       { tale: "journey-back", name: "The journey back", picture: { src: campfire, wide: 1.9, tall: 229 / 340, foot: 0.9 } },
       // The castle, from its gate to the roof. It waits for the raid, because the journey back starts there.
-      { quest: "the-locked-hall", after: "dungeon-raid", picture: { src: inTheLockedHall, wide: 3, tall: 1, foot: 0.97 } },
+      { quest: "the-locked-hall", picture: { src: inTheLockedHall, wide: 3, tall: 1, foot: 0.97 } },
       { quest: "the-courtyard", picture: { src: inTheCourtyard, wide: 3, tall: 1, foot: 0.97 } },
       { quest: "the-doorkeepers", picture: { src: inTheDoorkeepers, wide: 3, tall: 1, foot: 0.97 } },
       { quest: "the-throne-room", picture: { src: inTheThroneRoom, wide: 3, tall: 1, foot: 0.97 } },
@@ -133,7 +139,7 @@ export function taleAfter(realm: Pick<Realm, "story">, tale: string): Quest | un
 
 /** Has somebody got into the realm's story? A free quest doesn't count: it can be played without knowing there is one. */
 export const storyBegun = (realm: Pick<Realm, "story">, won: readonly string[], begun: readonly string[] = []): boolean =>
-  realm.story.some((c) => "quest" in c && !c.free && (won.includes(c.quest) || begun.includes(c.quest)));
+  realm.story.some((c) => "quest" in c && !c.free && !c.alone && (won.includes(c.quest) || begun.includes(c.quest)));
 
 const seenAt = (tale: string) => `pc:tale:${tale}`;
 /** For a browser that keeps nothing. */
@@ -148,8 +154,8 @@ export function rememberSeen(tale: string) {
   try { localStorage.setItem(seenAt(tale), "1"); } catch { /* storage blocked */ }
 }
 
-/** What has a card on the Play page: each realm with its quests after it, as the story goes, then the quests in no realm. */
-export const cardsInOrder = (): (Realm | Quest)[] => [...new Set([...REALMS.flatMap((r) => [r, ...questsIn(r)]), ...QUESTS])];
+/** What has a card on the Play page beside the realms: the quests in no realm. The others are on their realm's map. */
+export const questsAlone = (): Quest[] => QUESTS.filter((q) => !realmWith(q.id));
 
 export const COLS = 8;
 /** How tall a square looks for its width, seen from the map's height. */
