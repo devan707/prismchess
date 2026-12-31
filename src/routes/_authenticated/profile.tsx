@@ -24,6 +24,7 @@ import { PieceAvatarPicker } from "@/components/profile/PieceAvatarPicker";
 import { PICTURE_LINE, SYMBOLS } from "@/lib/symbols";
 import { MessageEmailChoice } from "@/components/MessageEmailChoice";
 import { TOS_VERSION, PRIVACY_VERSION } from "@/lib/legal";
+import { accountChanged } from "@/hooks/useAccountName";
 
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => ({ meta: [{ title: "Your profile · Prism Chess" }] }),
@@ -46,6 +47,7 @@ function ProfilePage() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [emailUpdates, setEmailUpdates] = useState(false);
   const [playEmails, setPlayEmails] = useState(false);
+  const [turnEmails, setTurnEmails] = useState(false);
   const [answerEmails, setAnswerEmails] = useState(true);
   const [savedUsername, setSavedUsername] = useState<string | null>(null);
   const [showStats, setShowStatsState] = useState(true);
@@ -62,6 +64,7 @@ function ProfilePage() {
         setAvatarUrl(p.avatar_url ?? null);
         setEmailUpdates(!!p.marketing_opt_in || !!p.community_updates_opt_in);
         setPlayEmails(!!p.play_email_opt_in);
+        setTurnEmails(!!(p as { turn_email_opt_in?: boolean }).turn_email_opt_in);
         setAnswerEmails(p.answer_email_opt_in !== false);
         setShowStatsState(p.show_stats !== false);
         setSavedUsername(p.username ?? null);
@@ -83,6 +86,7 @@ function ProfilePage() {
     setBusy(true);
     try {
       await update({ data: { username: username.toLowerCase().trim(), display_name: displayName.trim() } });
+      accountChanged();
       toast.success("Profile saved");
       navigate({ to: "/" });
     } catch (err) {
@@ -97,6 +101,7 @@ function ProfilePage() {
     if (a) setAvatarUrl(null);
     try {
       await updateAvatar({ data: { avatar: a, avatar_url: a ? null : avatarUrl } });
+      accountChanged();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't save avatar");
     }
@@ -117,6 +122,16 @@ function ProfilePage() {
       await saveShowStats({ data: { show: value } });
     } catch (err) {
       setShowStatsState(!value);
+      toast.error(err instanceof Error ? err.message : "Couldn't save");
+    }
+  };
+
+  const toggleTurnEmails = async (value: boolean) => {
+    setTurnEmails(value);
+    try {
+      await updatePrefsFn({ data: { turn_email_opt_in: value } });
+    } catch (err) {
+      setTurnEmails(!value);
       toast.error(err instanceof Error ? err.message : "Couldn't save");
     }
   };
@@ -161,12 +176,12 @@ function ProfilePage() {
             onUploaded={async ({ path: _path, signedUrl }) => {
               setAvatarUrl(signedUrl);
               setEmojiAvatar(null);
-              try { await updateAvatar({ data: { avatar: null, avatar_url: signedUrl } }); }
+              try { await updateAvatar({ data: { avatar: null, avatar_url: signedUrl } }); accountChanged(); }
               catch (err) { toast.error(err instanceof Error ? err.message : "Couldn't save"); }
             }}
             onClear={async () => {
               setAvatarUrl(null);
-              try { await updateAvatar({ data: { avatar_url: null } }); }
+              try { await updateAvatar({ data: { avatar_url: null } }); accountChanged(); }
               catch (err) { toast.error(err instanceof Error ? err.message : "Couldn't save"); }
             }}
           />
@@ -263,6 +278,15 @@ function ProfilePage() {
               </span>
             </label>
             <label className="flex items-start gap-3 p-3 text-sm">
+              <Checkbox checked={turnEmails} onCheckedChange={(v) => toggleTurnEmails(v === true)} className="mt-0.5" />
+              <span>
+                <span className="font-medium">Email me when it&rsquo;s my move</span>
+                <span className="block text-xs text-muted-foreground mt-0.5">
+                  In games with 3 days a move, and when someone challenges you.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3 p-3 text-sm">
               <Checkbox checked={playEmails} onCheckedChange={(v) => togglePlayEmails(v === true)} className="mt-0.5" />
               <span>
                 <span className="font-medium">Email me when people play what I share</span>
@@ -331,6 +355,12 @@ function ProfilePage() {
         <section className="mt-10 max-w-md">
           <h2 className="title-section mb-2">Sound</h2>
           <SoundSettings />
+        </section>
+
+        <section className="mt-10">
+          <h2 className="title-section mb-1">Account</h2>
+          <p className="mb-3 text-sm text-muted-foreground">Your email, your password, signing out and deleting your account.</p>
+          <Button asChild variant="outline"><Link to="/account">Go to your account</Link></Button>
         </section>
 
         <section className="mt-10">

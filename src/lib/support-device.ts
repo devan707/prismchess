@@ -55,6 +55,7 @@ export interface SupportDraft {
   topic: string;
   message: string;
   replyEmail: string;
+  tagged?: import("@/components/support/TagWork").Tagged;
   forum: boolean;
   /** Null until they changed it themselves. */
   title: string | null;

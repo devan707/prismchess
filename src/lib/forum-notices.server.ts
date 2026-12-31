@@ -1,4 +1,5 @@
 // Server-only. A bell notice for people in a topic when someone replies.
+import { npcById } from "@/lib/npcs";
 
 /** Tells whoever was answered and whoever started the topic, and up to 30 others who replied. Someone who
  *  hasn't read the last notice about this topic doesn't get another one. */
@@ -25,7 +26,7 @@ export async function notifyTopic(topicId: string, replierId: string, answers?: 
   const tell = people.filter((id) => !skip.has(id));
   if (!tell.length) return;
 
-  const name = replier?.display_name || replier?.username || "A player";
+  const npc = npcById(replierId), name = npc ? `${npc.name} (NPC)` : replier?.display_name || replier?.username || "A player";
   const { error } = await db.from("notifications").insert(
     tell.map((user_id) => ({
       user_id,

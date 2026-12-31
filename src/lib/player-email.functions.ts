@@ -27,14 +27,14 @@ export const joinEmailList = createServerFn({ method: "POST" })
       throw new Error("Please try again later.");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { newsEmailIsConfigured, emailLinkToken, sendEmail, APP_URL } = await import("./email.server");
+    const { emailIsConfigured, emailLinkToken, sendEmail, APP_URL } = await import("./email.server");
     const { data: row, error } = await supabaseAdmin
       .from("email_subscribers")
       .upsert({ email: data.email }, { onConflict: "email" })
       .select("id, confirmed_at, unsubscribed_at")
       .single();
     if (error) throw new Error("Couldn't save that. Please try again.");
-    if (!newsEmailIsConfigured()) return { sent: false };
+    if (!emailIsConfigured()) return { sent: false };
     // Already on the list: say the same thing, so the form can't be used to look people up.
     if (row.confirmed_at && !row.unsubscribed_at) return { sent: true };
     try {

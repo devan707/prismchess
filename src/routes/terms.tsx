@@ -67,7 +67,8 @@ function TermsPage() {
           You are responsible for any activity that happens on your account, including
           keeping your password and any third-party sign-in (such as Google) secure. One
           account per human; bots and automated accounts are not permitted unless we
-          authorize them in writing.
+          authorize them in writing. The only automated characters here are our own NPCs. They
+          have the NPC mark beside their name.
         </p>
         <p>
           We may email you about your account and things related to it, like an answer to a
@@ -168,6 +169,10 @@ function TermsPage() {
           bought for yourself stay yours.
         </p>
         <p>
+          We can change what things cost in shards. You always see the price before you spend any.
+          No price will more than double within 12 months.
+        </p>
+        <p>
           When you give, you buy shards. You choose how many are yours and how many go into the
           community chest for all players, and you see both before you pay. The
           money goes to the developer of Prism Chess, who pays for the AI and the work on the
@@ -245,7 +250,7 @@ function TermsPage() {
           We may suspend or terminate your account, remove User Content, or restrict
           access to features at any time if we believe you have violated these Terms or if
           we need to protect Prism Chess or its users. You may stop using Prism Chess at
-          any time, and ask us to delete your account. Sections that by their nature should survive
+          any time, and delete your account on your Account page. Sections that by their nature should survive
           termination (such as the license you grant, ownership, disclaimers, limitation
           of liability, and indemnity) will survive.
         </p>

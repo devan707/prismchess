@@ -8,13 +8,10 @@ import { currentState, designProblem, outcomeOf, refereeMove, timeBudget, timeou
 import { designKey } from "@/game/design-key";
 import { gameStatus } from "@/game/rules";
 import { cleanDesignArt } from "@/lib/art-url";
+import { DAILY_INVITE_MS, LINK_INVITE_MS, LOBBY_INVITE_MS } from "@/lib/invite-time";
 import { mustWait, SEAT_FOR_OTHERS_MS, type BackOut, type PutBack } from "@/lib/back-out";
 import { beforeStart, cameDown, COUNTDOWN_MS, isOldNews, READY_GRACE_MS, readyUntil, tooLate } from "@/lib/ready-step";
 
-const THREE_DAY_MS = 3 * 24 * 60 * 60 * 1000;
-/** Lobby challenges vanish within the hour when nobody joins. A link sent to a friend waits. */
-const LOBBY_INVITE_MS = 60 * 60 * 1000;
-const LINK_INVITE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Signed in without an account: may play by link, nothing else. */
 function isGuest(claims: unknown): boolean {
@@ -33,7 +30,7 @@ const budgetMsFor = (tc: string): number => timeBudget(tc)?.startMs ?? 10 * 60 *
 const isPerMove = (tc: string): boolean => timeBudget(tc)?.perMove ?? false;
 /** When a game nobody has joined goes away. */
 const openUntil = (visibility: string, tc: string) =>
-  new Date(Date.now() + (visibility === "link" ? LINK_INVITE_MS : isPerMove(tc) ? THREE_DAY_MS : LOBBY_INVITE_MS)).toISOString();
+  new Date(Date.now() + (visibility === "link" ? LINK_INVITE_MS : isPerMove(tc) ? DAILY_INVITE_MS : LOBBY_INVITE_MS)).toISOString();
 
 // "10min", "10min+5s" or "3day". See src/lib/chess-setup.ts.
 const TimeControl = z.string().max(12).refine((v) => timeBudget(v) !== null, { message: "Invalid time control" });
@@ -186,13 +183,13 @@ export const listMyMatches = createServerFn({ method: "GET" })
     const userIds = Array.from(
       new Set((rows ?? []).flatMap((r) => [r.host_id, r.guest_id].filter(Boolean) as string[])),
     );
-    const profMap: Record<string, { username: string; display_name: string | null }> = {};
+    const profMap: Record<string, { username: string; display_name: string | null; avatar_url: string | null }> = {};
     if (userIds.length) {
       const { data: profs } = await context.supabase
         .from("profiles")
-        .select("id, username, display_name")
+        .select("id, username, display_name, avatar_url")
         .in("id", userIds);
-      for (const p of profs ?? []) profMap[p.id] = { username: p.username, display_name: p.display_name };
+      for (const p of profs ?? []) profMap[p.id] = { username: p.username, display_name: p.display_name, avatar_url: isGuest(context.claims) ? null : p.avatar_url };
     }
     // Only games that still go on have a card with a picture. One that came off the lobby can go back.
     const pictures = await (await import("./game-of.server")).picturesOf((rows ?? []).filter((r) => r.status !== "finished"));
@@ -234,14 +231,18 @@ export const getMatch = createServerFn({ method: "GET" })
       .order("created_at", { ascending: true });
 
     const ids = Array.from(new Set([match.host_id, match.guest_id].filter(Boolean) as string[]));
-    const profMap: Record<string, { username: string; display_name: string | null }> = {};
-    if (ids.length) {
-      const { data: profs } = await context.supabase
-        .from("profiles")
-        .select("id, username, display_name")
-        .in("id", ids);
-      for (const p of profs ?? []) profMap[p.id] = { username: p.username, display_name: p.display_name };
-    }
+    const { badgesByPlayer, levelsByPlayer } = await import("@/lib/badges.functions");
+    const { shownBadge } = await import("@/lib/badges");
+    const [{ data: profs }, levels, badges] = await Promise.all([
+      context.supabase.from("profiles").select("id, username, display_name, avatar, avatar_url").in("id", ids),
+      levelsByPlayer(context.supabase, ids),
+      badgesByPlayer(context.supabase, ids),
+    ]);
+    const profMap = Object.fromEntries((profs ?? []).map(({ id, ...p }) => {
+      // Someone playing by link without an account has no level and no badge.
+      const guest = p.username.startsWith("guest_");
+      return [id, { ...p, level: guest ? undefined : levels[id] ?? 1, badge: guest ? null : shownBadge(badges[id]?.badges, badges[id]?.featured)?.id ?? null }];
+    }));
     return {
       match: {
         ...match,
@@ -339,6 +340,10 @@ export const joinMatch = createServerFn({ method: "POST" })
       ? { kind: "match_started", matchId: match.id, title: `${joinerName} joined your game`, body: `"${match.design_name}" has started.` }
       : { kind: "match_joined", matchId: match.id, title: `${joinerName} joined your game`, body: match.visibility === "public" ? `Tap Ready in the next 2 minutes to start "${match.design_name}".` : `Tap Ready to start "${match.design_name}".` });
 
+    if (startsNow) {
+      const { afterAnswer } = await import("./after-answer.server");
+      afterAnswer("turn email", import("./turn-email.server").then((m) => m.emailAfterJoin(match, context.userId)));
+    }
     return { id: match.id };
   });
 
@@ -555,6 +560,9 @@ export const cancelChallenge = createServerFn({ method: "POST" })
     z.object({ matchId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ data, context }) => {
+    // A maker who was asked finds nothing behind that notice any more.
+    const { data: gone } = await context.supabase.from("matches").select("share_token").eq("id", data.matchId).eq("host_id", context.userId).eq("status", "open").maybeSingle();
+    if (gone) await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("notifications").delete().eq("kind", "match_challenge").eq("link", `/multiplayer/join/${encodeURIComponent(gone.share_token as string)}`);
     const { error } = await context.supabase
       .from("matches")
       .delete()
@@ -686,6 +694,11 @@ export const submitMove = createServerFn({ method: "POST" })
       });
     }
 
+    if (perMove && (outcome || ruling.nextTurn !== meColor)) {
+      const { afterAnswer } = await import("./after-answer.server");
+      afterAnswer("turn email", import("./turn-email.server").then((m) => m.emailAfterMove(match, data.ply, context.userId, opponentId, !!outcome)));
+    }
+
     // The mover's own screen goes by this, so it's right even when live updates are down.
     return {
       ok: true,
@@ -708,35 +721,14 @@ export const resign = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: match, error } = await context.supabase
       .from("matches")
-      .select("host_id, guest_id, host_color, status, design_name")
+      .select("id, host_id, guest_id, host_color, status, design_name")
       .eq("id", data.matchId)
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!match) throw new Error("Match not found.");
     if (match.status !== "active") throw new Error("Match is not active.");
-    const meColor: Color =
-      context.userId === match.host_id ? (match.host_color as Color)
-      : context.userId === match.guest_id ? (match.host_color === "w" ? "b" : "w")
-      : (() => { throw new Error("Not a player in this match."); })();
-    const winner: Color = meColor === "w" ? "b" : "w";
-    const { data: ended, error: uErr } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("matches").update({
-      status: "finished",
-      result: winner,
-      result_reason: "resign",
-      finished_at: new Date().toISOString(),
-    }).eq("id", data.matchId).eq("status", "active").select("id");
-    if (uErr) throw new Error(uErr.message);
-    if (!ended?.length) return { ok: true }; // it ended another way a moment ago
-    await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("match_events").insert({
-      match_id: data.matchId,
-      kind: "resign",
-      actor_id: context.userId,
-      payload: {},
-    } as never);
-    const { tellPlayer } = await import("./match-notices.server");
-    await tellPlayer(context.userId === match.host_id ? match.guest_id : match.host_id, {
-      kind: "match_over", matchId: data.matchId, title: "You won", body: `Your opponent resigned "${match.design_name}".`,
-    });
+    if (context.userId !== match.host_id && context.userId !== match.guest_id) throw new Error("Not a player in this match.");
+    await (await import("./resign.server")).resignAs(context.userId, match);
     return { ok: true };
   });
 
@@ -909,6 +901,8 @@ export const respondDraw = createServerFn({ method: "POST" })
       }).eq("id", data.matchId).eq("status", "active");
       const { tellPlayer } = await import("./match-notices.server");
       await tellPlayer(lastOffer.actor_id, { kind: "match_over", matchId: data.matchId, title: "It's a draw", body: `Your opponent said yes in "${match.design_name}".` });
+      const { afterAnswer } = await import("./after-answer.server");
+      afterAnswer("turn email", import("./turn-email.server").then((m) => m.noMoreTurns(data.matchId)));
     }
     return { ok: true };
   });
@@ -954,6 +948,8 @@ export const claimTimeout = createServerFn({ method: "POST" })
       await tellPlayer(sideToMove === match.host_color ? match.host_id : match.guest_id, {
         kind: "match_over", matchId: data.matchId, title: end.result === "draw" ? "It's a draw" : "You ran out of time", body: `"${match.design_name}" is over.`,
       });
+      const { afterAnswer } = await import("./after-answer.server");
+      afterAnswer("turn email", import("./turn-email.server").then((m) => m.noMoreTurns(data.matchId)));
     }
     return { ok: true };
   });
@@ -1118,5 +1114,11 @@ export const respondRematch = createServerFn({ method: "POST" })
       kind: startsNow ? "match_started" : "match_joined", matchId: newMatchId, title: "Your rematch is on",
       body: startsNow ? `"${match.design_name}" has started.` : `Tap Ready to start "${match.design_name}".`,
     });
+    // Whoever asked for it isn't looking, and may go first.
+    if (startsNow && lastOffer.actor_id && iPlay === "b") {
+      const { afterAnswer } = await import("./after-answer.server");
+      const asker = lastOffer.actor_id;
+      afterAnswer("turn email", import("./turn-email.server").then((m) => m.emailAfterJoin({ id: newMatchId, design_name: match.design_name, host_id: asker, host_color: "w" }, context.userId)));
+    }
     return { ok: true, newMatchId };
   });

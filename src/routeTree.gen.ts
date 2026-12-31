@@ -29,9 +29,11 @@ import { Route as PlayRouteImport } from './routes/play'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SandboxRouteImport } from './routes/sandbox'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VariantsRouteImport } from './routes/variants'
+import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedBadgeRouteImport } from './routes/_authenticated/badge'
 import { Route as AuthenticatedBadgesRouteImport } from './routes/_authenticated/badges'
 import { Route as AuthenticatedFriendsRouteImport } from './routes/_authenticated/friends'
@@ -54,9 +56,11 @@ import { Route as AuthenticatedAdminAnnouncementsRouteImport } from './routes/_a
 import { Route as AuthenticatedAdminArtRouteImport } from './routes/_authenticated/admin.art'
 import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin.audit'
 import { Route as AuthenticatedAdminContentRouteImport } from './routes/_authenticated/admin.content'
+import { Route as AuthenticatedAdminNpcsRouteImport } from './routes/_authenticated/admin.npcs'
 import { Route as AuthenticatedAdminReportsRouteImport } from './routes/_authenticated/admin.reports'
 import { Route as AuthenticatedAdminStatsRouteImport } from './routes/_authenticated/admin.stats'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
+import { Route as AuthenticatedAnswersIdRouteImport } from './routes/_authenticated/answers.$id'
 import { Route as AuthenticatedForumNewRouteImport } from './routes/_authenticated/forum.new'
 import { Route as AuthenticatedForumSuggestRouteImport } from './routes/_authenticated/forum.suggest'
 import { Route as AuthenticatedHistoryIdRouteImport } from './routes/_authenticated/history_.$id'
@@ -71,7 +75,6 @@ import { Route as MultiplayerJoinTokenRouteImport } from './routes/multiplayer.j
 import { Route as PiecesSlugEditRouteImport } from './routes/pieces.$slug_.edit'
 import { Route as ApiPublicHooksAiTrialRouteImport } from './routes/api/public/hooks/ai-trial'
 import { Route as ApiPublicHooksCleanupStaleChallengesRouteImport } from './routes/api/public/hooks/cleanup-stale-challenges'
-import { Route as ApiPublicHooksPlayNoticesRouteImport } from './routes/api/public/hooks/play-notices'
 import { Route as ApiPublicHooksStripeRouteImport } from './routes/api/public/hooks/stripe'
 import { Route as ApiPublicPieceImgSplatRouteImport } from './routes/api/public/piece-img/$'
 import { Route as ApiPublicShareImgSplatRouteImport } from './routes/api/public/share-img/$'
@@ -176,6 +179,11 @@ const SandboxRoute = SandboxRouteImport.update({
   path: '/sandbox',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StartRoute = StartRouteImport.update({
   id: '/start',
   path: '/start',
@@ -190,6 +198,11 @@ const VariantsRoute = VariantsRouteImport.update({
   id: '/variants',
   path: '/variants',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedBadgeRoute = AuthenticatedBadgeRouteImport.update({
   id: '/badge',
@@ -304,6 +317,11 @@ const AuthenticatedAdminContentRoute =
     path: '/admin/content',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAdminNpcsRoute = AuthenticatedAdminNpcsRouteImport.update({
+  id: '/admin/npcs',
+  path: '/admin/npcs',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAdminReportsRoute =
   AuthenticatedAdminReportsRouteImport.update({
     id: '/admin/reports',
@@ -318,6 +336,11 @@ const AuthenticatedAdminStatsRoute = AuthenticatedAdminStatsRouteImport.update({
 const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
   id: '/admin/users',
   path: '/admin/users',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAnswersIdRoute = AuthenticatedAnswersIdRouteImport.update({
+  id: '/answers/$id',
+  path: '/answers/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedForumNewRoute = AuthenticatedForumNewRouteImport.update({
@@ -396,12 +419,6 @@ const ApiPublicHooksCleanupStaleChallengesRoute =
     path: '/api/public/hooks/cleanup-stale-challenges',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicHooksPlayNoticesRoute =
-  ApiPublicHooksPlayNoticesRouteImport.update({
-    id: '/api/public/hooks/play-notices',
-    path: '/api/public/hooks/play-notices',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicHooksStripeRoute = ApiPublicHooksStripeRouteImport.update({
   id: '/api/public/hooks/stripe',
   path: '/api/public/hooks/stripe',
@@ -443,9 +460,11 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sandbox': typeof SandboxRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
+  '/account': typeof AuthenticatedAccountRoute
   '/badge': typeof AuthenticatedBadgeRoute
   '/badges': typeof AuthenticatedBadgesRoute
   '/friends': typeof AuthenticatedFriendsRoute
@@ -468,9 +487,11 @@ export interface FileRoutesByFullPath {
   '/admin/art': typeof AuthenticatedAdminArtRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/content': typeof AuthenticatedAdminContentRoute
+  '/admin/npcs': typeof AuthenticatedAdminNpcsRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/stats': typeof AuthenticatedAdminStatsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/answers/$id': typeof AuthenticatedAnswersIdRoute
   '/forum/new': typeof AuthenticatedForumNewRoute
   '/forum/suggest': typeof AuthenticatedForumSuggestRoute
   '/history/$id': typeof AuthenticatedHistoryIdRoute
@@ -485,7 +506,6 @@ export interface FileRoutesByFullPath {
   '/multiplayer/': typeof AuthenticatedMultiplayerIndexRoute
   '/api/public/hooks/ai-trial': typeof ApiPublicHooksAiTrialRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
-  '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/hooks/stripe': typeof ApiPublicHooksStripeRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
   '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
@@ -511,9 +531,11 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sandbox': typeof SandboxRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
+  '/account': typeof AuthenticatedAccountRoute
   '/badge': typeof AuthenticatedBadgeRoute
   '/badges': typeof AuthenticatedBadgesRoute
   '/friends': typeof AuthenticatedFriendsRoute
@@ -534,9 +556,11 @@ export interface FileRoutesByTo {
   '/admin/art': typeof AuthenticatedAdminArtRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/content': typeof AuthenticatedAdminContentRoute
+  '/admin/npcs': typeof AuthenticatedAdminNpcsRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/stats': typeof AuthenticatedAdminStatsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/answers/$id': typeof AuthenticatedAnswersIdRoute
   '/forum/new': typeof AuthenticatedForumNewRoute
   '/forum/suggest': typeof AuthenticatedForumSuggestRoute
   '/history/$id': typeof AuthenticatedHistoryIdRoute
@@ -551,7 +575,6 @@ export interface FileRoutesByTo {
   '/multiplayer': typeof AuthenticatedMultiplayerIndexRoute
   '/api/public/hooks/ai-trial': typeof ApiPublicHooksAiTrialRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
-  '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/hooks/stripe': typeof ApiPublicHooksStripeRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
   '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
@@ -579,9 +602,11 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sandbox': typeof SandboxRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
+  '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/badge': typeof AuthenticatedBadgeRoute
   '/_authenticated/badges': typeof AuthenticatedBadgesRoute
   '/_authenticated/friends': typeof AuthenticatedFriendsRoute
@@ -604,9 +629,11 @@ export interface FileRoutesById {
   '/_authenticated/admin/art': typeof AuthenticatedAdminArtRoute
   '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/_authenticated/admin/content': typeof AuthenticatedAdminContentRoute
+  '/_authenticated/admin/npcs': typeof AuthenticatedAdminNpcsRoute
   '/_authenticated/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/_authenticated/admin/stats': typeof AuthenticatedAdminStatsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/_authenticated/answers/$id': typeof AuthenticatedAnswersIdRoute
   '/_authenticated/forum/new': typeof AuthenticatedForumNewRoute
   '/_authenticated/forum/suggest': typeof AuthenticatedForumSuggestRoute
   '/_authenticated/history_/$id': typeof AuthenticatedHistoryIdRoute
@@ -621,7 +648,6 @@ export interface FileRoutesById {
   '/_authenticated/multiplayer/': typeof AuthenticatedMultiplayerIndexRoute
   '/api/public/hooks/ai-trial': typeof ApiPublicHooksAiTrialRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
-  '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/hooks/stripe': typeof ApiPublicHooksStripeRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
   '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
@@ -649,9 +675,11 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/reset-password'
     | '/sandbox'
+    | '/sitemap.xml'
     | '/start'
     | '/terms'
     | '/variants'
+    | '/account'
     | '/badge'
     | '/badges'
     | '/friends'
@@ -674,9 +702,11 @@ export interface FileRouteTypes {
     | '/admin/art'
     | '/admin/audit'
     | '/admin/content'
+    | '/admin/npcs'
     | '/admin/reports'
     | '/admin/stats'
     | '/admin/users'
+    | '/answers/$id'
     | '/forum/new'
     | '/forum/suggest'
     | '/history/$id'
@@ -691,7 +721,6 @@ export interface FileRouteTypes {
     | '/multiplayer/'
     | '/api/public/hooks/ai-trial'
     | '/api/public/hooks/cleanup-stale-challenges'
-    | '/api/public/hooks/play-notices'
     | '/api/public/hooks/stripe'
     | '/api/public/piece-img/$'
     | '/api/public/share-img/$'
@@ -717,9 +746,11 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/reset-password'
     | '/sandbox'
+    | '/sitemap.xml'
     | '/start'
     | '/terms'
     | '/variants'
+    | '/account'
     | '/badge'
     | '/badges'
     | '/friends'
@@ -740,9 +771,11 @@ export interface FileRouteTypes {
     | '/admin/art'
     | '/admin/audit'
     | '/admin/content'
+    | '/admin/npcs'
     | '/admin/reports'
     | '/admin/stats'
     | '/admin/users'
+    | '/answers/$id'
     | '/forum/new'
     | '/forum/suggest'
     | '/history/$id'
@@ -757,7 +790,6 @@ export interface FileRouteTypes {
     | '/multiplayer'
     | '/api/public/hooks/ai-trial'
     | '/api/public/hooks/cleanup-stale-challenges'
-    | '/api/public/hooks/play-notices'
     | '/api/public/hooks/stripe'
     | '/api/public/piece-img/$'
     | '/api/public/share-img/$'
@@ -784,9 +816,11 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/reset-password'
     | '/sandbox'
+    | '/sitemap.xml'
     | '/start'
     | '/terms'
     | '/variants'
+    | '/_authenticated/account'
     | '/_authenticated/badge'
     | '/_authenticated/badges'
     | '/_authenticated/friends'
@@ -809,9 +843,11 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/art'
     | '/_authenticated/admin/audit'
     | '/_authenticated/admin/content'
+    | '/_authenticated/admin/npcs'
     | '/_authenticated/admin/reports'
     | '/_authenticated/admin/stats'
     | '/_authenticated/admin/users'
+    | '/_authenticated/answers/$id'
     | '/_authenticated/forum/new'
     | '/_authenticated/forum/suggest'
     | '/_authenticated/history_/$id'
@@ -826,7 +862,6 @@ export interface FileRouteTypes {
     | '/_authenticated/multiplayer/'
     | '/api/public/hooks/ai-trial'
     | '/api/public/hooks/cleanup-stale-challenges'
-    | '/api/public/hooks/play-notices'
     | '/api/public/hooks/stripe'
     | '/api/public/piece-img/$'
     | '/api/public/share-img/$'
@@ -854,6 +889,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SandboxRoute: typeof SandboxRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StartRoute: typeof StartRoute
   TermsRoute: typeof TermsRoute
   VariantsRoute: typeof VariantsRoute
@@ -871,7 +907,6 @@ export interface RootRouteChildren {
   PiecesSlugEditRoute: typeof PiecesSlugEditRoute
   ApiPublicHooksAiTrialRoute: typeof ApiPublicHooksAiTrialRoute
   ApiPublicHooksCleanupStaleChallengesRoute: typeof ApiPublicHooksCleanupStaleChallengesRoute
-  ApiPublicHooksPlayNoticesRoute: typeof ApiPublicHooksPlayNoticesRoute
   ApiPublicHooksStripeRoute: typeof ApiPublicHooksStripeRoute
   ApiPublicPieceImgSplatRoute: typeof ApiPublicPieceImgSplatRoute
   ApiPublicShareImgSplatRoute: typeof ApiPublicShareImgSplatRoute
@@ -1020,6 +1055,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SandboxRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/start': {
       id: '/start'
       path: '/start'
@@ -1040,6 +1082,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/variants'
       preLoaderRoute: typeof VariantsRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/account': {
+      id: '/_authenticated/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AuthenticatedAccountRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/badge': {
       id: '/_authenticated/badge'
@@ -1195,6 +1244,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminContentRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/npcs': {
+      id: '/_authenticated/admin/npcs'
+      path: '/admin/npcs'
+      fullPath: '/admin/npcs'
+      preLoaderRoute: typeof AuthenticatedAdminNpcsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/reports': {
       id: '/_authenticated/admin/reports'
       path: '/admin/reports'
@@ -1214,6 +1270,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/users'
       fullPath: '/admin/users'
       preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/answers/$id': {
+      id: '/_authenticated/answers/$id'
+      path: '/answers/$id'
+      fullPath: '/answers/$id'
+      preLoaderRoute: typeof AuthenticatedAnswersIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/forum/new': {
@@ -1314,13 +1377,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksCleanupStaleChallengesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/hooks/play-notices': {
-      id: '/api/public/hooks/play-notices'
-      path: '/api/public/hooks/play-notices'
-      fullPath: '/api/public/hooks/play-notices'
-      preLoaderRoute: typeof ApiPublicHooksPlayNoticesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/hooks/stripe': {
       id: '/api/public/hooks/stripe'
       path: '/api/public/hooks/stripe'
@@ -1384,6 +1440,7 @@ const AuthenticatedMultiplayerRouteWithChildren =
   )
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
   AuthenticatedBadgeRoute: typeof AuthenticatedBadgeRoute
   AuthenticatedBadgesRoute: typeof AuthenticatedBadgesRoute
   AuthenticatedFriendsRoute: typeof AuthenticatedFriendsRoute
@@ -1397,9 +1454,11 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminArtRoute: typeof AuthenticatedAdminArtRoute
   AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
   AuthenticatedAdminContentRoute: typeof AuthenticatedAdminContentRoute
+  AuthenticatedAdminNpcsRoute: typeof AuthenticatedAdminNpcsRoute
   AuthenticatedAdminReportsRoute: typeof AuthenticatedAdminReportsRoute
   AuthenticatedAdminStatsRoute: typeof AuthenticatedAdminStatsRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
+  AuthenticatedAnswersIdRoute: typeof AuthenticatedAnswersIdRoute
   AuthenticatedForumNewRoute: typeof AuthenticatedForumNewRoute
   AuthenticatedForumSuggestRoute: typeof AuthenticatedForumSuggestRoute
   AuthenticatedHistoryIdRoute: typeof AuthenticatedHistoryIdRoute
@@ -1408,6 +1467,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAccountRoute: AuthenticatedAccountRoute,
   AuthenticatedBadgeRoute: AuthenticatedBadgeRoute,
   AuthenticatedBadgesRoute: AuthenticatedBadgesRoute,
   AuthenticatedFriendsRoute: AuthenticatedFriendsRoute,
@@ -1421,9 +1481,11 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminArtRoute: AuthenticatedAdminArtRoute,
   AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
   AuthenticatedAdminContentRoute: AuthenticatedAdminContentRoute,
+  AuthenticatedAdminNpcsRoute: AuthenticatedAdminNpcsRoute,
   AuthenticatedAdminReportsRoute: AuthenticatedAdminReportsRoute,
   AuthenticatedAdminStatsRoute: AuthenticatedAdminStatsRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
+  AuthenticatedAnswersIdRoute: AuthenticatedAnswersIdRoute,
   AuthenticatedForumNewRoute: AuthenticatedForumNewRoute,
   AuthenticatedForumSuggestRoute: AuthenticatedForumSuggestRoute,
   AuthenticatedHistoryIdRoute: AuthenticatedHistoryIdRoute,
@@ -1455,6 +1517,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SandboxRoute: SandboxRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   StartRoute: StartRoute,
   TermsRoute: TermsRoute,
   VariantsRoute: VariantsRoute,
@@ -1473,7 +1536,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksAiTrialRoute: ApiPublicHooksAiTrialRoute,
   ApiPublicHooksCleanupStaleChallengesRoute:
     ApiPublicHooksCleanupStaleChallengesRoute,
-  ApiPublicHooksPlayNoticesRoute: ApiPublicHooksPlayNoticesRoute,
   ApiPublicHooksStripeRoute: ApiPublicHooksStripeRoute,
   ApiPublicPieceImgSplatRoute: ApiPublicPieceImgSplatRoute,
   ApiPublicShareImgSplatRoute: ApiPublicShareImgSplatRoute,

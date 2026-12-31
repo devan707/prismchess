@@ -29,6 +29,10 @@ async def build(g): await tap(g, "Build it yourself", exact=False); await tap(g,
 async def tryit(g): await build(g); await tap(g, "Try it", exact=False, ms=2500)
 async def ability(g): await build(g); await tap(g, "Add an ability", exact=False)
 async def look(g): await build(g); await tap(g, "Pick a look")
+async def gamewizard(g):
+    ok = g.get_by_role("button", name="Accept", exact=True)
+    if await ok.count(): await ok.first.click(); await g.wait_for_timeout(1200)
+    await g.get_by_text("Ask the Wizard", exact=False).first.click(timeout=12000); await g.wait_for_timeout(1500)
 async def wizard(g): await tap(g, "Ask the Wizard", exact=False)
 async def chest(g): await g.locator("button[aria-label*='chest']").first.click(timeout=12000); await g.wait_for_timeout(1800)
 
@@ -46,7 +50,7 @@ PAGES = {
     "home-in": ("/", 1, None), "play-in": ("/lobby", 1, None), "create-in": ("/create", 1, None), "more-in": ("/more", 1, None), "online": ("/multiplayer", 1, None),
     "points": ("/points", 1, None), "badges": ("/badges", 1, None), "profile": ("/profile", 1, None), "friends": ("/friends", 1, None),
     "history": ("/history", 1, None), "messages": ("/messages", 1, None), "liked": ("/liked", 1, None), "newtopic": ("/forum/new", 1, None),
-    "maker-in": ("/pieces/new", 1, None), "chest-in": ("/pieces/new", 1, chest),
+    "create-wizard-in": ("/create", 1, gamewizard), "maker-wizard-in": ("/pieces/new", 1, wizard), "maker-in": ("/pieces/new", 1, None), "chest-in": ("/pieces/new", 1, chest),
 }
 SOME = ["home", "play", "create", "pieces", "start", "playing", "maker"]
 SIZES = [("phone", 390, 844, 2), ("computer", 1280, 850, 1)]

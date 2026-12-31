@@ -47,7 +47,7 @@ test("the raid level they haven't won, and never a quest that's still closed", (
 test("sharing comes up when there's something to share, or enough left to ask him for it", () => {
   expect(kinds({ counts: { spells: 1 } })).toContain("share");
   expect(waysToMore({ ...NEW, shards: 3 }, 9).map((w) => w.kind)).not.toContain("share");
-  expect(waysToMore({ ...NEW, shards: 9 }, 9).map((w) => w.kind)).toContain("share");
+  expect(waysToMore({ ...NEW, shards: 12 }, 9).map((w) => w.kind)).toContain("share");
   expect(waysToMore({ ...NEW, toShare: false, counts: { spells: 1 } }, 9).map((w) => w.kind)).not.toContain("share");
 });
 

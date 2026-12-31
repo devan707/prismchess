@@ -16,7 +16,7 @@ export function PointsCard({ points, level }: { points: number; level: number })
       {next && <Bar part={next.part} label={`On the way to Level ${next.next}`} />}
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs text-muted-foreground">{next && "Only you see this bar"}</span>
-        <Link to="/points" search={{}} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium hover:underline">How to get points <ChevronRight className="h-4 w-4" aria-hidden /></Link>
+        <Link to="/points" search={{ show: "points" }} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium hover:underline">How to get points <ChevronRight className="h-4 w-4" aria-hidden /></Link>
       </div>
       {chest && (
         <div className="-mx-4 flex items-center gap-3 border-t px-4 py-1">

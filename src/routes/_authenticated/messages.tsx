@@ -4,8 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { AppShell } from "@/components/shell/AppShell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MessageEmailChoice } from "@/components/MessageEmailChoice";
-import { LitFace } from "@/components/give/Lit";
-import { AvatarFace } from "@/components/profile/AvatarFace";
+import { Avatar } from "@/components/forum/parts";
 import { Button } from "@/components/ui/button";
 import { listDmThreads } from "@/lib/social.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -61,7 +60,7 @@ function MessagesLayout() {
                     activeProps={{ className: "bg-accent" }}
                     className="flex min-h-16 items-center gap-3 px-3 py-2 hover:bg-accent/50"
                   >
-                    <LitFace name={t.other.username} className="h-10 w-10 text-lg"><AvatarFace avatar={t.other.avatar} name={t.other.username} /></LitFace>
+                    <Avatar author={{ ...t.other, name: t.other.display_name ?? t.other.username }} className="h-10 w-10 text-lg" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{t.other.display_name ?? t.other.username}</span>
                       <span className={`block truncate text-sm ${t.unread ? "text-foreground" : "text-muted-foreground"}`}>{t.last?.body ?? "No messages yet"}</span>

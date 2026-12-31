@@ -32,8 +32,11 @@ goes with the set.
 ### Telling the sides apart
 
 A look with two pictures is drawn as it is. With one picture, or an emoji, the
-piece stands on a round token in the set's colors: light for White, dark for
-Black. The colors are the set's `finish`. The picture keeps its full color.
+piece stands on a round base in the set's colors, light for White and dark for
+Black, with a thin outline in the same `finish`. The picture keeps its full
+color. `Stand` in `PieceGlyph.tsx` draws it, and `drawOutfit` in
+`share-image.server.ts` does the same for share pictures. An outline alone isn't
+enough: a pale picture with a dark edge looks like a White piece.
 
 In the "Classic symbols" set, built-in pieces and emoji look the way they did
 before sets existed.

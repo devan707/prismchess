@@ -63,9 +63,12 @@ class Canvas {
     this.px[i + 1] += (g - this.px[i + 1]) * a;
     this.px[i + 2] += (b - this.px[i + 2]) * a;
   }
-  disc(cx: number, cy: number, r: number, color: RGB) {
-    for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y++) for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
-      this.blend(x, y, color, Math.max(0, Math.min(1, r + 0.5 - Math.hypot(x + 0.5 - cx, y + 0.5 - cy))));
+  oval(cx: number, cy: number, rx: number, ry: number, color: RGB) {
+    for (let y = Math.floor(cy - ry - 1); y <= cy + ry + 1; y++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) {
+      const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, d = Math.hypot(dx, dy);
+      // How far outside it this is, in pixels.
+      const out = d ? ((d - 1) * d) / Math.hypot(dx / rx, dy / ry) : -1;
+      this.blend(x, y, color, Math.max(0, Math.min(1, 0.5 - out)));
     }
   }
   /** Stamp a mask at its own size. */
@@ -253,9 +256,9 @@ async function pictureAt(p: Pack, src: string, kit: Kit): Promise<Art | null> {
   return png ? decodePng(png).catch(() => null) : null;
 }
 
-/** What one piece looks like, ready to draw. `token` puts it on the set's disc.
+/** What one piece looks like, ready to draw. `base` is what it stands on when one picture serves both sides.
  *  `fromAbove` marks the game's own Juggernaut, drawn with its face at the bottom. */
-type Outfit = { art: Art; token?: SideFinish; fromAbove?: boolean };
+type Outfit = { art: Art; base?: SideFinish; fromAbove?: boolean };
 
 function halfTurn(art: Art): Art {
   if (!("rgba" in art)) return art;
@@ -269,7 +272,7 @@ async function outfit(p: Pack, id: string, side: Color, def: PieceDef | undefine
   const fromAbove = def?.special === "juggernaut" && !va?.looks?.[id];
   if (d.kind !== "symbol") {
     const art = await pictureAt(p, d.src, kit);
-    if (art) return { art, token: d.kind === "shared" ? kit.looks.finish(va, side) : undefined, fromAbove };
+    if (art) return { art, base: d.kind === "shared" ? kit.looks.finish(va, side) : undefined, fromAbove };
     // A maker's picture that hasn't passed the check yet: the piece as it was before.
     if (va?.looks?.[id]) {
       const { [id]: _unchecked, ...looks } = va.looks;
@@ -286,7 +289,7 @@ async function outfit(p: Pack, id: string, side: Color, def: PieceDef | undefine
   const symbol: Art = glyph in p.index.piece
     ? { w: p.index.box, h: p.index.box, mask: await shape(p, p.index.piece[glyph][0], p.index.piece[glyph][1]) }
     : (await sprite(p, p.index.emoji[glyph]))!;
-  return plain ? { art: asMask(symbol) } : { art: symbol, token: kit.looks.finish(va, side) };
+  return plain ? { art: asMask(symbol) } : { art: symbol, base: kit.looks.finish(va, side) };
 }
 
 /** First colour in a CSS colour or gradient. */
@@ -296,18 +299,33 @@ function cssColour(css: string): RGB {
   return [n >> 16, (n >> 8) & 255, n & 255];
 }
 
-function drawOutfit(cv: Canvas, o: Outfit, x: number, y: number, size: number, side: Color) {
-  if (!o.token) { cv.piece(o.art, x, y, size, side); return; }
-  const r = size * 0.47, cx = x + size / 2, cy = y + size / 2, edge = Math.max(1.5, size * 0.03);
-  cv.disc(cx, cy, r, cssColour(o.token.line));
-  cv.disc(cx, cy, r - edge, cssColour(o.token.rim));
-  cv.disc(cx, cy, r - edge * 1.8, cssColour(o.token.fill));
-  const inner = Math.round(size * 0.68), at = Math.round((size - inner) / 2);
-  // Chess symbols have no colour of their own, so they take the token's line.
-  if ("mask" in o.art) {
-    const m = scaleMask(o.art.mask, o.art.w, o.art.h, inner, inner);
-    cv.stamp(m, inner, inner, x + at, y + at, cssColour(o.token.line));
-  } else cv.piece(o.art, x + at, y + at, inner, side);
+/** The same as `Stand` on the board: the picture with a thin outline, on a base in the side's colors. */
+function drawOutfit(cv: Canvas, o: Outfit, x: number, y: number, size: number, side: Color, onPlate = false) {
+  if (!o.base) { cv.piece(o.art, x, y, size, side); return; }
+  const line = cssColour(o.base.line), rim = cssColour(o.base.rim), edge = Math.max(1.2, size * 0.026);
+  const cx = x + size / 2, rx = size * 0.45, ry = size * 0.15;
+  if (!onPlate) {
+    cv.oval(cx, y + size * 0.84, rx, ry, line);
+    cv.oval(cx, y + size * 0.84, rx - edge, ry - edge, rim);
+    cv.oval(cx, y + size * 0.785, rx, ry, line);
+    cv.oval(cx, y + size * 0.785, rx - edge, ry - edge, rim);
+    cv.oval(cx, y + size * 0.785, rx - edge * 1.7, ry - edge * 1.7, cssColour(o.base.fill));
+  }
+  const inner = Math.round(size * 0.81), left = Math.round(x + (size - inner) / 2), top = Math.round(y + size * (onPlate ? 0.095 : 0.01));
+  // A chess sign has no color of its own. It takes the side's, with an outline.
+  if ("mask" in o.art) { cv.piece(o.art, left, top, inner, side); return; }
+  const k = Math.min(inner / o.art.w, inner / o.art.h), w = Math.round(o.art.w * k), h = Math.round(o.art.h * k), pad = Math.max(1, Math.round(edge * 0.6));
+  const ox = left + ((inner - w) >> 1), oy = top + inner - h, px = scaleRgba(o.art.rgba, o.art.w, o.art.h, w, h);
+  // As on the board, the bottom is a little round, so a square photo doesn't hide the base.
+  const round = (i: number) => Math.hypot(((i % w) + 0.5) / (w / 2) - 1, Math.max(0, (Math.floor(i / w) + 0.5 - h) / (h * 0.09) + 1)) <= 1 || Math.floor(i / w) < h * 0.91 ? 1 : 0;
+  // What is see-through gets a light backing, so the outline doesn't color it.
+  const mask = Uint8Array.from({ length: w * h }, (_, i) => round(i) * Math.min(255, px[i * 4 + 3] * 12));
+  cv.stamp(spread(mask, w, h, pad), w + pad * 2, h + pad * 2, ox - pad, oy - pad, line);
+  cv.stamp(mask, w, h, ox, oy, [237, 237, 237]);
+  for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+    const i = (r * w + c) * 4;
+    cv.blend(ox + c, oy + r, [px[i], px[i + 1], px[i + 2]], (px[i + 3] / 255) * round(i / 4));
+  }
 }
 
 function prismArt(): Art {
@@ -375,7 +393,7 @@ async function drawBoard(p: Pack, cv: Canvas, design: Design, x: number, y: numb
       cv.fill(left + inset + edge, top + inset + edge, cell * w - (inset + edge) * 2, cell * h - (inset + edge) * 2, cssColour(fill));
       // White is at the bottom, so its front is at the top.
       const small = cell - (inset + edge) * 2, front = pl.color === "w" ? 0 : cell;
-      drawOutfit(cv, o, left + (w === 2 ? cell >> 1 : 0) + inset + edge, top + (h === 2 ? front : 0) + inset + edge, small, pl.color);
+      drawOutfit(cv, o, left + (w === 2 ? cell >> 1 : 0) + inset + edge, top + (h === 2 ? front : 0) + inset + edge, small, pl.color, true);
       continue;
     }
     // A Juggernaut stands on two squares.
@@ -384,7 +402,7 @@ async function drawBoard(p: Pack, cv: Canvas, design: Design, x: number, y: numb
     if (wide) halves.add(`${pl.r},${pl.c + 1}`);
     const size = cell - inset * 2, left = ox + pl.c * cell + inset, top = oy + (rows - 1 - pl.r) * cell + inset;
     // White is at the bottom, so its Juggernauts turn to face up the board.
-    if (wide && !o.token) cv.piece(pl.color === "w" && o.fromAbove ? halfTurn(o.art) : o.art, left, top, size, pl.color, cell * 2 - inset * 2);
+    if (wide && !o.base) cv.piece(pl.color === "w" && o.fromAbove ? halfTurn(o.art) : o.art, left, top, size, pl.color, cell * 2 - inset * 2);
     else drawOutfit(cv, o, left, top, size, pl.color);
   }
 }

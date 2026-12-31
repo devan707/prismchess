@@ -63,5 +63,5 @@ function Row({ way: w }: { way: Way }) {
   );
   // The game itself, with a link that says who sent it.
   if (!w.to) return <button type="button" className={ROW} onClick={() => openShare({ name: "Prism Chess", path: "/", text: "Play chess with me on Prism Chess", image: DEFAULT_SHARE_IMAGE })}>{inside}</button>;
-  return <Link to={w.to as never} className={ROW}>{inside}</Link>;
+  return <Link to={w.to as never} search={(w.search ?? {}) as never} className={ROW}>{inside}</Link>;
 }

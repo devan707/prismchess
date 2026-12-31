@@ -19,7 +19,7 @@ export function PlayerShowcase({ page, isSelf, onPickFavorites }: {
   const { stats, pieces, games, favorites } = page;
   return (
     <div className="space-y-8">
-      <BadgeShelf ids={page.badges} isSelf={isSelf} />
+      <BadgeShelf ids={page.badges} featured={page.featured} isSelf={isSelf} />
       <section aria-label="Stats">
         <dl className="grid grid-cols-3 gap-2 sm:grid-cols-5">
           {stats ? (

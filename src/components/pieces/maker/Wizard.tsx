@@ -43,12 +43,15 @@ export interface Said {
   ask?: AskMade;
   /** They said it isn't, and what they say next puts it right. */
   fix?: AskMade;
+  /** How many shards it took, once that's known. */
+  took?: number;
   /** What they had asked for, when he gives up. */
   wish?: string;
 }
 /** What goes to the maker of the game, from what the Wizard just said. */
 export const forMaker = (said: Said, first: string | undefined, made: unknown): ForMaker => {
-  const wish = said.fix?.wish ?? said.wish ?? first ?? said.you;
+  // What they said just now is what he can't do, not what they began with.
+  const wish = said.fix?.wish ?? said.wish ?? said.you ?? first;
   return {
     kind: "wish", details: { wish, missing: said.missing, made },
     about: [wish && `Asked the Wizard for: ${wish}`, said.missing && said.missing !== wish && `He can't do yet: ${said.missing}`].filter(Boolean).join("\n"),
@@ -211,6 +214,7 @@ export function Speech({ said, earlier, onAnswer, onEnough, onUndo, onDraw, onAs
         <div role="status" className="min-w-0 pt-0.5">
           {said.title && <p className="font-display text-base font-bold leading-snug">{said.title}</p>}
           {said.line && <p className="mt-0.5 text-[0.95rem] leading-snug text-foreground/85">{said.line}</p>}
+          {said.took && <p className="mt-0.5 text-sm tabular-nums text-muted-foreground">It took {said.took} shards.</p>}
           {!more && question}
         </div>
         {onUndo && <button type="button" onClick={onUndo} className="act -my-1 ml-auto shrink-0 underline underline-offset-4">Undo</button>}

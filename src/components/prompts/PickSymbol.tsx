@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { PieceAvatarPicker } from "@/components/profile/PieceAvatarPicker";
 import { updateMyAvatar } from "@/lib/profile.functions";
 import { SYMBOLS } from "@/lib/symbols";
+import { accountChanged } from "@/hooks/useAccountName";
 
 /** Twelve symbols and every piece, one tap to wear one. A picture of their own is a link away. */
 export function PickSymbol({ onPicked, onLeave }: { onPicked: (sign: string) => void; onLeave?: () => void }) {
@@ -17,6 +18,7 @@ export function PickSymbol({ onPicked, onLeave }: { onPicked: (sign: string) => 
     setFailed(false);
     try {
       await save({ data: { avatar: sign, avatar_url: null } });
+      accountChanged();
       onPicked(sign);
     } catch {
       setFailed(true);

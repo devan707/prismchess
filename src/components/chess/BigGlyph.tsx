@@ -38,7 +38,7 @@ export function BigGlyph({ piece, def, turned }: { piece: Piece; def: PieceDef |
     <span className="relative block h-full w-full">
       <span aria-hidden data-body className="absolute" style={{ inset: flat ? "9% 3.5%" : "3.5% 9%", borderRadius: "0.42em", background: fill, border: `0.05em solid ${line}`, boxShadow: `inset 0 0 0 0.035em ${rim}, 0 0.04em 0.1em rgb(0 0 0 / 0.45)` }} />
       <span className="absolute flex items-center justify-center" style={flat ? { left: `${at}%`, top: 0, width: "50%", height: "100%" } : { top: `${at}%`, left: 0, height: "50%", width: "100%" }}>
-        <PieceGlyph piece={piece} def={def} className="h-[88%] w-[88%]" />
+        <PieceGlyph piece={piece} def={def} onPlate className="h-[88%] w-[88%]" />
       </span>
     </span>
   );

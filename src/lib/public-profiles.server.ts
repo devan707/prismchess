@@ -20,3 +20,10 @@ export async function publicProfiles(ids: Array<string | null | undefined>): Pro
   const shown = (data ?? []).filter((p) => p.onboarded || /^(guest|player)_[0-9a-f]{10}$/.test(p.username));
   return new Map(shown.map(({ onboarded: _done, ...p }) => [p.id, p]));
 }
+
+/** Uploaded pictures by player. Only for someone with an account: a visitor gets names alone. */
+export async function uploadedPictures(ids: string[]): Promise<Map<string, string>> {
+  if (!ids.length) return new Map();
+  const { data } = await supabaseAdmin.from("profiles").select("id, avatar_url").in("id", ids).not("avatar_url", "is", null);
+  return new Map((data ?? []).map((p) => [p.id, p.avatar_url!]));
+}

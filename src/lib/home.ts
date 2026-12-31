@@ -1,4 +1,5 @@
 import { BUILTIN_GAMES, type GameType } from "@/game/library";
+import { isFormer } from "@/lib/former";
 import { STANDARD_ID } from "@/game/standard";
 import { cameDown } from "@/lib/ready-step";
 import type { listMyMatches } from "@/lib/multiplayer.functions";
@@ -58,6 +59,9 @@ export interface Person {
   id: string;
   name: string;
   avatar: string | null;
+  /** The picture they uploaded. */
+  avatar_url?: string | null;
+  username: string | null;
   friend: boolean;
   line: string;
   /** Their last finished game with you, to offer it again. */
@@ -67,7 +71,7 @@ export interface Person {
 /** Everyone you finished a game with, newest first, then the rest of your friends. */
 export function peopleYouKnow(
   matches: Match[],
-  friends: { status: string; other: { id: string; username: string; display_name: string | null; avatar: string | null } }[],
+  friends: { status: string; other: { id: string; username: string; display_name: string | null; avatar: string | null; avatar_url?: string | null } }[],
 ): Person[] {
   const pals = new Map(friends.filter((f) => f.status === "accepted").map((f) => [f.other.id, f.other]));
   const out = new Map<string, Person>();
@@ -75,14 +79,16 @@ export function peopleYouKnow(
     const id = m.i_am === "host" ? m.guest_id : m.host_id;
     const name = nameOf(opponentOf(m));
     // Someone who played by link without an account has no name to show.
-    if (m.status !== "finished" || !id || !name || out.has(id)) continue;
+    if (m.status !== "finished" || !id || !name || out.has(id) || isFormer(id)) continue;
+    const opponent = m.i_am === "host" ? m.guest : m.host;
     out.set(id, {
-      id, name, friend: pals.has(id), avatar: pals.get(id)?.avatar ?? null, matchId: m.id,
+      id, name, friend: pals.has(id), avatar: pals.get(id)?.avatar ?? null, avatar_url: pals.get(id)?.avatar_url ?? opponent?.avatar_url ?? null, matchId: m.id,
+      username: pals.get(id)?.username ?? opponent?.username ?? null,
       line: m.result === "draw" ? "Your last game was a draw" : m.result === myColor(m) ? "You won your last game" : "They won your last game",
     });
   }
   for (const p of pals.values()) {
-    if (!out.has(p.id)) out.set(p.id, { id: p.id, name: nameOf(p) ?? p.username, avatar: p.avatar, friend: true, line: "Friend", matchId: null });
+    if (!out.has(p.id)) out.set(p.id, { id: p.id, name: nameOf(p) ?? p.username, avatar: p.avatar, avatar_url: p.avatar_url ?? null, username: p.username, friend: true, line: "Friend", matchId: null });
   }
   return [...out.values()];
 }

@@ -17,7 +17,8 @@ import { count, FREE, inChest, PRICES, SHARD_REWARDS, SHARDS, levelShards } from
 
 export const Route = createFileRoute("/_authenticated/points")({
   head: () => ({ meta: [{ title: "Points and shards · Prism Chess" }, { name: "robots", content: "noindex" }] }),
-  validateSearch: (s: Record<string, unknown>): { show?: "shards" } => (s.show === "shards" ? { show: "shards" } : {}),
+  // The address by itself opens the prices. That's the one players get to see in the forum.
+  validateSearch: (s: Record<string, unknown>): { show?: "shards" | "points" } => (s.show === "shards" || s.show === "points" ? { show: s.show } : {}),
   component: PointsPage,
 });
 
@@ -31,7 +32,7 @@ function PointsPage() {
   const { show } = Route.useSearch(), navigate = Route.useNavigate();
   return (
     <AppShell title="Points and shards" back="/more">
-      <Tabs value={show ?? "points"} onValueChange={(v) => void navigate({ search: v === "shards" ? { show: "shards" } : {}, replace: true })} className="space-y-5">
+      <Tabs value={show ?? "shards"} onValueChange={(v) => void navigate({ search: { show: v === "shards" ? "shards" : "points" }, replace: true })} className="space-y-5">
         <TabsList><TabsTrigger value="points">Points</TabsTrigger><TabsTrigger value="shards">Shards</TabsTrigger></TabsList>
         <TabsContent value="points"><Points /></TabsContent>
         <TabsContent value="shards"><Shards /></TabsContent>
@@ -71,7 +72,7 @@ function Shards() {
         </ol>
         <p className="mt-2 px-1 text-sm text-muted-foreground">The AI costs us money each time, so all players share one chest.</p>
       </section>
-      <List title="What they're for" rows={PRICES.map((p) => ({ what: p.what, n: p.n }))} />
+      <List title="What they're for" rows={[...PRICES]} />
       <List title="How to get them" rows={SHARD_REWARDS.map((r) => ({ ...r, plus: true }))} />
     </div>
   );

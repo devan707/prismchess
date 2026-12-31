@@ -36,7 +36,7 @@ export const listFriends = createServerFn({ method: "GET" })
     const rows = data ?? [];
     const otherIds = Array.from(new Set(rows.map((r) => (r.user_a === userId ? r.user_b : r.user_a))));
     const profiles = otherIds.length
-      ? (await supabase.from("profiles").select("id, username, display_name, avatar").in("id", otherIds)).data ?? []
+      ? (await supabase.from("profiles").select("id, username, display_name, avatar, avatar_url").in("id", otherIds)).data ?? []
       : [];
     const { levelsByPlayer } = await import("@/lib/badges.functions");
     const levels = await levelsByPlayer(supabase, otherIds);
@@ -49,7 +49,7 @@ export const listFriends = createServerFn({ method: "GET" })
         requested_by: r.requested_by,
         incoming: r.status === "pending" && r.requested_by !== userId,
         outgoing: r.status === "pending" && r.requested_by === userId,
-        other: byId.get(otherId) ?? { id: otherId, username: "unknown", display_name: null, avatar: null, level: undefined },
+        other: byId.get(otherId) ?? { id: otherId, username: "unknown", display_name: null, avatar: null, avatar_url: null, level: undefined },
       };
     });
   });
@@ -134,7 +134,7 @@ export const listBlocks = createServerFn({ method: "GET" })
     const ids = (data ?? []).map((r) => r.blocked_id);
     if (!ids.length) return [];
     const { data: profs } = await context.supabase
-      .from("profiles").select("id, username, display_name, avatar").in("id", ids);
+      .from("profiles").select("id, username, display_name, avatar, avatar_url").in("id", ids);
     return (profs ?? []).map((p) => ({ ...p }));
   });
 
@@ -177,7 +177,7 @@ export const listDmThreads = createServerFn({ method: "GET" })
     const rows = threads ?? [];
     const otherIds = Array.from(new Set(rows.map((t) => (t.user_a === userId ? t.user_b : t.user_a))));
     const profiles = otherIds.length
-      ? (await supabase.from("profiles").select("id, username, display_name, avatar").in("id", otherIds)).data ?? []
+      ? (await supabase.from("profiles").select("id, username, display_name, avatar, avatar_url").in("id", otherIds)).data ?? []
       : [];
     const byId = new Map(profiles.map((p) => [p.id, p]));
     // Unread counts via individual selects (small N).
@@ -197,7 +197,7 @@ export const listDmThreads = createServerFn({ method: "GET" })
         last_message_at: t.last_message_at,
         unread: count ?? 0,
         last: last ?? null,
-        other: byId.get(otherId) ?? { id: otherId, username: "unknown", display_name: null, avatar: null },
+        other: byId.get(otherId) ?? { id: otherId, username: "unknown", display_name: null, avatar: null, avatar_url: null },
       };
     }));
     return out;
@@ -232,7 +232,8 @@ export const openOrCreateDmThread = createServerFn({ method: "POST" })
     const { data: inserted, error } = await supabase
       .from("dm_threads").insert({ user_a: a, user_b: b }).select("id").single();
     if (error) {
-      throw new Error("You can only message friends or your current opponent.");
+      const { isNpc } = await import("@/lib/npcs");
+      throw new Error(isNpc(data.otherId) ? "Make a free account to write to an NPC." : "You can only message friends or your current opponent.");
     }
     return { threadId: inserted.id };
   });
@@ -247,7 +248,7 @@ export const getDmThread = createServerFn({ method: "POST" })
     if (error || !thread) throw new Error("Thread not found.");
     const otherId = thread.user_a === userId ? thread.user_b : thread.user_a;
     const { data: other } = await supabase
-      .from("profiles").select("id, username, display_name, avatar").eq("id", otherId).maybeSingle();
+      .from("profiles").select("id, username, display_name, avatar, avatar_url").eq("id", otherId).maybeSingle();
     const { data: messages } = await supabase
       .from("dm_messages")
       .select("id, sender_id, body, created_at, read_at")
@@ -276,7 +277,9 @@ export const sendDm = createServerFn({ method: "POST" })
       .select("user_a, user_b")
       .eq("id", data.threadId)
       .maybeSingle();
-    if (thread) {
+    const { isNpc } = await import("@/lib/npcs");
+    // An NPC reads its messages on its rounds. It has no phone and no bell.
+    if (thread && !isNpc(thread.user_a) && !isNpc(thread.user_b)) {
       const recipient = thread.user_a === context.userId ? thread.user_b : thread.user_a;
       const { data: me } = await context.supabase
         .from("profiles")
@@ -472,6 +475,7 @@ export const publishGame = createServerFn({ method: "POST" })
       if (nameClash) throw new Error(`That author already has a variant named "${nameClash.name}". Choose a different name.`);
       const dupDesign = rows.find((r) => r.id !== data.gameId && jsonEqual(rulesOf(r.design), rulesOf(data.design)));
       if (dupDesign) throw new Error(`This board is identical to "${dupDesign.name}". Update that one instead.`);
+      if (isOwner) await (await import("./gatekeeper.server")).atGate("game", data.design);
 
       const upd = supabase
         .from("published_games")
@@ -489,6 +493,9 @@ export const publishGame = createServerFn({ method: "POST" })
       const { data: updated, error } = await (isOwner ? upd.eq("author_id", userId) : upd)
         .select("id, slug").single();
       if (error) throw new Error(error.message);
+      // It passed the gate just now, so one the Gatekeeper was holding shows again.
+      if (isOwner) await (await import("./gatekeeper.server")).savedAfterHold("game", data.gameId, userId);
+      if (isOwner) await (await import("./piece-credits.server")).tellPieceMakers({ slug: updated.slug, name: data.name }, userId, data.design as unknown as Design);
       if (isAdminEdit) {
         await supabase.rpc("log_admin_action", {
           _action: "published_game.admin_edit",
@@ -515,6 +522,7 @@ export const publishGame = createServerFn({ method: "POST" })
     if (sameDesign) {
       throw new Error(`This board is identical to your published variant "${sameDesign.name}". Update that one instead of publishing a duplicate.`);
     }
+    await (await import("./gatekeeper.server")).atGate("game", data.design);
 
     // Retry slug a few times if collision.
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -533,7 +541,10 @@ export const publishGame = createServerFn({ method: "POST" })
           wish: data.wish ?? null,
         } as never)
         .select("id, slug").single();
-      if (!error) return { ...inserted, updated: false as const };
+      if (!error) {
+        await (await import("./piece-credits.server")).tellPieceMakers({ slug: inserted.slug, name: data.name }, userId, data.design as unknown as Design);
+        return { ...inserted, updated: false as const };
+      }
       if (error.code !== "23505") throw new Error(error.message);
     }
     throw new Error("Could not generate a unique link, please try again.");
@@ -590,7 +601,15 @@ export const listDiscoveryGames = createServerFn({ method: "GET" })
       void _design;
       return { ...rest, rows: d?.rows ?? null, cols: d?.cols ?? null, author: byId.get(r.author_id) ?? null };
     };
+    // It may be older than everything in these lists.
+    const weekId = await import("@/lib/weekly-game.server").then((m) => m.gameOfTheWeek()).catch(() => null);
+    let week = weekId ? all.find((g) => g.id === weekId) ?? null : null;
+    if (weekId && !week) {
+      week = (await supa.from("published_games").select(cols).eq("is_hidden", false).eq("id", weekId).maybeSingle()).data ?? null;
+      if (week) for (const [id, p] of await publicProfiles([week.author_id])) byId.set(id, p);
+    }
     return {
+      week: week && decorate(week),
       newest: newest.map(decorate),
       popular: popular.map(decorate),
       archive: archive.map(decorate),
@@ -657,7 +676,11 @@ export const getPublishedGame = createServerFn({ method: "POST" })
         remixedFrom = { slug: orig.slug, name: orig.name, author: (await publicProfiles([orig.author_id])).get(orig.author_id) ?? null };
       }
     }
-    return { game, author, remixedFrom };
+    // Why the Gatekeeper holds it, for the maker and the staff. Nobody else gets this far.
+    const gate = game.is_hidden ? await (await import("./gatekeeper.server")).holdOn("game", game.id) : null;
+    // Whose pieces it's played with, when they aren't all its maker's own.
+    const credits = await (await import("./piece-credits.server")).pieceCredits(game.author_id, game.design as unknown as Design);
+    return { game, author, remixedFrom, gate, credits };
   });
 
 export const listMyPublishedGames = createServerFn({ method: "GET" })
@@ -741,9 +764,11 @@ export const submitReport = createServerFn({ method: "POST" })
       const { data: line } = await context.supabase.from("match_chat_messages").select("body").eq("id", data.targetId).maybeSingle();
       if (line) reason = `${reason.slice(0, 280)}\nThe message: "${line.body.slice(0, 190)}"`;
     }
+    // Its id is made here, since a player can't read reports back.
+    const reportId = crypto.randomUUID();
     const { error } = await context.supabase
       .from("reports")
-      .insert({ reporter_id: context.userId, target_type: data.targetType, target_id: data.targetId, reason });
+      .insert({ id: reportId, reporter_id: context.userId, target_type: data.targetType, target_id: data.targetId, reason });
     // Once is enough. A second one from the same player changes nothing.
     if (error?.code === "23505") return { ok: true };
     if (error) throw new Error(error.message);
@@ -758,6 +783,7 @@ export const submitReport = createServerFn({ method: "POST" })
         title: `New report about a ${data.targetType.replace("_", " ")}`,
         body: reason,
         link: "/admin/reports",
+        about: reportId,
       });
     } catch (e) {
       console.warn("[report] admin notice failed:", (e as Error).message);

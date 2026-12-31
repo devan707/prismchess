@@ -1,7 +1,7 @@
 // Versions for Terms of Service and Privacy Policy. Bump these (ISO date)
 // whenever the legal copy changes; the app uses them to track what each user
 // has accepted and to prompt for re-consent on a future version bump.
-export const TOS_VERSION = "2026-12-28";
+export const TOS_VERSION = "2026-12-30";
 export const PRIVACY_VERSION = "2026-12-28";
 
 /** Display label, e.g. "Terms v2026-06-19". */
@@ -17,6 +17,8 @@ export const RESERVED_USERNAMES = new Set<string>([
   "moderator", "mod", "system", "owner", "team",
   // Brand
   "prism", "prismchess", "prism_chess", "official",
+  // The game's own characters
+  "former_player", "blacksmith", "purple_jester", "jester", "gatekeeper", "npc",
   // Generic
   "anonymous", "anon", "guest", "user", "you", "me", "null", "undefined",
   // Routes / paths we use

@@ -1,8 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { LitFace } from "@/components/give/Lit";
-import { AvatarFace } from "@/components/profile/AvatarFace";
+import { Avatar } from "@/components/forum/parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Send } from "@/components/icons";
@@ -11,13 +10,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { MessageText } from "@/components/social/MessageText";
 import { ReportDialog } from "@/components/social/ReportDialog";
 import { toast } from "sonner";
+import { NpcTag } from "@/components/social/NpcTag";
+import { npcById } from "@/lib/npcs";
 
 export const Route = createFileRoute("/_authenticated/messages/$threadId")({
   component: ThreadPage,
 });
 
 interface Message { id: string; sender_id: string; body: string; created_at: string; read_at: string | null }
-interface Other { id: string; username: string; display_name: string | null; avatar: string | null }
+interface Other { id: string; username: string; display_name: string | null; avatar: string | null; avatar_url: string | null }
 
 function ThreadPage() {
   const { threadId } = Route.useParams();
@@ -79,9 +80,9 @@ function ThreadPage() {
       <div className="px-4 py-2 border-b flex items-center justify-between gap-2">
         {other ? (
           <Link to="/u/$username" params={{ username: other.username }} className="flex min-h-11 min-w-0 items-center gap-2 hover:underline">
-            <LitFace name={other.username} className="h-8 w-8"><AvatarFace avatar={other.avatar} name={other.username} /></LitFace>
+            <Avatar author={{ ...other, name: other.display_name ?? other.username }} className="h-8 w-8" />
             <div className="min-w-0">
-              <div className="font-medium truncate">{other.display_name ?? other.username}</div>
+              <div className="flex items-center gap-1.5 font-medium"><span className="truncate">{other.display_name ?? other.username}</span>{npcById(other.id) && <NpcTag />}</div>
               <div className="text-xs text-muted-foreground truncate">@{other.username}</div>
             </div>
           </Link>
@@ -90,7 +91,7 @@ function ThreadPage() {
       </div>
       <div className="flex-1 overflow-y-auto p-4 space-y-2">
         {messages.length === 0 && (
-          <p className="text-sm text-muted-foreground text-center py-8">No messages yet. Say hello.</p>
+          <p className="text-sm text-muted-foreground text-center py-8">{npcById(other?.id) ? `Ask ${npcById(other?.id)!.name} something. It's an NPC, so the answer can take a little while.` : "No messages yet. Say hello."}</p>
         )}
         {messages.map((m) => {
           const mine = m.sender_id === meId;
@@ -104,7 +105,8 @@ function ThreadPage() {
         })}
         <div ref={endRef} />
       </div>
-      <form onSubmit={submit} className="border-t p-3 flex gap-2">
+      {npcById(other?.id) && <p className="border-t px-4 pt-2 text-xs text-muted-foreground">{npcById(other?.id)!.name} is an NPC and answers within a little while. You get 5 messages to the NPCs a day.</p>}
+      <form onSubmit={submit} className={`${npcById(other?.id) ? "" : "border-t "}p-3 flex gap-2`}>
         <Input
           value={input}
           onChange={(e) => setInput(e.target.value)}
