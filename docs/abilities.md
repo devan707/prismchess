@@ -33,8 +33,13 @@ What the game can't do yet is on a private list: `piece_ability_requests.list_st
 The Blacksmith tells the player it's being looked at when a clear ask goes on. The same ask from
 another player points at that one item (`list_same_as`) and does not make a second line. A request
 the game already has, or that does not fit, never goes on the list, and it leaves the waiting list
-once he answers. A complaint or a bug is for a person: he notifies, and it stays waiting. Only an
-unclear or too strong ask notifies. He does not add the ability. When it's built, or doesn't fit, set
+once he answers. He reads a bug report too. If the game already does what they asked, he says so
+and points to the card. If the game is working and the report is a misunderstanding, he explains
+what happened. If it looks like a real bug, or he is not sure, he tells the player it was passed
+to a person, staff get the notice, and the report stays waiting. He does not fix the game, and he
+does not add an ability. After staff mark a real bug fixed, he writes that it is fixed. That
+closing note waits for staff okay before it goes out. A complaint is for a person: he notifies,
+and it stays waiting. Only an unclear or too strong ask notifies. When it's built, or doesn't fit, set
 `list_state`, and put the Blacksmith's answer back in line: set that request's row in `npc_replies` to
 `waiting` with the new `draft` and `body`. It goes out once the staff okay it. If that closing
 reply does not finish, it comes back to the staff. A notice already written is not sent again.

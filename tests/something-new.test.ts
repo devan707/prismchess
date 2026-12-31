@@ -42,10 +42,10 @@ test("an idea we asked about, and got no answer to, is known by what we understo
   expect(wishSent("freezes", { wish: "freezes", made })).not.toHaveProperty("unsaid");
 });
 
-test("an unreadable wish notifies staff, and a bug still does", () => {
+test("an unreadable wish notifies staff, and a bug waits for the Blacksmith", () => {
   expect(makerNotice("wish", "it sings", null)).toEqual({ title: "A piece request needs a look", body: "it sings" });
   expect(makerNotice("wish", "it sings", { wish: "it sings" })).toEqual({ title: "A piece request needs a look", body: "it sings" });
-  expect(makerNotice("bug", "the rook did not move", null)).toEqual({ title: "Something's wrong with a piece", body: "the rook did not move" });
+  expect(makerNotice("bug", "the rook did not move", null)).toBeNull();
   expect(makerNotice("wish", "throws bees", { wish: "throws bees", made: { name: "Bee Keeper", structure: false, lines: [queen] } })).toBeNull();
 });
 

@@ -4,9 +4,9 @@ import { checkSpell } from "@/game/wish";
 /** A wish for a piece, as "Ask for it to be added" sends it. */
 export interface WishSent { piece: { name: string; structure: boolean; lines: Line[] }; wish: string; /** What the Wizard said he can't do. */ missing?: string; /** What we offered, and it isn't what they meant. */ offered?: string; /** We asked what they meant, and they didn't say. This is how we understand it. */ unsaid?: string }
 
-/** A wish or a bug that staff must hear about. A readable wish waits for the Blacksmith. */
+/** A wish that staff must hear about. A readable wish, and a bug, wait for the Blacksmith. */
 export function makerNotice(kind: "wish" | "bug", text: string, details: unknown): { title: string; body: string } | null {
-  if (kind === "bug") return { title: "Something's wrong with a piece", body: text };
+  if (kind === "bug") return null;
   if (!wishSent(text, details)) return { title: "A piece request needs a look", body: text };
   return null;
 }
