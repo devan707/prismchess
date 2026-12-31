@@ -88,7 +88,7 @@ export const HOUSE_FACTS = [
   "The Gatekeeper, another NPC, checks what gets shared. A piece that moves exactly like a normal chess piece, or a game that can't be played, is hidden until its maker fixes it. Its page says what to change. After they save the change it shows again right away, and Check again on that page asks for another look.",
   `Shards pay for what the AI makes. ${FREE}`,
   ...PRICES.map((p) => `${p.what}: ${p.n} ${p.n === 1 ? "shard" : "shards"}.${"line" in p ? ` ${p.line}.` : ""}`),
-  `A chest starts with ${SHARDS.chest} shards and fills back up to that every week, on its own day: ${SHARDS.days} days after the player first uses some of a full chest. The chest itself says which day. The bell tells them when it's full.`,
+  `Every player starts with a wood chest of ${SHARDS.chest} shards, and a bigger chest holds more. Each one fills back up to the top every week, on its own day: ${SHARDS.days} days after the player first uses some of a full chest. The chest itself says which day. The bell tells them when it's full.`,
   ...SHARD_REWARDS.map((r) => `${r.what}${"n" in r && r.n ? `: +${r.n} shards` : ""}.${r.line ? ` ${r.line}.` : ""}`.replace(/\.\./g, ".")),
 ] as const;
 

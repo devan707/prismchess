@@ -216,7 +216,7 @@ test("the page with the prices names everything that takes shards", () => {
   expect(SHARD_REWARDS.flatMap((r) => ("n" in r ? [r.n] : []))).toEqual([FIRST_SHARE.shards, FRIEND.shards, ...(Date.now() < EARLY.until ? [EARLY.shards] : []), BADGE_SHARDS, ...RAID_SHARDS.map((r) => r.shards)]);
   expect(runsLow({ daily: 10, extra: 4 })).toBe(true);
   expect(runsLow({ daily: 0, extra: SHARDS.drawing })).toBe(false);
-  expect(SHARD_REWARDS[0]).toEqual({ what: `Your chest fills back up to ${SHARDS.chest} every week`, line: "7 days after you first use some" });
+  expect(SHARD_REWARDS[0]).toEqual({ what: "Your chest fills back up to the top every week", line: "7 days after you first use some" });
   expect(askLine({ daily: 50, extra: 46 }, false)).toBe(`A new piece takes ${newPiece} of your 96 shards.`);
   expect(askLine({ daily: 50, extra: 46 }, true)).toBe(`A change takes ${ask} of your 96 shards.`);
   expect(askLine({ daily: 0, extra: 0, fills_at: inDays(3) }, true)).toBe(`A change takes ${ask} shards, and you have none left. Your chest fills up in 3 days.`);

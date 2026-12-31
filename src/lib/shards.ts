@@ -169,7 +169,7 @@ export const PRICES = [
 export const FREE = "Playing, building by hand, the Wizard's ready answers, saving and sharing are free.";
 /** What gives shards. A new reward is one more line. */
 export const SHARD_REWARDS = [
-  { what: `Your chest fills back up to ${SHARDS.chest} every week`, line: `${SHARDS.days} days after you first use some` },
+  { what: "Your chest fills back up to the top every week", line: `${SHARDS.days} days after you first use some` },
   { what: "Share your first piece or game from the Wizard", n: FIRST_SHARE.shards, line: "Once" },
   { what: "Bring a friend", n: FRIEND.shards, line: `They join from your link and finish a game. They get ${FRIEND.shards} too. Up to ${FRIEND.month} friends a month.` },
   ...(Date.now() < EARLY.until ? [{ what: "Join before 2027", n: EARLY.shards, line: "Our thank you for being here early" }] : []),

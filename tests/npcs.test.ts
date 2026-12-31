@@ -117,7 +117,7 @@ test("what the staff say about one is kept, and goes for all that come after", (
   expect(againFor("A", "Shorter")).toContain('says: "Shorter"');
 });
 test("the Blacksmith knows the prices as they are", () => {
-  expect(rulesFor(npcOf("blacksmith"), "support")).toContain("fills back up to that every week");
+  expect(rulesFor(npcOf("blacksmith"), "support")).toContain("fills back up to the top every week");
 });
 
 // ── What's true ──
@@ -165,7 +165,7 @@ test("a private message gets the house facts, and money goes to a person", async
   for (const n of NPCS) {
     const rules = rulesFor(n, "message");
     expect(rules).toContain("wrote to you in private");
-    expect(rules).toContain("fills back up to that every week");
+    expect(rules).toContain("fills back up to the top every week");
   }
   const got = await speak(npcOf("jester"), { kind: "message", wrote: "I paid and got no shards" }, { ask: async () => ({ say: "", hand: true, why: "It's about money." }), check: async () => ({ ok: true }) });
   expect(got.left).toBe("It's about money.");
