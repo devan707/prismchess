@@ -29,7 +29,7 @@ export function statusAfterAnswer(sorted: SortedAsk): "pending" | "answered" | "
   return "pending";
 }
 
-const words = (t: string) => new Set(t.toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").filter((w) => w.length > 2));
+const words = (t: string) => new Set(t.toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").filter((w) => w.length > 2 || /^\d+$/.test(w)));
 
 /** The settled ability, without the closest card that was added for the builder. */
 export const settledAsk = (note: string) => note.replace(/\s*Closest today:.*$/i, "").trim();
@@ -44,13 +44,29 @@ export function sameAsk(a: string, b: string): boolean {
   return true;
 }
 
+/** A pending bug is for a person. A wish, or a request on a piece, can be sorted. */
+export function canSortAsk(row: { kind: string | null; piece_id: string | null }): boolean {
+  if (row.kind === "bug") return false;
+  return row.piece_id != null || row.kind === "wish";
+}
+
+/** The first request that can still be sorted and has no reply yet. */
+export function nextUnsorted<T extends { id: string; kind: string | null; piece_id: string | null }>(
+  rows: T[],
+  seen: (id: string) => boolean,
+): T | undefined {
+  return rows.find((row) => canSortAsk(row) && !seen(row.id));
+}
+
 /** Sort one request. Known, duplicate, nonsense, and clear asks never notify. A complaint, a bug, or something unsure does. */
-export function sortAsk({ already, where, clarity, wish, open }: {
+export function sortAsk({ already, where, clarity, wish, open, self }: {
   already?: boolean;
   where?: string;
   clarity: Clarity;
   wish: string;
   open: OpenAsk[];
+  /** The request being sorted. It must not match itself. */
+  self?: string;
 }): SortedAsk {
   if (already || clarity.do === "known") {
     const card = (clarity.do === "known" ? clarity.where : where) || (clarity.do === "list" ? clarity.near : "") || "";
@@ -67,7 +83,7 @@ export function sortAsk({ already, where, clarity, wish, open }: {
   }
   const note = `${clarity.want}${clarity.near ? ` Closest today: ${clarity.near}` : ""}`.slice(0, 600);
   // Group only when the settled ability is the same. The original wish can hide two different answers.
-  const match = clarity.want.trim() ? open.find((o) => sameAsk(clarity.want, o.note)) : undefined;
+  const match = clarity.want.trim() ? open.find((o) => o.id !== self && sameAsk(clarity.want, o.note)) : undefined;
   if (match) return { do: "same", of: match.id, say: SAME_ASK, list: false, notify: false };
   if (clarity.unclear || clarity.strong || clarity.sure === false) {
     return { do: "devan", note, say: NOT_SURE, list: true, notify: true };

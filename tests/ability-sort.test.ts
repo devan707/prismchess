@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { GAME_HAS_IT, LOOKING_AT, NOT_SURE, PASSED_ON, SAME_ASK, noFitLine, sameAsk, sortAsk, statusAfterAnswer } from "@/lib/ability-sort";
+import { GAME_HAS_IT, LOOKING_AT, NOT_SURE, PASSED_ON, SAME_ASK, nextUnsorted, noFitLine, sameAsk, sortAsk, statusAfterAnswer } from "@/lib/ability-sort";
 import { NEW_A_DAY } from "@/lib/something-new";
 
 const open = [{ id: "one", note: "The piece hides underground for 3 turns.", asked: "it hides underground" }];
@@ -145,4 +145,33 @@ test("a questionable request notifies", () => {
 
 test("the daily limit stays at 3", () => {
   expect(NEW_A_DAY).toBe(3);
+});
+
+test("a newer wish is still found after thirty old bugs", () => {
+  const rows = [
+    ...Array.from({ length: 30 }, (_, i) => ({ id: `bug-${i}`, kind: "bug", piece_id: "piece" })),
+    { id: "wish", kind: "wish", piece_id: null },
+  ];
+  expect(nextUnsorted(rows, () => false)?.id).toBe("wish");
+  const handled = [
+    ...Array.from({ length: 30 }, (_, i) => ({ id: `old-${i}`, kind: "wish", piece_id: null })),
+    { id: "later", kind: "wish", piece_id: null },
+  ];
+  expect(nextUnsorted(handled, (id) => id.startsWith("old-"))?.id).toBe("later");
+});
+
+test("a request is not grouped as a duplicate of itself", () => {
+  const itself = sortAsk({
+    wish: "please make it hide underground",
+    clarity: { do: "list", want: "The piece hides underground for 3 turns.", near: "", unclear: false },
+    open: [{ id: "mine", note: "The piece hides underground for 3 turns.", asked: "it hides underground" }],
+    self: "mine",
+  });
+  expect(itself.do).not.toBe("same");
+  expect(itself).toMatchObject({ do: "list", list: true });
+});
+
+test("different numbers stay separate", () => {
+  expect(sameAsk("moves 2 squares", "moves 8 squares")).toBe(false);
+  expect(sameAsk("moves 2 squares", "The piece moves 2 squares.")).toBe(true);
 });

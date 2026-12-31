@@ -9,19 +9,20 @@ export interface CloseStore {
   markTold(requestId: string): Promise<void>;
 }
 
+/** Written on the reply when the closing post starts. Staff replies do not write this. */
+export const CLOSE_STARTED = "close";
+
 /** A closing reply that didn't finish can go back to the staff. A finished one stays left.
- *  A posted first reply is not reopened just because the request was marked built or declined. */
+ *  A posted first reply stays posted, even after staff write a reply of their own. */
 export function shouldReopenClose(reply: {
   status: string;
   why: string | null;
-  body: string;
-  adminNote: string | null;
   closeNotice: boolean;
+  closeStarted: boolean;
   unfinished: boolean;
 }): boolean {
   if (!reply.unfinished) return false;
-  const started = reply.closeNotice || (!!reply.adminNote && reply.body !== reply.adminNote);
-  if (!started) return false;
+  if (!reply.closeNotice && !reply.closeStarted) return false;
   if (reply.status === "left") return String(reply.why ?? "").startsWith("It didn't go out");
   return reply.status === "posted";
 }

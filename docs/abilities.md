@@ -38,3 +38,4 @@ unclear or too strong ask notifies. He does not add the ability. When it's built
 `list_state`, and put the Blacksmith's answer back in line: set that request's row in `npc_replies` to
 `waiting` with the new `draft` and `body`. It goes out once the staff okay it. If that closing
 reply does not finish, it comes back to the staff. A notice already written is not sent again.
+A staff reply does not put the first answer back in line.
