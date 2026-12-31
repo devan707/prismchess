@@ -4,6 +4,7 @@ import type { Design, Move } from "@/game/types";
 import type { BoardMeta, BoardPost } from "@/lib/board-post";
 import { dayOf, mergePage, pickOfTheDay, together } from "@/lib/feed";
 import type { ForumAuthor } from "@/lib/forum.functions";
+import { isNpc } from "@/lib/npcs";
 import { postPictures, type PostPicture } from "@/lib/post-media";
 import type { PublicProfile } from "@/lib/public-profiles.server";
 import { isReaction, readCounts, type Reacted, type ReactionCode } from "@/lib/reactions";
@@ -132,7 +133,7 @@ export const readFeed = createServerFn({ method: "POST" })
     const [cardOf, people, badges, levels, tops, offGames, offPieces, reported, likes, mine] = await Promise.all([
       sharedCards([...of("topic"), ...said.map(refs)]),
       publicProfiles([...of("topic"), ...of("game"), ...of("piece"), ...of("gift"), ...said, ...(featured.data ?? [])].map((x) => x.author_id)),
-      me ? import("@/lib/badges.functions").then((b) => b.badgesByPlayer(db, of("topic").map((t) => t.author_id))) : ({} as Record<string, string[] | undefined>),
+      me ? import("@/lib/badges.functions").then((b) => b.badgesByPlayer(db, of("topic").map((t) => t.author_id))) : ({} as Record<string, import("@/lib/badges.functions").TheirBadges | undefined>),
       me ? import("@/lib/badges.functions").then((b) => b.levelsByPlayer(db, of("topic").map((t) => t.author_id))) : ({} as Record<string, number | undefined>),
       parents.length ? db.from("game_comments").select("id, author_id").in("id", parents).eq("is_hidden", false) : none,
       about("game_id").length ? db.from("published_games").select("id").in("id", about("game_id")).eq("comments_off", true) : none,
@@ -154,8 +155,8 @@ export const readFeed = createServerFn({ method: "POST" })
     const by = (id: string): ForumAuthor | null => {
       const p = people.get(id);
       if (!p) return { id: null, username: null, name: "New player", avatar: null, avatar_url: null };
-      const name = clean(p.display_name || p.username);
-      return me ? { id, username: p.username, name, avatar: p.avatar, avatar_url: faces.get(id) ?? null, badges: badges[id], level: levels[id] ?? 1 } : { id: null, username: null, name, avatar: null, avatar_url: null };
+      const name = clean(p.display_name || p.username), npc = isNpc(id);
+      return me ? { id, username: p.username, name, avatar: p.avatar, avatar_url: faces.get(id) ?? null, ...badges[id], ...(npc ? { npc } : { level: levels[id] ?? 1 }) } : { id: null, username: null, name, avatar: null, avatar_url: null, ...(npc && { npc }) };
     };
     const gameCard = (g: NonNullable<typeof games.data>[number]): FeedGame => {
       const { author_id, rows, cols, ...rest } = g;

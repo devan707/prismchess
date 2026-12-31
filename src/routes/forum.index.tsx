@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { canonical } from "@/lib/share";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { listTopics, readTopics, toggleLike, type ForumTopicList } from "@/lib/forum.functions";
@@ -42,6 +43,7 @@ export const Route = createFileRoute("/forum/")({
   loader: async ({ deps }) =>
     import.meta.env.SSR ? await readTopics({ data: { category: deps.section } }).catch(() => null) : null,
   head: () => ({
+    links: canonical("/forum"),
     meta: [
       { title: "Forum · Prism Chess" },
       { name: "description", content: "Talk strategy, share games and pieces, and get news about Prism Chess." },
@@ -194,7 +196,7 @@ function TopicList({ section, first }: { section: Section; first: ForumTopicList
                 <p className="flex min-w-0 flex-1 items-center gap-1 text-xs text-muted-foreground">
                   <span className="truncate">{t.author?.name ?? "Former player"}</span>
                   <LevelTag level={t.author?.level} />
-                  <NameBadges ids={t.author?.badges} />
+                  <NameBadges ids={t.author?.badges} featured={t.author?.featured} />
                   <span className="shrink-0">· <time dateTime={t.last_activity_at}>{when(t.last_activity_at)}</time></span>
                 </p>
                 {staff(t)}

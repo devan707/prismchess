@@ -5,9 +5,10 @@ export function safeRedirectFromSearch(search?: string): string | null {
     const sp = new URLSearchParams(search ?? (typeof window === "undefined" ? "" : window.location.search));
     const raw = sp.get("redirect");
     if (!raw) return null;
-    // Must be a path on this app — no protocol, no protocol-relative URL.
-    if (!raw.startsWith("/") || raw.startsWith("//")) return null;
-    return raw;
+    if (!raw.startsWith("/")) return null;
+    // Read the way a browser does: "/\evil.com" and "//evil.com" both lead away from here.
+    const here = "https://here.invalid", to = new URL(raw, here);
+    return to.origin === here ? to.pathname + to.search + to.hash : null;
   } catch {
     return null;
   }

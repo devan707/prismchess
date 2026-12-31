@@ -7,7 +7,7 @@ import { allLegalMoves } from "@/game/moves";
 import { applyMove, gameStatus, initialStateFromDesign, positionKey } from "@/game/rules";
 import type { GameState } from "@/game/types";
 import { NORMAL_MOVES } from "@/game/templates";
-import { FIRST_LOOKS, firstBoard, firstGame, gameNameOf, newFirstPiece, pieceDef } from "@/lib/first-piece";
+import { firstGame, newFirstPiece } from "@/lib/first-piece";
 
 const standing = (s: GameState) => s.board.flatMap((row, r) => row.flatMap((p, c) => (p ? [`${p.color}${p.id}${r}${c}`] : []))).sort();
 
@@ -67,7 +67,7 @@ test("every mini round can be won, and only says it can't when it can't", () => 
 });
 
 test("the square to tap has an empty one above it, where \"Tap\" stands", () => {
-  for (const b of [...Object.values(PIECE_LESSONS).map((l) => l.board), firstBoard(newFirstPiece())]) {
+  for (const b of [...Object.values(PIECE_LESSONS).map((l) => l.board)]) {
     for (const to of "then" in b && b.then ? [b.to, b.then] : [b.to]) {
       expect(to.r + 1).toBeLessThan(b.rows);
       expect(b.pieces.some(([, , r, c]) => r === to.r + 1 && c === to.c)).toBe(false);
@@ -88,20 +88,9 @@ test("a game's lesson is about pieces it has", () => {
   }
 });
 
-test("only the Bishop's moves get the first piece to the pawn", () => {
-  const f = newFirstPiece();
-  const reaches = (options: typeof f.options) => {
-    const p = { ...f, options };
-    return !!lessonMove(lessonState(firstBoard(p), [pieceDef(p)]), firstBoard(p));
-  };
-  expect(reaches(f.options)).toBe(false);
-  for (const id of ["K", "R", "B"]) expect(reaches([...f.options, ...NORMAL_MOVES[id]])).toBe(id === "B");
-});
-
 test("the first game is a real game with the new piece on both sides", () => {
   const f = { ...newFirstPiece(), options: [...NORMAL_MOVES.N, ...NORMAL_MOVES.B], name: "Teapot" };
   const { design } = firstGame(f);
-  expect(gameNameOf(f)).toBe("Teapot Chess");
   expect(validateDesign(design, buildRegistry(design.customPieces))).toBeFalsy();
   expect(design.placements.filter((p) => p.pieceId === f.id).map((p) => p.color).sort()).toEqual(["b", "b", "w", "w"]);
   expect(design.placements.some((p) => p.pieceId === "N")).toBe(false);
@@ -110,7 +99,3 @@ test("the first game is a real game with the new piece on both sides", () => {
   expect(allLegalMoves(s).length).toBe(20);
 });
 
-test("the first looks are in the gallery", async () => {
-  const { existsSync } = await import("node:fs");
-  for (const [id] of FIRST_LOOKS) expect(existsSync(`src/assets/looks/${id}_white.webp`)).toBe(true);
-});

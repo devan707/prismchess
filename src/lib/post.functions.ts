@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
+import { isNpc } from "@/lib/npcs";
 import type { Counts, Post } from "@/lib/post";
 import type { PublicProfile } from "@/lib/public-profiles.server";
 import { canRate, NOTE_LENGTH, WHY, type Score, type Why } from "@/lib/rating";
@@ -122,6 +123,9 @@ export const readPost = createServerFn({ method: "POST" })
     };
   });
 
+/** Who wrote a comment. Their uploaded picture is left out for a visitor. */
+export type Writer = PublicProfile & { avatar_url?: string | null };
+
 export interface GameOver {
   post: Post;
   counts: Counts;
@@ -132,16 +136,17 @@ export interface GameOver {
   /** What I gave it before. */
   rated: number | null;
   /** The newest comment by somebody else. */
-  latest: { id: string; body: string; created_at: string; maker: boolean; author: PublicProfile | null } | null;
+  latest: { id: string; body: string; created_at: string; maker: boolean; author: Writer | null } | null;
 }
 
 /** All the end of a game shows about the game itself. Null for one that isn't shared, or isn't anymore. */
 export const gameOver = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => z.union([z.object({ post: Which }), z.object({ matchId: Id })]).parse(i))
   .handler(async ({ data }): Promise<GameOver | null> => {
-    const { signedInUserId } = await import("./signed-in-user.server");
+    const { signedInUser } = await import("./signed-in-user.server");
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    const me = await signedInUserId();
+    const user = await signedInUser();
+    const me = user?.id ?? null;
     let which: Which;
     if ("matchId" in data) {
       // Only the two who played it hear which game it was.
@@ -163,7 +168,11 @@ export const gameOver = createServerFn({ method: "POST" })
     ]);
     const away = new Set([me, ...(blocked?.data ?? []).flatMap((b) => [b.blocker_id, b.blocked_id])]);
     const newest = said?.data?.find((c) => !away.has(c.author_id));
-    const { publicProfiles } = await import("@/lib/public-profiles.server");
+    const { publicProfiles, uploadedPictures } = await import("@/lib/public-profiles.server");
+    const [writer, pictures] = newest
+      ? await Promise.all([publicProfiles([newest.author_id]), user && !user.guest ? uploadedPictures([newest.author_id]) : null])
+      : [null, null];
+    const author = newest && writer?.get(newest.author_id);
     return {
       post: { kind: which.kind, id: which.id, slug: row.slug, name: row.name },
       counts: { likes: row.like_count, comments: row.comment_count, plays: row.play_count },
@@ -174,7 +183,7 @@ export const gameOver = createServerFn({ method: "POST" })
       latest: newest ? {
         id: newest.id, created_at: newest.created_at, maker: newest.author_id === row.author_id,
         body: me ? newest.body : newest.body.replace(EMAIL, "[email]"),
-        author: (await publicProfiles([newest.author_id])).get(newest.author_id) ?? null,
+        author: author ? { ...author, ...(pictures && { avatar_url: pictures.get(author.id) ?? null }) } : null,
       } : null,
     };
   });
@@ -277,9 +286,15 @@ export interface Comment {
   mine: boolean;
   /** Written by whoever made this game or piece. */
   maker: boolean;
-  author: PublicProfile | null;
+  author: Writer | null;
   badges?: string[];
+  /** The badge they show first. */
+  featured?: string | null;
   level?: number;
+  /** One of the game's own characters. */
+  npc?: boolean;
+  /** It played this game, and liked it. */
+  liked_it?: boolean;
 }
 export interface CommentsPage {
   post: Post;
@@ -292,7 +307,7 @@ export interface CommentsPage {
   comments: Comment[];
 }
 
-const COMMENT = "id, parent_id, reply_to, author_id, body, created_at, is_hidden, like_count";
+const COMMENT = "id, parent_id, reply_to, author_id, body, created_at, is_hidden, like_count, liked_it" as "id, parent_id, reply_to, author_id, body, created_at, is_hidden, like_count";
 /** The most comments one page of them holds, newest first. */
 const MOST = 500;
 const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
@@ -327,31 +342,37 @@ export const readComments = createServerFn({ method: "POST" })
     if (above.length) all.push(...((await anyone.from("game_comments").select(COMMENT).in("id", above)).data ?? []));
 
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    const { publicProfiles } = await import("@/lib/public-profiles.server");
+    const { publicProfiles, uploadedPictures } = await import("@/lib/public-profiles.server");
     const { badgesByPlayer, levelsByPlayer } = await import("@/lib/badges.functions");
     const writers = [...new Set(all.map((c) => c.author_id))];
-    const [authors, badges, levels, liked, blocked] = await Promise.all([
+    const [authors, pictures, badges, levels, liked, blocked] = await Promise.all([
       publicProfiles(writers),
-      me ? badgesByPlayer(db, writers) : {} as Record<string, string[] | undefined>,
+      me ? uploadedPictures(writers) : null,
+      me ? badgesByPlayer(db, writers) : {} as Awaited<ReturnType<typeof badgesByPlayer>>,
       me ? levelsByPlayer(db, writers) : {} as Record<string, number | undefined>,
       me ? db.from("comment_likes").select("comment_id").eq("user_id", me.id).order("created_at", { ascending: false }).limit(1000).then((r) => new Set((r.data ?? []).map((l) => l.comment_id))) : new Set<string>(),
       me ? db.from("blocks").select("blocked_id").eq("blocker_id", me.id).then((r) => new Set((r.data ?? []).map((b) => b.blocked_id))) : new Set<string>(),
     ]);
     const shown = all.filter((c) => !blocked.has(c.author_id));
     const tops = new Set(shown.filter((c) => !c.parent_id).map((c) => c.id));
+    const authorOf = (id: string): Writer | null => {
+      const p = authors.get(id);
+      return p ? { ...p, ...(pictures && { avatar_url: pictures.get(id) ?? null }) } : null;
+    };
     return {
       ...page,
       comments: shown.filter((c) => !c.parent_id || tops.has(c.parent_id)).map(({ author_id, ...c }) => ({
         ...c,
+        ...badges[author_id],
         reply_to: c.reply_to === c.parent_id ? null : c.reply_to,
         // As in the forum: a visitor, and a search engine, reads no email addresses.
         body: me ? c.body : c.body.replace(EMAIL, "[email]"),
         liked: liked.has(c.id),
         mine: author_id === me?.id,
         maker: !!row.author_id && author_id === row.author_id,
-        author: authors.get(author_id) ?? null,
-        badges: badges[author_id],
-        level: me && authors.has(author_id) ? levels[author_id] ?? 1 : undefined,
+        author: authorOf(author_id),
+        level: me && authors.has(author_id) && !isNpc(author_id) ? levels[author_id] ?? 1 : undefined,
+        npc: isNpc(author_id),
       })),
     };
   });

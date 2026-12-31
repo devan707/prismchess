@@ -47,7 +47,7 @@ export function People({ people }: { people: Person[] }) {
 function Who({ name, line, face }: { name: string; line: string; face: React.ReactNode }) {
   return (
     <div className="flex items-start gap-2">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">{face}</span>
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted">{face}</span>
       <div className="min-w-0">
         <p className="title-card line-clamp-2 break-words text-sm">{name}</p>
         <p className="text-xs text-muted-foreground">{line}</p>
@@ -80,7 +80,7 @@ function PersonCard({ person: p }: { person: Person }) {
   };
   return (
     <div className={CARD}>
-      <Who name={p.name} line={p.line} face={<Avatar author={{ id: null, username: null, avatar_url: null, name: p.name, avatar: p.avatar }} className="h-9 w-9 text-base" />} />
+      <Who name={p.name} line={p.line} face={<Avatar author={{ id: p.id, username: p.username, avatar_url: p.avatar_url ?? null, name: p.name, avatar: p.avatar }} className="h-9 w-9 text-base" />} />
       {p.matchId
         ? <Button variant="secondary" className="mt-auto" disabled={busy} onClick={() => playAgain(p.matchId!)} aria-label={`Offer ${p.name} a rematch`}>Rematch</Button>
         : <Button variant="outline" className="mt-auto" disabled={busy} onClick={message} aria-label={`Message ${p.name}`}>Message</Button>}

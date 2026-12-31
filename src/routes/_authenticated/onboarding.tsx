@@ -22,6 +22,7 @@ import { FRIEND } from "@/lib/shards";
 import { isReservedUsername, TOS_VERSION, PRIVACY_VERSION } from "@/lib/legal";
 import { setupProblem, validUsername, type NameStatus } from "@/lib/setup-check";
 import logoUrl from "@/assets/logo.webp";
+import { accountChanged } from "@/hooks/useAccountName";
 
 export const Route = createFileRoute("/_authenticated/onboarding")({
   head: () => ({ meta: [{ title: "Welcome · Prism Chess" }] }),
@@ -161,6 +162,7 @@ function OnboardingPage() {
           community_updates_opt_in: emailUpdates,
         },
       });
+      accountChanged();
       forgetFriend();
       toast.success(`Welcome, ${displayName.trim()}!`, friend ? { description: `Finish a game, and you and your friend get ${FRIEND.shards} shards each.`, duration: 8000 } : undefined);
       setUpDone();

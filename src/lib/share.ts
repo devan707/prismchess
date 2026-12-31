@@ -3,6 +3,9 @@
 export const SITE_ORIGIN = "https://www.prismchess.app";
 export const DEFAULT_SHARE_IMAGE = `${SITE_ORIGIN}/og-banner.jpg?v=4`;
 
+/** The one address search engines should know a page by. */
+export const canonical = (path: string) => [{ rel: "canonical", href: `${SITE_ORIGIN}${path}` }];
+
 /** Address of the picture made for a shared page. */
 export function shareImagePath(kind: "v" | "g" | "p" | "m", id: string): string {
   return `/api/public/share-img/${kind}/${encodeURIComponent(id)}.png`;

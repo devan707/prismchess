@@ -43,7 +43,9 @@ test("notifications come after setup and new terms, and never two boxes in one v
 // ── Keeping them working ────────────────────────────────────────────────────
 const saved: string[] = [];
 let known = new Set<string>();
+let serverKey = "AAAA";
 mock.module("../src/lib/push.functions", () => ({
+  getPushKey: async () => ({ key: serverKey }),
   savePushSubscription: async ({ data }: { data: { endpoint: string } }) => {
     saved.push(data.endpoint);
     const isNew = !known.has(data.endpoint);
@@ -56,15 +58,15 @@ mock.module("../src/lib/push.functions", () => ({
 const g = globalThis as Record<string, unknown>;
 const before = { window: g.window, navigator: g.navigator, localStorage: g.localStorage, Notification: g.Notification };
 const put = (o: Record<string, unknown>) => { for (const [k, value] of Object.entries(o)) Object.defineProperty(g, k, { value, configurable: true, writable: true }); };
-let sub: { endpoint: string; unsubscribe: () => Promise<void>; toJSON: () => object } | null;
+let sub: { endpoint: string; options?: { applicationServerKey: ArrayBuffer }; unsubscribe: () => Promise<void>; toJSON: () => object } | null;
 let made = 0;
 let asked = 0;
 beforeEach(() => {
-  saved.length = 0; known = new Set(); sub = null; made = 0; asked = 0;
+  serverKey = "AAAA"; saved.length = 0; known = new Set(); sub = null; made = 0; asked = 0;
   const store = new Map<string, string>();
   const pushManager = {
     getSubscription: async () => sub,
-    subscribe: async () => (sub = { endpoint: `https://push.example/${++made}`, unsubscribe: async () => { sub = null; }, toJSON: () => ({ keys: { p256dh: "p", auth: "a" } }) }),
+    subscribe: async (o: { applicationServerKey: Uint8Array<ArrayBuffer> }) => (sub = { endpoint: `https://push.example/${++made}`, options: { applicationServerKey: o.applicationServerKey.buffer }, unsubscribe: async () => { sub = null; }, toJSON: () => ({ keys: { p256dh: "p", auth: "a" } }) }),
   };
   const window = { location: { hostname: "www.prismchess.app" }, PushManager: {}, Notification: {} } as Record<string, unknown>;
   Object.assign(window, { self: window, top: window });
@@ -105,4 +107,28 @@ test("someone who turned them off is left alone, and nobody is asked without a t
   put({ Notification: { permission: "default", requestPermission: async () => { asked++; return "default"; } } });
   await keepPushWorking("me", 1_900_000_000);
   expect(asked).toBe(1);
+});
+
+test("a device that signed up with another key signs up again by itself", async () => {
+  const { keepPushWorking } = await import("../src/lib/push-device");
+  await keepPushWorking("me", 1_000);
+  serverKey = "BBBB";
+  await keepPushWorking("me", 90_000_000);
+  expect(saved).toEqual(["https://push.example/1", "https://push.example/2"]);
+  expect(asked).toBe(0);
+});
+
+test("the key pair is always the same for a secret, and really signs", async () => {
+  const { pushKeysFrom } = await import("../src/lib/push-key.server");
+  const webpush = (await import("web-push")).default;
+  const keys = pushKeysFrom("a secret");
+  expect(pushKeysFrom("a secret")).toEqual(keys);
+  expect(pushKeysFrom("another").publicKey).not.toBe(keys.publicKey);
+  expect(Buffer.from(keys.publicKey, "base64url").length).toBe(65);
+  const { Authorization } = webpush.getVapidHeaders("https://push.example", "mailto:a@b.co", keys.publicKey, keys.privateKey, "aes128gcm");
+  const [, jwt, k] = Authorization.match(/^vapid t=(.+), k=(.+)$/)!;
+  expect(k).toBe(keys.publicKey);
+  const [head, body, sig] = jwt.split(".");
+  const key = await crypto.subtle.importKey("raw", Buffer.from(k, "base64url"), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+  expect(await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, Buffer.from(sig, "base64url"), Buffer.from(`${head}.${body}`))).toBe(true);
 });

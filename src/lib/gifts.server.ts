@@ -211,6 +211,16 @@ export async function stopWeekly(id: string, db: Db = database): Promise<void> {
   else await keepWeekly(id, db);
 }
 
+/** Stops this player's weekly gift, if they have one. False when giving is switched off. */
+export async function stopGivingOf(userId: string): Promise<boolean> {
+  const mode = giftMode();
+  if (mode === "off") return false;
+  const { shards } = await import("@/lib/shards.server");
+  const { weekly } = await shards<{ weekly: { id: string } | null }>("my_giving", { _user: userId, _live: mode === "live" });
+  if (weekly) await stopWeekly(weekly.id);
+  return true;
+}
+
 /** Stripe's notices come in here. */
 export async function stripeNotice(request: Request, db?: Db): Promise<Response> {
   if (giftMode() === "off") return new Response("Not set up", { status: 503 });

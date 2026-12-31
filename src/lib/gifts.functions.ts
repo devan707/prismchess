@@ -90,13 +90,8 @@ export const putInCommunityChest = createServerFn({ method: "POST" })
 export const stopGiving = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ ok: boolean }> => {
-    const { giftMode, stopWeekly } = await import("@/lib/gifts.server");
-    const { shards } = await import("@/lib/shards.server");
-    const mode = giftMode();
-    if (mode === "off") return { ok: false };
-    const { weekly } = await shards<{ weekly: (Weekly & { id: string }) | null }>("my_giving", { _user: context.userId, _live: mode === "live" });
-    if (weekly) await stopWeekly(weekly.id);
-    return { ok: true };
+    const { stopGivingOf } = await import("@/lib/gifts.server");
+    return { ok: await stopGivingOf(context.userId) };
   });
 
 

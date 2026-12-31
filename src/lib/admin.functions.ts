@@ -96,6 +96,17 @@ export const adminDeleteGameComment = createServerFn({ method: "POST" })
   });
 
 // ─── Published games (variant feeds) ───────────────────────────────────────
+/** Puts a shared game on Home for the rest of this week. */
+export const adminGameOfTheWeek = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ gameId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertMod(context);
+    await (await import("./weekly-game.server")).setGameOfTheWeek(data.gameId, context.userId);
+    await log(context, "published_game.week", "published_game", data.gameId, {});
+    return { ok: true };
+  });
+
 export const adminSetPublishedGameFlags = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) =>

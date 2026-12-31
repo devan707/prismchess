@@ -46,9 +46,11 @@ export function CreateChallengeDialog({
   const [game, setGame] = useState<GamePick>(BUILTIN_PICKS[0]);
   /** What lies over the box: all the games, or a look at the chosen one. */
   const [step, setStep] = useState<"pick" | "look" | null>(null);
-  const [time, setTime] = useState<Pick<ChessSetup, "minutes" | "increment">>({ minutes: 10, increment: 0 });
+  /** Anyone can take a game at 3 days a move, whenever they come by. A friend with the link is there now. */
+  const [picked, setPicked] = useState<Pick<ChessSetup, "minutes" | "increment"> | null>(null);
   const [side, setSide] = useState<ChessSetup["color"]>("random");
   const [visibility, setVisibility] = useState<"public" | "link">(defaultVisibility);
+  const time = picked ?? { minutes: visibility === "public" ? null : 10, increment: 0 };
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<CreatedGame | null>(null);
 
@@ -141,7 +143,7 @@ export function CreateChallengeDialog({
           <div className="space-y-4">
             {!presetDesign && <GameRow game={game} onLook={() => setStep("look")} onChange={() => setStep("pick")} />}
 
-            <SpeedPick value={time} onChange={setTime} person />
+            <SpeedPick value={time} onChange={setPicked} person />
             <ColorPick value={side} onChange={setSide} />
 
             {!lockVisibility && (

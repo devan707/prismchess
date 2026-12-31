@@ -7,6 +7,7 @@ import { LevelTag } from "@/components/levels/LevelTag";
 import { Avatar, EditBox, PostingAs } from "@/components/forum/parts";
 import { HiddenNote } from "@/components/HiddenNote";
 import { ChevronDown } from "@/components/icons";
+import { NpcTag } from "@/components/social/NpcTag";
 import { SharedCard } from "@/components/social/SharedCard";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -66,8 +67,8 @@ function One({ branch: b, ...doing }: { branch: Branch<Reply> } & Doing) {
           {r.author?.username
             ? <Link to="/u/$username" params={{ username: r.author.username }} className="truncate text-sm font-medium text-foreground hover:underline">{name}</Link>
             : <span className="truncate text-sm font-medium text-foreground">{name}</span>}
-          <LevelTag level={r.author?.level} />
-          <NameBadges ids={r.author?.badges} />
+          {r.author?.npc ? <NpcTag /> : <LevelTag level={r.author?.level} />}
+          <NameBadges ids={r.author?.badges} featured={r.author?.featured} />
           <span className="shrink-0">· <time dateTime={r.created_at} title={new Date(r.created_at).toLocaleString()}>{when(r.created_at)}</time>{r.edited_at && " · edited"}</span>
         </div>
         <button type="button" className="act -mr-2 shrink-0" aria-expanded={!shut} aria-label={shut ? `Show ${name}'s reply` : `Fold away ${name}'s reply${folded > 1 ? " and its answers" : ""}`} onClick={() => setShut(!shut)}>

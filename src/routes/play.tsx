@@ -25,7 +25,8 @@ import { END_REASON_LABEL } from "@/game/rules";
 import { isStandardChess, STANDARD_NAME } from "@/game/standard";
 import { CHESS_LEVELS, levelName, variantLevel } from "@/game/chess/levels";
 import { timeLeft, type ClockSetting } from "@/game/chess/clock";
-import { PlayerStrip } from "@/components/chess/PlayerStrip";
+import { PlayerStrip, type StripPlayer } from "@/components/chess/PlayerStrip";
+import { useMyStrip } from "@/hooks/useMyStrip";
 import { Took } from "@/components/chess/Took";
 import { PieceBeside, PieceTip } from "@/components/chess/PieceTip";
 import { useBeside } from "@/hooks/useBeside";
@@ -59,7 +60,8 @@ import { clipStart, statesOf } from "@/game/moments";
 import { momentTitle } from "@/lib/moment-words";
 import { ShareMineLine } from "@/components/designer/ShareAsk";
 import { mineOf } from "@/lib/share-ask";
-import { postOfGame } from "@/lib/post";
+import { pageOf, postOfGame } from "@/lib/post";
+import { ChallengeButton, useMaker } from "@/components/multiplayer/ChallengeButton";
 import { useSocial, useViewer } from "@/lib/social-store";
 import { closeReminder, myProgress, reminderFits, type Progress } from "@/lib/get-started";
 import { recordSoloGame } from "@/lib/history.functions";
@@ -69,7 +71,6 @@ import { TutorialDialog } from "@/components/TutorialDialog";
 import { learnFromLoss } from "@/game/ai/learn-from-loss";
 import { GameLesson } from "@/components/learn/GameLesson";
 import { lessonFor } from "@/game/lessons";
-import { loadFirstPiece } from "@/lib/first-piece";
 import { noteFinished, notePlaying } from "@/lib/recent-games";
 import { hasSeenTutorial, markTutorialSeen } from "@/lib/tutorial-state";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
@@ -158,6 +159,7 @@ function Play({ design, name, setup, board3d, waiting, guide }: { design: Design
   const both = setup.opponent === "same";
   const [humanColor, setHumanColor] = useState<Color>(() => (both ? "w" : drawColor(setup.color)));
   const [turnBoard, setTurnBoard] = useState(!!setup.turnBoard);
+  const me = useMyStrip(both);
   const prefs = useMemo(() => loadDefaultPrefs(), []);
   const [difficulty, setDifficulty] = useState<Difficulty>(setup.level);
   const [showHints, setShowHints] = useState<boolean>(prefs.showHints);
@@ -179,6 +181,7 @@ function Play({ design, name, setup, board3d, waiting, guide }: { design: Design
     <GameView
       key={resetKey}
       humanColor={humanColor}
+      me={me}
       both={both}
       turnBoard={turnBoard}
       setTurnBoard={(on) => {
@@ -209,6 +212,8 @@ function Play({ design, name, setup, board3d, waiting, guide }: { design: Design
 interface GVProps {
   /** The side the player has. With both sides here, the one that starts at the bottom. */
   humanColor: Color;
+  /** Their picture, level and badge, for a player with an account. */
+  me?: StripPlayer;
   /** Both sides are moved on this device, and there is no computer. */
   both: boolean;
   /** Then the side to move can always be at the bottom. */
@@ -235,7 +240,7 @@ interface GVProps {
   onNewGame: () => void;
 }
 
-function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock: clockSetting, waiting, showHints, tipsOn, design, name, guide, board3d, flipped, setHumanColor, setDifficulty, setShowHints, setTipsOn, setFlipped, onNewGame }: GVProps) {
+function GameView({ humanColor, me, both, turnBoard, setTurnBoard, difficulty, clock: clockSetting, waiting, showHints, tipsOn, design, name, guide, board3d, flipped, setHumanColor, setDifficulty, setShowHints, setTipsOn, setFlipped, onNewGame }: GVProps) {
   const navigate = useNavigate();
   const game = useGame({ humanColor, both, difficulty, design, clock: clockSetting, waiting });
   const {
@@ -311,6 +316,8 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
 
   // What was played, when it's a game everyone has. Its comments open in place of the end box.
   const [played] = useState(() => postOfGame(loadCurrentMeta()));
+  // A person to play it with next: whoever made it, or anyone.
+  const maker = useMaker(terminal && played?.kind === "game" ? { kind: "game", id: played.id } : null);
   const { sheet, sharing, mine: sharingMine, join } = useSocial();
   // The game itself comes first at the end. What else there is to ask waits for it.
   const [aboutGame, setAboutGame] = useState(false);
@@ -439,9 +446,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
       next.pathname !== current.pathname &&
       !(await ask({ title: "Leave this game?", line: "Your moves aren't saved, so you'd start over.", yes: "Leave", no: "Keep playing", danger: true })),
   });
-  // The piece from the first lessons: what they made comes after the game.
-  const [fromLessons] = useState(() => { const f = loadFirstPiece(); return f?.step === 4 && !!f.savedId && f.savedId === loadCurrentMeta()?.savedId; });
-  const handleQuit = () => navigate({ to: fromLessons ? "/learn" : "/lobby" });
+  const handleQuit = () => navigate({ to: "/lobby" });
   const handleNewGame = async () => {
     if (underWay && !(await ask({ title: "Start a new game?", line: "This one ends here.", yes: "New game", no: "Keep playing" }))) return;
     onNewGame();
@@ -534,6 +539,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
 
         <PlayerStrip
           name={names[near]}
+          player={me}
           note={checksNote(displayedState, near)}
           isTurn={!terminal && state.turn === near}
           running={!!clock?.since && clock.side === near}
@@ -585,12 +591,14 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
                   <EmailAsk audience={askEmail} onClose={() => setAskEmail(null)} />
                 </div>
               )}
-              {fromLessons && !present && <Button asChild variant="secondary" className="w-full"><Link to="/learn">See what you made</Link></Button>}
-              {started && !fromLessons && !present && !firstGame && !askEmail && askedEnough && aboutGame && <ShareMineLine game={ownGame} />}
+              {started && !present && !firstGame && !askEmail && askedEnough && aboutGame && <ShareMineLine game={ownGame} />}
             </div>
             </div>
               <div className="grid shrink-0 grid-cols-2 gap-2 px-5 pb-5">
                 <Button className="col-span-2" variant={present && !present.kept ? "outline" : "default"} autoFocus onClick={handleNewGame}><RefreshCw /> New game</Button>
+                {played && !standard && !both && maker !== undefined && (
+                  <ChallengeButton className="col-span-2 min-w-0" variant="secondary" game={{ kind: played.kind === "builtin" ? "builtin" : "game", id: played.id }} maker={maker} from={pageOf(played)} />
+                )}
                 {canReview && (
                   <Button className={standard && !both ? "" : "col-span-2"} onClick={() => setReviewOpen(true)} variant="secondary">
                     <Brain /> {standard ? "Review" : "Review the game"}

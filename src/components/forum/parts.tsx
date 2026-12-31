@@ -5,22 +5,28 @@ import { NameBadges } from "@/components/badges/BadgePicture";
 import { LitFace } from "@/components/give/Lit";
 import { LevelTag } from "@/components/levels/LevelTag";
 import { AvatarFace } from "@/components/profile/AvatarFace";
+import { NpcTag } from "@/components/social/NpcTag";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { when } from "@/lib/when";
 import { updateLabel } from "@/lib/updates";
 import type { ForumAuthor } from "@/lib/forum.functions";
+import { npcBehind } from "@/lib/npcs";
 import { HouseRulesLink } from "@/components/HouseRulesLink";
 
 export const errorText = (e: unknown, fallback = "Something went wrong. Try again.") =>
   e instanceof Error && e.message ? e.message : fallback;
 
-export function Avatar({ author, className = "h-8 w-8 text-sm" }: { author: ForumAuthor | null; className?: string }) {
+/** What a round picture needs. An NPC shows their portrait. For a player an uploaded picture always goes first. */
+export type Face = Partial<ForumAuthor> & Pick<ForumAuthor, "username" | "name" | "avatar">;
+
+export function Avatar({ author, className = "h-8 w-8 text-sm", loaded = true }: { author: Face | null; className?: string; loaded?: boolean }) {
+  const npc = npcBehind(author);
   return (
     <LitFace name={author?.username} className={className}>
-      {author?.avatar_url
+      {loaded && (author?.avatar_url && !npc
         ? <img src={author.avatar_url} alt="" loading="lazy" className="h-full w-full object-cover" />
-        : <AvatarFace avatar={author?.avatar} name={author?.name} />}
+        : <AvatarFace avatar={author?.avatar} name={author?.name} npc={npc?.key} />)}
     </LitFace>
   );
 }
@@ -37,8 +43,8 @@ export function Byline({ author, at, edited }: { author: ForumAuthor | null; at:
           ) : (
             <span className="truncate">{author?.name ?? "Former player"}</span>
           )}
-          <LevelTag level={author?.level} />
-          <NameBadges ids={author?.badges} />
+          {author?.npc ? <NpcTag /> : <LevelTag level={author?.level} />}
+          <NameBadges ids={author?.badges} featured={author?.featured} />
         </div>
         <time dateTime={at} title={new Date(at).toLocaleString()}>{when(at)}</time>
         {edited && " · edited"}

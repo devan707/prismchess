@@ -42,6 +42,7 @@ export function AdminBadge() {
         <Link to="/admin/announcements" className="block rounded px-3 py-2.5 text-sm hover:bg-accent">Announcements</Link>
         <Link to="/admin/audit" className="block rounded px-3 py-2.5 text-sm hover:bg-accent">Staff log</Link>
         <Link to="/admin/stats" className="block rounded px-3 py-2.5 text-sm hover:bg-accent">Numbers</Link>
+        {isAdmin && <Link to="/admin/npcs" className="block rounded px-3 py-2.5 text-sm hover:bg-accent">NPCs</Link>}
         {isAdmin && (
           <Link to="/admin/users" className="block rounded px-3 py-2.5 text-sm hover:bg-accent">Players</Link>
         )}

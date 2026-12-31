@@ -48,7 +48,8 @@ export interface Said {
 }
 /** What goes to the maker of the game, from what the Wizard just said. */
 export const forMaker = (said: Said, first: string | undefined, made: unknown): ForMaker => {
-  const wish = said.fix?.wish ?? said.wish ?? first ?? said.you;
+  // What they said just now is what he can't do, not what they began with.
+  const wish = said.fix?.wish ?? said.wish ?? said.you ?? first;
   return {
     kind: "wish", details: { wish, missing: said.missing, made },
     about: [wish && `Asked the Wizard for: ${wish}`, said.missing && said.missing !== wish && `He can't do yet: ${said.missing}`].filter(Boolean).join("\n"),

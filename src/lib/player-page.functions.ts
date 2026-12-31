@@ -71,6 +71,8 @@ export interface PlayerPage {
   favorites: PlayerPageFavorite[];
   /** Badge ids, oldest first. */
   badges: string[];
+  /** The badge they show first beside their name. */
+  featured: string | null;
   points: number;
   level: number;
 }
@@ -92,7 +94,8 @@ export const getPlayerPage = createServerFn({ method: "POST" })
     const more = <T extends { id: string }>(rows: T[] | null, id: string) => rows?.find((r) => r.id === id);
     return {
       ...page,
-      badges: badges[page.profile.id] ?? [],
+      badges: badges[page.profile.id]?.badges ?? [],
+      featured: badges[page.profile.id]?.featured ?? null,
       points: standing.data?.points ?? 0,
       level: standing.data?.level ?? 1,
       games: page.games.map((g) => ({ ...g, ...more(games.data, g.id), design: boardPicture(g.design) })),

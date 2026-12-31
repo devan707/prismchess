@@ -1,5 +1,4 @@
-import { deletePushSubscription, savePushSubscription } from "@/lib/push.functions";
-import { VAPID_PUBLIC_KEY } from "@/lib/vapid";
+import { deletePushSubscription, getPushKey, savePushSubscription } from "@/lib/push.functions";
 
 /** Notifications on this device. The browser asks only after a tap on a button of ours:
  *  nothing here but `turnOnPush` makes it ask. */
@@ -7,8 +6,8 @@ import { VAPID_PUBLIC_KEY } from "@/lib/vapid";
 const SW = "/push-sw.js";
 /** Someone turned them off here themselves. That stays off until they turn them on again. */
 const OFF_KEY = "pc:pushOff";
-/** What was saved last, and when. */
-const SAVED_KEY = "pc:pushSaved";
+/** What was saved last, and when. The 2: every device has to sign up again with the key that works. */
+const SAVED_KEY = "pc:pushSaved2";
 const DAY = 86_400_000;
 
 const read = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -42,8 +41,9 @@ export function pushState(): PushState {
   return Notification.permission === "default" ? "ask" : Notification.permission;
 }
 
-const theKey = (): Uint8Array<ArrayBuffer> => {
-  const raw = atob((VAPID_PUBLIC_KEY + "=".repeat((4 - (VAPID_PUBLIC_KEY.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+const theKey = async (): Promise<Uint8Array<ArrayBuffer>> => {
+  const { key } = await getPushKey();
+  const raw = atob((key + "=".repeat((4 - (key.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 };
 
@@ -54,7 +54,7 @@ export const currentSubscription = async () => (await (await registration())?.pu
 async function subscribe(startOver = false): Promise<PushSubscription> {
   if (!(await registration())) await navigator.serviceWorker.register(SW, { scope: "/" });
   const { pushManager } = await navigator.serviceWorker.ready;
-  const key = theKey();
+  const key = await theKey();
   const old = await pushManager.getSubscription();
   if (old) {
     const made = old.options?.applicationServerKey;

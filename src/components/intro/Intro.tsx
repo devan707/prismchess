@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { markWelcomed } from "@/lib/announcements.functions";
-import { loadFirstPiece } from "@/lib/first-piece";
 import { promptClosed, usePromptTurn } from "@/lib/prompt-turn";
 import { useSocial } from "@/lib/social-store";
 import { finishedFirstGame } from "@/lib/recent-games";
@@ -107,11 +106,9 @@ export function WelcomeLetter() {
   );
 }
 
-/** The letter, and the way into the first lessons. Closing it in any way counts as seen. */
+/** The letter, and the way to a first piece. Closing it in any way counts as seen. */
 export function IntroDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
-  // Their first game may be the one the lessons end with.
-  const made = loadFirstPiece()?.step === 4;
   const close = () => {
     markTutorialSeen(INTRO_ID);
     onClose();
@@ -126,7 +123,7 @@ export function IntroDialog({ open, onClose }: { open: boolean; onClose: () => v
         </DialogHeader>
         <WelcomeLetter />
         <div className="grid grid-cols-3 gap-2">
-          <Button className="col-span-3 h-12 text-base font-bold" onClick={() => { close(); void navigate({ to: "/learn" }); }}>{made ? "See what you made" : "Make your first piece"}</Button>
+          <Button className="col-span-3 h-12 text-base font-bold" onClick={() => { close(); void navigate({ to: "/pieces/new" }); }}>Make your first piece</Button>
           <Button variant="outline" className="col-span-2 min-h-11" onClick={() => { close(); void navigate({ to: "/forum" }); }}>Visit the forum</Button>
           <Button variant="ghost" className="min-h-11" onClick={close}>Skip</Button>
         </div>
