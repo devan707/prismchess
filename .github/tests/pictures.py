@@ -31,7 +31,9 @@ async def ability(g): await build(g); await tap(g, "Add an ability", exact=False
 async def look(g): await build(g); await tap(g, "Pick a look")
 async def bell(g):
     await g.wait_for_timeout(2500)
-    if await g.get_by_text("Not now").count(): await g.get_by_text("Not now").first.click(timeout=5000)  # the "Know when it's your move" window
+    for name in ("Accept", "Not now"):  # the new terms, then "Know when it's your move"
+        b = g.get_by_role("button", name=name, exact=True)
+        if await b.count(): await b.first.click(timeout=5000); await g.wait_for_timeout(1500)
     await g.locator("button[aria-label*='otification']").first.click(timeout=12000); await g.wait_for_timeout(1500)
 async def belltopiece(g): await bell(g); await g.get_by_text('Your picture for "Test Hawk"').first.click(timeout=12000); await g.get_by_text("The Wizard draws it").first.wait_for(timeout=20000); await g.wait_for_timeout(1200)
 async def belltocover(g): await bell(g); await g.get_by_text('Your picture for "Test Game"').first.click(timeout=12000); await g.get_by_text("What should it look like?").first.wait_for(timeout=20000); await g.wait_for_timeout(1500)
