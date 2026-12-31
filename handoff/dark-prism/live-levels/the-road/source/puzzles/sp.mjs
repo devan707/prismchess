@@ -1,0 +1,2 @@
+import {quest} from './solve.mjs';import {MAPS} from './maps.mjs';import {D} from './real.mjs';
+const g=D.start(quest(MAPS.A,12));let t=performance.now(),n=0,a=0,b=0,c=0;const ms=D.moves(g);console.log(ms.length);for(let i=0;i<300;i++){for(const m of ms){let q=performance.now();const h=D.clone(g);a+=performance.now()-q;q=performance.now();D.play(h,m);b+=performance.now()-q;q=performance.now();D.play(h,D.moves(h)[0]);c+=performance.now()-q;n++}}console.log(n,'clone',a/n*1e3,'play',b/n*1e3,'hunt',c/n*1e3,'us');

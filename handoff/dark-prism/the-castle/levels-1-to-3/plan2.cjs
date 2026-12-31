@@ -1,0 +1,2 @@
+// looks for a win in the courtyard and writes it to won-2.json
+const seed=+process.argv[2],w=+process.argv[3];process.env.ROOM='2';let k=seed*7919+1;const {C,beam}=require('./bot.cjs');C.room(2);const t=Date.now();for(let i=0;Date.now()-t<45000;i++){const r=beam(C.start(),w,30,t+50000);if(r.turns>0){const l=[];for(let e=r.end;e&&e.m;e=e.up)l.unshift(e.m);require('fs').writeFileSync('won-2.json',JSON.stringify(l));console.log('won',r.turns,'try',i);break;}if(r.turns===-2)break;}

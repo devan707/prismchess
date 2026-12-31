@@ -1,0 +1,1 @@
+import {game,Q,D,rng} from './real.mjs';import fs from 'fs';const l=process.argv[2];for(let i=+process.argv[3];i<200;i+=+process.argv[4]){const r=game(l,{careful:1},rng(i));if(r.over>0&&D.check(Q,r.list,l)){fs.writeFileSync(`won-${l}-${process.argv[3]}.json`,JSON.stringify(r.list));console.log(l,i,r.n,'turns');break}}

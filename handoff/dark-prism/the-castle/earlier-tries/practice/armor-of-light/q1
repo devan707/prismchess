@@ -1,0 +1,10 @@
+easy 1 90 2 40 {"sword":0,"armor":1} 11
+easy 2 90 2 40 {"sword":0,"armor":1} 11
+medium 1 90 2 40 {"sword":0,"armor":1} 11
+medium 2 90 2 40 {"sword":0,"armor":1} 11
+hard 1 90 2 40 {"sword":0,"armor":1} 11
+hard 2 90 2 40 {"sword":0,"armor":1} 11
+impossible 1 90 2 40 {"sword":0,"armor":1} 11
+impossible 2 90 2 40 {"sword":0,"armor":1} 11
+easy 1 90 2 40 {} 11
+easy 2 90 2 40 {} 11

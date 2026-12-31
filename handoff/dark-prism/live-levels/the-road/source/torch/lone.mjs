@@ -1,0 +1,1 @@
+import {board,many,simple,careful,waiter} from './long.mjs';const [label,map,js,pl,N]=process.argv[2].split('|');const o=JSON.parse(pl);o.play={simple,careful,waiter}[o.play??'simple'];console.log(label.padEnd(18),many(board(map,JSON.parse(js)),o,+N,2));

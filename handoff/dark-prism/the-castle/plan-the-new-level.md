@@ -1,0 +1,16 @@
+# The Castle, the new level before The Throne Room: the whole plan (Dec 29, 1:05 PM)
+D = decided by Devan, C = Claude's, shown to him 1:05 PM, not agreed until he says so. BUILT on a private test page 1:35 PM on his "Build it" (1:12 PM), link in README 16; live only on his own yes. Details and practice games: README.md, 16.
+
+Won when both doorkeepers have fallen (D: "Beat his guards at the doors"). Four of you: Warrior, princess, Wizard, king. Losing the Warrior, the princess or the Wizard loses the room (C, as in the other levels).
+Settled for the build, C: a turned king comes back with the Wizard's light or the princess's arrow; losing the king loses the room; your own blow only knocks him down. Purple floor by the doors = The Throne Room's rule, the nearer prism wins, with the Dark Prism one row behind the doors (keepers.cpp, NEAR=1 ARROW=1), REPLACES the fixed patch: the doorkeepers' own squares always stay purple, the rest gives way when the Wizard comes close. Tried: still nobody wins alone, 12 turns at the quickest in place of 14, a little easier (7 of 12 against 4 of 12 for a player who slips). To try before the build is called ready: the king turning in rooms two and three.
+Same rules in all three rooms (C): the Wizard's light reaches 2 squares, through bars and round corners, not through walls. The dead and the hounds stay out of it. The king has to stay in it: outside he turns on you.
+
+1. **Under the gatehouse, the gate puzzle** (D: his idea, "Yes, I think something like that"). Three gates by color, one of you gets locked in and is let out from above (C). No guards (C). Map three-rooms/s2.txt (room-one/n.txt had a hole: nobody was really locked in). Lines (C): Warrior "We broke out of here once." / Princess "Now we're breaking in."
+2. **The courtyard, the Houndmaster** (D: courtyard, "Behind his gate"). Two stones held, a third goes in; hounds out of the kennels at every whistle. Map room-two/yard.cpp. Lines (C), when he whistles first: Warrior "So that's who sent the hounds." / King "My own houndmaster." He's one of the dead, a skull under the hood; when he falls the hounds run off and he stays down (C, from words-check.md).
+3. **The throne room doors, the two doorkeepers** (D: "The two doorkeepers", the fight: "Yes, like this", 12:59 PM). One shield each, both down within a few turns, purple floor by the doors, soldiers. Map and rules room-three/keepers.cpp with ARROW=1. Lines (C, changed 1:15 PM after words-check.md): King "My doorkeepers. They never left their post." / Wizard "The Dark Prism is right behind that door. Here it's stronger than the light." When both have fallen: King "Rest now." (the princess, if he's dark right then).
+Then the doors open: The Throne Room.
+
+Levels: Easy and Medium start again at the room you lost in (D). Hard starts over (C, as on The Road). Easy has hints where they matter, he whistles less often and a fallen doorkeeper stays down longer; Hard the other way round (C).
+New art: board pieces for the Houndmaster and the doorkeepers, shown to him before they're used. No new painting inside the level. The journey back and the ending have their own list (dark-prism/cards.md).
+Where: private test page first, live only on his own yes and together with the journey back, The Throne Room and The Roof.
+Still open, not part of this build: the ending's four lines.

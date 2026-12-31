@@ -1,0 +1,10 @@
+// how both heroes stand when it goes dark, for three kinds of player. usage: level N kind '{hunt}' 
+import {D,Q,careful,simple,rng} from './real.mjs';const [,,l,N,kind,ov='{}',mp]=process.argv,R=rng(7);
+const bs=D.drawn(Q,l),QQ={...Q,...bs,levels:undefined,map:mp?JSON.parse(mp):bs.map,hunt:{...bs.hunt,...JSON.parse(ov)}};const gap=(a,b)=>Math.max(Math.abs((a/7|0)-(b/7|0)),Math.abs(a%7-b%7));
+// newcomer: heads for the next torch, takes the torch first, avoids squares shown red, no lookahead at the enemies' turn
+function newcomer(g,o,R){let b=[-1e9];const nx=D.torch(g,D.NEXT)>=0?D.NEXT:D.DOOR;for(const m of D.moves(g)){const z=D.play(D.clone(g),m);if(D.over(z)<0)continue;const H=D.cells.filter(s=>z.b[s]&&z.b[s]<=2),lit=Math.max(D.lamp(z,1),D.lamp(z,2));const first=D.torch(z,D.TORCHES[0])>=0;let v=first?-200:0;for(const h of H){v-=5*D.dist[first?D.TORCHES[0]:nx][h];}v-=40*D.threats(z).size;if(H.length>1){const d=H.map(h=>D.dist[nx][h]);v-=3*Math.abs(d[0]-d[1]);}v+=R()*o.fuzz-6*(o.been.get(H.join())??0);if(D.dec(m).kind===D.WAIT)v-=6;if(v>b[0])b=[v,m]}return b[1]??D.moves(g)[0]}
+let S={dark:0,resc:0,both3:0,reach:[],pre:0,one:0,twoNear:0};const n=+N;let dt=[];
+for(let k=0;k<n;k++){let went=0;const g=D.start(QQ,l),o={careful:1,noise:kind==='sharp'?4:12,fuzz:kind==='new'?8:kind==='sloppy'?20:35,been:new Map()};let t=0;const pick=kind==='new'||kind==='sloppy'||kind==='messy'?newcomer:careful;
+ while(D.act(g)<2&&!D.over(g)&&t<60){const H=D.cells.filter(s=>g.b[s]&&g.b[s]<=2);o.been.set(H.join(),(o.been.get(H.join())??0)+1);if(D.dark(g)&&!went++){S.dark++;const w=D.walker(g);const d=H.map(h=>w>=0?gap(w,h):99).sort((a,b)=>a-b);S.reach.push(d.join('/'));if(d[1]<=D.HUNT.save+1)S.twoNear++;else if(d[0]<=D.HUNT.save+1)S.one++;dt.push(D.tale(g).turn)}D.play(g,pick(g,o,R));t++;if(!D.over(g))D.play(g,D.moves(g)[0])}
+ if(D.act(g)>1)S.resc++;else if(!S.dark)S.pre++}
+const p=x=>Math.round(100*x/n)+'%';console.log(l,kind,ov,'| saved',p(S.resc),'| at dark: both near him',p(S.twoNear),'only one',p(S.one),'reached dark',p(S.dark),'turn',(dt.reduce((a,b)=>a+b,0)/dt.length).toFixed(1),S.reach.slice(0,12).join(' '));

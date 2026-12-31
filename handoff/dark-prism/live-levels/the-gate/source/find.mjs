@@ -1,0 +1,4 @@
+import {board,game,rng,newcomer,clone,holding,moves} from './gate.mjs';import {draw} from './view.mjs';
+const [,,map,k]=process.argv;const B=board(map,JSON.parse(k));const R=rng(11);const F=[];
+for(let q=0;q<1500;q++){const S=[];const r=game(B,{play:newcomer},R,60,(g,m)=>S.push([clone(g),m]));if(r.over<=0)continue;for(const[g,m]of S){const free=g.bones.filter(b=>![1,2,3].some(i=>g.h[i]===b.p));if(g.gate>=1&&g.h[1]>=0&&g.h[3]>=0&&holding(g,g.h[1])&&holding(g,g.h[3])&&free.length>=1&&free.length<=2&&free.every(b=>b.n<=3)&&B.dist(g.h[2],g.h[1])>2&&B.dist(g.h[2],g.h[3])>1&&g.en.length>=2)F.push([free.length*2+g.en.length*.5,g,m])}}
+F.sort((a,b)=>b[0]-a[0]);console.log(F.length);for(const[,g,m]of F.slice(0,+process.argv[4]||5))console.log('turn',g.turn,'gate',g.gate,'burst',g.burst,'face',g.face,JSON.stringify(m)+'\n'+draw(B,g)+'\n'+JSON.stringify({h:g.h,en:g.en.map(x=>[x.p,x.k,x.stun]),bones:g.bones.map(b=>[b.p,b.n])})+'\n');

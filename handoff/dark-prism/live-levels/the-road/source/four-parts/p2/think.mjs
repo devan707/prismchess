@@ -1,0 +1,4 @@
+import {D} from './base.mjs';
+const who=(g,p)=>D.cells.find(s=>g.b[s]===p)??-1,reply=g=>D.play(g,D.moves(g)[0]);
+/** Looks `depth` of its own turns ahead (the wolves have no dice, so a player can), keeping the `wide` best lines. ev: how good a position is. */
+export function ahead(g,ev,depth,wide,r,use=()=>true){let layer=[{g,first:null}],best=null;for(let d=0;d<depth&&layer.length;d++){const nx=[],seen=new Set();for(const x of layer)for(const q of D.moves(x.g)){if(!use(x.g,q))continue;const z=D.play(D.clone(x.g),q);if(D.over(z))continue;const p0=D.part(z);reply(z);if(D.over(z)<0)continue;const k=Buffer.from(z.b).toString('latin1')+D.hounds(z).map(h=>+h.low).join('');if(seen.has(k))continue;seen.add(k);nx.push({g:z,first:x.first??q,v:ev(z)+r()*.5})}if(!nx.length)break;nx.sort((a,b)=>b.v-a.v);layer=nx.slice(0,wide);best=layer[0]}return best?.first??D.moves(g).at(-1)}

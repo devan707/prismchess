@@ -1,0 +1,4 @@
+import * as X from './wolf2.mjs';const o={mode:5,slow:1,fire:'far',fixed:1,every:6,max:3,chase:+process.argv[2],...JSON.parse(process.argv[3]??'{}')};const R=X.rng(9);
+const planner={depth:1,wide:5,noise:4,slip:.05,see:.93};const kind=process.argv[4]==='p'?planner:X.BOTS.usual;
+let w=0,a=0,b=0,on=0,bu=0,n=+(process.argv[5]??150),lost=0;for(let i=0;i<n;i++){let g=X.start(o),at=0,br=0,st=0;while(!g.over&&g.t<60){const m=X.pick(g,o,kind,R);g=X.turn(g,m,o);if(m[0]==='B')st++;if(!at&&X.warm(g,o))at=g.t;if(at&&[18,25,32].includes(g.w))br++}if(g.over>0){w++;a+=at;b+=g.t-at;on+=br;bu+=st}else if(g.over<0)lost++}
+console.log(process.argv.slice(2).join(' '),'won',(100*w/n).toFixed(0)+'%','lost',(100*lost/n).toFixed(0)+'%','she reaches the fire on turn',(a/w).toFixed(1),'then',(b/w).toFixed(1),'turns, wolf on the bridge in',(on/w).toFixed(1),'of them, bursts',(bu/w).toFixed(1))

@@ -1,0 +1,15 @@
+// a still of the board as the page draws it (board only): node shot.mjs stage level turns seed out
+import fs from 'fs'; import {createRequire} from 'module'; const req=createRequire('/home/user/castle/'),rq=createRequire(import.meta.url); const {Resvg}=req('@resvg/resvg-js');
+const C=rq('../engine.js')();const [,,st,lv,tn,seed,out,q]=process.argv;let r=+seed*7919;const rnd=()=>(r=(r*1103515245+12345)&0x7fffffff)/0x7fffffff;
+C.level(lv,+st);const g=C.start(),seen={};for(let i=0;i<+tn*2&&!C.over(g);i++){const m=C.think(g,g.turn?C.L:{depth:2,slack:40},seen,rnd);C.play(g,m);const k=C.key(g);seen[k]=(seen[k]||0)+1;if(q==='has'&&g.has&&!g.turn)break}
+const b=(f,t='png')=>`data:image/${t};base64,`+fs.readFileSync(f).toString('base64'),U=96;const P='/tmp/png/';
+let h=`<image href="${b((+st===2?'roof':'floor')+'.png')}" width="1056" height="1248"/>`;
+for(let s=0;s<143;s++){const y=C.row(s),x=C.col(s);if(y===0||y===12||+st===2&&!C.isOpen(s))continue;const o=C.floor(g,s);h+=`<rect x="${x*U}" y="${y*U}" width="96" height="96" fill="${o>0?'#ffc247':o<0?'#2a0560':'#83819a'}" opacity="${o>0?.36:o<0?(+st===2?.34:.6):.62}"/>`;if(+st===2&&g.has&&C.rim(s))h+=`<rect x="${x*U+6}" y="${y*U+6}" width="84" height="84" rx="8" fill="none" stroke="#ff9b6b" stroke-width="5" stroke-dasharray="14 9"/>`}
+const src=fs.readFileSync('../page/game.js','utf8'),shade=src.match(/const SHADE = `([^`]*)`/)[1].replace(/<\/?svg[^>]*>/g,'');
+const gem=(c,l,t)=>`<g transform="${t}"><path d="M0-19 9-9V10L0 19-9 10V-9z" fill="${c}" stroke="#150c26" stroke-width="3"/><path d="M0-19V19M-9-9 0-3 9-9" stroke="${l}" stroke-width="2" fill="none"/></g>`;
+const im=['war-light','princess','wiz',0,0,'brother-dark','hawk','raven',1,1,1,'assassin','','assassin'];
+if(g.lamp)h+=`<svg x="480" y="0" width="96" height="96" viewBox="0 0 100 100">${gem('#fff6d8','#e3a932','translate(50 48) scale(1.7)')}</svg>`;
+for(let p=0;p<14;p++){const s=g.pos[p];if(s<0)continue;const x=C.col(s)*U,y=C.row(s)*U,o=C.owner(g,p),c=p<3||p===6?'#60cdff':o>0?'#ffc247':'#8a2cff';h+=`<radialGradient id="r${p}"><stop offset=".1" stop-color="${c}" stop-opacity=".75"/><stop offset=".68" stop-color="${c}" stop-opacity="0"/></radialGradient><circle cx="${x+48}" cy="${y+48}" r="73" fill="url(#r${p})"/>`;
+ const n=p===3?(o>0?'king':'king-dark'):p===4?(o>0?'queen':'queen-dark'):im[p];h+=n===1?`<svg x="${x}" y="${y}" width="96" height="96" viewBox="0 0 100 100">${shade}</svg>`:`<image href="${b(P+n+'.png')}" x="${x}" y="${y}" width="96" height="96"/>`;
+ h+=`<svg x="${x}" y="${y}" width="96" height="96" viewBox="0 0 100 100" overflow="visible">${p===0?`<path d="M8 30A52 52 0 0 1 92 30" transform="rotate(${g.face*45} 50 50)" fill="none" stroke="#ffcf4d" stroke-width="9" stroke-linecap="round"/>`:p===2&&!g.lamp?gem('#fff6d8','#e3a932','translate(84 20) scale(1.35)'):p===5&&!g.has?gem('#8d3dff','#e0c4ff','translate(84 20) scale(1.35)'):p===6&&g.has?gem('#8d3dff','#e0c4ff','translate(76 70) scale(1.4)'):''}</svg>`}
+fs.writeFileSync(out,new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="704" height="832" viewBox="0 0 1056 1248">${h}</svg>`).render().asPng());

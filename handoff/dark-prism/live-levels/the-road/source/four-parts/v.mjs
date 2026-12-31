@@ -1,0 +1,3 @@
+import {D,at,show,sq,R,C} from './base.mjs';import {solve,line} from './solve2.mjs';
+const g=at(1,sq(41,3),sq(40,4)),w=Object.values(solve(D.clone(g),+process.argv[2],{shots:4,stop:0})).sort((a,b)=>a.t-b.t)[0];if(!w){console.log('none');process.exit()}const l=[...line(w.w.p),w.w.m],o=[];let t=0;for(const m of l){t++;const d=D.dec(m),k=d.kind===D.SHOOT?'shot':D.kindles(g,m)?'hand':'';D.play(g,m);D.play(g,D.moves(g)[0]);o.push([`t${t} ${k} ${R(d.from)},${C(d.from)}>${R(d.to)},${C(d.to)} L${Math.max(D.lamp(g,1),D.lamp(g,2))}`,...show(g,28,44).trimEnd().split('\n')])}
+for(let i=0;i<o.length;i+=6){const c=o.slice(i,i+6);for(let j=0;j<17;j++)console.log(c.map(x=>(x[j]??'').padEnd(27)).join(''))}

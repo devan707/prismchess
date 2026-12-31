@@ -1,0 +1,3 @@
+import {board,game,rng,thinker,moves,lit} from './torch.mjs';
+const [,,seed='3',from='8',to='12']=process.argv;const B=board('easy',{litbow:false,endless:1,every:1,grow:4,brave:5,every2:4,grow2:20,fade1:5});
+let t=0;game(B,{shield:1,play:thinker,n:1,width:9},rng(+seed),60,(g,m)=>{t++;console.log('turn',t,'act',g.act,JSON.stringify(m??g.why),'holder',g.holder,'shield',g.shield);if(t>=+from&&t<=+to){for(let r=0;r<11;r++){let l='';for(let c=0;c<9;c++){const s=r*9+c,h=[1,2,3].find(i=>g.h[i]===s),x=g.hounds.find(x=>x.p===s);l+=h?'?WAZ'[h]:x?(x.stun?'z':x.low?'L':'h'):s===g.torch?'f':s===B.D&&g.bow?'X':lit(B,g,s)?'*':B.ch[s]===' '?' ':B.ch[s]==='W'||B.ch[s]==='A'||B.ch[s]==='f'?'.':B.ch[s]}console.log('  '+l)}}});

@@ -1,0 +1,9 @@
+{"lv":"easy","st":3,"n":400,"win":224,"turns":35.2,"kingMovedIn":275,"firstKing":5.6}
+{"lv":"easy","st":0,"n":400,"win":203,"turns":45.5,"kingMovedIn":384,"firstKing":5}
+{"lv":"easy","st":2,"n":400,"win":203,"turns":45.5,"kingMovedIn":384,"firstKing":5}
+{"lv":"medium","st":0,"n":400,"win":144,"turns":43.1,"kingMovedIn":368,"firstKing":5.9}
+{"lv":"medium","st":3,"n":400,"win":160,"turns":37.2,"kingMovedIn":334,"firstKing":6.7}
+{"lv":"medium","st":2,"n":400,"win":146,"turns":40.2,"kingMovedIn":357,"firstKing":6.1}
+{"lv":"hard","st":2,"n":400,"win":354,"turns":25.5,"kingMovedIn":280,"firstKing":7.7}
+{"lv":"hard","st":0,"n":400,"win":354,"turns":25.5,"kingMovedIn":280,"firstKing":7.7}
+{"lv":"hard","st":3,"n":400,"win":338,"turns":34.4,"kingMovedIn":371,"firstKing":6.8}

@@ -1,0 +1,6 @@
+import {NodeIO} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';import {weld,simplify,quantize,dedup,prune,textureCompress} from '@gltf-transform/functions';import {MeshoptSimplifier} from 'meshoptimizer';import sharp from 'sharp';import fs from 'fs';
+await MeshoptSimplifier.ready;const [,,M,O,...names]=process.argv;const io=new NodeIO().registerExtensions(ALL_EXTENSIONS);
+for(const n of names){const d=await io.read(`${M}/${n}_white.glb`);const p=d.getRoot().listMeshes()[0].listPrimitives()[0],t=p.getIndices().getCount()/3;
+await d.transform(dedup(),weld(),simplify({simplifier:MeshoptSimplifier,ratio:Math.min(1,22000/t),error:.002}),quantize(),textureCompress({encoder:sharp,targetFormat:'webp',quality:82,resize:[1024,1024]}),prune());
+await io.write(`${O}/${n}.glb`,d);const b=await io.read(`${M}/${n}_black.glb`);const m=b.getRoot().listMaterials()[0].getBaseColorTexture();if(m)await sharp(Buffer.from(m.getImage())).resize(1024,1024,{fit:'inside'}).webp({quality:80}).toFile(`${O}/${n}_dark.webp`);
+console.log(n,Math.round(t),'->',d.getRoot().listMeshes()[0].listPrimitives()[0].getIndices().getCount()/3,Math.round(fs.statSync(`${O}/${n}.glb`).size/1024)+'K')}

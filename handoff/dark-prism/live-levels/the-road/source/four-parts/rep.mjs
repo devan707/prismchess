@@ -1,0 +1,3 @@
+import {D,at,show,sq,R,C} from './base.mjs';
+const L='W>40,4 A 12,4>12,2|W 13,3>11,2|A 12,2>11,2|A 12,2>10,2|A 10,2>10,3|A 10,3>8,1|A 10,3>10,1|A 10,1>8,3|W 11,2>10,2|A 10,1>8,1|A 8,1>6,3|W 10,2>8,3|A 8,1>7,2|W 8,3>6,3|A 7,2>5,2|A 5,2>3,4'.split('|').map(x=>x.match(/(\d+),(\d+)>(\d+),(\d+)$/).slice(1).map(Number));
+const g=at(1,sq(41,3),sq(40,4));let t=0;for(const[a,b,c,d]of L){t++;const m=D.moves(g).find(m=>D.dec(m).from===sq(a+28,b)&&D.dec(m).to===sq(c+28,d));if(m===undefined){console.log(t,'cannot',a+28,b,c+28,d);console.log(show(g,28,46),D.lamp(g,1),D.lamp(g,2));break}D.play(g,m);const told=[];D.hunt(D.clone(g),told);D.play(g,D.moves(g)[0]);console.log(t,a+28,b,'>',c+28,d,JSON.stringify(told).slice(0,400));if(D.over(g)){console.log(show(g,28,46));break}}

@@ -1,0 +1,8 @@
+// first turns of a level, one picture a turn, with a slow start: node early.mjs level tag turns [w h]
+import {createRequire} from 'module';import fs from 'fs';const require=createRequire('/opt/node-tools/node_modules/x.js');const {chromium}=require('playwright');
+const [,,level,tag,turns='6',w='393',h='760']=process.argv;const list=JSON.parse(fs.readFileSync('/root/work/live/tests/fixtures/won-roads.json'))[level];
+const b=await chromium.launch({executablePath:'/root/work/chr/chromium',args:['--no-sandbox']});const p=await b.newPage({viewport:{width:+w,height:+h},deviceScaleFactor:1.25});p.on('pageerror',e=>console.log('ERR',e.message));let k=0;const S=async n=>{console.log(k,n,await p.evaluate(()=>document.getElementById('say').textContent+' | '+(document.querySelector('#toast.on')?.textContent??'')));await p.screenshot({path:`${tag}${k++}.png`})};
+const cards=async()=>{for(let i=0;i<14&&await p.evaluate(()=>{const s=document.querySelector('.st-skip');if(!s||!s.getClientRects().length)return false;s.click();return true});i++)await p.waitForTimeout(450)};
+await p.goto('http://localhost:8124/index.html');await p.waitForTimeout(400);await p.click(`[data-go=${level}]`);await p.waitForTimeout(800);await S('mission');await cards();await p.waitForTimeout(400);await cards();await S('mission2');await p.click('[data-go=play]');await p.waitForTimeout(900);await cards();const e=await p.$('button:text-is("Skip")');if(e&&await e.isVisible())await e.click();await p.waitForTimeout(900);await S('peek');await p.waitForTimeout(2300);await S('start');
+for(let t=0;t<+turns;t++){await p.evaluate(m=>T.commit(m),list[t*2]);await p.waitForFunction(q=>!T.busy&&T.past.length>=q,t*2+2);await p.waitForTimeout(500);await S('turn '+(t+1))}
+await b.close();

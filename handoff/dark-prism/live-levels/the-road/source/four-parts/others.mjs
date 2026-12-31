@@ -1,0 +1,7 @@
+// The other quests, built with the changed code: do they open and take ten turns?
+import {build} from '../real/page2.mjs';import {createRequire} from 'module';import fs from 'fs';const {chromium}=createRequire('/opt/node-tools/node_modules/x.js')('playwright');
+const id=process.argv[2];fs.writeFileSync(`/root/work/join/o-${id}.html`,build(id,id).replace('parent.postMessage(','(()=>{})(').replace('</script></body>','\nwindow.T={D,commit,fresh:()=>fresh(),get G(){return G},get past(){return past},get busy(){return busy}};</script></body>'));
+const b=await chromium.launch({executablePath:'/root/work/chr/chromium',args:['--no-sandbox']}),p=await(await b.newContext({viewport:{width:393,height:760},reducedMotion:'reduce'})).newPage(),errs=[];p.on('pageerror',e=>errs.push(e.message));await p.goto(`file:///root/work/join/o-${id}.html`);await p.waitForTimeout(900);
+for(const re of ['^easy','skip','^begin','^skip'])  {await p.evaluate(re=>[...document.querySelectorAll('button')].find(b=>b.offsetParent&&new RegExp(re,'i').test(b.textContent.trim()))?.click(),re);await p.waitForTimeout(700)}
+for(let i=0;i<10;i++){const r=await p.evaluate(()=>{if(T.busy||T.G.turn||T.D.over(T.G))return 0;const l=T.D.moves(T.G);T.commit(l[(T.past.length*7+3)%l.length]);return 1});for(let j=0;j<60&&await p.evaluate(()=>T.busy);j++)await p.waitForTimeout(60)}
+console.log(id,'turns',await p.evaluate(()=>T.past.length/2),'over',await p.evaluate(()=>T.D.over(T.G)),'errors',errs);await p.screenshot({path:`/root/work/join/o-${id}.png`});await b.close();

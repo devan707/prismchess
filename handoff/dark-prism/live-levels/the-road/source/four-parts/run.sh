@@ -1,0 +1,1 @@
+xargs -P 4 -d '\n' -I{} sh -c 'x=$1; n=${x%%|*}; o=${x#*|}; echo "[$n] $o => $(NOW=$n BR=$([ -z "$n" ] && echo 10) O="$o" SECS=${SECS:-24} timeout 100 node solve2.mjs ${B:-600} ${SH:-4} | grep -o "[A-Zahndw]*@[0-9]*\|no win\|time.*" | head -6 | tr "\n" " ")"' _ {}

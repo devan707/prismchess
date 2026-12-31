@@ -1,0 +1,4 @@
+#!/bin/bash
+# puts the frames together: a soft cross between the two scenes, a short fade in and out so that it loops cleanly. No sound track
+O=/mnt/project-files/prism-chess-cinematics/teaser; for c in tall:720:1280 wide:1280:720; do IFS=: read n w h <<< $c; [ $(ls /root/w/$n | wc -l) -ge 273 ] || continue
+ffmpeg -v error -y -framerate 30 -start_number 0 -i /root/w/$n/%04d.png -framerate 30 -start_number 135 -i /root/w/$n/%04d.png -filter_complex "[0]trim=end_frame=135,setpts=PTS-STARTPTS,scale=$w:$h:flags=area[a];[1]trim=end_frame=138,setpts=PTS-STARTPTS,scale=$w:$h:flags=area[b];[a][b]xfade=transition=fade:duration=0.4:offset=4.1,fade=t=in:st=0:d=0.3,fade=t=out:st=8.3:d=0.4,format=yuv420p[v]" -map "[v]" -an -c:v libx264 -preset slow -crf 25 -movflags +faststart -t 8.7 $O/3d-teaser-$n.mp4; ls -la $O/3d-teaser-$n.mp4; ffprobe -v error -show_entries stream=codec_name,width,height,nb_frames,duration -of csv=p=0 $O/3d-teaser-$n.mp4; done

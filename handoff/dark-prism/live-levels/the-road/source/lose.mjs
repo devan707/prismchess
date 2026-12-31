@@ -1,0 +1,8 @@
+// loses on purpose (waits) and opens the help before and after the Wizard has come
+import {createRequire} from 'module';const require=createRequire('/opt/node-tools/node_modules/x.js');const {chromium}=require('playwright');
+const b=await chromium.launch({executablePath:'/root/work/chr/chromium',args:['--no-sandbox']});const p=await b.newPage({viewport:{width:393,height:760}});p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto("http://localhost:8124/index.html");await p.click(`[data-go=normal]`);await p.waitForTimeout(3300);await p.screenshot({path:'lo0.png'});await p.click('[data-go=play]');await p.waitForTimeout(900);const e=await p.$('button:text-is("Skip")');if(e)await e.click();await p.waitForTimeout(3500);
+for(let i=0;i<20&&!await p.$('.end');i++){await p.click('#wait').catch(()=>{});await p.waitForFunction(()=>!T.busy||document.querySelector('.end'),null,{timeout:9000}).catch(()=>{});await p.waitForTimeout(100)}
+await p.waitForTimeout(1200);await p.screenshot({path:'lo1.png'});await p.click('.end [data-do=back]');await p.waitForTimeout(700);
+await p.evaluate(()=>{const e=document.querySelector('#floor [data-s]')});await p.click('[aria-label*=enu]').catch(()=>{});await p.waitForTimeout(400);await p.click('text=How to play');await p.waitForTimeout(500);console.log('wizard before:',await p.evaluate(()=>/wizard/i.test(document.querySelector('#over').textContent)));await p.evaluate(()=>{const o=[...document.querySelectorAll('#over *')].find(e=>e.scrollHeight>e.clientHeight+40&&getComputedStyle(e).overflowY!=='visible');o?.scrollTo(0,9999)});await p.waitForTimeout(300);await p.screenshot({path:'lo2.png'});
+await p.evaluate(()=>{for(const k of Object.keys(localStorage))console.log(k)});await b.close();

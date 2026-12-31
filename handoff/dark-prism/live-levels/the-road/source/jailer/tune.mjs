@@ -1,0 +1,11 @@
+// up to the rescue with a second torch at row,col. node tune.mjs level N row col '{hunt}' -> per kind of player
+import {D,Q,rng} from './real.mjs';const [,,l,N,r,c,ov='{}',kinds='new,sloppy,messy']=process.argv;
+const bs=D.drawn(Q,l),map=[...bs.map];if(+r>=0){const a=[...map[+r]];if(a[+c]!=='.')throw Error('not free '+map[+r]);a[+c]='u';map[+r]=a.join('')}const QQ={...Q,...bs,levels:undefined,map,hunt:{...bs.hunt,...JSON.parse(ov)}};
+function newcomer(g,o,R){let b=[-1e9];for(const m of D.moves(g)){const z=D.play(D.clone(g),m);if(D.over(z)<0)continue;const H=D.cells.filter(s=>z.b[s]&&z.b[s]<=2);const first=D.torch(z,D.TORCHES[0])>=0,have=D.torch(z,D.NEXT)<0;
+ const way=h=>first?D.dist[D.TORCHES[0]][h]:have?D.dist[D.DOOR][h]:D.dist[D.NEXT][h]+D.dist[D.DOOR][D.NEXT];let v=first?-600:have?25:0;for(const h of H)v-=5*way(h);v-=40*D.threats(z).size;if(H.length>1)v-=3*Math.abs(way(H[0])-way(H[1]));v+=R()*o.fuzz-6*(o.been.get(H.join())??0);if(D.dec(m).kind===D.WAIT)v-=6;if(v>b[0])b=[v,m]}return b[1]??D.moves(g)[0]}
+const out=[];for(const kind of kinds.split(',')){const R=rng(7),S={sav:0,got:0,gt:0,wind:0,turn:0,eaten:0,out1:0,out2:0,left:0};
+for(let k=0;k<+N;k++){const g=D.start(QQ,l),o={fuzz:{new:8,sloppy:20,messy:35}[kind],been:new Map()};let t=0,got=0,dk=0;
+ while(D.act(g)<2&&!D.over(g)&&t<60){const H=D.cells.filter(s=>g.b[s]&&g.b[s]<=2);o.been.set(H.join(),(o.been.get(H.join())??0)+1);if(!dk&&D.dark(g))dk=t;D.play(g,newcomer(g,o,R));t++;if(!got&&D.torch(g,D.NEXT)<0&&D.tale(g).turn>1&&!D.wind(g)){got=t;S.left+=Math.max(D.lamp(g,1)>0&&D.lamp(g,2)>0?Math.min(D.lamp(g,1),D.lamp(g,2)):0,0)}if(!D.over(g))D.play(g,D.moves(g)[0])}
+ if(got){S.got++;S.gt+=got}if(D.act(g)>1){S.sav++;S.turn+=D.tale(g).turn;S.row=(S.row??0)+D.cells.filter(s=>g.b[s]&&g.b[s]<=3).reduce((a,s)=>a+(s/7|0),0)/3;if(D.wind(g))S.wind++}else if(dk)got?S.out2++:S.out1++;else S.eaten++}
+const p=x=>Math.round(100*x/N);out.push(`${kind}: saved ${p(S.sav)}% (wind ${p(S.wind)}) got2 ${p(S.got)}% t${(S.gt/S.got).toFixed(1)} left ${(S.left/S.got).toFixed(1)} row ${((S.row??0)/S.sav).toFixed(1)} rescue t${(S.turn/S.sav).toFixed(1)} | out before 2nd ${p(S.out1)} after ${p(S.out2)} eaten ${p(S.eaten)}`)}
+console.log(l,r,c,ov,'\n  '+out.join('\n  '));

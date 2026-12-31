@@ -1,0 +1,2 @@
+import {game,rng,Q,D,careful} from './players.mjs';const [,,l,n,seed]=process.argv;for(const q of[Q,...Object.values(Q.levels)])q.rise={...q.rise,mode:"each",hold:1};
+const R=rng(+seed);let w=0;const L=[0,0,0,0];for(let i=0;i<+n;i++){const r=game(l,{},R,80);if(r.over>0){w++;L[D.cells.filter(s=>r.g.b[s]&&r.g.b[s]<=3).length]++}}console.log(l,'seed',seed,'won',Math.round(100*w/n),'heroes left in wins [0,1,2,3]',L.join(' '));

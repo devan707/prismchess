@@ -1,0 +1,627 @@
+From 93547e8f8668183d9a31f0b616d336cc69732c19 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 19:05:46 +0000
+Subject: [PATCH] Keep the optional move trail for a later version
+
+A variant's maker can turn on a paint trail that pieces leave as they move.
+Not part of 1.2. Kept here so it can be picked up with a paint variant.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/assets/trails/paint/splat.webp            | Bin 0 -> 3714 bytes
+ src/assets/trails/paint/stroke.webp           | Bin 0 -> 2082 bytes
+ src/assets/trails/paint/trail.json            |   1 +
+ src/components/chess/Board.tsx                |   4 +-
+ src/components/looks/LookSheet.tsx            |  17 ++++++
+ src/components/looks/MoveTrail.tsx            |  57 ++++++++++++++++++
+ src/components/looks/VariantLookPanel.tsx     |  20 ++++++
+ src/lib/looks.functions.ts                    |   1 +
+ src/looks/catalog.ts                          |  20 +++++-
+ src/looks/context.tsx                         |   8 ++-
+ src/looks/prefs.ts                            |   8 ++-
+ src/looks/sync.ts                             |   2 +-
+ src/looks/trail.ts                            |  50 +++++++++++++++
+ src/looks/types.ts                            |  15 +++++
+ .../migrations/20261224190000_look_prefs.sql  |   2 +-
+ tests/looks.test.ts                           |  28 +++++++++
+ 16 files changed, 223 insertions(+), 10 deletions(-)
+ create mode 100644 src/assets/trails/paint/splat.webp
+ create mode 100644 src/assets/trails/paint/stroke.webp
+ create mode 100644 src/assets/trails/paint/trail.json
+ create mode 100644 src/components/looks/MoveTrail.tsx
+ create mode 100644 src/looks/trail.ts
+
+diff --git a/src/assets/trails/paint/splat.webp b/src/assets/trails/paint/splat.webp
+new file mode 100644
+index 0000000000000000000000000000000000000000..34dda7e7bfc5c4cc030267ec05671cf93457ba58
+GIT binary patch
+literal 3714
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/src/assets/trails/paint/stroke.webp b/src/assets/trails/paint/stroke.webp
+new file mode 100644
+index 0000000000000000000000000000000000000000..1607ec840b60d258fb9e6b850e6bef094148efa7
+GIT binary patch
+literal 2082
+zcmV+-2;KKmNk&E*2mk<AMM6+kP&il$0000G0001g0RUeB06|PpNQVai009BUZ6qnu
+z(9z80pYR^n(J!L^6CnSfA;p?VB+(U$lbI=Nl}8#*)*M$9Qp!pslhsAkbi5HRWLcrs
+zf+^l|6_Kr)kv3M*jGNq1Y7cQK5E<oFG8nXNB+20qd!M_TBM=c2;P0I;`smHBXPoC5
+zR;6_coo8W`=Pi+>4x!77lymp6b1YLO+1j?Y&HsJBOo<@n3d_vX&<?uju7VkdVUG0&
+zgx@c#@2n9M;0m^txS?^+>VpK(r2mv{+iu%P?3{j}`y2YV(;u`wEQN~0D7mxv0DI;V
+z@z6=eyLT-U0A<jjM!h0}fh0*yFr&iBk`8WtfU5j&`bRV(M>M{NB27FA4-pIMl+`@&
+zo`|%TSdq}A$lS`=QF(yIJ6spgj6S@35l^ZH=~W4>`kW*qsbFnx>8vVF6^9uUO}H;A
+zuelfafGx<h>M1R?D#b`;<RkX08Oj|YOR+i*O|~X5H|VF<y-|71eZU9gf@QB|G`Wr?
+z8X@+tlr$b!9AznB^F(83Fl*MM`s=p9hnAUT%Wved3mO!~knRWzbRe?TPo%L$K4=a%
+z!$)ZC_tP6c7y~o@{Ig%(+3SWnZMbQ_N8YA>aA@tf;fHlc7$_PifQBOWC(riGcG23p
+zfoC=yGY~Y#xPSJOSms&_?6~f!%LX8{htuUwF&02sY<4P17rb(lgTO`rj_`)=HVctV
+zuexW>6l!-mtM?1ctqWBa7F@%f;dv@z90P5Q=mxj;Mq|G7l{^4YaL<8+OEEAb^Xuys
+z6})jk*Uh3dT`-`bR#vYt+Vul@cdHMa!8sDEG6PJ3t(wg7#`xy;$BoV4h5{)cBBAqM
+z^SVI<V+yvAhiQK04p}rZhqo465>awz1lx)pWRxL`kM?n17F$0Va4_7WnB#qLtL))w
+ze1I4Yj0_D7z*jw`{VjK?qdLJ<V^tA=-VdhzW)lEeF`<^kvIxmxR4q8Pe);<&XDxRz
+zmthz{2Ds(xmu~|*npm}i5g>C$>Yp#Zdvn#jZ!a{Krc^i_65HA=K-h}CM0A<{hYmrk
+zsn!vjx6QyW49`!+Xc#q))_R{7TNYb41s|C^d9g?61B`QwI{9{h7Xd_+J<|3*#ny}+
+z&;kimMmffsE^QvtEGf!UpxM}rF0vT;%aCK3XUTq;!ix~SCYpcjk?)Fr6Ku(^qQF(K
+z^YxiTi$1c{^^EV=I$o5swFf|!g7{cl#phixMgUt<@DWvr-D5X>7kRUU4_XX65dzw9
+z|0J7kQm})J3@_?e4ICi`gkGm<B1?ZRN<zNA`Q!tVK5y(rS>ZSKSL1a=3%vtJbzuMe
+zM38GGRYSZcfx?)|$@76@Y|5$uWD{>72Ruik_q1C&qqgLo5e2}71d8AhHroJ5*N}IH
+zUp2sTzG2is3Zs{XytCXCcv05GC%^V-f_i{<N2=2~*v&e!@m_Qqyyk04Y%KQUix7h^
+zA}#rqw<;B(rP$|xd9d3Ft0or(_pBeBvfb=6tt)swaGdx^bwj^$R%QemEf^lqNnuIF
+z1Y{)%7=vpsxQt*q|En;3p-LE>CRs{*b1^WFA=#>^WP#+Cl5V~;d2~~Vq382PEZ?cp
+zKe}9;n|o883%Q6GBm!<-3As80B()P>DH?M5;rXdEst<{?(J&b|_<&2yoo0jG7AF39
+zAZ@sRb6W&ALX^QW@XAP-!Y|u|mrpkZJQ{QdqOqoSL;FoiT8cj2wCRF*1i0~jsEepX
+zVs5!{NrU*oU!P?{8g4GXF7+#iiN3D<`EOh2nTHvTrl-cR-M+&SeO>9SFNE3H1GEn`
+zw|u)(&Mp6@+hTp6wBmcBk<MNn!?mOK+wpSVW#5)S#MQG&a}}SAUOCOHuJJ4r#=5c3
+zV1T>6$gNO0J8x}ErZ<zq+PV3JXTm@B6NP}qmc$sT46ayFFCtbM!2J456ndVGD*^M*
+z+YCIRT;uBl_qWl^u`_|<RIwUCwj)YJoZ7i!HJ_x`&iSB1AS-8{6Jc|&Kg)mjmw)H{
+z|BWCE-n#4|AL$E`s>9hu)`-=5qLb;BO})!-7l<X66$FyF5-uVyhOk__=Jiu@Wzo%!
+z8GC2VV+qF$f6BQsX4&k+hE{)a)|E_+lo+5WklNW%w2ISUjLE)yW>C41LDuuPWt;v`
+zLZ0qbv0i<(M7Si-HD(4Gq-`-kX@A8Ru(cvH)Y&kkU8iCY#lfv*aJL{4T(NmZE|=>T
+z+%(p!ucHud`bZJO`BueJHbeQVMO`>qX_6+D;q7a&F-;A(<?D@ZY5s;**g+VPo@`9y
+zA)bldmEmQ<eK-btt~9hTUvTl}<4fMI^fGc*-hwhJZf!MGE5xf>rfvzsvn7N|Sqznu
+zBsS{vcf4hc!rwAJjoDC_>fz2AWw7rY(zmfqDjkWPb3nba^v$;>xNSC+s~*a@G{(g7
+zE@?=pG}W!Z?%|_UXlV^18|2n8YJbQ)v?}E(i+J;ALj}C$5vO{%|DAvCNV|QET8A%o
+zL1<A#Yv*ZKlzP0u{7cD!oME){v{xxlfZ;9oCDK|KNJB>(04Cm2o?(F9|35AY09H^q
+zAZ!2t0PqR`odGI<0bl?=Z8n)nq$47sAV>g!4T))P;dZebKoi>ZRl*E{8mdip+Aa`e
+z5Y<v^w$X5dAcm@wUABva83Z*{n(ee)Ajl!Aq}Oet;RZnsRVKS_7YH&4YN<8Q0092~
+M(VzeT0000008ZiMJ^%m!
+
+literal 0
+HcmV?d00001
+
+diff --git a/src/assets/trails/paint/trail.json b/src/assets/trails/paint/trail.json
+new file mode 100644
+index 0000000..56333e7
+--- /dev/null
++++ b/src/assets/trails/paint/trail.json
+@@ -0,0 +1 @@
++{ "id": "paint", "name": "Paint", "white": "#ff6a3d", "black": "#2f6fed" }
+diff --git a/src/components/chess/Board.tsx b/src/components/chess/Board.tsx
+index 7209f0b..a1283e4 100644
+--- a/src/components/chess/Board.tsx
++++ b/src/components/chess/Board.tsx
+@@ -5,6 +5,7 @@ import { JuggernautGlyph } from "./JuggernautGlyph";
+ import { findRoyals } from "@/game/board";
+ import { inCheck, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
+ import { squareStyle, useLooks } from "@/looks/context";
++import { MoveTrail } from "@/components/looks/MoveTrail";
+ 
+ interface BoardProps {
+   state: GameState;
+@@ -330,7 +331,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
+   // Aspect ratio: cols / rows
+   return (
+     <div
+-      className="grid w-full max-w-[min(92vw,640px)] rounded-2xl overflow-hidden shadow-2xl ring-1 ring-border"
++      className="relative grid w-full max-w-[min(92vw,640px)] rounded-2xl overflow-hidden shadow-2xl ring-1 ring-border"
+       style={{
+         gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+         gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+@@ -339,6 +340,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
+         containerType: "inline-size",
+       }}
+     >
++      <MoveTrail state={state} toScreen={(r, c) => ({ row: dispR(r), col: dispC(c) })} />
+       {displayRows.map((r) =>
+         displayCols.map((c) => {
+           const sq: Square = { r, c };
+diff --git a/src/components/looks/LookSheet.tsx b/src/components/looks/LookSheet.tsx
+index 9ae65b3..0d8e482 100644
+--- a/src/components/looks/LookSheet.tsx
++++ b/src/components/looks/LookSheet.tsx
+@@ -1,6 +1,8 @@
+ import { useEffect, type ReactNode } from "react";
+ import { Palette } from "lucide-react";
+ import { Button } from "@/components/ui/button";
++import { Label } from "@/components/ui/label";
++import { Switch } from "@/components/ui/switch";
+ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+ import { useLooks, VariantLooks } from "@/looks/context";
+ import { saveLookPrefs, useLookPrefs } from "@/looks/prefs";
+@@ -41,6 +43,21 @@ export function MyLooks({ art }: { art?: VariantArt | null }) {
+           auto={<AutoBoard art={art} set={prefs.set} />}
+         />
+       </section>
++      <div className="flex items-center justify-between gap-3 rounded-md border p-2.5">
++        <div className="min-w-0">
++          <Label htmlFor="look-trails" className="text-sm">
++            Move trails
++          </Label>
++          <p className="text-[11px] text-muted-foreground">
++            Paint and other marks, in games that use them.
++          </p>
++        </div>
++        <Switch
++          id="look-trails"
++          checked={prefs.trails}
++          onCheckedChange={(trails) => change({ trails })}
++        />
++      </div>
+       <p className="text-xs text-muted-foreground">
+         This only changes your screen. The rules and your opponent's view stay the same.
+       </p>
+diff --git a/src/components/looks/MoveTrail.tsx b/src/components/looks/MoveTrail.tsx
+new file mode 100644
+index 0000000..2c84129
+--- /dev/null
++++ b/src/components/looks/MoveTrail.tsx
+@@ -0,0 +1,57 @@
++import type { CSSProperties } from "react";
++import type { GameState } from "@/game/types";
++import { useLooks } from "@/looks/context";
++import { trailMarks } from "@/looks/trail";
++
++const FADE = [0.85, 0.6, 0.36, 0.16];
++
++interface Props {
++  state: GameState;
++  /** Board square to place on screen, counted from the top left. */
++  toScreen: (r: number, c: number) => { row: number; col: number };
++}
++
++/** Paint under the pieces, when the variant's maker turned it on. Hidden for
++ *  players who switched trails off or asked their device for less motion. */
++export function MoveTrail({ state, toScreen }: Props) {
++  const { trail } = useLooks();
++  if (!trail) return null;
++  const { rows, cols } = state;
++  const marks = trailMarks(state.history, (id) => state.registry[id]?.special);
++  return (
++    <div
++      aria-hidden
++      data-trail={trail.id}
++      className="pointer-events-none absolute inset-0 z-[1] motion-reduce:hidden"
++    >
++      {marks.map((m) => {
++        const a = toScreen(m.from.r, m.from.c);
++        const b = toScreen(m.to.r, m.to.c);
++        const dx = b.col - a.col;
++        const dy = b.row - a.row;
++        const splat = m.kind === "splat";
++        // A stroke starts and ends a little past the middle of its squares.
++        const length = splat ? 0.92 : Math.hypot(dx, dy) + 0.7;
++        const thick = splat ? 0.92 : 0.56;
++        const picture = `url("${splat ? trail.splat : trail.stroke}")`;
++        const style: CSSProperties = {
++          position: "absolute",
++          left: `${((a.col + b.col + 1) / 2 / cols) * 100}%`,
++          top: `${((a.row + b.row + 1) / 2 / rows) * 100}%`,
++          width: `${(length / cols) * 100}%`,
++          height: `${(thick / rows) * 100}%`,
++          transform: `translate(-50%, -50%) rotate(${splat ? (m.to.r * 67 + m.to.c * 131) % 360 : (Math.atan2(dy, dx) * 180) / Math.PI}deg)`,
++          opacity: FADE[m.age] ?? 0,
++          transition: "opacity 300ms",
++          backgroundColor: m.color === "w" ? trail.white : trail.black,
++          WebkitMaskImage: picture,
++          maskImage: picture,
++          WebkitMaskSize: "100% 100%",
++          maskSize: "100% 100%",
++        };
++        const ply = state.history.length - m.age;
++        return <div key={`${ply}-${m.from.r},${m.from.c}-${m.to.r},${m.to.c}`} style={style} />;
++      })}
++    </div>
++  );
++}
+diff --git a/src/components/looks/VariantLookPanel.tsx b/src/components/looks/VariantLookPanel.tsx
+index 8f0a46e..2276d9c 100644
+--- a/src/components/looks/VariantLookPanel.tsx
++++ b/src/components/looks/VariantLookPanel.tsx
+@@ -2,6 +2,7 @@ import { useState } from "react";
+ import { PieceById } from "@/components/chess/PieceGlyph";
+ import { Button } from "@/components/ui/button";
+ import type { Design, PieceDef, PieceId } from "@/game/types";
++import { TRAILS } from "@/looks/catalog";
+ import { useLooks, VariantLooks } from "@/looks/context";
+ import type { PieceLook, VariantArt } from "@/looks/types";
+ import { LookPickerDialog } from "./LookPicker";
+@@ -18,6 +19,7 @@ export function tidyArt(art: VariantArt): VariantArt | undefined {
+   const out: VariantArt = {};
+   if (art.set) out.set = art.set;
+   if (art.board) out.board = art.board;
++  if (art.trail) out.trail = art.trail;
+   if (art.looks && Object.keys(art.looks).length > 0) out.looks = art.looks;
+   return Object.keys(out).length > 0 ? out : undefined;
+ }
+@@ -64,6 +66,24 @@ export function VariantLookPanel({ design, registry, onChange }: Props) {
+             </VariantLooks>
+           }
+         />
++        <div>
++          <h4 className="mb-1.5 text-xs font-semibold">When a piece moves</h4>
++          <div role="radiogroup" aria-label="Move trail" className="flex flex-wrap gap-1.5">
++            {[{ id: undefined, name: "No trail" }, ...TRAILS].map((t) => (
++              <Button
++                key={t.name}
++                type="button"
++                size="sm"
++                role="radio"
++                aria-checked={art.trail === t.id}
++                variant={art.trail === t.id ? "default" : "outline"}
++                onClick={() => set({ trail: t.id })}
++              >
++                {t.name}
++              </Button>
++            ))}
++          </div>
++        </div>
+         {used.length > 0 && (
+           <details>
+             <summary className="cursor-pointer text-xs font-semibold">
+diff --git a/src/lib/looks.functions.ts b/src/lib/looks.functions.ts
+index 709aefb..100ca77 100644
+--- a/src/lib/looks.functions.ts
++++ b/src/lib/looks.functions.ts
+@@ -9,6 +9,7 @@ const IdSchema = z
+ const LookPrefsSchema = z.object({
+   set: IdSchema,
+   board: IdSchema,
++  trails: z.boolean().default(true),
+ });
+ 
+ /** The set and board this player chose for their own screen, or null. */
+diff --git a/src/looks/catalog.ts b/src/looks/catalog.ts
+index 1bcd79d..cb95bce 100644
+--- a/src/looks/catalog.ts
++++ b/src/looks/catalog.ts
+@@ -5,11 +5,12 @@
+  *   src/assets/sets/<id>/      <PIECE>_white.webp, <PIECE>_black.webp, set.json
+  *   src/assets/looks/<group>/  <name>_white.webp, <name>_black.webp
+  *   src/assets/boards/         <theme>_light.webp, <theme>_dark.webp
++ *   src/assets/trails/<id>/    stroke.webp, splat.webp, trail.json
+  */
+ import { ALL_BUILTIN_IDS } from "@/game/pieces";
+ import type { Color } from "@/game/types";
+ import { isOwnPicture, resolveLook, type Drawing, type ResolveInput } from "./resolve";
+-import type { Art, BoardTheme, LibraryLook, PieceSet } from "./types";
++import type { Art, BoardTheme, LibraryLook, PieceSet, Trail } from "./types";
+ 
+ const files = import.meta.glob<string>("../assets/{sets,looks}/*/*.webp", {
+   eager: true,
+@@ -26,6 +27,16 @@ const setInfo = import.meta.glob<Omit<PieceSet, "looks"> & { order?: number }>(
+   { eager: true, import: "default" },
+ );
+ 
++const trailFiles = import.meta.glob<string>("../assets/trails/*/*.webp", {
++  eager: true,
++  query: "?url&no-inline",
++  import: "default",
++});
++const trailInfo = import.meta.glob<Omit<Trail, "stroke" | "splat">>(
++  "../assets/trails/*/trail.json",
++  { eager: true, import: "default" },
++);
++
+ const title = (s: string) => {
+   const t = s.replace(/-/g, " ");
+   return t.charAt(0).toUpperCase() + t.slice(1);
+@@ -89,6 +100,13 @@ export const BOARDS: BoardTheme[] = [
+   })),
+ ];
+ 
++export const TRAILS: Trail[] = Object.values(trailInfo).map((t) => ({
++  ...t,
++  stroke: trailFiles[`../assets/trails/${t.id}/stroke.webp`],
++  splat: trailFiles[`../assets/trails/${t.id}/splat.webp`],
++}));
++
++export const findTrail = (id?: string | null) => TRAILS.find((t) => t.id === id);
+ export const findSet = (id?: string | null) => SETS.find((s) => s.id === id);
+ export const findBoard = (id?: string | null) => BOARDS.find((b) => b.id === id);
+ export const isBuiltin = (id: string) => ALL_BUILTIN_IDS.includes(id);
+diff --git a/src/looks/context.tsx b/src/looks/context.tsx
+index e4a5ce0..641c7b5 100644
+--- a/src/looks/context.tsx
++++ b/src/looks/context.tsx
+@@ -1,7 +1,7 @@
+ import { createContext, useContext, useMemo, type CSSProperties, type ReactNode } from "react";
+-import { BOARDS, DEFAULT_SET, findBoard, findSet } from "./catalog";
++import { BOARDS, DEFAULT_SET, findBoard, findSet, findTrail } from "./catalog";
+ import { useLookPrefs } from "./prefs";
+-import type { BoardTheme, PieceSet, VariantArt } from "./types";
++import type { BoardTheme, PieceSet, Trail, VariantArt } from "./types";
+ 
+ interface Scope {
+   art?: VariantArt | null;
+@@ -22,6 +22,7 @@ export interface Looks {
+   set: PieceSet;
+   board: BoardTheme;
+   overrides: VariantArt["looks"];
++  trail: Trail | undefined;
+ }
+ 
+ export function useLooks(): Looks {
+@@ -32,7 +33,8 @@ export function useLooks(): Looks {
+     const set = findSet(mine?.set) ?? findSet(art?.set) ?? findSet(DEFAULT_SET)!;
+     const board =
+       findBoard(mine?.board) ?? findBoard(art?.board) ?? findBoard(set.board) ?? BOARDS[0];
+-    return { set, board, overrides: art?.looks };
++    const trail = mine?.trails === false ? undefined : findTrail(art?.trail);
++    return { set, board, overrides: art?.looks, trail };
+   }, [art, asMade, prefs]);
+ }
+ 
+diff --git a/src/looks/prefs.ts b/src/looks/prefs.ts
+index e43056a..64e1b8f 100644
+--- a/src/looks/prefs.ts
++++ b/src/looks/prefs.ts
+@@ -1,21 +1,23 @@
+-/** The player's own choice of set and board. Kept on this device, and copied
++/** The player's own choice of set, board and trails. Kept on this device, and copied
+  *  to the account when signed in. null = use what each game's maker picked. */
+ import { useSyncExternalStore } from "react";
+ 
+ export interface LookPrefs {
+   set: string | null;
+   board: string | null;
++  /** False hides move trails in every game. */
++  trails: boolean;
+ }
+ 
+ const KEY = "play:looks";
+-const AUTO: LookPrefs = { set: null, board: null };
++const AUTO: LookPrefs = { set: null, board: null, trails: true };
+ const listeners = new Set<() => void>();
+ let current: LookPrefs | null = null;
+ 
+ export function cleanLookPrefs(v: unknown): LookPrefs {
+   const o = (v ?? {}) as Record<string, unknown>;
+   const id = (x: unknown) => (typeof x === "string" && /^[\w:-]{1,60}$/.test(x) ? x : null);
+-  return { set: id(o.set), board: id(o.board) };
++  return { set: id(o.set), board: id(o.board), trails: o.trails !== false };
+ }
+ 
+ export function loadLookPrefs(): LookPrefs {
+diff --git a/src/looks/sync.ts b/src/looks/sync.ts
+index af55bfa..3c9abd0 100644
+--- a/src/looks/sync.ts
++++ b/src/looks/sync.ts
+@@ -21,7 +21,7 @@ export async function pullLookPrefs() {
+     const saved = await getMyLookPrefs();
+     if (loadLookPrefs() !== before) return; // changed while loading: newest wins
+     if (saved) saveLookPrefs(cleanLookPrefs(saved));
+-    else if (before.set || before.board) await saveMyLookPrefs({ data: before });
++    else if (before.set || before.board || !before.trails) await saveMyLookPrefs({ data: before });
+   } catch {
+     /* offline, or the column isn't there yet */
+   }
+diff --git a/src/looks/trail.ts b/src/looks/trail.ts
+new file mode 100644
+index 0000000..873e355
+--- /dev/null
++++ b/src/looks/trail.ts
+@@ -0,0 +1,50 @@
++/** Marks that pieces leave on the board as they move. Display only: worked out
++ *  from the moves already played, so replays and take-backs show the same. */
++import type { Move, Square } from "@/game/types";
++
++export interface TrailMark {
++  /** `stroke` runs from one square to another, `splat` lands on one square. */
++  kind: "stroke" | "splat";
++  from: Square;
++  to: Square;
++  color: "w" | "b";
++  /** 0 = the latest move. */
++  age: number;
++}
++
++/** Both sides moving twice. After that the paint is gone. */
++export const TRAIL_MOVES = 4;
++
++/** Moves where the piece fires or casts from where it stands. */
++const STAYS_PUT = new Set(["archerShoot", "dragonAttack", "resurrect", "necroRaise"]);
++
++export function trailMarks(
++  history: Move[],
++  special: (pieceId: string) => string | undefined,
++): TrailMark[] {
++  const marks: TrailMark[] = [];
++  const recent = history.slice(-TRAIL_MOVES);
++  recent.forEach((m, i) => {
++    const base = { color: m.piece.color, age: recent.length - 1 - i };
++    const splat = (at: Square) => marks.push({ ...base, kind: "splat", from: at, to: at });
++    if (m.kind && STAYS_PUT.has(m.kind)) return;
++    if (!m.from) return void splat(m.to);
++    if (m.kind === "portalSwap") {
++      splat(m.from);
++      return void splat(m.to);
++    }
++    const flies = special(m.piece.id) === "dragon";
++    const path = (from: Square, to: Square) => {
++      const dr = Math.abs(to.r - from.r);
++      const dc = Math.abs(to.c - from.c);
++      if (dr === 0 && dc === 0) return;
++      const straight = dr === 0 || dc === 0 || dr === dc;
++      if (straight && !flies) marks.push({ ...base, kind: "stroke", from, to });
++      else splat(to);
++    };
++    path(m.from, m.to);
++    if (m.partnerFrom && m.partnerTo) path(m.partnerFrom, m.partnerTo);
++    if (m.rookFrom && m.rookTo) path(m.rookFrom, m.rookTo);
++  });
++  return marks;
++}
+diff --git a/src/looks/types.ts b/src/looks/types.ts
+index 11171bc..f2d5dcb 100644
+--- a/src/looks/types.ts
++++ b/src/looks/types.ts
+@@ -58,6 +58,19 @@ export interface BoardTheme {
+   dark?: string;
+ }
+ 
++/** Marks pieces leave as they move. The pictures are shapes: the game fills
++ *  them with the side's color. */
++export interface Trail {
++  id: string;
++  name: string;
++  /** Drawn left to right, stretched along the move. */
++  stroke: string;
++  /** For jumps and drops. */
++  splat: string;
++  white: string;
++  black: string;
++}
++
+ export interface LibraryLook {
+   id: string;
+   name: string;
+@@ -71,4 +84,6 @@ export interface VariantArt {
+   board?: string;
+   /** One-off looks for single pieces in this variant, by piece id. */
+   looks?: Record<string, PieceLook>;
++  /** Kind of trail, e.g. "paint". Off unless the maker picks one. */
++  trail?: string;
+ }
+diff --git a/supabase/migrations/20261224190000_look_prefs.sql b/supabase/migrations/20261224190000_look_prefs.sql
+index 22ea205..1bee4eb 100644
+--- a/supabase/migrations/20261224190000_look_prefs.sql
++++ b/supabase/migrations/20261224190000_look_prefs.sql
+@@ -1,5 +1,5 @@
+ -- The set and board a player picked for their own screen, e.g.
+--- {"set": "prism", "board": null}. null means "use each game's own".
++-- {"set": "prism", "board": null, "trails": true}. null means "use each game's own".
+ -- Read through get_my_profile(); other players can't see it, because
+ -- SELECT on profiles is granted column by column.
+ ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS look_prefs jsonb;
+diff --git a/tests/looks.test.ts b/tests/looks.test.ts
+index a013522..ae0d2cb 100644
+--- a/tests/looks.test.ts
++++ b/tests/looks.test.ts
+@@ -1,6 +1,7 @@
+ // Run with: bun test tests
+ import { describe, expect, test } from "bun:test";
+ import { isOwnPicture, resolveLook, type ResolveInput } from "../src/looks/resolve";
++import { trailMarks } from "../src/looks/trail";
+ import type { PieceSet } from "../src/looks/types";
+ 
+ const finish = {
+@@ -117,6 +118,33 @@ test("the maker's pick for one piece wins over everything", () => {
+   });
+ });
+ 
++describe("move trails", () => {
++  const P = { id: "R", color: "w" } as const;
++  const m = (from: [number, number] | null, to: [number, number], more = {}) => ({
++    from: from && { r: from[0], c: from[1] },
++    to: { r: to[0], c: to[1] },
++    piece: P,
++    ...more,
++  });
++  const kinds = (moves: ReturnType<typeof m>[], special?: string) =>
++    trailMarks(moves, () => special).map((t) => t.kind);
++  test("straight moves paint a stroke, jumps and drops a splat, shots nothing", () => {
++    expect(kinds([m([0, 0], [0, 5])])).toEqual(["stroke"]);
++    expect(kinds([m([0, 1], [2, 2])])).toEqual(["splat"]);
++    expect(kinds([m(null, [3, 3])])).toEqual(["splat"]);
++    expect(kinds([m([0, 0], [0, 5])], "dragon")).toEqual(["splat"]);
++    expect(kinds([m([0, 0], [2, 2], { kind: "archerShoot" })])).toEqual([]);
++    expect(kinds([m([0, 0], [0, 0], { kind: "handPass" })])).toEqual([]);
++    expect(
++      kinds([m([0, 4], [0, 6], { rookFrom: { r: 0, c: 7 }, rookTo: { r: 0, c: 5 } })]),
++    ).toEqual(["stroke", "stroke"]);
++  });
++  test("paint is gone after two turns each", () => {
++    const moves = Array.from({ length: 9 }, (_, i) => m([0, i], [1, i]));
++    expect(trailMarks(moves, () => undefined).map((t) => t.age)).toEqual([3, 2, 1, 0]);
++  });
++});
++
+ test("only the game's own pictures are allowed", () => {
+   expect(isOwnPicture(upload)).toBe(true);
+   expect(isOwnPicture("data:image/png;base64,AAAA")).toBe(true);
+-- 
+2.43.0
+

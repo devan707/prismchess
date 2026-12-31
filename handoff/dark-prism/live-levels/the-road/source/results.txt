@@ -1,0 +1,48 @@
+## easy
+careless early       won  54% lost  47% open   0% | fell 100% at 10.9 (3-24) took 2.7 shield 100% left 10.3 | turns 22.9 threat 50% two 5% shield end 100% | a way out on the last turn in 56% of losses
+careful early        won  65% lost  36% open   0% | fell 100% at 12.5 (4-26) took 3.7 shield 100% left 10.2 | turns 25.8 threat 53% two 6% shield end 100% | a way out on the last turn in 28% of losses
+careful late         won  37% lost  63% open   0% | fell 100% at 9.9 (4-23) took 2.5 shield   0% left 10.9 | turns 23.3 threat 52% two 9% shield end  98% | a way out on the last turn in 45% of losses
+fair careful         {"saveableTurnsBefore":{"1":"36%","2":"60%","3":"4%"},"fellBy5":"  5%","guardFell":"  6%","took":["0-2: 88 games, won 58%","3-6: 76 games, won 67%","7+: 36 games, won 72%"]}
+careful idle first   won  12% lost  89% open   0% | fell 100% at 6.0 (6-6) took 0.0 shield   0% left 20.0 | turns 19.2 threat 48% two 5% shield end 100% | a way out on the last turn in 38% of losses
+plans idle first     won 100% lost   0% open   0% | fell 100% at 6.0 (6-6) took 0.0 shield   0% left 20.0 | turns 28.4 threat 56% two 2% shield end 100% | a way out on the last turn in 0% of losses
+plans early          won 100% lost   0% open   0% | fell 100% at 28.0 (19-53) took 21.7 shield 100% left 11.0 | turns 38.9 threat 64% two 14% shield end 100% | a way out on the last turn in 0% of losses
+plans late           won 100% lost   0% open   0% | fell 100% at 21.1 (13-32) took 12.5 shield  52% left 11.0 | turns 33.5 threat 57% two 9% shield end 100% | a way out on the last turn in 0% of losses
+plans falls fast     won 100% lost   0% open   0% | fell 100% at 2.0 (2-2) took 0.0 shield   0% left 17.0 | turns 23.7 threat 46% two 2% shield end 100% | a way out on the last turn in 0% of losses
+plans together       won 100% lost   0% open   0% | fell 100% at 24.7 (21-42) took 16.7 shield 100% left 11.1 | turns 35.4 threat 59% two 18% shield end 100% | a way out on the last turn in 0% of losses
+plans apart          won 100% lost   0% open   0% | fell 100% at 24.1 (16-40) took 15.5 shield 100% left 11.3 | turns 37.0 threat 64% two 8% shield end 100% | a way out on the last turn in 0% of losses
+## medium
+careless early       won  22% lost  79% open   0% | fell 100% at 11.0 (3-24) took 2.6 shield 100% left 10.1 | turns 20.6 threat 53% two 7% shield end 100% | a way out on the last turn in 51% of losses
+careful early        won  37% lost  63% open   0% | fell 100% at 12.2 (4-27) took 3.6 shield 100% left 10.2 | turns 24.2 threat 56% two 8% shield end 100% | a way out on the last turn in 17% of losses
+careful late         won  19% lost  81% open   0% | fell 100% at 10.1 (4-23) took 2.6 shield   0% left 10.9 | turns 20.1 threat 54% two 9% shield end  95% | a way out on the last turn in 26% of losses
+fair careful         {"saveableTurnsBefore":{"1":"15%","2":"72%","3":"12%","4":"1%"},"fellBy5":"  5%","guardFell":"  8%","took":["0-2: 99 games, won 34%","3-6: 74 games, won 27%","7+: 27 games, won 44%"]}
+careful idle first   won  15% lost  85% open   0% | fell 100% at 6.0 (6-6) took 0.0 shield   0% left 20.0 | turns 19.7 threat 49% two 5% shield end  99% | a way out on the last turn in 39% of losses
+plans idle first     won 100% lost   0% open   0% | fell 100% at 6.0 (6-6) took 0.0 shield   0% left 20.0 | turns 33.5 threat 47% two 1% shield end 100% | a way out on the last turn in 0% of losses
+plans early          won 100% lost   0% open   0% | fell 100% at 24.1 (15-33) took 17.0 shield 100% left 10.4 | turns 35.6 threat 64% two 12% shield end 100% | a way out on the last turn in 0% of losses
+plans late           won  97% lost   3% open   0% | fell 100% at 20.1 (14-30) took 11.4 shield  47% left 11.7 | turns 35.8 threat 54% two 5% shield end  98% | a way out on the last turn in 0% of losses
+plans falls fast     won 100% lost   0% open   0% | fell 100% at 2.0 (2-2) took 0.0 shield   0% left 17.0 | turns 25.1 threat 52% two 3% shield end 100% | a way out on the last turn in 0% of losses
+plans together       won 100% lost   0% open   0% | fell 100% at 25.5 (15-37) took 16.1 shield 100% left 10.8 | turns 38.3 threat 60% two 13% shield end 100% | a way out on the last turn in 0% of losses
+plans apart          won  98% lost   2% open   0% | fell 100% at 23.6 (16-37) took 14.8 shield 100% left 11.1 | turns 37.2 threat 60% two 7% shield end 100% | a way out on the last turn in 100% of losses
+## hard
+careless early       won   5% lost  96% open   0% | fell 100% at 11.0 (3-25) took 2.6 shield 100% left 10.1 | turns 16.5 threat 51% two 10% shield end 100% | a way out on the last turn in 30% of losses
+careful early        won   6% lost  95% open   0% | fell 100% at 12.4 (4-27) took 3.7 shield  99% left 10.2 | turns 18.9 threat 55% two 12% shield end 100% | a way out on the last turn in 15% of losses
+careful late         won   2% lost  98% open   0% | fell 100% at 10.1 (3-24) took 2.7 shield   0% left 10.9 | turns 15.6 threat 52% two 14% shield end  90% | a way out on the last turn in 14% of losses
+fair careful         {"saveableTurnsBefore":{"1":"16%","2":"69%","3":"12%","4":"3%","5":"1%"},"fellBy5":"  4%","guardFell":"  9%","took":["0-2: 97 games, won 5%","3-6: 71 games, won 4%","7+: 32 games, won 9%"]}
+careful idle first   won   0% lost 100% open   0% | fell 100% at 6.0 (6-6) took 0.0 shield   0% left 20.0 | turns 12.1 threat 40% two 13% shield end  80% | a way out on the last turn in 53% of losses
+plans idle first     won   2% lost  98% open   0% | fell 100% at 6.0 (6-6) took 0.0 shield   0% left 20.0 | turns 17.6 threat 52% two 15% shield end  70% | a way out on the last turn in 25% of losses
+plans early          won  88% lost  12% open   0% | fell 100% at 23.2 (17-31) took 16.3 shield 100% left 10.5 | turns 37.4 threat 74% two 13% shield end 100% | a way out on the last turn in 43% of losses
+plans late           won  58% lost  42% open   0% | fell 100% at 20.5 (14-29) took 11.9 shield  58% left 11.7 | turns 38.5 threat 67% two 12% shield end  98% | a way out on the last turn in 28% of losses
+plans falls fast     won  15% lost  85% open   0% | fell 100% at 2.0 (2-2) took 0.0 shield   0% left 17.0 | turns 19.8 threat 71% two 11% shield end 100% | a way out on the last turn in 12% of losses
+plans together       won  80% lost  20% open   0% | fell 100% at 25.2 (18-39) took 16.1 shield 100% left 10.6 | turns 42.3 threat 72% two 14% shield end 100% | a way out on the last turn in 17% of losses
+plans apart          won  58% lost  42% open   0% | fell 100% at 22.4 (16-45) took 13.7 shield 100% left 11.2 | turns 38.0 threat 77% two 12% shield end 100% | a way out on the last turn in 36% of losses
+## medium, no lines
+careless early       won   1% lost 100% open   0% | fell 100% at 8.5 (3-22) took 1.2 shield  99% left 10.4 | turns 14.3 threat 52% two 7% shield end 100% | a way out on the last turn in 38% of losses
+careful early        won   2% lost  98% open   0% | fell 100% at 10.0 (3-20) took 2.1 shield 100% left 10.1 | turns 16.7 threat 57% two 9% shield end 100% | a way out on the last turn in 17% of losses
+careful late         won   0% lost 100% open   0% | fell 100% at 8.8 (4-18) took 1.8 shield   0% left 10.7 | turns 14.7 threat 57% two 12% shield end  93% | a way out on the last turn in 27% of losses
+fair careful         {"saveableTurnsBefore":{"1":"13%","2":"58%","3":"22%","4":"5%","5":"2%"},"fellBy5":"  3%","guardFell":"  6%","took":["0-2: 146 games, won 2%","3-6: 42 games, won 2%","7+: 12 games, won 8%"]}
+careful idle first   won   0% lost 100% open   0% | fell 100% at 6.0 (6-6) took 0.0 shield   0% left 20.0 | turns 14.1 threat 43% two 8% shield end  99% | a way out on the last turn in 41% of losses
+plans idle first     won  18% lost  82% open   0% | fell 100% at 6.0 (6-6) took 0.0 shield   0% left 20.0 | turns 27.7 threat 57% two 5% shield end 100% | a way out on the last turn in 29% of losses
+plans early          won  88% lost  12% open   0% | fell 100% at 19.7 (9-27) took 12.7 shield 100% left 11.3 | turns 34.4 threat 57% two 7% shield end 100% | a way out on the last turn in 14% of losses
+plans late           won  42% lost  58% open   0% | fell 100% at 12.3 (5-22) took 4.3 shield  53% left 11.9 | turns 30.8 threat 64% two 8% shield end 100% | a way out on the last turn in 31% of losses
+plans falls fast     won  42% lost  58% open   0% | fell 100% at 2.0 (2-2) took 0.0 shield   0% left 17.0 | turns 27.2 threat 64% two 6% shield end 100% | a way out on the last turn in 34% of losses
+plans together       won  63% lost  37% open   0% | fell 100% at 18.8 (9-27) took 10.7 shield 100% left 10.4 | turns 33.2 threat 63% two 9% shield end 100% | a way out on the last turn in 27% of losses
+plans apart          won  62% lost  33% open   5% | fell  95% at 18.7 (13-42) took 11.0 shield  95% left 11.4 | turns 35.2 threat 69% two 7% shield end 100% | a way out on the last turn in 0% of losses

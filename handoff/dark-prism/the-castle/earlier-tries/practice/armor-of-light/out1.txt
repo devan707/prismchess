@@ -1,0 +1,12 @@
+easy stage 2 {"sword":0,"armor":1} me 2/40: win 99% lose 1% stall 0% n 90 | turns 10/18/34 | slowest answer 10 ms | {"shadow":1} arrows at king or queen a game 0.0  armor used 7%
+easy stage 1 {"sword":0,"armor":1} me 2/40: win 79% lose 2% stall 19% n 90 | turns 18/61/100 | slowest answer 6 ms | {"K":1,"A":1} arrows at king or queen a game 1.0  armor used 8%
+hard stage 1 {"sword":0,"armor":1} me 2/40: win 32% lose 60% stall 8% n 90 | turns 7/19/93 | slowest answer 82 ms | {"K":13,"A":20,"Q":14,"B":7} arrows at king or queen a game 1.9  armor used 57%
+medium stage 1 {"sword":0,"armor":1} me 2/40: win 60% lose 18% stall 22% n 90 | turns 11/55/100 | slowest answer 53 ms | {"A":8,"B":4,"Q":3,"K":1} arrows at king or queen a game 1.4  armor used 26%
+medium stage 2 {"sword":0,"armor":1} me 2/40: win 47% lose 53% stall 0% n 17 | turns 9/30/74 | slowest answer 343 ms | {"shadow":9} arrows at king or queen a game 0.0  armor used 41%
+easy stage 1 {} me 2/40: win 73% lose 10% stall 17% n 90 | turns 17/60/100 | slowest answer 16 ms | {"Q":2,"A":2,"B":4,"K":1} arrows at king or queen a game 1.1  
+hard stage 2 {"sword":0,"armor":1} me 2/40: win 28% lose 70% stall 3% n 40 | turns 11/31/79 | slowest answer 240 ms | {"shadow":27,"B":1} arrows at king or queen a game 0.0  armor used 30%
+impossible stage 1 {"sword":0,"armor":1} me 2/40: win 12% lose 82% stall 6% n 34 | turns 9/32/78 | slowest answer 203 ms | {"A":3,"B":6,"K":14,"Q":5} arrows at king or queen a game 1.6  armor used 38%
+easy stage 2 {} me 2/40: win 100% lose 0% stall 0% n 90 | turns 9/15/32 | slowest answer 12 ms | {} arrows at king or queen a game 0.0  
+impossible stage 2 {"sword":0,"armor":1} me 2/40: win 33% lose 61% stall 6% n 33 | turns 11/31/76 | slowest answer 250 ms | {"shadow":18,"B":2} arrows at king or queen a game 0.0  armor used 33%
+hard stage 1 {"sword":0} me 2/40: win 16% lose 81% stall 3% n 90 | turns 4/11/49 | slowest answer 25 ms | {"B":8,"A":31,"K":19,"Q":15} arrows at king or queen a game 1.6  
+medium stage 1 {"sword":0} me 2/40: win 54% lose 39% stall 7% n 90 | turns 4/29/89 | slowest answer 65 ms | {"A":14,"K":7,"Q":12,"B":2} arrows at king or queen a game 1.4  

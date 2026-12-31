@@ -1,0 +1,3 @@
+import {D,at,sq,R,C,rng,show} from './base.mjs';import {part} from './bot.mjs';const r=rng(7);const K={};let w=0;
+for(let i=0;i<14;i++){const g0=at(2,sq(29,3),sq(29,4)),g=D.clone(g0);const e=part(3,g,{nofire:1},r,0,1);if(!e.ok)continue;w++;const h=D.clone(g0);for(const m of e.list){const d=D.dec(m);if(h.turn===0)for(const t of [d.mid,d.to]){const x=t>=0&&D.men(h).find(x=>x.s===t);if(x&&t!==d.from){const k=`${'.WA'[h.b[d.from]]}${d.kind===D.SHOOT?'shot':''} ${R(d.from)},${C(d.from)}>${d.mid>=0?R(d.mid)+','+C(d.mid)+'>':''}${R(d.to)},${C(d.to)} face${x.face}`;K[k]=(K[k]??0)+1}}D.play(h,m)}}
+console.log(w,Object.entries(K).sort((a,b)=>b[1]-a[1]).slice(0,16));

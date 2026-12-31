@@ -1,0 +1,13 @@
+import {Window} from "happy-dom";import fs from "fs";
+const P="/home/user/page/";const w=new Window({url:"https://x.test/",settings:{disableCSSFileLoading:true,disableJavaScriptFileLoading:true}});const D=w.document;
+D.write(fs.readFileSync(P+"index.html","utf8").replace(/<script src.*?<\/script>/g,""));
+w.matchMedia=()=>({matches:true});let errs=0;
+const code=["icons","scores","game","screens","app"].map(f=>fs.readFileSync(P+f+".js","utf8")).join("\n")+";return {get S(){return S},go,SCREENS,DO,get sheet(){return sheet},get G(){return G},reach,view}";
+const A=new Function("window","document","location","history","matchMedia","addEventListener",code)(w,D,w.location,w.history,w.matchMedia,(...a)=>w.addEventListener(...a));
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),tap=s=>{const e=typeof s==="string"?D.querySelector(s):s;if(!e){errs++;return console.log("NO",s,"on",A.S.at)}e.click()};
+const chk=()=>{const h=D.getElementById("phone").innerHTML;if(/undefined|NaN|\[object/.test(h)){errs++;console.log("BAD text on",A.S.at,h.match(/.{60}(undefined|NaN|\[object).{40}/)?.[0])}for(const m of h.matchAll(/img\/[\w-]+\.webp/g))if(!fs.existsSync(P+m[0])){errs++;console.log("missing",m[0])}if(/[—–]/.test(h))console.log("dash on",A.S.at)};
+// Random games with each power, both sides, rules only: the sheet's drawing is captured, not parsed.
+let last="";Object.defineProperty(D.getElementById("over"),"innerHTML",{set(h){last=h},get(){return last}});
+A.go("change");const kings=()=>Object.values(A.G.at).filter(p=>p?.[1]==="K").length;
+for(const when of ["taken","takes","tap"])for(const what of ["freeze","blast","push"])for(const who of ["all","foes"]){let done=0,froze=0,cast=0,long=0;for(let z=0;z<12;z++){A.S.power={when,what,who};A.DO.sheet("both");let g=0;for(;g<400&&!A.G.over;g++){const G=A.G,turn=G.turn,all=[];for(const k in G.at)if(G.at[k]?.[0]===turn&&!G.ice.includes(k))for(const m of A.reach(G.at,A.view(),...k.split(",").map(Number)))if(!m.idle)all.push([k,`${m.r},${m.c}`]);if(!all.length)break;const [f,t]=all[Math.random()*all.length|0];A.DO.sq(f);if(last.includes('data-a="cast"')&&Math.random()<.3){A.DO.cast("");cast++}else A.DO.sq(t);if(G.turn===turn&&!G.over){errs++;console.log("turn stuck",f,t)}if(G.ice.length)froze++;if(G.ice.some(k=>!G.at[k]||G.at[k][1]==="K")){errs++;console.log("bad ice")}if(!G.over&&kings()!==2){errs++;console.log("king lost")}if(/undefined|NaN/.test(last)){errs++;console.log("bad text")}}A.G.over?done++:long++}console.log(when,what,who,"finished",done,"unfinished",long,"frozen turns",froze,"used",cast)}
+console.log("errors",errs);process.exit(errs?1:0);

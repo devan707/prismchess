@@ -1,0 +1,30 @@
+// plays a won game (tests/fixtures/won-roads.json) by tapping, with pictures at the moments that matter: node replay.mjs level tag w h
+import {createRequire} from 'module';const require=createRequire('/opt/node-tools/node_modules/x.js');const {chromium}=require('playwright');import {execSync} from 'child_process';import fs from 'fs';
+import {D,Q} from '/root/work/torch/real.mjs';
+const [,,level='normal',tag='rp',w='393',h='760',stop='999']=process.argv;const list=JSON.parse(fs.readFileSync('/home/claude/prismchess/tests/fixtures/won-roads.json'))[level];
+const b=await chromium.launch({executablePath:'/root/work/chr/chromium',args:['--no-sandbox']});const p=await b.newPage({viewport:{width:+w,height:+h},deviceScaleFactor:1.25});p.setDefaultTimeout(9000);p.on('pageerror',e=>console.log('ERR',e.message));
+let k=0;const S=async n=>{console.log(k,n);await p.screenshot({path:`${tag}${k++}.png`})};
+import {attach,tell} from './ears.mjs';await attach(p);await p.goto("http://localhost:8124/index.html");await p.click(`[data-go=${level}]`);await p.waitForTimeout(450);await S('mission');await p.click('[data-go=play]');await p.waitForTimeout(900);const e=await p.$('button:text-is("Skip")');if(e)await e.click();await p.waitForTimeout(700);await S('start');
+const g=D.start(Q,level);let lit=0,t=0;
+for(let i=0;i<list.length&&t<+stop;i+=2){const m=list[i],x=D.dec(m);
+ if(x.kind===D.WAIT)await p.click('#wait');else{const tap=async s=>{await p.evaluate(s=>document.querySelector(`#floor [data-s="${s}"]`).scrollIntoView({block:'nearest'}),s);await p.click(`#floor [data-s="${s}"]`,{force:true})};await tap(x.from);
+ if(x.kind===D.BURST||x.kind===D.PASS){await p.click('#power');if(await p.evaluate(()=>!T.busy&&document.querySelector('#power b')?.textContent==='To whom?'))await tap(x.to)}else if(g.b[x.from]===1&&x.mid>=0){await tap(x.mid);await p.waitForFunction(()=>!T.busy);if(await p.evaluate(()=>!!T.step))await tap(x.to)}else{await tap(x.to);await p.waitForTimeout(230);if(await p.evaluate(()=>!!T.step))await tap(x.to)}}
+ t++;const had=D.bears(g);D.play(g,m);const told=D.over(g)?[]:D.hunt(D.clone(g),[]);if(list[i+1]!==undefined)D.play(g,list[i+1]);
+ if(!had&&D.bears(g)){await p.waitForTimeout(500);await S('shield turn '+t)}
+ if(told.some(q=>q[0]==='wind')){await p.waitForTimeout(1100);await S("wind turn "+t)}
+ if(told.some(q=>q[0]==='light')){await p.waitForTimeout(150);await S('leap');await p.waitForTimeout(700);await S('blackout turn '+t);await p.waitForTimeout(1000);await S('flash');await p.waitForTimeout(3000);await S('wizard');lit=1}
+ if(told.some(q=>q[0]==='eyes')){globalThis.eyes=1}
+ await p.waitForFunction(q=>{if(document.querySelector('#scene.spot')&&!window.seen){window.seen=1;return true}return !T.busy&&T.past.length>=q||document.querySelector('.end')},Math.min(list.length,i+2),{timeout:14000}).catch(()=>console.log('stuck',t));
+ if(await p.evaluate(()=>!!document.querySelector('#scene.spot:not([hidden])'))){await p.waitForTimeout(1500);await S('spot turn '+t);await p.waitForFunction(q=>!T.busy&&T.past.length>=q,i+2,{timeout:14000});await S('after spot')}
+ if(globalThis.eyes){globalThis.eyes=0;await S('eyes')}
+ if(lit===1){lit=2;await S('after light')}
+ if([4,9].includes(t))await S('turn '+t);if(!lit&&!(globalThis.seen>3)&&await p.evaluate(()=>{const e=document.querySelector('.shape'),v=document.getElementById('view');if(!e)return false;const a=e.getBoundingClientRect(),b=v.getBoundingClientRect();return a.top>b.top-5&&a.bottom<b.bottom+5})){globalThis.seen=(globalThis.seen??0)+1;await S('shape seen '+t)}}
+await p.waitForTimeout(1300);await S('end');console.log(JSON.stringify(await p.evaluate(()=>[T.D.over(T.G),T.past.length,document.querySelector('.end h2')?.textContent,document.querySelector('.end p')?.textContent])));
+await tell(p);await b.close();execSync(`python3 -c "
+from PIL import Image
+import math
+n=${k};a0=Image.open('${tag}0.png');r=400/a0.width;H=int(a0.height*r)+4
+W=Image.new('RGB',(1604,math.ceil(n/4)*H))
+for i in range(n):
+  a=Image.open(f'${tag}{i}.png').resize((398,int(a0.height*r)));W.paste(a,(i%4*401,i//4*H))
+W.save('sheet-${tag}.png')"`);

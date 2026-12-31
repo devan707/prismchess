@@ -1,0 +1,8 @@
+// The skeletons from real arrivals out of the brush. LEVEL=.. node menreal.mjs seed
+import {D,Q,at,rng,H,sq,show,R} from './base.mjs';import {step} from './bot.mjs';import {brush} from './brush.mjs';const r=rng(+process.argv[2]*19+1),NEXT=sq(28,3),MEN=Q.hunt.parts[5].men.length,T0=Date.now(),out=[];
+const reply=g=>D.play(g,D.moves(g)[0]);let tot=0,wins=0,tr=0;
+while(Date.now()-T0<48000){let g=at(0),m={},t=0;while(t++<70&&D.part(g)<3){D.play(g,step(g,m,r,.02,1));if(D.over(g))break;reply(g);if(D.over(g))break}if(D.over(g)||D.part(g)<3||!H(g).every(h=>D.lit(g,h))||!D.hope(g,3))continue;
+ let ok=0;for(let a=0;a<3&&!ok;a++){const z=D.clone(g);t=0;while(t++<60){D.play(z,brush(z,r,4,18));if(D.over(z))break;reply(z);if(D.over(z))break;if(D.torch(z,NEXT)<0&&Math.max(...H(z).map(s=>D.dist[NEXT][s]))<=(process.env.WAIT?2:3)){ok=1;g=z;break}}}if(!ok)continue;
+ let w=0,n=0;const why={};for(let a=0;a<8;a++){const z=D.clone(g),mm={need:MEN};n++;t=0;let e='late';while(t++<60){D.play(z,step(z,mm,r,0,1));if(D.over(z)<0){e='self';break}const told=[];D.hunt(D.clone(z),told);reply(z);if(D.over(z)<0){e=(told.find(x=>x[3]==='took')?.[0]??(D.stuck(z)||'?'))+(mm.shot?' after':' before')+' part'+D.part(z);break}if(D.part(z)===5&&!D.men(z).length){e='won';break}}why[e]=(why[e]??0)+1;w+=e==='won'}
+ tot++;wins+=w;tr+=n;const lam=[1,2].map(p=>D.lamp(g,p)).join('/');out.push(`${w}/${n} lamps ${lam} at ${H(g).map(h=>R(h)+','+h%7).join(' ')} hounds ${D.hounds(g).length} part ${D.part(g)} ${JSON.stringify(why)}`)}
+console.log(process.env.LEVEL??'normal','arrivals',tot,'won',wins+'/'+tr,Math.round(100*wins/tr)+'%\n '+out.slice(0,6).join("\n "));

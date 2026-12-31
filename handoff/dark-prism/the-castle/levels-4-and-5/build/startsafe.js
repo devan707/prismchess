@@ -1,0 +1,1 @@
+const C=require("./page/engine.js")();for(const l of ["easy","medium","hard","impossible"]){C.level(l,1);const g=C.start();console.log(l,[...C.danger(g)],[...g.pos].join(),"yours",C.owner(g,3),C.owner(g,4))}

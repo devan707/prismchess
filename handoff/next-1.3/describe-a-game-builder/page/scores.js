@@ -1,0 +1,5 @@
+// 80 practice games for every mix of answers, played by the game's own engine (main 2e26feb) at depth 3, 8x8 board.
+// d = drawn, or stopped after 240 moves.
+const SCORES = {two:{fly:{wild:{w:23,b:55,d:2},both:{w:37,b:35,d:8},normal:{w:32,b:40,d:8}},knight:{wild:{w:29,b:46,d:5},both:{w:41,b:35,d:4},normal:{w:40,b:32,d:8}},wide:{wild:{w:17,b:56,d:7},both:{w:39,b:34,d:7},normal:{w:37,b:39,d:4}},further:{wild:{w:31,b:47,d:2},both:{w:40,b:36,d:4},normal:{w:43,b:31,d:6}}},
+far:{fly:{wild:{w:32,b:42,d:6},both:{w:44,b:33,d:3},normal:{w:46,b:28,d:6}},knight:{wild:{w:32,b:45,d:3},both:{w:30,b:44,d:6},normal:{w:44,b:26,d:10}},wide:{wild:{w:36,b:36,d:8},both:{w:42,b:33,d:5},normal:{w:35,b:37,d:8}},further:{wild:{w:31,b:42,d:7},both:{w:37,b:36,d:7},normal:{w:44,b:30,d:6}}},
+plain:{fly:{wild:{w:26,b:52,d:2},both:{w:41,b:32,d:7},normal:{w:43,b:29,d:8}},knight:{wild:{w:19,b:58,d:3},both:{w:49,b:26,d:5},normal:{w:35,b:39,d:6}},wide:{wild:{w:21,b:58,d:1},both:{w:39,b:32,d:9},normal:{w:50,b:23,d:7}},further:{wild:{w:30,b:47,d:3},both:{w:44,b:32,d:4},normal:{w:40,b:34,d:6}}}};

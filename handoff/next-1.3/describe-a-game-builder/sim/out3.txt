@@ -1,0 +1,9 @@
+{"s":"two","h":"further","q":"wild","games":80,"w":31,"b":47,"draw":0,"cap":2,"plies":86,"shots":1.5,"missed":0,"sec":120}
+{"s":"far","h":"further","q":"wild","games":80,"w":31,"b":42,"draw":7,"cap":0,"plies":81,"shots":4.2,"missed":0,"sec":107}
+{"s":"plain","h":"further","q":"wild","games":80,"w":30,"b":47,"draw":3,"cap":0,"plies":61,"shots":0,"missed":0,"sec":95}
+{"s":"two","h":"further","q":"both","games":80,"w":40,"b":36,"draw":2,"cap":2,"plies":98,"shots":1.8,"missed":0,"sec":129}
+{"s":"far","h":"further","q":"both","games":80,"w":37,"b":36,"draw":4,"cap":3,"plies":105,"shots":4.3,"missed":0,"sec":121}
+{"s":"plain","h":"further","q":"both","games":80,"w":44,"b":32,"draw":3,"cap":1,"plies":86,"shots":0,"missed":0,"sec":114}
+{"s":"two","h":"further","q":"normal","games":80,"w":43,"b":31,"draw":3,"cap":3,"plies":100,"shots":1.6,"missed":0,"sec":138}
+{"s":"far","h":"further","q":"normal","games":80,"w":44,"b":30,"draw":1,"cap":5,"plies":96,"shots":4,"missed":0,"sec":95}
+{"s":"plain","h":"further","q":"normal","games":80,"w":40,"b":34,"draw":1,"cap":5,"plies":88,"shots":0,"missed":0,"sec":96}

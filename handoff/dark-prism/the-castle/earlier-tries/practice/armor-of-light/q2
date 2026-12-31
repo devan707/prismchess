@@ -1,0 +1,14 @@
+medium 1 90 2 40 {"sword":0} 12
+medium 2 90 2 40 {"sword":0} 12
+hard 1 90 2 40 {"sword":0} 12
+hard 2 90 2 40 {"sword":0} 12
+easy 2 90 2 40 {"sword":0,"armor":1,"dim":1} 12
+medium 2 90 2 40 {"sword":0,"armor":1,"dim":1} 12
+hard 2 90 2 40 {"sword":0,"armor":1,"dim":1} 12
+impossible 2 90 2 40 {"sword":0,"armor":1,"dim":1} 12
+medium 1 90 2 40 {"sword":0,"armor":1} 13
+medium 2 90 2 40 {"sword":0,"armor":1} 13
+hard 1 90 2 40 {"sword":0,"armor":1} 13
+hard 2 90 2 40 {"sword":0,"armor":1} 13
+impossible 1 90 2 40 {"sword":0,"armor":1} 13
+impossible 2 90 2 40 {"sword":0,"armor":1} 13

@@ -1,0 +1,8 @@
+// One still of the practice yard for the click-through, from the game's own drawing: the moment the princess speaks. node yard-still.mjs OUT.png PIECES(folder with png pieces)
+import fs from 'fs';import {createRequire} from 'module';const {Resvg}=createRequire('/root/tools/x.js')('@resvg/resvg-js');
+const c=fs.readFileSync('/home/claude/prismchess/src/quests/frame/yard.js','utf8').replace(/^import .*$/m,'const SPEAKERS={};').replace(/^export /gm,'')+';globalThis.G={ground,YARD,ARROW}';(0,eval)(c);
+const P=process.argv[3],W=200,X=c=>c*40,Y=r=>46+r*40,img=(n,[r,c],t='')=>`<image href="data:image/png;base64,${fs.readFileSync(`${P}/${n}.png`).toString('base64')}" x="${X(c)}" y="${Y(r)}" width="40" height="40"${t}/>`;
+const at={...G.YARD,warrior:[2,2]},[wr,wc]=at.king,arrow=(d)=>`<g transform="translate(${X(3.36)+10.4} ${Y(5+d)+10.4}) scale(.48)">${G.ARROW.replace(/<\/?svg[^>]*>/g,'')}</g>`;
+const body=`<circle cx="${X(2)+20}" cy="${Y(2)+20}" r="28" fill="url(#k)"/>`+img('brother',at.brother)+img('hawk',at.hawk)+img('princess',at.princess)+`<g transform="translate(${X(wc)+22} ${Y(wr)+40}) rotate(17) scale(.9) translate(${-X(wc)-20} ${-Y(wr)-37})">${img('king',at.king)}</g>`+img('war-sword',at.warrior)+arrow(-.1)+arrow(.06);
+const s=G.ground().replace(/<svg class="yd-land" viewBox="[^"]*" aria-hidden="true">/,`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 6 200 280"><defs><radialGradient id="k"><stop offset=".12" stop-color="#60cdff" stop-opacity=".9"/><stop offset=".7" stop-color="#60cdff" stop-opacity="0"/></radialGradient></defs><rect width="200" height="60" fill="#a9cfe6"/>`).replace(/<\/svg>$/,body+'</svg>');
+fs.writeFileSync(process.argv[2],new Resvg(s,{fitTo:{mode:'width',value:900}}).render().asPng());

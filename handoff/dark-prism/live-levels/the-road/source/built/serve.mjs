@@ -1,0 +1,3 @@
+import http from 'http';import fs from 'fs';import {build} from './page.mjs';
+const N={'the-road':'The Road','the-escape':'The Escape','dungeon-raid':'Dungeon Raid'},tail='\nwindow.T={D,get G(){return G},get past(){return past},get busy(){return busy},get step(){return step}};window.msgs=[];addEventListener("message",e=>msgs.push(e.data));';
+http.createServer((q,r)=>{const u=new URL(q.url,'http://x'),id=u.pathname.slice(1);if(!N[id])return r.writeHead(404).end();r.writeHead(200,{'content-type':'text/html'});r.end(build(id,N[id],{tail,won:u.searchParams.has('won')?['easy']:[]}))}).listen(8123);

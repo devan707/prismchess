@@ -1,0 +1,2 @@
+import {D,at,rng,show} from './base.mjs';import {part} from './bot.mjs';import fs from 'fs';
+const l=JSON.parse(fs.readFileSync(process.argv[2])),g=at(0);for(const m of l)D.play(g,m);console.log(show(g,3,14),D.part(g),D.lamp(g,1),D.lamp(g,2));const r=rng(5);let w=0;const why={};for(let i=0;i<20;i++){const e=part(4,D.clone(g),{},r,0,+(process.argv[3]??1));w+=e.ok;why[e.why]=(why[e.why]??0)+1}console.log(w,why);process.env.TR=1;const e=part(4,D.clone(g),{},r,0,1);console.log(e.ok,e.why)

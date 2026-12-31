@@ -1,0 +1,14 @@
+X X_b.webp
+T T_a.webp
+P Pg_a.png
+D Dg_a.png
+M Mg_a.png
+S Sg_a.png
+H Hg_b.png
+G Gg_b.png
+DK DK_hand.png
+HERO1 hero_wizard_R1.png
+HERO2 hero_wizard_R2.png
+HERO3 hero_wizard_R3.png
+HERO4 hero_wizard_R4.png
+DN DN_eye.png

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Castle</title>
+<meta name="claude:search" content="A playable test of a level of a chess adventure: three rooms inside a castle. In the first, four heroes hold colored stones to lift gates for one another. In the second, a courtyard, two of them hold a gate open while a third goes in after the Houndmaster and his hounds. In the third, two dead doorkeepers have to fall at nearly the same time. Tap a piece, then a square. A chess-like board game for one player.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="all">
+  <header>
+    <h1 id="title">The Castle</h1>
+    <button id="again" class="round" aria-label="Start this level again"><svg viewBox="0 0 24 24"><path d="M5 12a7.500 7.500 0 1 0 2.400-5.500M7.800 2.600v4.300h4.300"/></svg></button>
+    <button id="menu" class="round" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </header>
+  <nav id="jump" aria-label="Go to a level or pick how hard it is, only on this test page"><button data-r="1">Hall</button><button data-r="2">Courtyard</button><button data-r="3">Doors</button><button data-lv aria-haspopup="dialog"></button></nav>
+  <p id="say" role="status"></p>
+  <div id="fit"><div id="board" role="application" aria-label="The board">
+    <div id="land"></div><div id="tint"></div><svg id="line" aria-hidden="true"></svg><div id="things"></div><div id="marks"></div><div id="men"></div><div id="flash"></div>
+  </div></div>
+  <div id="talk" aria-live="polite" hidden></div>
+  <div id="bar">
+    <div class="corner"><b id="turns">1</b><span>turn</span></div>
+    <button class="corner" id="danger" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="2.800"/></svg><span>Danger</span></button>
+    <button class="corner" id="wait"><svg viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg><span>Wait</span></button>
+    <button class="corner" id="back"><svg viewBox="0 0 24 24"><path d="M9 6 4.500 10.500 9 15M5 10.500h9a5 5 0 0 1 0 10h-3"/></svg><span>Take back</span></button>
+  </div>
+  <div id="foot"><button id="info" aria-haspopup="dialog"></button><button id="power" hidden></button></div>
+</main>
+<div id="veil"></div>
+<div id="front" hidden></div>
+<div id="over"></div>
+<script src="engine.js"></script>
+<script src="land.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

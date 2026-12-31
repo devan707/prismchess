@@ -1,0 +1,46 @@
+import fs from "node:fs"; import satori from "satori"; import { Resvg } from "@resvg/resvg-js"; import { createCanvas, loadImage } from "@napi-rs/canvas"; import sharp from "sharp";
+export const A="/home/user/work/prismchess/src/assets/";
+const F="/home/user/tools/node_modules/@fontsource/";
+const fonts=[["Cinzel",700,"cinzel"],["Cinzel",900,"cinzel"],...[400,500,600,700].map(w=>["Inter",w,"inter"])].map(([name,weight,d])=>({name,weight,style:"normal",data:fs.readFileSync(`${F}${d}/files/${d}-latin-${weight}-normal.woff`)}));
+export const ok=(L,C,H,a=1)=>{const h=H*Math.PI/180,A_=C*Math.cos(h),B=C*Math.sin(h);const l=(L+.3963377774*A_+.2158037573*B)**3,m=(L-.1055613458*A_-.0638541728*B)**3,s=(L-.0894841775*A_-1.291485548*B)**3;
+ const g=v=>{v=v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055;return Math.round(Math.max(0,Math.min(1,v))*255)};
+ return `rgba(${g(4.0767416621*l-3.3077115913*m+.2309699292*s)},${g(-1.2684380046*l+2.6097574011*m-.3413193965*s)},${g(-.0041960863*l-.7034186147*m+1.707614701*s)},${a})`};
+export const C={bg:ok(.175,.01,215),fg:ok(.95,.006,240),card:ok(.225,.012,225,.9),pop:ok(.215,.012,225),soft:ok(.75,.012,240),pearl:ok(.93,.014,300),edge:ok(.86,.015,240,.17),input:ok(.86,.015,240,.44),tile:ok(.46,.03,265),muted:ok(.27,.012,230)};
+export const LINE=`linear-gradient(100deg, ${ok(.82,.09,20)}, ${ok(.88,.08,85)}, ${ok(.87,.08,155)}, ${ok(.83,.08,235)}, ${ok(.81,.1,310)})`;
+const src=fs.readFileSync("/home/user/work/prismchess/src/components/icons.tsx","utf8");
+const L=f=>"/home/user/tools/node_modules/lucide-static/icons/"+f+".svg";
+export const paint=new Function(fs.readFileSync("/home/user/draw/page/paint.js","utf8")+";return paint")();
+const cache={}; const load=async f=>cache[f]??=await loadImage(await sharp(f.startsWith("/")?f:A+f).png().toBuffer());
+export const uri=async(f,w)=>cache["u"+f+w]??="data:image/png;base64,"+(await sharp(f.startsWith("/")?f:A+f).resize(w).png().toBuffer()).toString("base64");
+/** a piece as a picture, painted with the free settings */
+export const P=async(ref,color,px,o={})=>{const k=JSON.stringify([ref,color,px,o]);if(cache[k])return cache[k];const im=await load(ref.startsWith("/")?ref:`${ref}_${color}.webp`);const s=px*2,c=createCanvas(s*1.5,s*1.5),x=c.getContext("2d");x.imageSmoothingQuality="high";paint(x,im,s*.25,s*.25,s,{...o,...(o.by?.[color]),dark:color==="black"},createCanvas);
+ return cache[k]={src:"data:image/png;base64,"+c.toBuffer("image/png").toString("base64"),px}};
+export const h=(type,style,...kids)=>({type,props:{style,children:kids.flat(9).filter(k=>k!==null&&k!==undefined&&k!==false)}});
+export const d=(style,...k)=>h("div",{display:"flex",...style},...k);
+export const col=(style,...k)=>d({flexDirection:"column",...style},...k);
+export const t=(size,text,o={})=>h("div",{display:"flex",fontSize:size,lineHeight:1.4,color:C.fg,...o},text);
+export const T=(size,text,o={})=>t(size,text,{fontFamily:"Cinzel",fontWeight:700,lineHeight:1.25,...o});
+export const im=(s,w,ht=w,o={})=>({type:"img",props:{src:s,width:w,height:ht,style:{objectFit:"cover",...o}}});
+export const piece=(p,o={})=>d({position:"relative",width:p.px,height:p.px,...o},im(p.src,p.px*1.5,p.px*1.5,{position:"absolute",left:-p.px*.25,top:-p.px*.25}));
+export const icon=(n,size=20,color=C.fg,sw=1.75)=>{const m=src.match(new RegExp(`export const ${n} = .*?icon\\("${n}", (\\[.*?\\])\\);`));let inner;
+ if(m)inner=JSON.parse(m[1]).map(p=>{const f=p[0]==="!",q=f?p.slice(1):p,a=f?` fill="${color}" stroke="none"`:"";if(q[0]!=="o")return`<path d="${q}"${a}/>`;const[,x,y,r]=q.split(" ");return`<circle cx="${x}" cy="${y}" r="${r}"${a}/>`}).join("");
+ else inner=fs.readFileSync(L(n),"utf8").replace(/^[\s\S]*?<svg[^>]*>/,"").replace("</svg>","");
+ return im("data:image/svg+xml;base64,"+Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size*2}" height="${size*2}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`).toString("base64"),size,size,{flexShrink:0})};
+const rg=(x,y,c,w=55,hh=130)=>`radial-gradient(${w}% ${hh}% at ${x}% ${y}%, ${c}, transparent 75%)`;
+export const GLASS={backgroundColor:ok(.215,.016,280),backgroundImage:[rg(12,10,ok(.62,.1,20,.36)),rg(48,95,ok(.64,.09,160,.32)),rg(88,10,ok(.6,.11,305,.42))].join(","),border:`1px solid ${ok(.88,.015,240,.5)}`};
+export const MAIN={backgroundColor:"#eceef3",backgroundImage:[rg(0,50,ok(.87,.065,15,.75),40,140),rg(50,100,ok(.92,.05,155,.5),36,70),rg(76,0,ok(.9,.045,240,.6),34,70),rg(100,50,ok(.86,.065,310,.75),40,140)].join(","),color:"#161921"};
+export const btn=(text,ic,kind="plain",o={})=>{const k=kind==="main"?MAIN:kind==="glass"?GLASS:{backgroundColor:C.bg,border:`1px solid ${C.input}`};return d({height:44,alignItems:"center",justifyContent:"center",gap:8,padding:"0 14px",borderRadius:2,fontSize:14,fontWeight:600,color:kind==="main"?"#161921":C.fg,...k,...o},ic&&icon(ic,17,kind==="main"?"#161921":C.fg),text)};
+export const card=(o,...k)=>d({borderRadius:6,border:`1px solid ${C.edge}`,backgroundColor:C.card,backgroundImage:`linear-gradient(180deg, ${ok(.7,.07,300,.1)}, transparent 60px)`,...o},...k);
+/** the game's rainbow edge around what's chosen */
+export const chosen=(o,inner,...k)=>d({padding:2,borderRadius:6,backgroundImage:LINE,boxShadow:`0 0 12px ${ok(.8,.1,305,.3)}`,...o},d({flex:1,borderRadius:4,backgroundColor:C.pop,...inner},...k));
+export const sq=async(size,light,theme="stone")=>({w:size,src:await uri(`boards/${theme}_${light?"light":"dark"}.webp`,Math.round(size*2))});
+export const board=async(rows,size,theme="stone",mark)=>{const out=[];const at=[await sq(size,true,theme),await sq(size,false,theme)];for(let r=0;r<rows.length;r++){const line=[];for(let c=0;c<rows[r].length;c++){const p=rows[r][c];const m=mark&&mark[0]===r&&mark[1]===c;line.push(d({position:"relative",width:size,height:size,alignItems:"center",justifyContent:"center"},im(at[(r+c)%2].src,size,size,{position:"absolute",left:0,top:0}),p&&piece(p),m&&d({position:"absolute",left:0,top:0,width:size,height:size,border:`3px solid ${ok(.85,.07,300)}`})))}out.push(d({},...line))}return col({borderRadius:6,overflow:"hidden",border:`1px solid ${C.edge}`},...out)};
+export const slider=(label,v,o={})=>d({alignItems:"center",height:40,gap:12},t(14,label,{width:58}),d({position:"relative",flex:1,height:24,alignItems:"center"},d({position:"absolute",left:0,right:0,top:9,height:6,borderRadius:3,backgroundColor:C.muted,...(o.track?{backgroundImage:o.track}:{})}),!o.track&&d({position:"absolute",left:0,top:9,height:6,width:`${v*100}%`,borderRadius:3,backgroundImage:LINE}),d({position:"absolute",top:1,left:`${v*92}%`,width:22,height:22,borderRadius:11,backgroundColor:"#eceef3",boxShadow:"0 1px 4px rgba(0,0,0,.6)"})),t(13,o.val??"",{width:44,justifyContent:"flex-end",color:C.soft}));
+export const bar=(title,right,back=true)=>d({alignItems:"center",height:56,padding:"0 12px",gap:10,backgroundColor:ok(.175,.01,215,.75),borderBottom:`1px solid ${C.edge}`},back&&icon("ArrowLeft",22),T(18,title,{flex:1}),right??null);
+export const tabs=(on)=>d({position:"absolute",left:0,right:0,bottom:0,height:58,backgroundColor:C.bg,borderTop:`1px solid ${C.edge}`},...[["Home","Home"],["Play","Swords"],["Create","Hammer"],["Discover","Compass"],["More","Menu"]].map(([n,i])=>col({flex:1,alignItems:"center",justifyContent:"center",gap:2,position:"relative"},n===on&&d({position:"absolute",top:-1,left:4,right:4,height:2,backgroundImage:LINE}),icon(i,20,n===on?C.pearl:C.soft),t(11,n,{fontWeight:600,color:n===on?C.pearl:C.soft}))));
+export const credits=(n,o={})=>d({alignItems:"center",gap:5,height:30,padding:"0 10px",borderRadius:15,border:`1px solid ${C.input}`,...o},icon("Sparkles",14,C.pearl),t(13,`${n} credit${n===1?"":"s"}`,{fontWeight:600}));
+export const row=(ic,name,line,right,o={})=>card({alignItems:"center",gap:12,padding:"10px 12px",minHeight:42,...o},typeof ic==="string"?icon(ic,21):ic,col({flex:1},t(15,name,{fontWeight:600}),line&&t(13,line,{color:C.soft,lineHeight:1.35})),right??icon("ChevronRight",18,C.soft));
+export const pill=(text,o={})=>d({alignItems:"center",height:36,padding:"0 12px",borderRadius:2,border:`1px solid ${C.input}`,fontSize:13,fontWeight:500,color:C.fg,backgroundColor:ok(.215,.012,225,.7),gap:6,...o},text);
+const pageBg=await uri("menu/page-tall.webp",780);
+export async function screen(name,body,{H=844,page=true}={}){const root=d({position:"relative",width:390,height:H,flexDirection:"column",backgroundColor:C.bg,fontFamily:"Inter",fontSize:14,color:C.fg,overflow:"hidden"},page&&im(pageBg,390,H,{position:"absolute",left:0,top:0}),col({position:"absolute",left:0,top:0,width:390,height:H},...body));
+ const svg=await satori(root,{width:390,height:H,fonts});const png=new Resvg(svg,{fitTo:{mode:"width",value:780}}).render().asPng();fs.writeFileSync(`/home/user/draw/out/${name}.png`,png);await sharp(png).webp({quality:86}).toFile(`/home/user/draw/page/img/${name}.webp`);console.log(name)}

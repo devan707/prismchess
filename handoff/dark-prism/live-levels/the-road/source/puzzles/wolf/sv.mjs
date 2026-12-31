@@ -1,0 +1,1 @@
+import * as X from './wolf4.mjs';const o=JSON.parse(process.argv[2]),N=+process.argv[3];const out=[];for(const k of ['beginner','usual']){const R=X.rng(11);let w=0,t=0;for(let i=0;i<N;i++){const g=X.play(o,X.BOTS[k],R);if(g.over>0){w++;t+=g.t}}out.push(`${k} ${Math.round(100*w/N)}% ${(t/w).toFixed(0)}t`)}console.log(`left ${o.total} back every ${o.every}: ${out.join(' | ')}`)

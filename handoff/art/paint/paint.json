@@ -1,0 +1,24 @@
+{
+ "trail_blot-splat": {
+  "file": "trail_blot-splat_sheet.png",
+  "frame_width": 256,
+  "frame_height": 256,
+  "frames": 10,
+  "columns": 5,
+  "rows": 2,
+  "fps": 16,
+  "loop": false,
+  "note": "Frames 1 to 5 splat in, hold on 5, frames 6 to 10 fade out. Same size as one square, up to 1.2."
+ },
+ "trail_bucket-spill": {
+  "file": "trail_bucket-spill_sheet.png",
+  "frame_width": 256,
+  "frame_height": 256,
+  "frames": 10,
+  "columns": 5,
+  "rows": 2,
+  "fps": 16,
+  "loop": false,
+  "note": "Frames 1 to 5 pour out, hold on 5, frames 6 to 10 fade out. About 1.4 squares wide."
+ }
+}

@@ -1,0 +1,15 @@
+import fs from 'fs';import vm from 'vm';import {createRequire} from 'module';import {MAPS} from './maps.mjs';const require=createRequire('/opt/node-tools/node_modules/x.js');const {chromium}=require('playwright');
+const F='/root/work/live/src/quests/frame/',LAND=vm.runInThisContext(fs.readFileSync(F+'land.js','utf8')+';LAND');const src=fs.readFileSync(F+'game.js','utf8'),svg=k=>src.match(new RegExp('  '+k+': `(<svg[^`]*)`'))[1];
+const img=n=>`data:image/webp;base64,${fs.readFileSync(F+'img/'+n+'.webp').toString('base64')}`;
+const P=[
+ {n:1,t:'The dry field',m:MAPS.F5h.map,good:[[10,3],[9,3],[8,4.6]],good2:[[5,5],[4,4.6],[3,4],[1,4],[0,3]],bad:[[9,2],[7,2],[6,3]],mark:[7,5]},
+ {n:2,t:'The wrong door',m:MAPS.K3.map.map(l=>l.replaceAll('g','h')),good:[[9,4],[7,5],[6,5]],good2:[[5,5],[3,5],[2,4],[1,3],[0,3]],bad:[[9,2],[7,1],[6,1]],mark:[5,5]},
+ {n:3,t:'The fuse',m:MAPS.G1h.map,good:[[9,2],[7,4],[6,5]],good2:[[5,5],[2,5],[1,4],[0,3]],bad:[[9,1],[7,1],[6,1]],mark:[5,5]}];
+const U=40,pt=([r,c])=>`${(c+.5)*U},${(r+.5)*U}`;
+const panel=p=>{const at=(r,c)=>`left:${c*U}px;top:${r*U}px`;let h=LAND.draw(p.m.map(l=>l.replace(/[^TR]/g,'.')));
+ p.m.forEach((l,r)=>[...l].forEach((x,c)=>{const k={b:'brush',':':'grass',u:'burning',t:'burning'}[x];if(k)h+=`<div class="q" style="${at(r,c)}">${svg(k)}</div>`;const i={W:'war-sword',A:'arc',h:'hound'}[x];if(i)h+=`<img class="q" style="${at(r,c)}" src="${img(i)}">`}));
+ h+=`<svg class="over" viewBox="0 0 280 480"><polyline points="${p.bad.map(pt).join(' ')}" stroke="#ff5a45" stroke-dasharray="3 7"/><polyline points="${p.good.map(pt).join(' ')}" stroke="#ffd86b"/><polyline points="${p.good2.map(pt).join(' ')}" stroke="#ffd86b" stroke-dasharray="1 8"/><circle cx="${(p.mark[1]+.5)*U}" cy="${(p.mark[0]+.5)*U}" r="21" stroke="#ffd86b"/></svg>`;
+ return `<section><h2><b>${p.n}</b>${p.t}</h2><div class="map">${h}</div></section>`};
+const html=`<style>body{margin:0;background:#0b1c20;color:#f2ead6;font:600 20px system-ui;display:flex;gap:18px;padding:16px;width:max-content}h2{font:700 21px system-ui;margin:0 0 8px}h2 b{display:inline-block;background:#ffd86b;color:#14181a;border-radius:50%;width:28px;line-height:28px;text-align:center;margin-right:8px}.map{position:relative;width:280px;height:480px;border-radius:8px;overflow:hidden;outline:3px solid #2d5a4a}.map>.land,.over{position:absolute;inset:0;width:280px;height:480px}.q{position:absolute;width:40px;height:40px}.q svg{width:40px;height:40px;overflow:visible}img.q{filter:drop-shadow(0 0 3px #fff8)}.over polyline,.over circle{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 2px #000)}</style>${P.map(panel).join('')}`;
+P.forEach(p=>console.log(p.t,p.m.length));
+const b=await chromium.launch({executablePath:'/root/work/chr/chromium',args:['--no-sandbox']});const g=await b.newPage({viewport:{width:910,height:560},deviceScaleFactor:1.6});await g.setContent(html);await g.waitForTimeout(400);await g.screenshot({path:'three.png'});await b.close();

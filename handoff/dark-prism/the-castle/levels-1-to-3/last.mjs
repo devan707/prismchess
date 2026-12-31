@@ -1,0 +1,9 @@
+// the courtyard: everything but the last move is loaded, the last one is tapped, and what comes after is photographed
+import {createRequire} from 'module';import fs from 'fs';const rq=createRequire(import.meta.url),{chromium}=createRequire('/opt/node-tools/node_modules/x.js')('playwright');const {C}=rq('./bot.cjs');
+C.room(2,'medium');const all=JSON.parse(fs.readFileSync('won-2.json')),g=C.start();let n=0;for(const m of all){C.play(g,m);n++;if(g[C.OVER])break}console.log('file ends',g[C.OVER],'after',n);
+const b=await chromium.launch({executablePath:'/root/work/chr/chromium',args:['--no-sandbox','--allow-file-access-from-files']}),p=await b.newPage({viewport:{width:390,height:844}});p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto('file:///root/work/c4/page/index.html');await p.evaluate(l=>localStorage.setItem('castle-rooms',JSON.stringify({v:4,level:'medium',no:2,list:l,sound:true,heard:['room1','room3','houndmaster'],best:2})),all.slice(0,n-1));await p.reload();await p.waitForTimeout(700);
+const m=all[n-1],from=await p.evaluate(q=>castle.G[q],m.p),t=m.hit>=0?C.place(await p.evaluate(()=>[...castle.G]),m.hit):m.to;
+const tap=async s=>{const [x,y,W,H,V]=await p.evaluate(()=>{const b=document.getElementById('board').getBoundingClientRect();return[b.left,b.top,b.width,b.height,LAND.VIEW[2]]});await p.mouse.click(x+(C.R.col(s)+.5-V.x)/V.w*W,y+(C.R.row(s)+.5-V.y)/V.h*H)};
+await tap(from);await p.waitForTimeout(100);await tap(t);await p.waitForTimeout(6000);await p.screenshot({path:'won2.png'});console.log(await p.evaluate(()=>[castle.no,castle.end,document.querySelector('.sheet h2')?.textContent]));
+await p.click('[data-do="room:3"]');await p.waitForTimeout(1200);await p.screenshot({path:'next3.png'});console.log(await p.evaluate(()=>[castle.no,document.querySelector('#front h2')?.textContent]));await b.close();

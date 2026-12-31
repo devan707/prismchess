@@ -1,0 +1,2 @@
+import {createRequire} from 'module';const {chromium}=createRequire('/opt/node-tools/node_modules/x.js')('playwright');
+const [,,f,out,w=1000,h=800]=process.argv;const b=await chromium.launch({executablePath:'/root/work/chr/chromium',args:['--no-sandbox','--allow-file-access-from-files']}),p=await b.newPage({viewport:{width:+w,height:+h}});await p.goto('file://'+f);await p.waitForTimeout(500);await p.screenshot({path:out});await b.close();

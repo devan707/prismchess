@@ -1,0 +1,1 @@
+import {board,many} from './torch.mjs';const B=board('easy',JSON.parse(process.argv[2]));for(const p of [0,1,2,3])console.log(['any','W','A','Z'][p],many(B,{shield:1,pref:p},150));console.log('noshield',many(B,{shield:0},150))

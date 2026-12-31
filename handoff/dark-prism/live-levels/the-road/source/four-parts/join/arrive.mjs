@@ -1,0 +1,4 @@
+// The brush from real arrivals, both standing in the light of the torch at the footbridge. node arrive.mjs seed
+import {D,at,rng,H,sq,show} from './base.mjs';import {step} from './bot.mjs';import {brush} from './brush.mjs';const r=rng(+process.argv[2]*13+1),NEXT=sq(28,3),reply=g=>D.play(g,D.moves(g)[0]);
+let n=0,w=0;const T0=Date.now(),why=[];while(Date.now()-T0<45000){let g=at(0),m={},t=0;while(t++<70&&D.part(g)<3){D.play(g,step(g,m,r,0,1));if(D.over(g))break;reply(g);if(D.over(g))break}if(D.over(g)||D.part(g)<3)continue;if(!H(g).every(h=>D.lit(g,h)))continue;n++;const n0=D.hounds(g).length,s0=show(g,38,50);t=0;let ok=0;while(t++<60){D.play(g,brush(g,r));if(D.over(g))break;reply(g);if(D.over(g))break;if(D.torch(g,NEXT)<0&&Math.max(...H(g).map(s=>D.dist[NEXT][s]))<=3){ok=1;break}}w+=ok;if(!ok)why.push(t+'t with '+n0+' hounds');if(!ok&&n<2)console.log(s0)}
+console.log(w+'/'+n,why.join('; '));
