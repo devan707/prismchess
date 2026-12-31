@@ -117,13 +117,20 @@ test("a realm can be liked and talked about like a quest, and leads to its map",
 test("some story lies between two quests, comes up once the one before it is won, and holds nothing up", () => {
   const r = REALMS[0], { tales, stops, legs } = mapOf(r);
   for (const t of tales) {
-    const to = stops.findIndex((s) => s.quest === t.before), from = stops[to - 1];
-    expect(taleAfter(r, t.tale)?.id).toBe(from.quest);
-    expect(waitsFor(r, t.before, [from.quest])).toBeUndefined();
+    const from = stops.find((s) => s.quest === taleAfter(r, t.tale)?.id)!;
+    expect(from).toBeTruthy();
     expect(t.row).toBeGreaterThan(from.row);
-    expect(t.row).toBeLessThan(stops[to].row);
-    // Beside the path, never on it.
-    for (const [c, row] of legs[to - 1]) if (Math.abs(row - t.row) < 3) expect(Math.abs(c - t.col)).toBeGreaterThanOrEqual(2);
+    if (t.before) {
+      const to = stops.findIndex((s) => s.quest === t.before);
+      expect(taleAfter(r, t.tale)?.id).toBe(stops[to - 1].quest);
+      expect(waitsFor(r, t.before, [from.quest])).toBeUndefined();
+      expect(t.row).toBeLessThan(stops[to].row);
+      // Beside the path, never on it.
+      for (const [c, row] of legs[to - 1]) if (Math.abs(row - t.row) < 3) expect(Math.abs(c - t.col)).toBeGreaterThanOrEqual(2);
+    } else {
+      // After the last quest, before the fog.
+      expect(t.row).toBeGreaterThan(stops.at(-1)!.row);
+    }
   }
   for (const t of [...tales.map((x) => x.tale), r.beginning!]) expect((TALES as Record<string, { cards: unknown[] }>)[t].cards.length).toBeGreaterThan(0);
 });

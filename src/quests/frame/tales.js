@@ -68,6 +68,13 @@ export const PAINTED = {
   // The hall after everybody left. Slowly in to his eyes, and on by itself.
   "eyes-open": { file: "tale-raid-king-eyes-open", from: [540, 675, 1.02], to: [440, 420, 1.45], takes: 5200 },
   castle: { file: "tale-castle-to-be-continued" },
+  "journey-chest": { file: "tale-journey-1-chest" },
+  "journey-king-out": { file: "tale-journey-2-king-out" },
+  "journey-king-back": { file: "tale-journey-3-king-back" },
+  "journey-map": { file: "tale-journey-4-map" },
+  "journey-camp": { file: "tale-journey-5-camp" },
+  "journey-river": { file: "tale-journey-6-river" },
+  "journey-castle": { file: "tale-journey-7-castle" },
   noon: { file: "tale-begin-1-window" },
   // The princess hears it from the doorway: it's her who remembers this.
   study: { file: "tale-look-room" },
@@ -215,7 +222,7 @@ export const TALES = {
     ],
     cards: [
       { pic: "yard", lines: [["king", "What is it?"], ["brother", "The light is leaving the day. And it's barely past noon."]] },
-      { pic: "noon", lines: [["king", "The days are getting shorter."], ["brother", "They will, until both prisms are home."], ["king", "Then ride with me, brother. We have a dragon to slay."], ["brother", "I'll bring the dark one. They belong together."]] },
+      { pic: "noon", lines: [["king", "The days are getting shorter."], ["brother", "It's the dark sorcerer. Only the light can stop him."], ["king", "Then ride with me, brother. We have a dragon to slay."], ["brother", "I'll bring the dark one. They belong together."]] },
       { pic: "yard", lines: [[QUIET]] },
       { pic: "yard-queen", lines: [["queen", "Come home before dark."]] },
       { pic: "yard-princess", lines: [["king", "Daughter, stay by your mother."]] },
@@ -239,6 +246,19 @@ export const TALES = {
       { pic: "embers", lines: [["princess", "He rode out beside my father."], ["warrior", "And came back without him."]] },
       { pic: "mountain", lines: [["princess", "Then we go where they went."]] },
       { pic: "camp", lines: [["princess", "My father's camp."], ["warrior", "Nobody came back for this."]] },
+    ],
+  },
+  // After Dungeon Raid, on the way home. The lines are the ones already agreed.
+  "journey-back": {
+    name: "The journey back",
+    cards: [
+      { pic: "journey-chest", lines: [["wizard", "These lay beside the prism. A sword and a bow, made of the same light."]] },
+      { pic: "journey-king-out", lines: [["princess", "Father?"]] },
+      { pic: "journey-king-back", lines: [["king", "Where's your mother?"], ["princess", "Still in the castle."], ["king", "Then take me home."], ["wizard", "The light can hold him. Only both prisms can free him."]] },
+      { pic: "journey-map", lines: [[QUIET]] },
+      { pic: "journey-camp", lines: [["king", "He told me it was a dark sorcerer."], ["princess", "It was him."], ["king", "And I gave him the prism."]] },
+      { pic: "journey-river", lines: [["warrior", "They walked right through our torches."], ["wizard", "This isn't a torch."]] },
+      { pic: "journey-castle", lines: [["warrior", "The sun is going down."], ["wizard", "It may not come up again. Hurry."]] },
     ],
   },
 };

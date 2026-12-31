@@ -75,6 +75,8 @@ export const REALMS: Realm[] = [
       { quest: "the-gate", picture: { src: theGate, wide: 3.8, tall: 505 / 620, foot: 0.965 } },
       // Free: it came out first, before there was a story around it.
       { quest: "dungeon-raid", free: true, picture: { src: dungeonRaid, wide: 4.2, tall: 629 / 714, foot: 0.965 } },
+      // The map picture is the campfire marker until a journey map picture is chosen.
+      { tale: "journey-back", name: "The journey back", picture: { src: campfire, wide: 1.9, tall: 229 / 340, foot: 0.9 } },
       { open: true, name: "The Castle" },
     ],
   },
@@ -174,8 +176,10 @@ export function mapOf(realm: Pick<Realm, "story">): RealmMap {
     misty = false; name = aside = undefined;
   }
   const top = stops.at(-1)?.row ?? FIRST;
-  if (misty && stops.length) fog.push({ from: top + 4.3, to: top + APART, name });
-  return { stops, tales, fog, legs: stops.slice(1).map((to, i) => walk(stops[i], to)), rows: top + ABOVE + (misty ? 3 : 0) };
+  // A tale after the last quest, before the fog. It comes up once that quest is won.
+  if (aside && stops.length) tales.push({ tale: aside.tale, name: aside.name, before: "", picture: aside.picture, row: top + 5, col: stops.at(-1)!.col < COLS / 2 ? 5 : 1 });
+  if (misty && stops.length) fog.push({ from: top + 4.3, to: top + APART + (aside ? TALES : 0), name });
+  return { stops, tales, fog, legs: stops.slice(1).map((to, i) => walk(stops[i], to)), rows: top + ABOVE + (misty ? 3 : 0) + (aside ? TALES : 0) };
 }
 
 /** A king's walk from one doorstep to the next. It goes up between the two quests, so it never

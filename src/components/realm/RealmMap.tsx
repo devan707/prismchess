@@ -42,7 +42,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
   const [telling, setTelling] = useState<string>();
   const heard = (tale: string) => { const q = taleAfter(realm, tale); return !q || !progress?.sure || won.includes(q.id) ? undefined : q; };
   const ahead = progress && map.stops.find((s) => !won.includes(s.quest) && !waits(s.quest))?.quest;
-  const tale = progress && map.tales.find((t) => t.before === ahead && !heard(t.tale) && !taleSeen(t.tale));
+  const tale = progress && map.tales.find((t) => (t.before === ahead || (!ahead && !t.before && !!taleAfter(realm, t.tale) && won.includes(taleAfter(realm, t.tale)!.id))) && !heard(t.tale) && !taleSeen(t.tale));
   const next = tale ? undefined : ahead;
   const light = lightOf(realm, won);
 
