@@ -23,9 +23,9 @@ Packed December 31, 2026. Read [`STATUS.md`](STATUS.md) first: what's live, what
 
 Dates and times in the notes are Pacific. "Main chat", "thread" and "session" in them are Claude's own work sessions, "the coordinator" too. Folder names in `art/README.md` are those of `2d-art-full-size.zip` below. Paths such as `/mnt/project-files`, `/home/user` or `/root/work` were on Claude's machines and are gone.
 
-## Big originals: a release, not this branch
+## Full-size originals: not on GitHub yet
 
-A clone would download them every time, so they're zip files on the release [Handoff originals](https://github.com/devan707/prismchess/releases/tag/handoff-originals). It's marked as a pre-release and isn't a version of the game.
+About 1 GB, packed in four files that Claude still holds. Smaller copies of what the unfinished work needs are in this branch. All the 3D originals and most of the piece art are also in Devan's Google Drive. The trailers, the castle paintings and the music are not. Ask Devan if you need one.
 
 | File | Size | What's in it |
 |---|---|---|
@@ -33,8 +33,6 @@ A clone would download them every time, so they're zip files on the release [Han
 | `2d-art-full-size.zip` | 386 MB | seven piece sets, 154 looks, buttons, icons, screens, titles, logos, badges, board squares, effects and 27 sounds, full size |
 | `story-and-cover-paintings.zip` | 219 MB | the story paintings at full size (PNG), portraits, covers, prizes, Christmas art, app icons, channel art, the eight music tracks |
 | `trailers-and-film-sources.zip` | 145 MB | the newest trailer wide and tall, its music and scripts, the glass cube clips, the 3D teaser, the film of the beginning |
-
-To get one: open the release page, or `gh release download handoff-originals -R devan707/prismchess -p 3d-models-full-size.zip`.
 
 ## Left out, and why
 

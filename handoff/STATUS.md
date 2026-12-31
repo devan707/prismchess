@@ -10,17 +10,17 @@ TanStack Start, React 19, Vite 7, Tailwind 4, Supabase, Cloudflare Workers. Lova
 
 **The goal, in Devan's words:** the most popular chess variant site on the internet. Not him making games for players, but a place where they make their own and play each other's. "A chess app, but also like a social media app about chess." The makers "are the core of the game and they should be really good." Right now he wants more play between people. Next releases: finish Dark Prism and release it whole, then 1.3 with full 3D chess, other board shapes and players' own quests.
 
-**Live now:** `main` at `fb8eacfe`, version 1.2.3, published December 31, 9:01 AM. It fixed accepting new terms on a phone that just woke up, and dropped old notification sign-ups. Still open there: Devan taps Accept once more to see that it saves. Never accept terms on a real account to test.
+**Live now:** `main` at `ab858adb`, version 1.2.3, published December 31, about 9:20 AM. It has the talking box (#7), and before it a fix for accepting new terms on a phone that just woke up and for old notification sign-ups. Still open there: Devan taps Accept once more to see that it saves. Never accept terms on a real account to test.
 
 ## Finished, waiting to go live
 
-**Claude sessions are publishing 1, 2 and 3 today (December 31), one after the other.** Look at `main` before you start on any of them: what's merged there is done. If they stopped halfway, go on in this order, one at a time. Test each again on the newest `main` first. All five of Cursor's branches still merge into `fb8eacfe` without conflicts (checked December 31, 9:10 AM).
+**Claude has stopped publishing (December 31, 9:20 AM). Number 1, the talking box, is live. Go on with 2 and then 3, both approved by Devan.** Look at `main` first: what's merged there is done. One at a time, tested on the newest `main`. All of these branches merge into `ab858adb` without conflicts.
 
 | Order | What | Branch | Devan's yes |
 |---|---|---|---|
-| 1 | Dark Prism's words stand in a box under the painting, with a small face of whoever speaks | [#7](https://github.com/devan707/prismchess/pull/7) `cursor/talking-box-b9ae` @ `125cd84e` | **Yes:** "Live, no gap" |
+| 1 | Dark Prism's words stand in a box under the painting, with a small face of whoever speaks | [#7](https://github.com/devan707/prismchess/pull/7) `cursor/talking-box-b9ae` @ `125cd84e` | **Live** since December 31, 9:20 AM. Nobody has looked at it in the live game yet |
 | 2 | When a player's picture is turned down, the note offers a drawing by the Wizard at the usual price | [#6](https://github.com/devan707/prismchess/pull/6) `cursor/wizard-offer-b9ae` @ `9c938ef4` | **Yes:** "Put it live" |
-| 3 | Weekly chest, see below | `weekly-chest` @ `407364a6` or newer | **Yes**, December 31, 9:11 AM: live, and its forum post |
+| 3 | Weekly chest, see below | `weekly-chest` @ `8892dd9d` | **Yes**, December 31, 9:11 AM: live, and its forum post |
 | 4 | After a note from Devan, the Jester drops the old joke and brings three new ones to pick from | [#9](https://github.com/devan707/prismchess/pull/9) `cursor/jester-notes-b9ae` @ `36102951` | Asked December 30. Not answered yet |
 | open | Devan edits how each house character talks and gives it lasting rules | [#10](https://github.com/devan707/prismchess/pull/10) `cursor/teach-npcs-b9ae` @ `7c7a676a` | Not asked yet |
 | open | Quest music starts quieter | [#8](https://github.com/devan707/prismchess/pull/8) `cursor/quieter-music-b9ae` @ `85f370c6` | Not asked. He said "The music's a little loud by default" |
@@ -35,12 +35,21 @@ Publish Cursor's branches, not the older ones with the same names without `curso
 
 ### The weekly chest
 
-A Claude session puts it live after the talking box and the Wizard offer. Check the branch's newest commit and `main` before you touch it.
+It goes live after the Wizard offer. `weekly-chest-ready` @ `6c8b940a` already holds the chest, the talking box and the Wizard offer together, and its 1,365 tests pass.
 
 - **What Devan asked, December 31:** chests "should fill all the way up", weekly, the buying page accurate at the new prices, paying refills the chest with the bonus on top, players told when it's full, and "we're not leaving any gaps or misinformation anywhere". All chests weekly: "keep them all weekly".
 - **How it works:** wood holds 100, silver 150, gold 250, crystal 500. It's full again 7 days after the first spend from a full chest, so everybody has their own day. Everybody starts full. When the community chest is low, what's left is split equally.
-- **State:** built, all 1,358 tests pass, screens looked at. He then asked whether all the math and wording adds up ("including for example how many pictures shards will buy you"), and that's being checked once more.
-- **To go live (he said yes to both the release and the post):** the database file `supabase/migrations/20261231200000_weekly_chest.sql` first, then the code. It can run before the code and can run twice. Two older updates in the forum still say chests fill every day, so the short correction post "Chests now fill up weekly" goes with it.
+- **State:** built, all tests pass, every price and line checked twice. Not tested: a notice on a real phone, a real payment.
+- **To go live (he said yes to both the release and the post):** the database file `supabase/migrations/20261231200000_weekly_chest.sql` first, then the code. It can run before the code and can run twice. Two older updates in the forum still say chests fill every day, so the approved post below goes with it, word for word. Set `TOS_UPDATED` and `PRIVACY_UPDATED` in `src/lib/legal.ts` to the day it goes live, and leave `TOS_VERSION` alone.
+
+> **Chests now fill up weekly**
+>
+> Your chest now fills all the way up once a week, instead of up to 50 a day. A wood chest holds 100, silver 150, gold 250 and crystal 500.
+>
+> Your week starts when you first use shards from a full chest. You get a notice when it's full again.
+>
+> Bonus shards stay until you use them. Everyone's chest is full today.
+
 - `weekly-chest-pictures` is only for taking pictures. Never merge it.
 
 ## Publishing, step by step
@@ -81,6 +90,7 @@ Playable in this branch, not in the game: five more levels.
 | Piece | State | Where |
 |---|---|---|
 | Dark Prism in the big spot on Home | Decided, not built. "Wait until Jan 1", so raise it then. A painted card with one button (Begin the story, or Continue), and the Christmas game moves down to Made by players. The Christmas present ends January 1 (`src/lib/badges.ts`) | `src/routes/index.tsx` |
+| Dungeon Raid's danger warnings, and the other differences between the live levels | Not started. The list is in `dark-prism/rules-to-match.md` | `src/quests` |
 | The Jester's humor | His picked jokes and the rules from them still have to go into the Jester's personality. Next: ten new lines on real posts for Devan to judge. A complaint about the game gets no joke, the Blacksmith answers | [`npcs/`](npcs), `src/lib/npc-voice.ts` |
 | Full 3D chess, for 1.3 | Works on `classic-3d` @ `ec8a6df2`, but that branch is old and clashes with `main`. Carry its missing parts over to today's `src/board3d`. A 3D beta for one game is live | [`next-1.3/`](next-1.3) |
 | Set maker and piece editor, "chess sets by chat" | Drawn, 12 screens. Not built. Next in line after 1.2.3 | [`next-1.3/set-maker`](next-1.3/set-maker) |
@@ -94,7 +104,7 @@ Playable in this branch, not in the game: five more levels.
 | 30 days to bring back a deleted piece or game | Promised to players for 1.3, not built | |
 | Being found on Google | Search Console isn't set up | |
 
-Small things nobody has taken: a spoken label that reads "more Tap for" (`src/components/chess/PieceTip.tsx`), "Reset AI memory" should say computer (`src/components/chess/PostGameAnalysis.tsx`), `KNOWN_ISSUES.md` still says there is no test runner, and a check of why the computer gave its Queen away in House of Mirrors.
+Small things nobody has taken: a spoken label that reads "more Tap for" (`src/components/chess/PieceTip.tsx`), "Reset AI memory" should say computer (`src/components/chess/PostGameAnalysis.tsx`), `KNOWN_ISSUES.md` still says there is no test runner.
 
 ## Waiting for Devan
 
