@@ -1,0 +1,14 @@
+import { chromium } from 'playwright-core';
+const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:2});
+p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto('http://127.0.0.1:5199/pieces/new',{waitUntil:'domcontentloaded',timeout:90000}); await p.waitForTimeout(9000);
+console.log((await p.innerText('body')).slice(0,400));
+const hand=p.getByRole('button',{name:/build it|yourself|by hand/i}).first(); await hand.click(); await p.waitForTimeout(1200);
+console.log(await p.getByRole('button').allInnerTexts());
+await p.getByRole('button',{name:/^Knight/}).first().click().catch(async()=>{}); await p.waitForTimeout(1200);
+await p.getByText('Animations, sounds and more').click(); await p.waitForTimeout(500);
+const btn=p.getByRole('button',{name:'Ask the Wizard',exact:true}); await btn.scrollIntoViewIfNeeded(); await p.screenshot({path:'./box.png'});
+await btn.click(); await p.waitForTimeout(800); await p.screenshot({path:'./asked.png'});
+console.log(await p.evaluate(()=>document.activeElement?.id));
+await b.close();

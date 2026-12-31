@@ -1,0 +1,7 @@
+import {b,who} from './two.mjs'; const U='http://127.0.0.1:5199',D='./'; const p=await who('c','carl');
+await p.goto(U+'/start?game=published:bee-war',{waitUntil:'domcontentloaded'}).catch(()=>{}); await p.waitForTimeout(3000);
+await p.goto(U+'/g/bee-war',{waitUntil:'domcontentloaded'}); await p.waitForTimeout(8000); await p.locator('main').getByRole('link',{name:'Play',exact:true}).first().click(); await p.waitForTimeout(6000); console.log(p.url(),(await p.innerText('main')).slice(0,250).replace(/\n+/g,' | ')); await p.screenshot({path:D+'e0.png'});
+await p.getByRole('button',{name:/^Computer/}).first().click().catch(()=>{}); await p.getByRole('button',{name:'Play',exact:true}).last().click(); await p.waitForTimeout(9000);
+const g=async()=>p.evaluate(()=>{const g=[...document.querySelectorAll('main *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>300&&Math.abs(r.width-r.height)<3}).pop().getBoundingClientRect();return {x:g.x,y:g.y,w:g.width}});
+const e=await g(); for(const [c,r] of [[2,4],[2,3]]){await p.mouse.click(e.x+e.w*(c+.5)/6,e.y+e.w*(r+.5)/6);await p.waitForTimeout(600)} await p.waitForTimeout(4000);
+await p.getByRole('button',{name:/^End/}).click(); await p.waitForTimeout(800); await p.getByText('Resign').first().click(); await p.waitForTimeout(1000); await p.getByRole('button',{name:/resign/i}).last().click({timeout:2000}).catch(()=>{}); await p.waitForTimeout(6000); await p.screenshot({path:D+'e1.png'}); console.log((await p.locator('[role=dialog]').last().innerText()).replace(/\n+/g,' | ')); await b.close();

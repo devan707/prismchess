@@ -1,0 +1,2 @@
+import {b,who} from './two.mjs'; const p=await who('a','ann'); p.on('console',m=>['error','warning'].includes(m.type())&&console.log('C',m.text().slice(0,300))); p.on('response',r=>{if(r.status()>=400||r.url().includes('_serverFn'))console.log(r.status(),r.url().slice(0,140))});
+await p.goto('http://127.0.0.1:5199/g/bee-war',{waitUntil:'domcontentloaded'}); await p.waitForTimeout(9000); console.log((await p.innerText('body')).slice(0,600)); await b.close();

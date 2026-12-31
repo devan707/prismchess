@@ -1,0 +1,14 @@
+import {page,b,O} from './tags.mjs'; const S=n=>`./t${n}.png`;
+const p=await page(true,true);p.on('response',async r=>{if(r.url().includes('_serverFn')){const t=await r.text().catch(()=>'');if(/rror|openChest/.test(t))console.log('FN',r.status(),t.slice(0,300))}});
+await p.goto(O+'/create',{waitUntil:'domcontentloaded'});await p.waitForTimeout(14000);await p.screenshot({path:S('create')});console.log(p.url(),(await p.innerText('main')).slice(0,400).replace(/\n+/g,' | '));
+await p.goto(O+'/learn',{waitUntil:'domcontentloaded'});await p.waitForTimeout(5000);console.log('learn ->',p.url());
+await p.goto(O+'/help?tab=support',{waitUntil:'domcontentloaded'});await p.waitForTimeout(6000);console.log(p.url(),(await p.innerText('main')).slice(0,300));
+await p.getByLabel('Your message').fill('Adding a pawn makes the other color show up.');
+await p.getByRole('button',{name:'Pick a game'}).click();await p.waitForTimeout(2500);await p.screenshot({path:S('pickgame')});
+await p.getByRole('dialog').getByRole('button').filter({hasText:'Bee War'}).first().click().catch(async e=>{console.log('NO BEE',(await p.getByRole('dialog').innerText()).slice(0,500));process.exit(1)});await p.waitForTimeout(500);
+await p.getByRole('button',{name:'Pick a piece'}).click();await p.waitForTimeout(2500);await p.screenshot({path:S('pickpiece')});
+await p.getByRole('dialog').getByText('Teapot').first().click();await p.waitForTimeout(600);
+await p.getByLabel('Your message').evaluate(e=>e.scrollIntoView({block:'start'}));await p.evaluate(()=>scrollBy(0,-120));await p.waitForTimeout(300);await p.screenshot({path:S('form')});
+await p.locator('form').filter({has:p.locator('#support-message')}).getByRole('button',{name:/^Send/}).click();await p.waitForTimeout(3000);console.log('sent:',await p.locator('[role=status]').allInnerTexts());
+await p.goto(O+'/admin/support',{waitUntil:'domcontentloaded'});await p.waitForTimeout(9000);console.log(p.url(),(await p.innerText('main')).slice(0,900).replace(/\n+/g,' | '));await p.screenshot({path:S('admin'),fullPage:true});
+await b.close();

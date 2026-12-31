@@ -1,0 +1,18 @@
+import { chromium } from 'playwright-core'; import { readFileSync } from 'node:fs';
+let s=readFileSync('./acc.mjs','utf8');
+const src=s.slice(s.indexOf("const j=o=>"),s.indexOf('export {b,run};')).replace("if(u.includes('/profiles'))","if(u.includes('/notifications')&&u.includes('metadata')){const o=readFileSync('/tmp/offer.json','utf8').trim().split('\\n').map(JSON.parse).find(x=>u.includes(x.id));return r.fulfill({status:200,headers:cors,json:o?{metadata:o.metadata}:null})}\n  if(u.includes('/profiles'))");
+const ref=process.argv[2]; const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const run=eval('(()=>{'+src+';return run})()');
+const {p}=await run('n','email',true); const shot=n=>p.screenshot({path:`./n${n}.png`});
+const box=async()=>(await p.locator('#something-new').innerText()).replace(/\n+/g,' | ');
+const settle=async()=>{await p.waitForFunction(()=>!document.querySelector('#something-new')?.innerText.includes('One moment'),null,{timeout:20000});await p.waitForTimeout(300)};
+const ask=async t=>{const again=p.getByRole('button',{name:'Ask for something else'}); if(await again.count())await again.click(); await p.getByLabel('Ask for something new').fill(t); await p.locator('#something-new').getByRole('button',{name:'Send',exact:true}).click(); await settle(); console.log('»',t,'\n   ',await box())};
+await p.goto('http://127.0.0.1:5199/pieces/new',{waitUntil:'domcontentloaded'}); await p.waitForTimeout(12000);
+await p.getByRole('button',{name:/build it yourself/i}).first().click(); await p.waitForTimeout(1500);
+await p.getByRole('button',{name:/^Knight/}).first().click(); await p.waitForTimeout(900);
+await p.getByLabel('Name',{exact:true}).fill('Bee Keeper'); await p.getByText('Animations, sounds and more').click();
+const center=()=>p.locator('#something-new').evaluate(e=>e.scrollIntoView({block:'end'}));
+await center(); await p.evaluate(()=>scrollBy(0,170)); await p.waitForTimeout(300); await shot(1);
+await ask('It attacks with a swarm of bees'); await p.waitForTimeout(700); await shot(9); const vis=await p.getByRole('button',{name:'Add it',exact:true}).evaluate(e=>{const r=e.getBoundingClientRect();return [Math.round(r.bottom),innerHeight-56]}); console.log('button bottom vs tabs',vis);
+await p.getByRole('button',{name:'Add it',exact:true}).click(); await p.waitForTimeout(1500); console.log('   low:',await box()); await p.getByRole('button',{name:'No thanks'}).click();
+await ask('it sings when it wins'); await ask('what is a shield'); await ask('bees again'); await p.getByRole('button',{name:'Ask for something else'}).click(); console.log('   kept:',await p.getByLabel('Ask for something new').inputValue()); await b.close();
