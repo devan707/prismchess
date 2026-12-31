@@ -1,6 +1,23 @@
 import type { Design } from "@/game/types";
 import bell from "@/assets/badges/bell.svg";
 import krampus from "@/assets/badges/krampus.svg";
+import bronzeLock from "@/assets/badges/bronze-lock.webp";
+import silverLock from "@/assets/badges/silver-lock.webp";
+import goldLock from "@/assets/badges/gold-lock.webp";
+import bronzeWhistle from "@/assets/badges/bronze-whistle.webp";
+import silverWhistle from "@/assets/badges/silver-whistle.webp";
+import goldWhistle from "@/assets/badges/gold-whistle.webp";
+import bronzeHalberd from "@/assets/badges/bronze-halberd.webp";
+import silverHalberd from "@/assets/badges/silver-halberd.webp";
+import goldHalberd from "@/assets/badges/gold-halberd.webp";
+import bronzeCrown from "@/assets/badges/bronze-crown.webp";
+import silverCrown from "@/assets/badges/silver-crown.webp";
+import goldCrown from "@/assets/badges/gold-crown.webp";
+import crystalCrown from "@/assets/badges/crystal-crown.webp";
+import bronzePrisms from "@/assets/badges/bronze-prisms.webp";
+import silverPrisms from "@/assets/badges/silver-prisms.webp";
+import goldPrisms from "@/assets/badges/gold-prisms.webp";
+import crystalPrisms from "@/assets/badges/crystal-prisms.webp";
 import crystalChest from "@/assets/badges/crystal-chest.webp";
 import goldChest from "@/assets/badges/gold-chest.webp";
 import bronzeHelm from "@/assets/badges/bronze-helm.webp";
@@ -111,6 +128,23 @@ export const BADGES: Badge[] = [
   { id: "dungeon-raid-normal", name: "Silver chest", called: "the silver chest", line: "Dungeon Raid, Medium", picture: silverChest, ...chest },
   { id: "dungeon-raid-hard", name: "Gold chest", called: "the gold chest", line: "Dungeon Raid, Hard", picture: goldChest, ...chest },
   { id: "dungeon-raid-impossible", name: "Crystal chest", called: "the crystal chest", line: "Dungeon Raid, Impossible", picture: crystalChest, ...chest },
+  { id: "the-locked-hall-easy", name: "Bronze lock", called: "the bronze lock", line: "The Locked Hall, Easy", picture: bronzeLock, ...chest },
+  { id: "the-locked-hall-normal", name: "Silver lock", called: "the silver lock", line: "The Locked Hall, Medium", picture: silverLock, ...chest },
+  { id: "the-locked-hall-hard", name: "Gold lock", called: "the gold lock", line: "The Locked Hall, Hard", picture: goldLock, ...chest },
+  { id: "the-courtyard-easy", name: "Bronze whistle", called: "the bronze whistle", line: "The Courtyard, Easy", picture: bronzeWhistle, ...chest },
+  { id: "the-courtyard-normal", name: "Silver whistle", called: "the silver whistle", line: "The Courtyard, Medium", picture: silverWhistle, ...chest },
+  { id: "the-courtyard-hard", name: "Gold whistle", called: "the gold whistle", line: "The Courtyard, Hard", picture: goldWhistle, ...chest },
+  { id: "the-doorkeepers-easy", name: "Bronze halberd", called: "the bronze halberd", line: "The Doorkeepers, Easy", picture: bronzeHalberd, ...chest },
+  { id: "the-doorkeepers-normal", name: "Silver halberd", called: "the silver halberd", line: "The Doorkeepers, Medium", picture: silverHalberd, ...chest },
+  { id: "the-doorkeepers-hard", name: "Gold halberd", called: "the gold halberd", line: "The Doorkeepers, Hard", picture: goldHalberd, ...chest },
+  { id: "the-throne-room-easy", name: "Bronze crown", called: "the bronze crown", line: "The Throne Room, Easy", picture: bronzeCrown, ...chest },
+  { id: "the-throne-room-normal", name: "Silver crown", called: "the silver crown", line: "The Throne Room, Medium", picture: silverCrown, ...chest },
+  { id: "the-throne-room-hard", name: "Gold crown", called: "the gold crown", line: "The Throne Room, Hard", picture: goldCrown, ...chest },
+  { id: "the-throne-room-impossible", name: "Crystal crown", called: "the crystal crown", line: "The Throne Room, Impossible", picture: crystalCrown, ...chest },
+  { id: "the-roof-easy", name: "Bronze prisms", called: "the bronze prisms", line: "The Roof, Easy", picture: bronzePrisms, ...chest },
+  { id: "the-roof-normal", name: "Silver prisms", called: "the silver prisms", line: "The Roof, Medium", picture: silverPrisms, ...chest },
+  { id: "the-roof-hard", name: "Gold prisms", called: "the gold prisms", line: "The Roof, Hard", picture: goldPrisms, ...chest },
+  { id: "the-roof-impossible", name: "Crystal prisms", called: "the crystal prisms", line: "The Roof, Impossible", picture: crystalPrisms, ...chest },
   { id: "christmas-2026-santa", name: "Santa", called: "Santa", picture: santa, ...xmas },
   { id: "christmas-2026-krampus", name: "Krampus", called: "Krampus", picture: krampus, ...xmas },
   { id: "christmas-2026-bell", name: "Jingle bell", called: "the jingle bell", picture: bell, ...xmas },

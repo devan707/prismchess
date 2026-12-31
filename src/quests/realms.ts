@@ -1,3 +1,8 @@
+import inTheLockedHall from "@/assets/realms/the-locked-hall.webp";
+import inTheCourtyard from "@/assets/realms/the-courtyard.webp";
+import inTheDoorkeepers from "@/assets/realms/the-doorkeepers.webp";
+import inTheThroneRoom from "@/assets/realms/the-throne-room.webp";
+import inTheRoof from "@/assets/realms/the-roof.webp";
 import cover from "@/assets/realms/dark-prism.webp";
 import country from "@/assets/realms/country.webp";
 import dungeonRaid from "@/assets/realms/dungeon-raid.webp";
@@ -31,6 +36,8 @@ export type Chapter =
       col?: number;
       /** Anyone can play it, whatever they've won. The others open one by one, each on a win in the one before. */
       free?: true;
+      /** The quest that opens it, when it isn't simply the last one before it that isn't free. */
+      after?: string;
     }
   | {
       /** Story cards on their own, with nothing to play (frame/tales.js). They come up once the quest before is won, and never hold up the next. */
@@ -77,7 +84,12 @@ export const REALMS: Realm[] = [
       { quest: "dungeon-raid", free: true, picture: { src: dungeonRaid, wide: 4.2, tall: 629 / 714, foot: 0.965 } },
       // The map picture is the campfire marker until a journey map picture is chosen.
       { tale: "journey-back", name: "The journey back", picture: { src: campfire, wide: 1.9, tall: 229 / 340, foot: 0.9 } },
-      { open: true, name: "The Castle" },
+      // The castle, from its gate to the roof. It waits for the raid, because the journey back starts there.
+      { quest: "the-locked-hall", after: "dungeon-raid", picture: { src: inTheLockedHall, wide: 3, tall: 1, foot: 0.97 } },
+      { quest: "the-courtyard", picture: { src: inTheCourtyard, wide: 3, tall: 1, foot: 0.97 } },
+      { quest: "the-doorkeepers", picture: { src: inTheDoorkeepers, wide: 3, tall: 1, foot: 0.97 } },
+      { quest: "the-throne-room", picture: { src: inTheThroneRoom, wide: 3, tall: 1, foot: 0.97 } },
+      { quest: "the-roof", picture: { src: inTheRoof, wide: 3, tall: 1, foot: 0.97 } },
     ],
   },
 ];
@@ -98,7 +110,7 @@ export function waitsFor(realm: Pick<Realm, "story">, quest: string, won: readon
   const quests = told(realm.story).filter((c) => "quest" in c);
   const at = quests.findIndex((c) => c.quest === quest);
   if (at < 0 || quests[at].free) return;
-  const before = quests.slice(0, at).filter((c) => !c.free).at(-1)?.quest;
+  const before = quests[at].after ?? quests.slice(0, at).filter((c) => !c.free).at(-1)?.quest;
   return before && !won.includes(before) ? questOf(before) : undefined;
 }
 
