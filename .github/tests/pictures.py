@@ -66,6 +66,10 @@ async def main():
                         await g.wait_for_function("document.documentElement.hasAttribute('data-app-ready')", timeout=60000)
                         if not again and name == "home-came": break
                         await g.wait_for_timeout(2500)
+                    for name_ in ("Not now", "Continue"):
+                        x = g.get_by_role("button", name=name_, exact=True)
+                        if await x.count():
+                            await x.first.click(); await g.wait_for_timeout(1500)
                     if steps: await steps(g)
                     if name == "home-came":
                         for i in range(4): await g.screenshot(path=f"out/{name}-{i}.jpg", type="jpeg", quality=82); await g.wait_for_timeout(700)
