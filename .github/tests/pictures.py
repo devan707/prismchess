@@ -62,7 +62,13 @@ def cards(id, which):
             for i, im in enumerate(sub): o.paste(im.resize((tw, th)), ((i % cols) * (tw + 6), (i // cols) * (th + 6)))
             o.save(f"out/sheet-{which}-{w}-{part // (cols * 2)}.jpg", quality=80)
     return run
-CARDS = {"cards-escape": ("/quests/the-escape", 0, cards("the-escape", "escape")), "cards-gate": ("/quests/the-gate", 0, cards("the-gate", "gate"))}
+def one(id, tale, k):
+    async def run(g):
+        f = await frame(g, id)
+        await f.evaluate("([t,k])=>{const s=document.getElementById('scene');s.className='telling';s.hidden=false;const c=t==='campfire'?TALES.campfire:TALES[HOST.quest][t];tellTale(s,cardsFor(c),{art:HOST.art,calm:true,from:k})}", [tale, k])
+        await g.evaluate("document.activeElement?.blur()"); await f.evaluate("document.activeElement?.blur()"); await g.wait_for_timeout(1500)
+    return run
+CARDS = {"one-freed": ("/quests/the-escape", 0, one("the-escape", "freed", 1)), "one-start": ("/quests/the-road", 0, one("the-road", "start", 0)), "one-late": ("/quests/the-road", 0, one("the-road", "late", 0)), "cards-escape": ("/quests/the-escape", 0, cards("the-escape", "escape")), "cards-gate": ("/quests/the-gate", 0, cards("the-gate", "gate"))}
 
 # name: address, needs a signed-in player, what to tap first
 PAGES = {
@@ -81,8 +87,8 @@ PAGES = {
     "maker-in": ("/pieces/new", 1, None), "chest-in": ("/pieces/new", 1, chest),
 }
 PAGES.update(CARDS)
-SOME = ["cards-escape"] or ["home", "play", "create", "pieces", "start", "playing", "maker"]
-SIZES = [("phone", 390, 844, 1), ("small", 360, 640, 1), ("browser", 412, 720, 1), ("computer", 1280, 850, 1)]
+SOME = ["one-freed", "one-start", "one-late"] or ["home", "play", "create", "pieces", "start", "playing", "maker"]
+SIZES = [("phone", 390, 800, 2), ("sideways", 844, 390, 1)]
 
 # In light mode: words that are hard to read, and big dark patches.
 AUDIT = """()=>{const out={};const lum=c=>{const f=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])};
