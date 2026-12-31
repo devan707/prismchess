@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { playItself, playedInWords } from "../src/game/ai/self-play";
 import { standardDesign } from "../src/game/standard";
 import { boardFacts, gameFacts } from "../src/lib/npc-facts";
-import { againFor, newLookAsk, notesOf, passed, readAgain, soundsLike, staffNote, triedOf, withNote, DOES, NPC_KINDS, npcFor, readCheck, readSaid, rulesFor, speak, wrongWith, type About } from "../src/lib/npc-voice";
+import { againFor, ideasOf, newLookAsk, notesOf, passed, readAgain, soundsLike, staffNote, triedOf, withNote, DOES, NPC_KINDS, npcFor, readCheck, readSaid, rulesFor, speak, wrongWith, type About } from "../src/lib/npc-voice";
 import { ABOUT_NPCS, isNpc, NPCS, npcByUsername, npcOf } from "../src/lib/npcs";
 import { isReservedUsername } from "../src/lib/legal";
 
@@ -140,7 +140,10 @@ test("the same joke in other words doesn't count as a new one", () => {
   expect(soundsLike("The Rook left on move nine and Black never found it.", OLD[0])).toBe(true);
   expect(soundsLike("Nobody told the King. He still guards the corner.", OLD[0])).toBe(false);
   const raw = { small: false, lines: ["A map is cheap when the Rook is the one drawing.", "The Pawns saw it all and said nothing.", "The Pawns saw it all and said nothing at all.", "Great game.", "The other corner is jealous.", 7] };
-  expect(readAgain(raw, "topic", OLD)).toEqual({ small: false, lines: ["The Pawns saw it all and said nothing.", "The other corner is jealous."] });
+  expect(readAgain(raw, "topic", OLD)).toEqual({ small: false, lines: ["The Pawns saw it all and said nothing.", "Great game.", "The other corner is jealous."] });
+  // A staff note can ask for a question, so a public retry is not thrown out for asking one.
+  expect(readAgain({ small: false, lines: ["Did the Rook draw that map?", "See www.example.com?"] }, "topic", OLD).lines).toEqual(["Did the Rook draw that map?"]);
+  expect(readAgain({ small: false, lines: ["Should it jump over one piece?"] }, "request", []).lines).toEqual(["Should it jump over one piece?"]);
   // Only a small fix keeps the joke.
   expect(readAgain({ small: true, lines: [OLD[0], "A map is cheap when the Rook draws."] }, "topic", OLD)).toEqual({ small: true, lines: ["A map is cheap when the Rook draws."] });
   expect(readAgain(null, "topic", OLD).lines).toEqual([]);
@@ -156,9 +159,37 @@ test("what it brought is kept with the notes, and never shows as one", () => {
   const why = withNote(withNote("The odd part.", "Shorter", ["A", "B"]), "Funnier", ["C / D", "E"]);
   expect(staffNote(why)).toBe("Shorter / Funnier");
   expect(triedOf(why)).toEqual([["A", "B"], ["C / D", "E"]]);
-  expect(triedOf(withNote(why, "Good one"))).toHaveLength(2);
+  expect(ideasOf(why)).toEqual(["C / D", "E"]);
+  const noted = withNote(why, "Good one");
+  expect(triedOf(noted)).toEqual([["A", "B"], ["C / D", "E"], []]);
+  expect(triedOf(noted).flat()).toEqual(["A", "B", "C / D", "E"]);
+  expect(ideasOf(noted)).toEqual([]);
   expect(triedOf("The odd part.")).toEqual([]);
+  expect(ideasOf("The odd part.")).toEqual([]);
 });
+test("a note-only marker does not push an older batch out of the exclusion history", () => {
+  const three = withNote(withNote(withNote("", "One", ["A"]), "Two", ["B"]), "Three", ["C"]);
+  expect(triedOf(three)).toEqual([["A"], ["B"], ["C"]]);
+  const noted = withNote(three, "Note only");
+  expect(triedOf(noted)).toEqual([["A"], ["B"], ["C"], []]);
+  expect(ideasOf(noted)).toEqual([]);
+  const again = withNote(noted, "Still none");
+  expect(triedOf(again)).toEqual([["A"], ["B"], ["C"], []]);
+  expect(ideasOf(again)).toEqual([]);
+  const next = withNote(again, "More", ["D"]);
+  expect(triedOf(next)).toEqual([["A"], ["B"], ["C"], ["D"]]);
+  expect(triedOf(next).flat()).toEqual(["A", "B", "C", "D"]);
+  expect(ideasOf(next)).toEqual(["D"]);
+});
+test("a later retry still keeps accepted ideas, and a checker failure is not 'nothing better'", () => {
+  const ran = Bun.spawnSync(["bun", "test", "./tests/fixtures/npc-retry-server.ts"], {
+    env: { ...process.env, PATH: `${process.env.HOME}/.bun/bin:${process.env.PATH}` },
+  });
+  const said = `${ran.stdout.toString()}\n${ran.stderr.toString()}`;
+  if (ran.exitCode !== 0) console.error(said);
+  expect(said).toContain("5 pass");
+  expect(ran.exitCode, said).toBe(0);
+}, 60_000);
 test("the Blacksmith knows the prices as they are", () => {
   expect(rulesFor(npcOf("blacksmith"), "support")).toContain("fills back up to the top every week");
 });

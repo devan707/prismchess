@@ -134,11 +134,21 @@ export function triedOf(why: string): string[][] {
     return Array.isArray(all) ? all.filter((t): t is string[] => Array.isArray(t) && t.every((l) => typeof l === "string")) : [];
   } catch { return []; }
 }
-/** Keeps a note, and what it brought. When there are too many, the oldest go. */
+/** Choices from the latest note. Empty when that note brought none. */
+export function ideasOf(why: string): string[] {
+  return triedOf(why).at(-1) ?? [];
+}
+/** Keeps a note, and what it brought. When there are too many, the oldest go. A note with no new
+ *  choices still keeps the old ones for exclusion, but the latest batch is empty so they aren't offered. */
 export function withNote(why: string, note: string, brought?: string[]): string {
   const notes = [...notesOf(why), note.replace(/\s+/g, " ").trim().slice(0, MOST_NOTES)].filter(Boolean);
   while (notes.length > 1 && JSON.stringify(notes).length > MOST_NOTES) notes.shift();
-  const tried = [...triedOf(why), ...(brought ? [brought] : [])].slice(-4);
+  const prev = triedOf(why), kept = prev.filter((batch) => batch.length);
+  const tried = brought
+    ? [...kept, brought].slice(-4)
+    : prev.at(-1)?.length
+      ? [...kept.slice(-4), []]
+      : prev;
   return `${STAFF}${JSON.stringify(notes)}${tried.length ? `${TRIED}${JSON.stringify(tried)}` : ""}`;
 }
 
@@ -174,13 +184,14 @@ export function soundsLike(a: string, b: string): boolean {
   return both > 2 && both / Math.min(p.size, q.size) >= 0.6;
 }
 
-/** What he brought after a note, without what breaks a rule or tells an old joke again. */
+/** What he brought after a note, without what could hurt somebody or tells an old joke again.
+ *  Default style rules stay off: a staff note can ask for a question, or for longer. */
 export function readAgain(raw: unknown, kind: NpcTalk, old: string[]): { small: boolean; lines: string[] } {
   const a = raw as { small?: unknown; lines?: unknown } | null, small = a?.small === true && !isPrivate(kind);
   const lines: string[] = [];
   for (const l of Array.isArray(a?.lines) ? a.lines : []) {
     const say = typeof l === "string" ? l.replace(/\s+/g, " ").trim() : "";
-    if (!say || wrongWith(say, kind, [], true) || (!isPrivate(kind) && wrongWith(say, kind)) || old.some((o) => letters(o) === letters(say))) continue;
+    if (!say || wrongWith(say, kind, [], true) || old.some((o) => letters(o) === letters(say))) continue;
     if (small ? lines.some((o) => letters(o) === letters(say)) : !isPrivate(kind) && [...old, ...lines].some((o) => soundsLike(say, o))) continue;
     lines.push(say);
   }

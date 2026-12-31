@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { onlyAdmins } from "@/lib/admin-only";
 import { pageOf } from "@/lib/post";
-import { isPrivate, staffNote, triedOf, withNote, wrongInUpdate, wrongWith, type NpcKind, type NpcPost, type Talk } from "@/lib/npc-voice";
+import { ideasOf, isPrivate, staffNote, withNote, wrongInUpdate, wrongWith, type NpcKind, type NpcPost, type Talk } from "@/lib/npc-voice";
 import { FIRST_CHECKED, NPCS, npcById, npcOf, type NpcKey } from "@/lib/npcs";
 import type { NpcRow } from "@/lib/npcs.server";
 
@@ -62,7 +62,7 @@ export const readNpcDesk = createServerFn({ method: "GET" })
     const gate = await gateLines();
     const list = await buildList();
     const line = (r: NpcRow): NpcLine => ({
-      id: r.id, npc: npcById(r.npc_id)!.key, kind: r.kind, status: r.status, body: r.body, draft: r.draft, liked: r.liked, why: staffNote(r.why) ? "" : r.why, note: staffNote(r.why), ideas: triedOf(r.why).at(-1) ?? [], at: r.created_at,
+      id: r.id, npc: npcById(r.npc_id)!.key, kind: r.kind, status: r.status, body: r.body, draft: r.draft, liked: r.liked, why: staffNote(r.why) ? "" : r.why, note: staffNote(r.why), ideas: ideasOf(r.why), at: r.created_at,
       out: r.posted_at ?? r.post_after, asked: !!r.asked_person_at, options: r.options, picked: r.picked, about: about.get(r.id) ?? null,
     });
     return {
