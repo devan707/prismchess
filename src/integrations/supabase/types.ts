@@ -1735,6 +1735,7 @@ export type Database = {
           id: string
           kind: string | null
           list_note: string | null
+          list_same_as: string | null
           list_state: string | null
           list_told_at: string | null
           list_unclear: boolean
@@ -1757,6 +1758,7 @@ export type Database = {
           id?: string
           kind?: string | null
           list_note?: string | null
+          list_same_as?: string | null
           list_state?: string | null
           list_told_at?: string | null
           list_unclear?: boolean
@@ -1778,6 +1780,7 @@ export type Database = {
           id?: string
           kind?: string | null
           list_note?: string | null
+          list_same_as?: string | null
           list_state?: string | null
           list_told_at?: string | null
           list_unclear?: boolean

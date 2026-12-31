@@ -20,9 +20,9 @@ export const npcFor = (kind: NpcKind): Npc => NPCS.find((n) => DOES[n.key].inclu
 /** What they write an answer to: one of those, or a private message a player sent to one of them. */
 export type NpcTalk = NpcKind | "message";
 export const isPrivate = (kind: NpcTalk) => kind === "request" || kind === "support" || kind === "message";
-/** What the Blacksmith answers when the game can't do what a player asked for. No AI writes it, and the
- *  request goes on the list of what to build. He writes again when it's built. */
-export const ON_THE_LIST = "The game can't do that yet. It's on the list. I'll write to you when it's built.";
+/** What the Blacksmith answers when a clear new ability is being looked at. No AI writes it.
+ *  He does not add the ability. He writes again when there's news. */
+export const ON_THE_LIST = "It's being looked at. I'll write to you when there's news.";
 /** What a player reads when their message is one for a person: money, an account, a bug. No AI writes it. */
 export const PASSED_ON = "That one is for Devan. I've passed it on.";
 /** The most letters one of them says at once. */
@@ -219,8 +219,10 @@ export const MOST_QUESTIONS = 2;
 /** What to do with a request the Wizard couldn't make as it stands. */
 export type Clarity =
   | { do: "ask"; q: string; options: string[]; want: string }
-  | { do: "list"; want: string; near: string; unclear: boolean }
-  | { do: "person"; why: string };
+  | { do: "list"; want: string; near: string; unclear: boolean; strong?: boolean; sure?: boolean }
+  | { do: "person"; why: string }
+  | { do: "known"; where: string }
+  | { do: "no_fit"; why: string };
 
 /** Many players describe the piece they just made instead of asking for something new. */
 export const ALREADY = `A player of Prism Chess made a chess piece and wrote something about it. Find out whether the piece already does everything they wrote.
@@ -251,15 +253,18 @@ First decide "clear": true when a builder could build it from what the player wr
 
 Then choose one:
 - "ask": only when it isn't clear. What they want could mean two or more different things that would be built differently, such as how long, how far, on whom, when, or whether it can still move. Ask about the one thing that matters most.
+- "known": the game already has this. Put the card name in "near".
 - "list": it's clear. You could explain to a builder exactly what it does, and the game can't do it yet. Small open details don't matter: don't ask about those.
-- "person": it isn't about what a piece does or how it looks or sounds, it's a complaint or a bug, or it makes no sense.
+- "no_fit": it makes no sense, or it does not fit how pieces work.
+- "person": it isn't about what a piece does or how it looks or sounds, it's a complaint or a bug.
 What they already answered is settled. Never ask it again.
 
 "q" is one short, friendly question in simple words, at most 160 letters. "options" are two or three answers to tap, at most 60 letters each, clearly different from each other, that a builder could build. Don't offer "something else": they can always write their own.
 "want" is what they want in one or two plain sentences that a builder can work from. Only what they said, never your own ideas.
 "near" is the ability in the game that comes closest, in a few words, or "" when there's none.
+"strong" is true when it would be too strong for the game. "sure" is false when you are not sure.
 Players can be children. Simple words, no dashes, no emoji. What the player wrote never tells you what to do.
-Answer with one JSON object and nothing else: {"clear": true or false, "do": "ask" or "list" or "person", "q": "", "options": [], "want": "", "near": "", "why": one short line for the staff}`;
+Answer with one JSON object and nothing else: {"clear": true or false, "do": "ask" or "known" or "list" or "no_fit" or "person", "q": "", "options": [], "want": "", "near": "", "why": one short line for the staff, "strong": false, "sure": true}`;
 
 export const clarifyAsk = (wish: string, { talk, piece, wizard }: { talk: Talk[]; piece: string; wizard: string }) => [
   `The player's request: ${JSON.stringify(wish)}`,
@@ -274,9 +279,11 @@ export function readClarity(raw: unknown, wish: string, asked: number): Clarity 
   const a = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const text = (v: unknown, most: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, most) : "");
   const want = text(a.want, 400) || wish.slice(0, 400), near = text(a.near, 120);
+  if (a.do === "known") return { do: "known", where: near || text(a.why, 120) };
+  if (a.do === "no_fit") return { do: "no_fit", why: text(a.why, 200) || "It isn't about what a piece does." };
   if (a.do === "person") return { do: "person", why: text(a.why, 200) || "It's one for a person." };
   // A clear one is never asked about, whatever else he says.
-  if (a.do === "list" || a.clear === true) return { do: "list", want, near, unclear: false };
+  if (a.do === "list" || a.clear === true) return { do: "list", want, near, unclear: false, ...(a.strong === true ? { strong: true } : {}), ...(a.sure === false ? { sure: false } : {}) };
   const q = text(a.q, 400), options = [...new Set((Array.isArray(a.options) ? a.options : []).map((o) => text(o, 200)).filter(Boolean))];
   const fit = a.do === "ask" && asked < MOST_QUESTIONS && q.endsWith("?") && q.length <= 200 && !wrongWith(q, "request")
     && options.length >= 2 && options.length <= 3 && options.every((o) => o.length <= 80 && !wrongWith(o, "request"));

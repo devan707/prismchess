@@ -69,7 +69,7 @@ function NpcsPage() {
         </section>
         <section aria-labelledby="list">
           <h2 id="list" className="title-section mb-1">Asked for, not built yet</h2>
-          <p className="mb-3 text-sm text-muted-foreground">Only you see this list. The Blacksmith told each player it's on the list, and writes again when it's built.</p>
+          <p className="mb-3 text-sm text-muted-foreground">Only you see this list. The Blacksmith told each player it's being looked at, and writes again when there's news.</p>
           {desk.list.length
             ? <ul className="space-y-2">{desk.list.map((l) => (
                 <li key={l.id} className="prism-panel space-y-1 rounded-xl border p-3 text-sm">

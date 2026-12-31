@@ -15,12 +15,6 @@ const Text = z.string().trim().min(3, "Say a little more.").max(400);
 type Piece = z.infer<typeof PieceIn>;
 type Row = { text: string; was: Piece };
 const details = ({ text, was }: Row, more: { missing?: string; offered?: string; asking?: Asking; onlyNew?: boolean } = {}) => ({ wish: text, ...more, made: { name: was.name, structure: was.structure, lines: was.lines } });
-const tell = async (id: string, text: string, name?: string) => {
-  // The request is saved. A failed notice must never look like a lost one.
-  try {
-    await (await import("@/lib/notify-admins.server")).notifyAdmins({ kind: "ability_request", title: name ? `New request for "${name}"` : "New request for a piece", body: text, link: "/admin/reports?tab=abilities", about: id });
-  } catch (e) { console.warn("[new] admin notice failed:", (e as Error).message); }
-};
 const requests = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("piece_ability_requests");
 const now = async (id: string, change: object) => { await (await requests()).update(change as never).eq("id", id); };
 
@@ -31,7 +25,7 @@ async function lookAt(id: string, row: Row, { said, offer, offered, mayAsk, only
   const done = (answer: NewAnswer) => (onlyNew ? asNewAbility(answer) : answer);
   const keep = async (cant: boolean, missing?: string): Promise<NewAnswer> => {
     if (missing) await now(id, { details: details(row, { ...more, missing }) });
-    await tell(id, said ? `${text}\n${said.q} ${said.a}` : text, row.was.name);
+    // The Blacksmith sorts it. Only an unsure or too strong ask notifies.
     return { is: "sent", cant };
   };
   /** One question when it isn't clear. The staff hear about it once it's answered, or when the Blacksmith gets to it. */
@@ -137,7 +131,6 @@ export const unseenNew = createServerFn({ method: "POST" })
     const { asking, ...rest } = ((row?.details ?? {}) as { asking?: unknown; made?: { name?: string } });
     if (!row || !asking) return;
     await now(data.id, { details: rest });
-    await tell(data.id, row.request_text, rest.made?.name);
   });
 
 /** They want it. Only now does it take shards. */
@@ -181,7 +174,7 @@ export const notWhatIMeant = createServerFn({ method: "POST" })
     if (asking) return { is: "ask", id, q: asking.q, options: asking.options };
     // An ability-only correction still has to be looked at, or a known ability would be kept as a new request.
     if (onlyNew) return lookAt(id, data, { offered, onlyNew: true });
-    await tell(id, data.text, data.was.name);
+    // The Blacksmith sorts it. Only an unsure or too strong ask notifies.
     return { is: "sent", cant: false };
   });
 

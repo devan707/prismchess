@@ -19,10 +19,10 @@ export const sendToMaker = createServerFn({ method: "POST" })
       details: JSON.stringify(data.details ?? null).length < MOST ? (data.details ?? null) : null,
     } as never).select("id").single();
     if (error) throw new Error("Couldn't send that. Please try again.");
-    // It's saved. A failed notice must never look like a lost message.
-    try {
+    // Bugs still go to a person. A wish waits for the Blacksmith, who notifies only when unsure.
+    if (data.kind === "bug") try {
       const { notifyAdmins } = await import("./notify-admins.server");
-      await notifyAdmins({ kind: "ability_request", title: data.kind === "bug" ? "Something's wrong with a piece" : "A wish the Wizard couldn't make", body: data.text, link: "/admin/reports?tab=abilities", about: row.id });
+      await notifyAdmins({ kind: "ability_request", title: "Something's wrong with a piece", body: data.text, link: "/admin/reports?tab=abilities", about: row.id });
     } catch (e) {
       console.warn("[to-maker] admin notice failed:", (e as Error).message);
     }
