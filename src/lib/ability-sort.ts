@@ -31,13 +31,17 @@ export function statusAfterAnswer(sorted: SortedAsk): "pending" | "answered" | "
 
 const words = (t: string) => new Set(t.toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").filter((w) => w.length > 2));
 
-/** True when two asks are the same new thing, in plain words. */
+/** The settled ability, without the closest card that was added for the builder. */
+export const settledAsk = (note: string) => note.replace(/\s*Closest today:.*$/i, "").trim();
+
+/** True when two settled abilities are the same new thing. A shared word is not enough. */
 export function sameAsk(a: string, b: string): boolean {
-  const A = words(a), B = words(b);
+  const A = words(settledAsk(a)), B = words(settledAsk(b));
   if (!A.size || !B.size) return false;
-  let hit = 0;
-  for (const w of A) if (B.has(w)) hit++;
-  return hit / Math.min(A.size, B.size) >= 0.7;
+  const [small, big] = A.size <= B.size ? [A, B] : [B, A];
+  for (const w of small) if (!big.has(w)) return false;
+  for (const w of big) if (!small.has(w) && w !== "piece" && w !== "the") return false;
+  return true;
 }
 
 /** Sort one request. Known, duplicate, nonsense, and clear asks never notify. A complaint, a bug, or something unsure does. */
@@ -62,7 +66,8 @@ export function sortAsk({ already, where, clarity, wish, open }: {
     return { do: "no_fit", why, say: noFitLine(why), list: false, notify: false };
   }
   const note = `${clarity.want}${clarity.near ? ` Closest today: ${clarity.near}` : ""}`.slice(0, 600);
-  const match = open.find((o) => sameAsk(clarity.want, o.note) || sameAsk(wish, o.asked) || sameAsk(clarity.want, o.asked));
+  // Group only when the settled ability is the same. The original wish can hide two different answers.
+  const match = clarity.want.trim() ? open.find((o) => sameAsk(clarity.want, o.note)) : undefined;
   if (match) return { do: "same", of: match.id, say: SAME_ASK, list: false, notify: false };
   if (clarity.unclear || clarity.strong || clarity.sure === false) {
     return { do: "devan", note, say: NOT_SURE, list: true, notify: true };

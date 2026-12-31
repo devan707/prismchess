@@ -25,6 +25,39 @@ test("the same new ask is grouped, and each player still gets a reply", () => {
   expect(same).toMatchObject({ do: "same", of: "one", list: false, notify: false, say: SAME_ASK });
 });
 
+test("asks that only share words stay separate", () => {
+  expect(sameAsk("The piece explodes when captured", "The piece explodes when it captures")).toBe(false);
+  const captured = sortAsk({
+    wish: "it explodes when captured",
+    clarity: { do: "list", want: "The piece explodes when captured.", near: "", unclear: false },
+    open: [{ id: "boom", note: "The piece explodes when it captures.", asked: "it explodes when it captures" }],
+  });
+  expect(captured.do).not.toBe("same");
+});
+
+test("the same original wish does not group different settled abilities", () => {
+  const stronger = sortAsk({
+    wish: "make it stronger",
+    clarity: { do: "list", want: "It moves 3 squares.", near: "", unclear: false },
+    open: [{ id: "one", note: "It takes two pieces in one turn.", asked: "make it stronger" }],
+  });
+  expect(stronger.do).not.toBe("same");
+});
+
+test("a match past the first hundred open items still groups", () => {
+  const many = Array.from({ length: 101 }, (_, i) => ({
+    id: String(i),
+    note: i === 100 ? "The piece hides underground for 3 turns." : `A different ask number ${i} about flying.`,
+    asked: `ask ${i}`,
+  }));
+  const same = sortAsk({
+    wish: "please make it hide underground",
+    clarity: { do: "list", want: "The piece hides underground for 3 turns.", near: "", unclear: false },
+    open: many,
+  });
+  expect(same).toMatchObject({ do: "same", of: "100" });
+});
+
 test("nonsense is declined, with no list and no admin notice", () => {
   const no = sortAsk({
     wish: "make it a sandwich",

@@ -127,9 +127,9 @@ async function find(npc: Npc, kind: NpcKind): Promise<Found[]> {
   }
   if (kind === "request") {
     await stopWaiting(npc);
-    // New ones, and older ones whose maker just answered a question.
-    const { data } = await db.from("piece_ability_requests").select("id, author_id, request_text, piece_id, kind, details, talk").eq("status", "pending").is("admin_note", null)
-      .or("piece_id.not.is.null,kind.eq.wish").not("author_id", "in", others).or(`created_at.gte.${since},heard_at.gte.${since}`).lte("created_at", until).order("created_at").limit(30);
+    // Unsorted requests stay reachable, even after the 3 days that keep old posts alone.
+    const { data } = await db.from("piece_ability_requests").select("id, author_id, request_text, piece_id, kind, details, talk, list_unclear").eq("status", "pending").is("admin_note", null)
+      .or("piece_id.not.is.null,kind.eq.wish").not("author_id", "in", others).lte("created_at", until).order("created_at").limit(30);
     const { wishSent } = await import("@/lib/wish-sent");
     // What didn't work is a bug, and those are for a person. So is a wish for a whole game.
     return (data ?? []).flatMap((r): Found[] => {
@@ -147,6 +147,17 @@ async function find(npc: Npc, kind: NpcKind): Promise<Found[]> {
         if (!piece) return "The piece is gone.";
         const { linesOf } = await import("@/game/sentences");
         return tryWish({ ...linesOf(piece.def as PieceDef), name: piece.name as string }, blankEmails(r.request_text), talk);
+      } }];
+      if (r.kind === "wish") return [{ ...found, about: async () => {
+        if (!r.list_unclear) {
+          try {
+            await (await import("@/lib/notify-admins.server")).notifyAdmins({ kind: "ability_request", title: "A piece request needs a look", body: String(r.request_text).slice(0, 400), link: "/admin/reports?tab=abilities", about: r.id });
+            await db.from("piece_ability_requests").update({ list_unclear: true }).eq("id", r.id);
+          } catch (e) {
+            console.warn("[npcs] notice:", (e as Error).message);
+          }
+        }
+        return "The piece that came with this can't be read.";
       } }];
       return [];
     });
@@ -236,8 +247,14 @@ async function stopWaiting(npc: Npc): Promise<void> {
  *  What he can't make is looked at once more, next to everything the game can do: is it clear what they
  *  want, or does it take a question? */
 async function openAsks(): Promise<OpenAsk[]> {
-  const { data } = await db.from("piece_ability_requests").select("id, list_note, request_text").in("list_state", ["asked", "building"]).is("list_same_as", null).limit(100);
-  return ((data ?? []) as { id: string; list_note: string | null; request_text: string }[]).map((r) => ({ id: r.id, note: r.list_note ?? "", asked: r.request_text }));
+  const out: OpenAsk[] = [];
+  for (let from = 0; ; from += 100) {
+    const { data, error } = await db.from("piece_ability_requests").select("id, list_note, request_text").in("list_state", ["asked", "building"]).is("list_same_as", null).order("created_at").range(from, from + 99);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as { id: string; list_note: string | null; request_text: string }[];
+    out.push(...rows.map((r) => ({ id: r.id, note: r.list_note ?? "", asked: r.request_text })));
+    if (rows.length < 100) return out;
+  }
 }
 
 function fromSort(sorted: SortedAsk): ForTheList | ToAsk | Known | SameAs | NoFit | ForPerson {
@@ -485,10 +502,12 @@ async function post(row: NpcRow, npc: Npc): Promise<string | null> {
     must(await db.from("forum_topics").insert({ title: row.title, body, author_id: npc.id, category: "updates", update_kind: "update" }));
     return null;
   }
-  if (row.player_id) {
-    const { data: block } = await db.from("blocks").select("blocker_id").eq("blocker_id", row.player_id).eq("blocked_id", npc.id).limit(1);
-    if (block?.length) return "They blocked it.";
-  }
+  const blocked = async (player: string | null) => {
+    if (!player) return false;
+    const { data: block } = await db.from("blocks").select("blocker_id").eq("blocker_id", player).eq("blocked_id", npc.id).limit(1);
+    return !!block?.length;
+  };
+  if (row.player_id && kind !== "request" && await blocked(row.player_id)) return "They blocked it.";
   if (kind === "topic" || kind === "reply") {
     const { data: above } = kind === "reply" ? await db.from("forum_replies").select("id, topic_id, is_hidden").eq("id", id).maybeSingle() : { data: null };
     const topicId = kind === "topic" ? id : above?.is_hidden ? null : above?.topic_id;
@@ -512,6 +531,7 @@ async function post(row: NpcRow, npc: Npc): Promise<string | null> {
   }
   const at = new Date().toISOString();
   if (kind === "request" && row.options) {
+    if (row.player_id && await blocked(row.player_id)) return "They blocked it.";
     // A question. The request stays open and waits for the player, unless a person answered it. One that's
     // on the list already can still be asked about.
     const { data: open } = must(await db.from("piece_ability_requests").update({ status: "pending", admin_note: body, asked_at: at, reviewed_by: npc.id, reviewed_at: at, list_state: null, list_unclear: false }).eq("id", id)
@@ -519,15 +539,29 @@ async function post(row: NpcRow, npc: Npc): Promise<string | null> {
     if (!open?.length) return "Somebody answered it already.";
   } else if (kind === "request") {
     // What was on the list and is built now gets a second answer. Anything else only while nobody answered.
-    const { data: built } = await db.from("piece_ability_requests").select("id, list_state").eq("id", id).in("list_state", ["live", "no_fit"]).is("list_told_at", null).maybeSingle();
-    if (built) {
-      must(await db.from("piece_ability_requests").update({ admin_note: body, reviewed_at: at, list_told_at: at }).eq("id", id));
-      const { data: attached } = await db.from("piece_ability_requests").select("id, author_id").eq("list_same_as", id).is("list_told_at", null);
+    const { data: built } = must(await db.from("piece_ability_requests").select("id, list_state, list_told_at, author_id").eq("id", id).in("list_state", ["live", "no_fit"]).maybeSingle());
+    const { data: attached } = built ? must(await db.from("piece_ability_requests").select("id, author_id").eq("list_same_as", id).is("list_told_at", null)) : { data: [] as { id: string; author_id: string }[] };
+    if (built && (!built.list_told_at || (attached ?? []).length)) {
+      const title = `${npc.name} (NPC) answered you`;
       for (const other of attached ?? []) {
-        must(await db.from("piece_ability_requests").update({ list_state: built.list_state, admin_note: body, reviewed_at: at, list_told_at: at, status: "answered" }).eq("id", other.id));
-        if (other.author_id) must(await db.from("notifications").insert({ user_id: other.author_id, kind: "ability_reply", title: `${npc.name} (NPC) answered you`, body, link: null }));
+        if (other.author_id && !(await blocked(other.author_id))) {
+          must(await db.from("notifications").insert({ user_id: other.author_id, kind: "ability_reply", title, body, link: null }));
+        }
+        must(await db.from("piece_ability_requests").update({ list_state: built.list_state, admin_note: body, reviewed_at: at, list_told_at: at, status: "answered" }).eq("id", other.id).is("list_told_at", null));
       }
-    } else {
+      if (!built.list_told_at) {
+        if (built.author_id && !(await blocked(built.author_id))) {
+          must(await db.from("notifications").insert({ user_id: built.author_id, kind: "ability_reply", title, body, link: null }));
+          const { emailAnswer } = await import("@/lib/player-message.server");
+          await emailAnswer({ subject: title, body: `${body}\n\n${npc.name} is an NPC, an automated character who works at Prism Chess. If you'd rather hear from a person, you can say so on the page below.`, path: `/answers/${row.id}` }, built.author_id)
+            .catch((e) => console.warn("[npcs] email:", (e as Error).message));
+        }
+        must(await db.from("piece_ability_requests").update({ admin_note: body, reviewed_at: at, list_told_at: at }).eq("id", id).is("list_told_at", null));
+      }
+      return null;
+    }
+    if (row.player_id && await blocked(row.player_id)) return "They blocked it.";
+    {
       const { data: now } = await db.from("piece_ability_requests").select("status, list_unclear, list_same_as, admin_note").eq("id", id).maybeSingle();
       if (!now || now.admin_note) return "Somebody answered it already.";
       // Known, duplicate, and decline are already closed. A complaint, a bug, or a questionable ask stays waiting.
