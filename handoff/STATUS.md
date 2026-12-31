@@ -1,6 +1,27 @@
 # Where everything stands
 
-Written December 31, 2026, about 9:30 AM Pacific. Newer commits on `main` win over this page. The same page, with a little more, is in Devan's Notion: "START HERE: Prism Chess handoff". Things marked (guess) were worked out, not confirmed.
+Updated December 31, 2026, about 12:30 PM Pacific. Newer commits on `main` win over this page. The same page, with a little more, is in Devan's Notion: "START HERE: Prism Chess handoff". Things marked (guess) were worked out, not confirmed.
+
+## Live now
+
+`main` at `3d5ad99a` is published. The live page reports that commit. It includes the notifications list, NPC teaching, the new ability request buttons, and Blacksmith sorting of new ability requests.
+
+Before that publish, both database files went on:
+
+- `supabase/migrations/20261231130000_teach_npcs.sql`: `npc_voices`, `npc_rules`, and the `npc_replies` note and facts columns.
+- `supabase/migrations/20261231210000_ability_request_sort.sql`: `list_same_as` and `close_started`.
+
+Lovable warned that these schema changes were applied directly, and that its own migration list does not record them. The SQL files are already in `supabase/migrations`. Do not add a second copy. If a later Lovable migration fails because one of these objects already exists, that warning is the place to start.
+
+The live notifications script includes "Show older". The signed-in bell, and the new ability buttons, were not opened in a signed-in session.
+
+All three house characters are on duty. After the publish, the Blacksmith picked up one ability request whose piece could not be read, left that reply, and wrote one staff notice. Five other pending requests were still unsorted a few minutes later. The Blacksmith looks at most once every 10 minutes. The Purple Jester has posted replies today. The Gatekeeper has holds and notes, the latest note on December 31. No player names or messages were copied here.
+
+Still open, and not part of this publish: quieter quest music (#8), and Jester notes (#9), which still needs to be combined with NPC teaching.
+
+The rest of this page was written in the morning and is behind `main`.
+
+Written December 31, 2026, about 9:30 AM Pacific.
 
 ## The game in short
 
