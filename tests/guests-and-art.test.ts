@@ -121,3 +121,26 @@ test("the Wizard's drawing loses its bright background, also between its legs", 
   expect(alpha(13, 20)).toBe(255);
   expect(alpha(27, 20)).toBe(255);
 });
+
+test("a piece with one picture for both sides stands on a light base for White and a dark one for Black in a share picture", async () => {
+  const { deflateSync, inflateSync, crc32 } = await import("node:zlib");
+  // A pale picture, the same for both sides.
+  const chunk = (type: string, data: Uint8Array) => { const body = Buffer.concat([Buffer.from(type), data]), out = Buffer.alloc(body.length + 8); out.writeUInt32BE(data.length, 0); body.copy(out, 4); out.writeUInt32BE(crc32(body), body.length + 4); return out; };
+  const head = Buffer.alloc(13); head.writeUInt32BE(40, 0); head.writeUInt32BE(40, 4); head.set([8, 6, 0, 0, 0], 8);
+  const pale = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", deflateSync(Buffer.alloc(40 * 161, 235).map((v, i) => (i % 161 ? v : 0)))), chunk("IEND", new Uint8Array())]);
+  const side = { w: { line: "#0b3d2e", rim: "#d9a441", fill: "#fdf6e3" }, b: { line: "#dfb35f", rim: "#1f7a55", fill: "#12211d" } };
+  const looks = { ...kit.looks, drawing: () => ({ kind: "shared" as const, src: "x" }), finish: (_: unknown, c: Color) => side[c], plain: () => false };
+  const design = { rows: 1, cols: 2, customPieces: [{ id: "u:a", name: "A", glyph: "?", moves: [], value: 1 }], placements: [{ r: 0, c: 0, pieceId: "u:a", color: "w" }, { r: 0, c: 1, pieceId: "u:a", color: "b" }] };
+  const png = await drawShareCard({ name: "x", below: [], design: design as never }, { looks, loadArt: async () => new Uint8Array(pale) });
+  // The card is too big for our own reader. Each row is one byte, then red, green and blue, plain or as the change from the row above.
+  const data: Buffer[] = [];
+  for (let at = 8; at < png.length; at += 12 + Buffer.from(png).readUInt32BE(at)) if (Buffer.from(png.subarray(at + 4, at + 8)).toString() === "IDAT") data.push(Buffer.from(png.subarray(at + 8, at + 8 + Buffer.from(png).readUInt32BE(at))));
+  const raw = inflateSync(Buffer.concat(data)), stride = 1200 * 3 + 1;
+  expect(raw.length).toBe(stride * 630);
+  for (let y = 0; y < 630; y++) {
+    expect([0, 2]).toContain(raw[y * stride]);
+    if (raw[y * stride] === 2) for (let i = 1; i < stride; i++) raw[y * stride + i] += raw[(y - 1) * stride + i];
+  }
+  const has = (x0: number, hex: number) => { for (let y = 0; y < 630; y++) for (let x = x0; x < x0 + 268; x++) { const i = y * stride + 1 + x * 3; if (((raw[i] << 16) | (raw[i + 1] << 8) | raw[i + 2]) === hex) return true; } return false; };
+  expect([has(616, 0xfdf6e3), has(616, 0x12211d), has(884, 0x12211d), has(884, 0xfdf6e3)]).toEqual([true, false, true, false]);
+});

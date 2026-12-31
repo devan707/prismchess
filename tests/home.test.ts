@@ -7,7 +7,7 @@ const match = (over: Record<string, unknown>) => ({
   id: "m", host_id: "me", guest_id: "sam", i_am: "host", host_color: "w", turn: "w", status: "active",
   result: null, design_name: "Menagerie", host: { username: "me", display_name: null }, guest: { username: "sam", display_name: "Sam" }, ...over,
 }) as unknown as Match;
-const friend = (id: string, status = "accepted") => ({ status, other: { id, username: id, display_name: null, avatar: null } });
+const friend = (id: string, status = "accepted") => ({ status, other: { id, username: id, display_name: null, avatar: null, avatar_url: null } });
 
 test("games that wait on you come first, and finished ones stay out", () => {
   const list = goingOn([
@@ -36,6 +36,26 @@ test("people you know: one card each, with who won the last game", () => {
     ["ann", "lost", "They won your last game", false],
     ["kim", null, "Friend", true],
   ]);
+});
+
+test("Home keeps friends' uploaded pictures and already-loaded usernames", () => {
+  const sam = friend("sam"), kim = friend("kim");
+  const picture = "https://example.test/sam.webp";
+  const otherPicture = "https://example.test/kim.webp";
+  const people = peopleYouKnow([match({ status: "finished" })], [
+    { ...sam, other: { ...sam.other, avatar: "♞", avatar_url: picture } },
+    { ...kim, other: { ...kim.other, avatar_url: otherPicture } },
+  ]);
+  expect(people.map((p) => [p.username, p.avatar_url, p.avatar])).toEqual([
+    ["sam", picture, "♞"], ["kim", otherPicture, null],
+  ]);
+});
+
+test("Home keeps an uploaded picture from a finished game even without a friendship", () => {
+  const picture = "https://example.test/opponent.webp";
+  const people = peopleYouKnow([match({ status: "finished", guest: { username: "sam", display_name: "Sam", avatar_url: picture } })], []);
+  expect(people[0]).toMatchObject({ username: "sam", avatar_url: picture, friend: false });
+  expect(peopleYouKnow([match({ status: "finished" })], [friend("sam")])[0]).toMatchObject({ avatar_url: null, avatar: null });
 });
 
 test("Menagerie leads until it's been played, and leads again when everything has", () => {

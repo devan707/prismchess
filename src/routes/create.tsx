@@ -22,10 +22,9 @@ import { savedAsMine } from "@/lib/share-ask";
 import { openShareMine, useSocial } from "@/lib/social-store";
 import { ask } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
-import { FirstPieceCard } from "@/components/learn/FirstPieceCard";
 import { MakeGame } from "@/components/make/GameWizard";
 import { NewBoards } from "@/components/make/NewBoards";
-import { MyChest } from "@/components/pieces/maker/Chest";
+import { CreateChest } from "@/components/pieces/maker/CreateChest";
 import { startOf } from "@/lib/playable";
 import { mayReplaceWork } from "@/components/designer/mayReplaceWork";
 import { openWhereMade, useEditShared } from "@/components/designer/openWhereMade";
@@ -155,9 +154,9 @@ function Create() {
   };
 
   return (
-    <AppShell title="Create" width="cards" tools={<MyChest />}>
+    <AppShell title="Create" width="cards">
       <div className="space-y-6">
-        <FirstPieceCard from="create" />
+        <CreateChest />
         <MakeGame />
 
         <section className="space-y-3">

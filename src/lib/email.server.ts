@@ -2,11 +2,11 @@
 //
 // Email goes out through Lovable's own email service, with the LOVABLE_API_KEY
 // the project already has. It covers mail about an account, a request or a
-// support message. News and other marketing may not be sent with it.
+// support message. News and other marketing may not be sent with it: updates go out by hand from
+// hello@prismchess.app, in small groups in Bcc.
 //
 // Settings (server environment, never in the repo):
 //   SUPPORT_INBOX       where support messages and player requests go, if not the admins' own email
-//   EMAIL_ADDRESS_LINE  mailing address shown under the daily play notices
 import { cancelLovableEmail, sendLovableEmail, setEmailUnsubscribe } from "@lovable.dev/email-js";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 
@@ -29,12 +29,6 @@ export interface OutgoingEmail {
 /** False on a copy of the game that isn't running on Lovable. */
 export function emailIsConfigured(): boolean {
   return !!process.env.LOVABLE_API_KEY;
-}
-
-/** Notices and news a player asked for also need the mailing address in their
- *  footer. An answer or a message doesn't: it's about something of their own. */
-export function newsEmailIsConfigured(): boolean {
-  return emailIsConfigured() && !!process.env.EMAIL_ADDRESS_LINE?.trim();
 }
 
 /** Sends one email, written as plain text. Throws when it isn't set up or the
@@ -95,8 +89,8 @@ export const stopLine = (action: EmailLinkAction, playerId: string): string =>
 // A link in an email carries who it is for and what it does, signed so nobody
 // can make one for someone else.
 
-export type EmailLinkAction = "confirm" | "stop-list" | "stop-plays" | "stop-messages" | "stop-answers";
-const ACTIONS: readonly string[] = ["confirm", "stop-list", "stop-plays", "stop-messages", "stop-answers"] satisfies EmailLinkAction[];
+export type EmailLinkAction = "confirm" | "stop-list" | "stop-plays" | "stop-messages" | "stop-answers" | "stop-turns";
+const ACTIONS: readonly string[] = ["confirm", "stop-list", "stop-plays", "stop-messages", "stop-answers", "stop-turns"] satisfies EmailLinkAction[];
 
 function sign(payload: string): string {
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -122,6 +116,7 @@ const STOPS = {
   "stop-plays": { play_email_opt_in: false },
   "stop-messages": { message_email_opt_in: false },
   "stop-answers": { answer_email_opt_in: false },
+  "stop-turns": { turn_email_opt_in: false },
 };
 
 /** Does what a link in an email says. Returns the action, or null for a bad link. */

@@ -101,8 +101,8 @@ function PrivacyPage() {
             shows in the community feed only if you tick that.
           </li>
           <li>
-            <strong>Support messages:</strong> what you write in the support form, and the
-            email address you give if you want a reply. If you write without an account, your
+            <strong>Support messages:</strong> what you write in the support form, a copy of
+            the game or piece you pick there, and the email address you give if you want a reply. If you write without an account, your
             device keeps a random key, so only that device can show you the answer.
           </li>
           <li>
@@ -127,6 +127,8 @@ function PrivacyPage() {
               request you made in the piece builder or a message you sent us.</li>
           <li>To send you news about Prism Chess, only if you asked for it.</li>
           <li>To email you when people play something you shared, if you asked for that.</li>
+          <li>To email you when it&rsquo;s your move in a game with 3 days a move, or when another
+              player challenges you, if you asked for that.</li>
           <li>To email you when another player writes to you, if you asked for that. The email
               says who wrote, not what.</li>
           <li>To send periodic community updates (forum highlights, popular variants) if
@@ -169,6 +171,15 @@ function PrivacyPage() {
             we keep what you asked for and what he made, without your name, for up to 180 days, to make him better.
           </li>
           <li>
+            <strong>NPCs:</strong> our own automated characters, marked NPC, can answer what you post in
+            the forum, games you share, requests for a piece, private messages you send to one of them, and messages to support that aren&rsquo;t about
+            your account, a bug or copied work. To write an answer, your words and the game or piece they are
+            about go to an AI service reached through Lovable. We don&rsquo;t send your name, your email or
+            anything else about your account. You can always ask for a person instead. One of them, the
+            Gatekeeper, checks shared pieces and games by fixed rules, with no AI service, and hides one
+            with a fault until its maker fixes it.
+          </li>
+          <li>
             <strong>Payments:</strong> Stripe, only when you give to the community chest. We send it your
             account email, your player number, and the amount. What you type on its page goes to
             Stripe under its own privacy policy.
@@ -202,14 +213,14 @@ function PrivacyPage() {
           <li>You can edit or remove your profile information, including your avatar.</li>
           <li>You can delete published variants, pieces, forum posts, and comments,
               subject to the survival rules in the Terms.</li>
-          <li>You can request account deletion (see below).</li>
+          <li>You can change your email and password, and delete your account, on your <Link to="/account" className="underline">Account page</Link>.</li>
         </ul>
 
         <h2 id="retention" >5. Retention &amp; deletion</h2>
         <p>
           We keep account data for as long as your account is active and as long as we
           reasonably need it for the purposes described above. When you delete your
-          account we delete or de-identify your profile within a reasonable time. Some
+          account we delete your profile, messages, friends and private work right away. Some
           User Content you have published (variants, pieces, forum posts you contributed
           to) may remain on the service in a de-identified form so games and discussions
           others have built on top of it keep working. Backups and security logs may
@@ -240,7 +251,7 @@ function PrivacyPage() {
 
         <h2 id="contact">9. Contact</h2>
         <p>
-          For privacy questions, data requests, or account deletion,{" "}
+          For privacy questions, a copy of your data, or help with deleting your account,{" "}
           <Link to="/help" hash="contact" className="underline">write to us</Link>.
         </p>
 

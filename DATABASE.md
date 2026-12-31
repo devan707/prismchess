@@ -63,6 +63,9 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 - `player_badges` — who has which badge, and since when. Signed-in players can read it. The only way in is
   `claim_badge()`: for the caller, one badge from each gift, for good. Someone without a finished account can't.
   A badge with no gift can only be given by staff, with the service role.
+  `featured` marks the one badge a player shows first beside their name, at most one each. Players set it through
+  `feature_badge(badge)`: only their own badges, not for guests, and null clears it. They can't update the table
+  themselves. When a badge is taken away its row goes, and the pick with it.
 
 ### Support & email
 
@@ -124,6 +127,13 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 - Admin/moderator actions use `has_role(auth.uid(), 'admin')` etc. in
   policies and in SECURITY DEFINER functions (`admin_list_users`,
   `log_admin_action`).
+
+- **Guests** (playing by link without an account) also carry the `authenticated` role. A new table's
+  policies must say what they reach: add a restrictive "Accounts only" policy on the `is_anonymous`
+  claim unless guests need it. They read public games, their own games and notices, and the name, level
+  and badges of who they play (`my_opponents()`). The forum's tables and the lobby are closed to them.
+- Likes, `variant_plays` and `ratings` are readable by their owner only. Totals come from the counters
+  and `variant_play_stats`, read on the server.
 
 **Important RLS helpers (all SECURITY DEFINER):**
 - `has_role(uid, role)` — role check.

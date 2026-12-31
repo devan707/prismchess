@@ -8,6 +8,9 @@ export interface AdminNotice {
   body: string;
   /** Relative path inside the app. */
   link: string;
+  /** The id of what it's about: a request, a support message or a report. The database marks the notice
+   *  as read once that is answered or closed. */
+  about?: string;
   /** Extra lines and the reply address for the email copy. */
   email?: { details?: string[]; replyTo?: string; noReplyHint?: string };
 }
@@ -34,14 +37,14 @@ async function emailInbox(notice: AdminNotice): Promise<void> {
   }
 }
 
-async function adminIds(): Promise<string[]> {
+export async function adminIds(): Promise<string[]> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin");
   if (error) throw new Error(error.message);
   return Array.from(new Set((data ?? []).map((a) => a.user_id)));
 }
 
-async function adminEmails(): Promise<string[]> {
+export async function adminEmails(): Promise<string[]> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const accounts = await Promise.all((await adminIds()).map((id) => supabaseAdmin.auth.admin.getUserById(id)));
   return accounts.flatMap(({ data }) => (data.user?.email ? [data.user.email] : []));
@@ -71,6 +74,7 @@ async function notifyInApp(notice: AdminNotice): Promise<void> {
       title: notice.title,
       body: notice.body,
       link: notice.link,
+      ...(notice.about ? { metadata: { about: notice.about } } : {}),
     })),
   );
   if (insertError) throw new Error(insertError.message);

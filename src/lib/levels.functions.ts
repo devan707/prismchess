@@ -30,6 +30,7 @@ export const checkIn = createServerFn({ method: "POST" })
 export interface Standing {
   /** Badge ids, oldest first. */
   badges: string[];
+  featured: string | null;
   counts: Record<BadgeCount, number>;
   points: number;
   level: number;
@@ -47,7 +48,7 @@ export const getStanding = createServerFn({ method: "GET" })
       supabaseAdmin.from("player_levels").select("points, level").eq("user_id", context.userId).maybeSingle(),
     ]);
     if (counts.error) throw new Error(counts.error.message);
-    return { badges: badges[context.userId] ?? [], counts: counts.data as Record<BadgeCount, number>, points: at.data?.points ?? 0, level: at.data?.level ?? 1 };
+    return { badges: badges[context.userId]?.badges ?? [], featured: badges[context.userId]?.featured ?? null, counts: counts.data as Record<BadgeCount, number>, points: at.data?.points ?? 0, level: at.data?.level ?? 1 };
   });
 
 /** Staff thank a player for a bug we fixed. The only badge given by hand. */

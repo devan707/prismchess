@@ -1,0 +1,9 @@
+User-agent: *
+Disallow: /api/
+Allow: /api/public/share-img/
+Disallow: /admin
+Disallow: /multiplayer
+Disallow: /messages
+Disallow: /auth
+
+Sitemap: https://www.prismchess.app/sitemap.xml

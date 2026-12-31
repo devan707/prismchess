@@ -13,9 +13,11 @@ export const requestSkin = createServerFn({ method: "POST" })
     if (!(await withinLimit(`skin-request:${context.userId}`, 30, 86400))) {
       throw new Error("That's a lot of requests for one day. Try again tomorrow.");
     }
-    const { error } = await context.supabase
+    const { data: row, error } = await context.supabase
       .from("piece_ability_requests")
-      .insert({ piece_id: null, author_id: context.userId, request_text: data.text });
+      .insert({ piece_id: null, author_id: context.userId, request_text: data.text })
+      .select("id")
+      .single();
     if (error) throw new Error("Couldn't send that. Please try again.");
     // The request is saved. A failed notice must never look like a lost request.
     try {
@@ -25,6 +27,7 @@ export const requestSkin = createServerFn({ method: "POST" })
         title: "New skin request",
         body: data.text,
         link: "/admin/reports?tab=abilities",
+        about: row.id,
       });
     } catch (e) {
       console.warn("[skin-request] admin notice failed:", (e as Error).message);

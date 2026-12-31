@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { canonical } from "@/lib/share";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import { Plus } from "@/components/icons";
 
 export const Route = createFileRoute("/pieces/")({
   head: () => ({
+    links: canonical("/pieces"),
     meta: [
       { title: "Custom piece library · Prism Chess" },
       { name: "description", content: "Browse player-designed chess pieces. Like your favorites and drop them into your own custom games." },

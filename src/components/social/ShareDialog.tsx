@@ -10,6 +10,7 @@ import { FRIEND_LINE } from "@/lib/shards";
 import { shareImagePath, shareTargets } from "@/lib/share";
 import { questOf } from "@/quests/quests";
 import { realmOf } from "@/quests/realms";
+import { ChallengeMailLine } from "@/components/prompts/TurnAlerts";
 import { StayInTouchLine } from "@/components/prompts/StayInTouch";
 import { useStayInTouch } from "@/components/prompts/useStayInTouch";
 import { PostInTopic } from "@/components/social/PostInTopic";
@@ -122,6 +123,7 @@ function Box({ name, path, post, fresh, onClose, ...given }: Sharing & { onClose
           </div>
         </section>
       )}
+      {fresh && post?.kind === "game" && <ChallengeMailLine />}
       {touch.offer && <StayInTouchLine touch={touch} text="Tell me when someone comments on it" />}
     </DialogContent>
   );

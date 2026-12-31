@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { canonical } from "@/lib/share";
 import { createFileRoute } from "@tanstack/react-router";
 import { GiveLink, useGiving } from "@/components/give/GiveLink";
 import { ExternalLink, Heart, MessageSquarePlus } from "@/components/icons";
@@ -11,6 +12,7 @@ import { CODE_URL, MAKER_URL, SUPPORT_URL } from "@/lib/about";
 
 export const Route = createFileRoute("/about")({
   head: () => ({
+    links: canonical("/about"),
     meta: [
       { title: "About · Prism Chess" },
       { name: "description", content: "Who makes Prism Chess, and how to support it." },

@@ -1,5 +1,6 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState } from "react";
+import { TagWork, tagsFor, type Tagged } from "@/components/support/TagWork";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -26,6 +27,7 @@ function Box({ onClose }: { onClose: () => void }) {
   const openedAt = useRef(Date.now());
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
+  const [tagged, setTagged] = useState<Tagged>({});
   const [website, setWebsite] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +38,7 @@ function Box({ onClose }: { onClose: () => void }) {
     setSending(true);
     setError(null);
     try {
-      const { key } = await send({ data: { topic: FEEDBACK.value, message, replyEmail: email, website, keep: !hasAccount && deviceCanKeep(), openMs: Date.now() - openedAt.current } });
+      const { key } = await send({ data: { topic: FEEDBACK.value, message, replyEmail: email, website, tags: await tagsFor(tagged), keep: !hasAccount && deviceCanKeep(), openMs: Date.now() - openedAt.current } });
       setAnswer(answerGoes(hasAccount, !hasAccount && !!key && keepSupportKey(key), !!email.trim()));
     } catch (err) {
       setError(errorText(err));
@@ -61,6 +63,7 @@ function Box({ onClose }: { onClose: () => void }) {
         <DialogDescription>On Prism Chess, the Wizard, or anything else.</DialogDescription>
       </DialogHeader>
       <Textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={5} required minLength={5} maxLength={3000} aria-label="Your feedback" placeholder="What do you like? What's missing?" />
+      <TagWork value={tagged} onChange={setTagged} hasAccount={hasAccount} />
       {viewer && !hasAccount && (
         <div className="space-y-1.5">
           <Label htmlFor="feedback-email">Email, if you&rsquo;d like an answer (optional)</Label>

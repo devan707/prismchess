@@ -21,11 +21,11 @@ import { CommentsSection } from "@/components/social/CommentsSection";
 import { countsOf, SocialRow } from "@/components/social/SocialRow";
 import { piecePost } from "@/lib/post";
 import { getAccountUser } from "@/lib/guest";
-import { shareImagePath, shareMeta } from "@/lib/share";
+import { shareImagePath, canonical, shareMeta } from "@/lib/share";
 import { ReportDialog } from "@/components/social/ReportDialog";
 import { AppShell } from "@/components/shell/AppShell";
 import { Card } from "@/components/ui/card";
-import { HiddenNote } from "@/components/HiddenNote";
+import { GateNote, HiddenNote } from "@/components/HiddenNote";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MessageSquarePlus, Wand2, Pencil } from "@/components/icons";
 import { toast } from "sonner";
@@ -46,6 +46,7 @@ export const Route = createFileRoute("/pieces/$slug")({
     if (!p) return { meta: [{ title: "Custom piece · Prism Chess" }] };
     const by = p.author ? ` by @${p.author.username}` : "";
     return {
+      links: canonical(`/pieces/${p.slug}`),
       meta: shareMeta({
         title: `${p.name}, a chess piece${by} | Prism Chess`,
         description: p.description || `A chess piece made${by || " by a player"}. Drop it into your own games on Prism Chess.`,
@@ -56,13 +57,7 @@ export const Route = createFileRoute("/pieces/$slug")({
     };
   },
   component: PieceDetail,
-  notFoundComponent: () => (
-    <AppShell title="Not found" back="/pieces">
-      <EmptyState art="lost" title="This piece isn't here" line="It may be private, or its maker took it down.">
-        <Button asChild><Link to="/pieces">See all pieces</Link></Button>
-      </EmptyState>
-    </AppShell>
-  ),
+  notFoundComponent: PieceGone,
   errorComponent: () => (
     <AppShell title="Piece" back="/pieces">
       <EmptyState art="offline" title="Couldn't load this piece" line="Try again in a moment.">
@@ -72,11 +67,34 @@ export const Route = createFileRoute("/pieces/$slug")({
   ),
 });
 
+/** On a fresh page load the server doesn't know who is asking yet, so a maker or staff opening a
+ *  hidden piece, from an email for one, asks once more. */
+const askedAgain = new Set<string>();
+function PieceGone() {
+  const { slug } = Route.useParams();
+  const router = useRouter();
+  const [looking, setLooking] = useState(!askedAgain.has(slug));
+  useEffect(() => {
+    if (askedAgain.has(slug)) return;
+    askedAgain.add(slug);
+    void getAccountUser().then((u) => (u ? router.invalidate() : undefined)).finally(() => setLooking(false));
+  }, [slug, router]);
+  if (looking) return <AppShell title="Piece" back="/pieces"><p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p></AppShell>;
+  return (
+    <AppShell title="Not found" back="/pieces">
+      <EmptyState art="lost" title="This piece isn't here" line="It may be private, or its maker took it down.">
+        <Button asChild><Link to="/pieces">See all pieces</Link></Button>
+      </EmptyState>
+    </AppShell>
+  );
+}
+
 function PieceDetail() {
   const { piece } = Route.useLoaderData();
   const navigate = useNavigate();
   const def: PieceDef = { ...(piece.def as unknown as PieceDef), imageUrl: piece.image_url ?? (piece.def as unknown as PieceDef).imageUrl };
   const [authed, setAuthed] = useState(false);
+  const [meId, setMeId] = useState<string | null>(null);
   const [showcases, setShowcases] = useState<{ id: string; title: string; reply_count: number; like_count: number }[]>([]);
   const [showShowcase, setShowShowcase] = useState(false);
   const [showcaseTitle, setShowcaseTitle] = useState(`Check out my piece: ${piece.name}`);
@@ -88,6 +106,7 @@ function PieceDetail() {
   useEffect(() => {
     getAccountUser().then((u) => {
       setAuthed(!!u);
+      setMeId(u?.id ?? null);
     });
     void listShowcases({ data: { pieceId: piece.id } }).then((r) => setShowcases(r as never));
   }, [piece.id, piece.slug, listShowcases]);
@@ -123,7 +142,9 @@ function PieceDetail() {
     <AppShell title={piece.name} back="/pieces">
       <div className="space-y-6">
         <Card className="space-y-4 p-4">
-          <HiddenNote hidden={piece.is_hidden} />
+          {piece.is_hidden && piece.gate
+            ? <GateNote gate={piece.gate} kind="piece" id={piece.id} mine={meId === piece.author_id} onShown={() => void router.invalidate()} />
+            : <HiddenNote hidden={piece.is_hidden} />}
           <div className="flex items-center gap-4">
             <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-lg bg-piece-tile">
               <PieceById id={def.id} color="w" def={def} className="text-7xl" />

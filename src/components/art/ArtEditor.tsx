@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { HouseRulesLink } from "@/components/HouseRulesLink";
 import { Shards } from "@/components/levels/Shards";
 import { OwnWork } from "@/components/art/OwnWork";
+import { Stand } from "@/components/chess/PieceGlyph";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -12,6 +13,7 @@ import {
 } from "@/lib/image-edit";
 import type { ArtKind as AnyKind } from "@/lib/art.functions";
 import { SHARDS } from "@/lib/shards";
+import { DEFAULT_SET, findSet } from "@/looks/catalog";
 
 /** `black` when Black has a picture of its own. */
 export type EditedArt = { blob: Blob; black?: Blob };
@@ -24,6 +26,7 @@ const SETUP: Record<ArtKind, { title: string; help: string; width: number; heigh
   avatar: { title: "Your picture", help: "Drag to choose what shows.", width: 512, height: 512, type: "image/jpeg" },
 };
 const MAX_ZOOM = 8;
+const { finish } = findSet(DEFAULT_SET)!;
 
 /** Button that asks for a photo or drawing, then opens the editor on it. */
 export function ArtPickButton({ kind, onDone, label, takes, busy, variant = "outline", className = "" }: {
@@ -174,9 +177,9 @@ export function ArtEditor({ kind, source, black, onClose, onDone, drawn }: {
   const tile = (n: number, side: "w" | "b") => black ? (
     <canvas ref={(c) => { small.current[n] = c; }} width={144} height={144} className="h-full w-full" aria-hidden />
   ) : (
-    <span className="flex h-full w-full items-center justify-center rounded-full border p-2" style={{ background: side === "w" ? "#fdf6e3" : "#12211d" }}>
+    <Stand finish={finish[side === "w" ? "white" : "black"]} size={{ width: "100%", height: "100%", fontSize: "1.875rem" }}>
       <canvas ref={(c) => { small.current[n] = c; }} width={96} height={96} className="h-full w-full" aria-hidden />
-    </span>
+    </Stand>
   );
 
   return (
@@ -237,7 +240,7 @@ export function ArtEditor({ kind, source, black, onClose, onDone, drawn }: {
                 <Square>{tile(0, "w")}</Square>
                 <Square dark>{tile(1, "b")}</Square>
               </span>
-              <p className="text-sm text-muted-foreground">{black ? "White and Black on the board." : "On the board it stands on a light disc for White and a dark one for Black."}</p>
+              <p className="text-sm text-muted-foreground">{black ? "White and Black on the board." : "On the board it stands on a light base for White and a dark one for Black."}</p>
             </div>
           </>
         )}

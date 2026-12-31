@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { BadgePicture } from "@/components/badges/BadgePicture";
+import { BadgePicture, FeaturedSign } from "@/components/badges/BadgePicture";
 import { BadgeSheet, hidden, pictureOf, type OpenBadge } from "@/components/badges/BadgeSheet";
 import { ChevronRight } from "@/components/icons";
 import { Bar } from "@/components/levels/Bar";
@@ -36,7 +36,7 @@ function BadgesPage() {
     );
   }
 
-  const { badges: mine, counts } = standing;
+  const { badges: mine, counts, featured } = standing;
   const page = badgePage(mine);
   const all: OpenBadge[] = page.map((x) => ({ ...x, progress: progressOf(x.badge, counts, SETS.length) }));
   const closest = closestBadge(page, counts, SETS.length);
@@ -73,23 +73,26 @@ function BadgesPage() {
               <span className="px-1 text-sm tabular-nums text-muted-foreground">{here.filter((x) => x.have).length} of {here.length}</span>
             </div>
             <ul className="grid grid-cols-3 gap-x-2 gap-y-5 sm:grid-cols-5">
-              {here.map((x) => <li key={x.badge.id}><Tile it={x} onOpen={() => setOpen(x)} /></li>)}
+              {here.map((x) => <li key={x.badge.id}><Tile it={x} featured={x.badge.id === featured} onOpen={() => setOpen(x)} /></li>)}
             </ul>
           </section>
         );
       })}
-      <BadgeSheet open={open} onClose={() => setOpen(null)} />
+      <BadgeSheet open={open} onClose={() => setOpen(null)} featured={featured} onFeatured={(badge) => setStanding((s) => s && { ...s, featured: badge })} />
     </AppShell>
   );
 }
 
-function Tile({ it, onOpen }: { it: OpenBadge; onOpen: () => void }) {
+function Tile({ it, featured, onOpen }: { it: OpenBadge; featured: boolean; onOpen: () => void }) {
   const { badge, have, progress } = it;
   // Shown once it has begun, for one that takes a while.
   const under = !have && !hidden(it) && progress && progress.goal > 1 && progress.done > 0 ? progress : null;
   return (
     <button type="button" onClick={onOpen} className="block w-full cursor-pointer rounded-lg text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <BadgePicture badge={pictureOf(it)} off={!have && !hidden(it)} className="mx-auto h-20 w-20" />
+      <span className="relative mx-auto block w-20">
+        <BadgePicture badge={pictureOf(it)} off={!have && !hidden(it)} className="h-20 w-20" />
+        {featured && <FeaturedSign />}
+      </span>
       <span className={`mt-1.5 block text-sm font-medium leading-tight ${have ? "" : "text-muted-foreground"}`}>{hidden(it) ? "Secret" : badge.name}</span>
       {under ? (
         <>

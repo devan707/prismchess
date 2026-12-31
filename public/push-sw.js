@@ -32,7 +32,8 @@ self.addEventListener("push", (event) => {
   const options = {
     body: payload.body,
     icon: payload.icon || "/icons/icon-192.png?v=4",
-    badge: "/icons/icon-192.png?v=4",
+    // The little symbol at the top of an Android phone: only its see-through parts count, not its colors.
+    badge: "/icons/badge-96.png",
     tag: payload.tag,
     renotify: !!payload.tag,
     data: { url: payload.url || "/" },
@@ -41,6 +42,12 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     (async () => {
       if (await alreadyTold(payload)) return;
+      // The daily check. A push has to show something, so it does, without a sound, and it's gone again.
+      if (payload.check) {
+        await self.registration.showNotification(payload.title, { ...options, silent: true, renotify: false });
+        for (const n of await self.registration.getNotifications({ tag: payload.tag })) n.close();
+        return;
+      }
       await self.registration.showNotification(payload.title, options);
     })(),
   );

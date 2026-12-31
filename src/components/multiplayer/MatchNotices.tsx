@@ -69,7 +69,7 @@ export function MatchNotices() {
         id: game ? `game:${game}${n.kind === "match_chat" ? ":chat" : ""}` : n.id,
         description: n.body ?? undefined,
         duration: n.kind === "match_joined" ? JOINED_FOR : SHOWN_FOR,
-        action: { label: game ? "Open" : "See games", onClick: () => open(link) },
+        action: { label: n.kind === "match_challenge" ? "See it" : game ? "Open" : "See games", onClick: () => open(link) },
       });
       const sound = SOUND_OF[n.kind];
       if (sound) sfx.play(sound);

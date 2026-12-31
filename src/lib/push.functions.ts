@@ -1,10 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { VAPID_PUBLIC_KEY } from "./vapid";
 
-export const getVapidPublicKey = createServerFn({ method: "GET" })
-  .handler(async () => ({ key: VAPID_PUBLIC_KEY }));
+/** What a device signs up with. Public by design. */
+export const getPushKey = createServerFn({ method: "GET" })
+  .handler(async () => ({ key: (await import("./push-key.server")).pushKeys().publicKey }));
 
 const SubscriptionInput = z.object({
   endpoint: z.string().url().min(10).max(2000),
@@ -31,7 +31,6 @@ export const savePushSubscription = createServerFn({ method: "POST" })
           p256dh: data.p256dh,
           auth: data.auth,
           user_agent: data.userAgent ?? null,
-          last_used_at: new Date().toISOString(),
         },
         { onConflict: "endpoint" },
       );

@@ -58,12 +58,12 @@ export function cleanSetup(v: unknown): ChessSetup {
   };
 }
 
-/** A variant starts without a clock against the computer and with one against a
- *  person, until the player picks a clock. Normal chess always starts with one,
+/** A variant starts without a clock against the computer or anyone online, where that means 3 days
+ *  a move, and with one against a friend, until the player picks a clock. Normal chess always starts with one,
  *  except on one device, where a clock would take the take back away. */
 export function withUsualClock(s: ChessSetup, kind: Kind): ChessSetup {
   if (s.timed || (kind === "chess" && s.opponent !== "same")) return s;
-  return { ...s, minutes: isElsewhere(s.opponent) ? DEFAULT_SETUP.minutes : null, increment: 0 };
+  return { ...s, minutes: s.opponent === "friend" ? DEFAULT_SETUP.minutes : null, increment: 0 };
 }
 
 /** The same choices with someone else to play. Coming from one device, normal chess gets its clock back. */
