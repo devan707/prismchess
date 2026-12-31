@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { playItself, playedInWords } from "../src/game/ai/self-play";
 import { standardDesign } from "../src/game/standard";
 import { boardFacts, gameFacts } from "../src/lib/npc-facts";
-import { againFor, newLookAsk, notesOf, passed, readAgain, soundsLike, staffNote, triedOf, withNote, DOES, NPC_KINDS, npcFor, readCheck, readSaid, rulesFor, speak, wrongWith, type About } from "../src/lib/npc-voice";
+import { againFor, isJoke, joke, LAUGHS, lookOver, lookOverAsk, MOST_LEARNED, readLearned, notesOf, passed, readAgain, soundsLike, staffNote, triedOf, withNote, DOES, NPC_KINDS, npcFor, readCheck, readSaid, rulesFor, speak, wrongWith, type About } from "../src/lib/npc-voice";
 import { ABOUT_NPCS, isNpc, NPCS, npcByUsername, npcOf } from "../src/lib/npcs";
 import { isReservedUsername } from "../src/lib/legal";
 
@@ -102,7 +102,7 @@ test("it can leave it to a person", async () => {
   expect(got).toMatchObject({ say: "", left: "It's about money." });
 });
 test("they learn from what the staff changed", () => {
-  const rules = rulesFor(npcOf("jester"), "game", [{ wrote: "A", became: "B" }, { wrote: "C", became: null }]);
+  const rules = rulesFor(npcOf("jester"), "game", { lessons: [{ wrote: "A", became: "B" }, { wrote: "C", became: null }] });
   expect(rules).toContain('You wrote "A". It became "B".');
   expect(rules).toContain('You wrote "C". It was thrown away.');
 });
@@ -115,38 +115,71 @@ test("what the staff say about one is kept, and goes for all that come after", (
   const many = Array.from({ length: 9 }, (_, i) => `${i} ${"x".repeat(100)}`).reduce((w, n) => withNote(w, n), "");
   expect(staffNote(many)!.length).toBeLessThanOrEqual(600);
   expect(notesOf(many).at(-1)).toStartWith("8 ");
-  const rules = rulesFor(npcOf("jester"), "game", [{ wrote: "A", became: "A", note: "Funnier" }, { wrote: "C", became: null, note: "Too mean" }]);
+  const rules = rulesFor(npcOf("jester"), "game", { lessons: [{ wrote: "A", became: "A", note: "Funnier" }, { wrote: "C", became: null, note: "Too mean" }] });
   expect(rules).toContain('You wrote "A". It went out. They said: "Funnier"');
   expect(rules).toContain('It was thrown away. They said: "Too mean"');
-  expect(rulesFor(npcOf("jester"), "game", [{ wrote: "A", became: "B", note: "Funnier", open: true }])).toContain('You wrote "A". They sent it back. They said: "Funnier"');
+  expect(rulesFor(npcOf("jester"), "game", { lessons: [{ wrote: "A", became: "B", note: "Funnier", open: true }] })).toContain('You wrote "A". They sent it back. They said: "Funnier"');
 });
 
 const OLD = ["The Rook left the corner on move nine and Black never found it again. A map is cheap when the Rook is the one drawing."];
 test("after a note every note counts, and the old joke is off limits", () => {
-  const ask = againFor("topic", { wrote: "New one", notes: ["Too literal", "Another angle"], old: OLD });
+  const ask = againFor(true, { wrote: "New one", notes: ["Too literal", "Another angle"], old: OLD });
   expect(ask).toContain('The newest note counts most: "Another angle"');
   expect(ask).toContain("- Too literal");
   expect(ask).toContain(`- ${OLD[0]}`);
   expect(ask).not.toContain("Add no new facts");
   // An answer to one player stays with its facts.
-  expect(againFor("support", { wrote: "A", notes: ["Shorter"] })).toContain("Add no new facts");
+  expect(againFor(false, { wrote: "A", notes: ["Shorter"] })).toContain("Add no new facts");
 });
 test("the same joke in other words doesn't count as a new one", () => {
   expect(soundsLike("A map is fine until the Rook is the one drawing.", OLD[0])).toBe(true);
   expect(soundsLike("The Rook left on move nine and Black never found it.", OLD[0])).toBe(true);
   expect(soundsLike("Nobody told the King. He still guards the corner.", OLD[0])).toBe(false);
   const raw = { small: false, lines: ["A map is cheap when the Rook is the one drawing.", "The Pawns saw it all and said nothing.", "The Pawns saw it all and said nothing at all.", "Great game.", "The other corner is jealous.", 7] };
-  expect(readAgain(raw, "topic", OLD)).toEqual({ small: false, lines: ["The Pawns saw it all and said nothing.", "The other corner is jealous."] });
+  expect(readAgain(raw, "topic", OLD, true)).toEqual({ small: false, lines: ["The Pawns saw it all and said nothing.", "The other corner is jealous."] });
   // Only a small fix keeps the joke.
-  expect(readAgain({ small: true, lines: [OLD[0], "A map is cheap when the Rook draws."] }, "topic", OLD)).toEqual({ small: true, lines: ["A map is cheap when the Rook draws."] });
-  expect(readAgain(null, "topic", OLD).lines).toEqual([]);
+  expect(readAgain({ small: true, lines: [OLD[0], "A map is cheap when the Rook draws."] }, "topic", OLD, true)).toEqual({ small: true, lines: ["A map is cheap when the Rook draws."] });
+  expect(readAgain(null, "topic", OLD, true).lines).toEqual([]);
 });
 test("the second look drops what's made up or old", () => {
-  const lines = ["One", "Two", "Three"], raw = { lines: [{ n: 1, true: true, new: true, kind: true }, { n: 2, true: true, new: false, kind: true }, { n: 3, true: false, new: true, kind: true }] };
-  expect(passed(raw, lines, false)).toEqual(["One"]);
-  expect(passed(raw, lines, true)).toEqual(["One", "Two"]);
-  expect(passed({}, lines, false)).toEqual([]);
-  expect(newLookAsk({ kind: "topic", wrote: "hi" }, ["Shorter"], OLD, lines)).toContain("2. Two");
+  const lines = ["One", "Two", "Three"], raw = { lines: [{ n: 1, true: true, new: true, kind: true, clear: true, funny: 7 }, { n: 2, true: true, new: false, kind: true, clear: true, funny: 9 }, { n: 3, true: false, new: true, kind: true, clear: true, funny: 9 }] };
+  expect(passed(raw, lines)).toEqual(["One"]);
+  expect(passed(raw, lines, { small: true })).toEqual(["Two", "One"]);
+  expect(passed({}, lines)).toEqual([]);
+  expect(passed(raw, lines, { least: 8 })).toEqual([]);
+  expect(lookOverAsk({ kind: "topic", wrote: "hi" }, lines, { notes: ["Shorter"], old: OLD })).toContain("2. Two");
+});
+const jester = npcOf("jester"), smith = npcOf("blacksmith");
+const seen = (...funny: number[]) => ({ lines: funny.map((f, i) => ({ n: i + 1, true: true, new: true, kind: true, clear: f !== 10, funny: f })) });
+const TEN = { saw: "A Pawn took a Queen", complaint: false, hand: false, like: true, lines: ["The Pawn wants a parade.", "She owed him money.", "The Bishop saw nothing and says so."] };
+test("he writes ten and says the funniest, or nothing", async () => {
+  const about: About = { kind: "game", wrote: "x", facts: "y" };
+  const say = (check: unknown, wrote: unknown = TEN) => joke(jester, about, { ask: async () => wrote, check: async () => check });
+  expect(await say(seen(7, 9, 5))).toMatchObject({ say: "She owed him money.", like: true, why: "A Pawn took a Queen" });
+  // One that needs explaining is out, however clever.
+  expect((await say(seen(7, 10, 5))).say).toBe("The Pawn wants a parade.");
+  expect((await say(seen(6, 6, 6))).left).toMatch(/funny enough/);
+  expect((await say(null)).say).toBe("");
+  expect(await say(seen(9), { ...TEN, lines: [LAUGHS[0][1]] })).toMatchObject({ say: "" });
+  expect((await say(seen(9, 9, 9), { ...TEN, hand: true })).say).toBe("");
+});
+test("a complaint about the game is no joke: the Blacksmith answers", async () => {
+  const got = await joke(jester, { kind: "topic", wrote: "the computer is bad" }, { ask: async () => ({ saw: "The computer plays badly", complaint: true, lines: ["Ha."] }), check: async () => { throw new Error("not asked"); } });
+  expect(got).toMatchObject({ say: "", complaint: true });
+  const rules = rulesFor(smith, "topic");
+  expect(rules).toContain("instead of the Jester");
+  expect(rules).toContain("three levels");
+  expect(rulesFor(smith, "request")).not.toContain("instead of the Jester");
+  expect([isJoke(jester, "topic"), isJoke(jester, "message"), isJoke(smith, "topic")]).toEqual([true, false, false]);
+});
+test("what they teach him for good stays, next to the samples in here", () => {
+  const learned = { rules: ["Never mention socks"], funny: [{ about: "A Rook fell asleep", line: "He said wake him for the endgame." }] };
+  const rules = rulesFor(jester, "topic", { learned });
+  for (const t of ["Never mention socks", "He said wake him for the endgame.", LAUGHS[0][1]]) { expect(rules).toContain(t); expect(lookOver(learned)).toContain(t); }
+  // A note about one line is a lesson, not a rule.
+  expect(rulesFor(jester, "topic", { lessons: [{ wrote: "A", became: "B", note: "Shorter" }] })).not.toContain("Rules from the person");
+  expect(readLearned(null)).toEqual({ rules: [], funny: [] });
+  expect(readLearned({ rules: [1, "a"], funny: [{ line: "x" }, ...Array(30).fill({ about: "a", line: "b" })] })).toMatchObject({ rules: ["a"], funny: { length: MOST_LEARNED } });
 });
 test("what it brought is kept with the notes, and never shows as one", () => {
   const why = withNote(withNote("The odd part.", "Shorter", ["A", "B"]), "Funnier", ["C / D", "E"]);

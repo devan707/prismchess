@@ -7,8 +7,8 @@ import type { Line } from "@/game/sentences";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { askAi, HE, LOOKS } from "@/lib/ask-ai.server";
 import type { BoardPost } from "@/lib/board-post";
-import { ALREADY, alreadyAsk, alreadyDoes, alreadyLine, clarifyAsk, clarifyRules, DOES, ON_THE_LIST, PASSED_ON, AGAIN, againFor, ideasFor, NEW_LOOK, newLookAsk, notesOf, passed, promptFor, readAgain, readClarity, rulesFor, speak, staffNote, triedOf, withNote, wishWith, wrongInUpdate, wrongWith, type About, type Lesson, type NpcKind, type NpcPost, type NpcTalk, type Talk, type Think } from "@/lib/npc-voice";
-import { FIRST_CHECKED, NPCS, npcById, type Npc } from "@/lib/npcs";
+import { ALREADY, alreadyAsk, alreadyDoes, alreadyLine, clarifyAsk, clarifyRules, DOES, ON_THE_LIST, PASSED_ON, AGAIN, againFor, COMPLAINT_FACTS, ideasFor, isJoke, joke, lookOver, lookOverAsk, MOST_LEARNED, notesOf, passed, promptFor, readAgain, readClarity, rulesFor, speak, staffNote, triedOf, withNote, isPrivate, wishWith, wrongInUpdate, wrongWith, type About, readLearned, type Learned, type Lesson, type NpcKind, type NpcPost, type NpcTalk, type Talk, type Think } from "@/lib/npc-voice";
+import { FIRST_CHECKED, NPCS, npcById, npcOf, type Npc } from "@/lib/npcs";
 import { withinLimit } from "@/lib/rate-limit.server";
 import { blankEmails } from "@/lib/support-words";
 
@@ -205,6 +205,17 @@ async function passOn(npc: Npc, messageId: string, playerId: string, why: string
     .catch((e) => console.warn("[npcs] notice:", (e as Error).message));
 }
 
+/** A player said in public that something about the game is bad. The staff find it with the support messages. */
+async function complained(wrote: string, target: string, playerId: string, why: string): Promise<void> {
+  const smith = npcOf("blacksmith");
+  const { data: ticket } = must(await db.from("support_messages").insert({ user_id: playerId, topic: "other", message: `Said in public, not sent to support: ${wrote.slice(0, 2800)}` }).select("id").single());
+  // So he doesn't answer it a second time, in private.
+  await db.from("npc_replies").insert({ npc_id: smith.id, kind: "support", target_id: ticket!.id, player_id: playerId, status: "left", why: `A complaint about the game, from ${target}. ${why}`.slice(0, 300) });
+  const { notifyAdmins } = await import("@/lib/notify-admins.server");
+  await notifyAdmins({ kind: "npc_person", title: "A player complained about the game", body: wrote.slice(0, 300), link: "/admin/reports?tab=support", about: ticket!.id as string })
+    .catch((e) => console.warn("[npcs] notice:", (e as Error).message));
+}
+
 /** Who doesn't answer a question for a week: it goes on the list the way it was understood, marked unclear. */
 async function stopWaiting(npc: Npc): Promise<void> {
   await db.from("piece_ability_requests").update({ status: "answered", asked_at: null, list_state: "asked", list_unclear: true })
@@ -248,16 +259,37 @@ async function ask(model: string, system: string, prompt: string, words: number,
   return askAi(model, system, prompt, words, AbortSignal.timeout(25_000), temperature);
 }
 
+/** What the staff taught it for good. */
+export async function learnedBy(npcId: string): Promise<Learned> {
+  const { data } = await db.from("npcs").select("learned").eq("id", npcId).maybeSingle();
+  return readLearned(data?.learned);
+}
+/** Keeps a rule or a line they found funny. The list has an end, so when it's full they choose what goes. */
+export async function learn(npcId: string, more: { rule?: string; funny?: Learned["funny"][number] }): Promise<void> {
+  const now = await learnedBy(npcId), same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const next: Learned = {
+    rules: more.rule && !now.rules.some((r) => same(r, more.rule!)) ? [...now.rules, more.rule] : now.rules,
+    funny: more.funny && !now.funny.some((f) => same(f.line, more.funny!.line)) ? [...now.funny, more.funny] : now.funny,
+  };
+  if (Math.max(next.rules.length, next.funny.length) > MOST_LEARNED) throw new Error(`${npcById(npcId)!.name} already goes by ${MOST_LEARNED} of those. Take one out first.`);
+  must(await db.from("npcs").update({ learned: next }).eq("id", npcId));
+}
+export async function unlearn(npcId: string, words: string): Promise<void> {
+  const now = await learnedBy(npcId);
+  must(await db.from("npcs").update({ learned: { rules: now.rules.filter((r) => r !== words), funny: now.funny.filter((f) => f.line !== words) } }).eq("id", npcId));
+}
+
 /** What this one said lately, and what the staff made of it. */
-async function memoryOf(npc: Npc, but?: string): Promise<{ past: string[]; lessons: Lesson[] }> {
+async function memoryOf(npc: Npc, but?: string): Promise<{ past: string[]; lessons: Lesson[]; learned: Learned }> {
   const said = () => db.from("npc_replies").select("id, draft, body, why, status, decided_by").eq("npc_id", npc.id).in("status", ["waiting", "ready", "posted", "dropped"])
     .neq("draft", "").neq("kind", "update").order("created_at", { ascending: false });
   // What the staff said about one stays, however long ago it was.
-  const [{ data }, { data: told }] = await Promise.all([said().limit(60), said().like("why", "Staff: %").limit(20)]);
+  const [{ data }, { data: told }, learned] = await Promise.all([said().limit(60), said().like("why", "Staff: %").limit(20), learnedBy(npc.id)]);
   type Row = Pick<NpcRow, "id" | "draft" | "body" | "why" | "status" | "decided_by">;
   const rows = ((data ?? []) as Row[]).filter((r) => r.id !== but), noted = ((told ?? []) as Row[]).filter((r) => r.id !== but);
   const changed = rows.filter((r) => r.decided_by && (r.status === "dropped" || r.body !== r.draft) && !noted.some((n) => n.id === r.id)).slice(0, 10);
   return {
+    learned,
     past: rows.filter((r) => r.status !== "dropped").slice(0, 12).map((r) => r.body),
     lessons: [...noted, ...changed].map((r) => ({ wrote: r.draft, became: r.status === "dropped" ? null : r.body, note: staffNote(r.why) ?? undefined, open: r.status === "waiting" })),
   };
@@ -321,17 +353,34 @@ async function write(npc: Npc, { kind, target, player, round = 0, about }: Found
       return;
     }
     const voice: Think = (s, p) => ask(HE, s, p, 600, 0.9), check: Think = (s, p) => ask(LOOKS, s, p, 2000);
-    const said = await speak(npc, it, { ask: voice, check, ...(await memoryOf(npc)) });
+    let who = npc, said: { say: string; like: boolean; why: string; left?: string };
+    if (isJoke(npc, kind)) {
+      // No digs at somebody who just got here.
+      const { data: them } = await db.from("profiles").select("created_at").eq("id", player).maybeSingle();
+      if (them && Date.parse(them.created_at) > Date.now() - NEWS) it.facts = [it.facts, "The player is new here."].filter(Boolean).join("\n");
+      // Ten lines take more room than one.
+      const got = await joke(npc, it, { ask: (s, p) => ask(HE, s, p, 900, 1), check: (s, p) => ask(LOOKS, s, p, 3000), ...(await memoryOf(npc)) });
+      said = got;
+      if (got.complaint) {
+        // It's about the game itself. That's no joke: it goes to the staff, and the Blacksmith answers when he's there.
+        await complained(it.wrote, target, player, got.left ?? "");
+        const smith = npcOf("blacksmith"), { data: on } = await db.from("npcs").select("on_duty").eq("id", smith.id).maybeSingle();
+        if (!on?.on_duty) { await keep({ why: "A complaint about the game. It's with the support messages." }); return; }
+        who = smith;
+        said = await speak(smith, { ...it, facts: [it.facts, COMPLAINT_FACTS].filter(Boolean).join("\n") }, { ask: voice, check, ...(await memoryOf(smith)) });
+        await keep({ npc_id: smith.id });
+      }
+    } else said = await speak(npc, it, { ask: voice, check, ...(await memoryOf(npc)) });
     if (said.left || !said.say) {
       const why = said.left ?? "Nothing worth saying.";
       await keep({ why: kind === "message" ? `Passed on to a person: ${why}`.slice(0, 300) : why });
       if (kind === "message") await passOn(npc, target, player, why);
       return;
     }
-    const free = (await checkedOf(npc.id)) >= FIRST_CHECKED;
+    const free = (await checkedOf(who.id)) >= FIRST_CHECKED;
     // Somebody is waiting in a conversation, so that one goes out at once. The others take turns.
     await keep({ draft: said.say, body: said.say, liked: said.like, why: said.why, status: free ? "ready" : "waiting", ...(free ? { post_after: kind === "message" ? new Date().toISOString() : await nextTurn() } : {}) });
-    if (!free) await tellStaff(npc);
+    if (!free) await tellStaff(who);
   } catch (e) {
     // It didn't get to say anything, so it may look again.
     await db.from("npc_replies").delete().eq("id", row.id);
@@ -346,23 +395,23 @@ export async function sayAgain(id: string, note: string, from?: string): Promise
   const row = data as NpcRow | null, npc = row && npcById(row.npc_id);
   if (!row || !npc) throw new Error("That one isn't waiting anymore.");
   if (row.kind === "update" || row.options) throw new Error("This one can't be written again. Change the words yourself.");
-  const kind = row.kind as NpcTalk, most = ideasFor(kind), wrote = from?.trim() || row.body;
+  const kind = row.kind as NpcTalk, jokes = isJoke(npc, kind), most = ideasFor(jokes), wrote = from?.trim() || row.body;
   // What it's about, read again where that's quick. The Wizard doesn't try a wish twice.
   let about: About = { kind, wrote: "", facts: "What you wrote before was checked, so its facts are right. Use only those." };
   if (kind !== "request" && kind !== "message") {
     const it = await find(npc, kind, row.target_id).then((all) => all.find((f) => f.target === row.target_id)?.about()).catch(() => null);
-    if (it && typeof it === "object" && "wrote" in it) about = it;
+    if (it && typeof it === "object" && "wrote" in it) about = jokes || isPrivate(kind) ? it : { ...it, facts: [it.facts, COMPLAINT_FACTS].filter(Boolean).join("\n") };
   }
-  const { past, lessons } = await memoryOf(npc, id);
+  const { past, lessons, learned } = await memoryOf(npc, id);
   const notes = [...notesOf(row.why), note.trim()], old = [...new Set([row.draft, row.body, ...triedOf(row.why).flat(), wrote])];
-  const asked = [promptFor(about, past), againFor(kind, { wrote, notes, old })].join("\n\n");
+  const asked = [promptFor(about, past), againFor(jokes, { wrote, notes, old })].join("\n\n");
   let ideas: string[] = [];
   for (let turn = 0; turn < 2 && ideas.length < most; turn++) {
     const more = ideas.length ? `\n\nThese are taken too:\n${ideas.map((i) => `- ${i}`).join("\n")}` : "";
-    const got = readAgain(await ask(HE, rulesFor(npc, kind, lessons, AGAIN), asked + more, 900, 1), kind, [...old, ...ideas]);
+    const got = readAgain(await ask(HE, rulesFor(npc, kind, { lessons, learned }, AGAIN), asked + more, 900, 1), kind, [...old, ...ideas], jokes);
     if (!got.lines.length) continue;
     // An answer to one player is held to its facts by whoever reads it, as before.
-    const fine = most === 1 ? got.lines : passed(await ask(LOOKS, NEW_LOOK, newLookAsk(about, notes, old, got.lines), 2000).catch(() => null), got.lines, got.small);
+    const fine = !jokes ? got.lines : passed(await ask(LOOKS, lookOver(learned), lookOverAsk(about, got.lines, { notes, old }), 3000).catch(() => null), got.lines, { small: got.small });
     ideas = [...ideas, ...fine].slice(0, most);
   }
   if (!ideas.length) throw new Error(`${npc.name} has nothing better. Write it yourself, or throw it away.`);

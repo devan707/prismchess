@@ -6,14 +6,15 @@ import { AvatarFace } from "@/components/profile/AvatarFace";
 import { AppShell } from "@/components/shell/AppShell";
 import { NpcTag } from "@/components/social/NpcTag";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import type { NpcPost } from "@/lib/npc-voice";
+import { MOST_LEARNED, type NpcPost } from "@/lib/npc-voice";
 import { FIRST_CHECKED, npcOf, type NpcKey } from "@/lib/npcs";
-import { decideNpc, holdNpc, noteNpc, putBackGateHold, readNpcDesk, retryNpc, switchNpc, type GateLine, type NpcDesk, type NpcLine } from "@/lib/npcs.functions";
+import { decideNpc, holdNpc, noteNpc, putBackGateHold, readNpcDesk, retryNpc, switchNpc, teachNpc, unteachNpc, type GateLine, type NpcDesk, type NpcLine } from "@/lib/npcs.functions";
 import { markLinkRead } from "@/lib/notifications.functions";
 import { when } from "@/lib/when";
 
@@ -102,7 +103,8 @@ function Who({ who, onChange }: { who: NpcDesk["npcs"][number]; onChange: () => 
     setBusy(false);
   };
   return (
-    <li className="prism-panel flex items-center gap-3 rounded-xl border p-3">
+    <li className="prism-panel rounded-xl border p-3">
+      <div className="flex items-center gap-3">
       <Face npc={who.key} />
       <label htmlFor={id} className="min-w-0 flex-1">
         <span className="block text-sm font-semibold">{n.name}</span>
@@ -110,8 +112,56 @@ function Who({ who, onChange }: { who: NpcDesk["npcs"][number]; onChange: () => 
         <span className="mt-0.5 block text-xs text-muted-foreground">{who.key === "gatekeeper" ? "Goes by fixed rules, so nothing waits for you" : who.checked < FIRST_CHECKED ? `${who.checked} of the first ${FIRST_CHECKED} okayed` : "Posts without asking you"}</span>
       </label>
       <Switch id={id} checked={who.on} disabled={busy} onCheckedChange={(v) => void flip(v)} aria-label={`${n.name} is on duty`} />
+      </div>
+      {who.key !== "gatekeeper" && <Taught who={who} onChange={onChange} />}
     </li>
   );
+}
+
+/** What it goes by for good, and a way to take one out. */
+function Taught({ who, onChange }: { who: NpcDesk["npcs"][number]; onChange: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false);
+  const { rules, funny } = who.learned;
+  if (!rules.length && !funny.length) return null;
+  const out = async (words: string) => {
+    setBusy(true);
+    await unteachNpc({ data: { key: who.key, words } }).catch(problem);
+    await onChange();
+    setBusy(false);
+  };
+  const row = (words: string, about?: string) => (
+    <li key={words} className="flex items-center gap-2 border-t py-1">
+      <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">{words}{about && <span className="block text-xs text-muted-foreground">{about}</span>}</span>
+      <Button variant="ghost" className="h-11 shrink-0" disabled={busy} aria-label={`Take out: ${words}`} onClick={() => void out(words)}>Take out</Button>
+    </li>
+  );
+  return (
+    <details className="mt-2 text-sm">
+      <summary className="flex min-h-11 cursor-pointer items-center text-xs font-medium underline underline-offset-2">What you taught it for good: {rules.length + funny.length}</summary>
+      {rules.length > 0 && <><h3 className="mt-1 text-xs text-muted-foreground">Rules, {rules.length} of {MOST_LEARNED}</h3><ul>{rules.map((r) => row(r))}</ul></>}
+      {funny.length > 0 && <><h3 className="mt-3 text-xs text-muted-foreground">Funny lines it learns from, {funny.length} of {MOST_LEARNED}</h3><ul>{funny.map((f) => row(f.line, f.about))}</ul></>}
+    </details>
+  );
+}
+
+/** Off by itself: a note about one line is no rule for all of them until they say so. */
+function ForGood({ id, name, on, onChange }: { id: string; name: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label htmlFor={id} className="flex min-h-11 cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+      <Checkbox id={id} checked={on} onCheckedChange={(v) => onChange(v === true)} /> Make this a rule for everything the {name} writes
+    </label>
+  );
+}
+
+/** Marks a line as funny, so it stays with his samples. */
+function Funny({ line, words, onDone }: { line: NpcLine; words: string; onDone: () => Promise<unknown> }) {
+  const [state, setState] = useState<"" | "busy" | "done">("");
+  if (line.npc !== "jester" || !words.trim()) return null;
+  const learn = async () => {
+    setState("busy");
+    try { await teachNpc({ data: { id: line.id, funny: words.trim().slice(0, 300) } }); setState("done"); toast.success("The Jester learns from that one now"); await onDone(); } catch (e) { problem(e); setState(""); }
+  };
+  return <Button variant="outline" disabled={state !== ""} onClick={learn}>{state === "done" ? "Learned" : "That's funny"}</Button>;
 }
 
 /** Something the Gatekeeper hides, with its reason, or a note it sent. The staff can overrule a hold. */
@@ -163,11 +213,15 @@ const Liked = () => <p className="inline-flex items-center gap-1 text-xs font-me
 function Waiting({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknown> }) {
   const [text, setText] = useState(line.body);
   const [note, setNote] = useState("");
+  const [rule, setRule] = useState(false);
   const [busy, setBusy] = useState(false);
-  const n = npcOf(line.npc), noteId = `note-${line.id}`;
+  const n = npcOf(line.npc), short = n.name.split(" ").at(-1)!, noteId = `note-${line.id}`;
+  /** First, so a full list is known before anything else happens. */
+  const keepRule = async () => { if (rule && note.trim().length > 1) await teachNpc({ data: { id: line.id, rule: note } }); };
   const again = async () => {
     setBusy(true);
     try {
+      await keepRule();
       const { ideas } = await retryNpc({ data: { id: line.id, note, from: text.trim() || undefined } });
       toast.success(ideas.length > 1 ? `Here are ${ideas.length} new ones. Tap the one you like` : "Here's another try");
       await onDone();
@@ -177,6 +231,7 @@ function Waiting({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknow
   const decide = async (post: boolean) => {
     setBusy(true);
     try {
+      await keepRule();
       const { out } = await decideNpc({ data: { id: line.id, body: text, post, note: note.trim() || undefined } });
       toast.success(out ? `It goes out around ${clock(out)}` : "Thrown away");
       await onDone();
@@ -204,15 +259,16 @@ function Waiting({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknow
       {line.why && <p className="text-xs text-muted-foreground">Why: {line.why}</p>}
       {line.note && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">You said: {line.note}</p>}
       <form className="space-y-1.5" onSubmit={(e) => { e.preventDefault(); if (rewrites && note.trim().length > 1) void again(); }}>
-        <Label htmlFor={noteId}>Tell the {n.name.split(" ").at(-1)} what to do differently</Label>
+        <Label htmlFor={noteId}>Tell the {short} what to do differently</Label>
         <div className="flex gap-2">
           <Input id={noteId} className="h-11 min-w-0 flex-1" maxLength={300} value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} placeholder="Shorter. Less mean." />
           {rewrites && <Button type="submit" variant="outline" className="h-11" disabled={busy || note.trim().length < 2}>{busy ? "Writing…" : "Try again"}</Button>}
         </div>
-        <p className="text-xs text-muted-foreground">It counts for everything written after this too.</p>
+        {note.trim().length > 1 && <ForGood id={`rule-${line.id}`} name={short} on={rule} onChange={setRule} />}
       </form>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button disabled={busy || !text.trim()} onClick={() => decide(true)}>{[line.body, ...line.ideas].includes(text.trim()) ? "Post it" : "Post your version"}</Button>
+        <Funny key={text} line={line} words={text} onDone={async () => {}} />
         <Button variant="ghost" disabled={busy} onClick={() => decide(false)}>Throw it away</Button>
       </div>
     </article>
@@ -222,11 +278,13 @@ function Waiting({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknow
 /** For one that's decided already: what to do differently from now on. */
 function Remember({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknown> }) {
   const [note, setNote] = useState("");
+  const [rule, setRule] = useState(false);
   const [busy, setBusy] = useState(false);
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
+      if (rule) await teachNpc({ data: { id: line.id, rule: note } });
       await noteNpc({ data: { id: line.id, note } });
       toast.success(`${npcOf(line.npc).name} will remember that`);
       setNote("");
@@ -235,9 +293,12 @@ function Remember({ line, onDone }: { line: NpcLine; onDone: () => Promise<unkno
     setBusy(false);
   };
   return (
-    <form onSubmit={save} className="flex gap-2">
+    <form onSubmit={save}>
+      <div className="flex gap-2">
       <Input aria-label="What to do differently next time" className="h-11 min-w-0 flex-1" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Next time, do this differently" />
       <Button type="submit" variant="outline" className="h-11" disabled={busy || note.trim().length < 2}>Save</Button>
+      </div>
+      {note.trim().length > 1 && <ForGood id={`rule-${line.id}`} name={npcOf(line.npc).name.split(" ").at(-1)!} on={rule} onChange={setRule} />}
     </form>
   );
 }
@@ -265,6 +326,7 @@ function Before({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknown
         {line.why && <p className="text-xs text-muted-foreground">Why: {line.why}</p>}
         {line.note && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">You said: {line.note}</p>}
         {line.body && line.kind !== "update" && <Remember line={line} onDone={onDone} />}
+        {line.status !== "left" && <Funny line={line} words={line.body} onDone={onDone} />}
         {line.status === "ready" && <Button variant="outline" onClick={hold}>Hold it back</Button>}
       </div>
     </details>

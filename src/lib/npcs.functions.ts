@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { pageOf } from "@/lib/post";
-import { isPrivate, staffNote, triedOf, withNote, wrongInUpdate, wrongWith, type NpcKind, type NpcPost, type Talk } from "@/lib/npc-voice";
+import { isPrivate, staffNote, type Learned, triedOf, withNote, wrongInUpdate, wrongWith, type NpcKind, type NpcPost, type Talk } from "@/lib/npc-voice";
 import { FIRST_CHECKED, NPCS, npcById, npcOf, type NpcKey } from "@/lib/npcs";
 import type { NpcRow } from "@/lib/npcs.server";
 
@@ -36,7 +36,7 @@ export interface NpcLine {
   about: { by: string | null; title: string | null; text: string; link: string | null } | null;
 }
 export interface NpcDesk {
-  npcs: { key: NpcKey; on: boolean; checked: number }[];
+  npcs: { key: NpcKey; on: boolean; checked: number; /** What the staff taught it for good. */ learned: Learned }[];
   waiting: NpcLine[];
   /** What's on its way or out, thrown away or left alone, newest first. */
   rest: NpcLine[];
@@ -55,10 +55,11 @@ export const readNpcDesk = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<NpcDesk> => {
     await onlyAdmins(context);
-    const { checkedOf, npcDb: db } = await import("@/lib/npcs.server");
-    const [{ data: on }, checked, waiting, rest] = await Promise.all([
+    const { checkedOf, learnedBy, npcDb: db } = await import("@/lib/npcs.server");
+    const [{ data: on }, checked, learned, waiting, rest] = await Promise.all([
       db.from("npcs").select("id, on_duty"),
       Promise.all(NPCS.map((n) => checkedOf(n.id))),
+      Promise.all(NPCS.map((n) => learnedBy(n.id))),
       db.from("npc_replies").select("*").eq("status", "waiting").order("created_at"),
       db.from("npc_replies").select("*").neq("status", "waiting").order("created_at", { ascending: false }).limit(40),
     ]);
@@ -71,7 +72,7 @@ export const readNpcDesk = createServerFn({ method: "GET" })
       out: r.posted_at ?? r.post_after, asked: !!r.asked_person_at, options: r.options, picked: r.picked, about: about.get(r.id) ?? null,
     });
     return {
-      npcs: NPCS.map((n, i) => ({ key: n.key, on: !!on?.find((o) => o.id === n.id)?.on_duty, checked: Math.min(checked[i], FIRST_CHECKED) })),
+      npcs: NPCS.map((n, i) => ({ key: n.key, on: !!on?.find((o) => o.id === n.id)?.on_duty, checked: Math.min(checked[i], FIRST_CHECKED), learned: learned[i] })),
       waiting: rows.filter((r) => r.status === "waiting").map(line),
       rest: rows.filter((r) => r.status !== "waiting").map(line),
       gate,
@@ -234,6 +235,30 @@ export const holdNpc = createServerFn({ method: "POST" })
     const { npcDb: db } = await import("@/lib/npcs.server");
     const { data: done } = await db.from("npc_replies").update({ status: "waiting", post_after: null, decided_by: null, decided_at: null }).eq("id", data.id).eq("status", "ready").select("id");
     if (!done?.length) throw new Error("It's out already.");
+    return { ok: true };
+  });
+
+/** Teaches one of them something for good: a rule for everything it writes, or a line of its own that was funny. */
+export const teachNpc = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), rule: z.string().trim().min(2).max(300).optional(), funny: z.string().trim().min(2).max(300).optional() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await onlyAdmins(context);
+    const { learn, npcDb: db } = await import("@/lib/npcs.server");
+    const { data: row } = await db.from("npc_replies").select("*").eq("id", data.id).maybeSingle();
+    if (!row) throw new Error("That one is gone.");
+    const about = data.funny ? (await whatTheyAnswer([row as NpcRow])).get(data.id) : null;
+    await learn(row.npc_id, { rule: data.rule?.replace(/\s+/g, " "), ...(data.funny ? { funny: { about: [about?.title, about?.text].filter(Boolean).join(", ").replace(/\s+/g, " ").slice(0, 160) || "A post", line: data.funny } } : {}) });
+    return { ok: true };
+  });
+
+/** Takes a rule or a line out again. */
+export const unteachNpc = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ key: z.enum(["blacksmith", "jester", "gatekeeper"]), words: z.string().max(400) }).parse(i))
+  .handler(async ({ data, context }) => {
+    await onlyAdmins(context);
+    await (await import("@/lib/npcs.server")).unlearn(npcOf(data.key).id, data.words);
     return { ok: true };
   });
 
