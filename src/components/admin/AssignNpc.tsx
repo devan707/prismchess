@@ -66,6 +66,7 @@ export function AssignNpc({ kind, id, onSent }: { kind: Kind; id: string; onSent
       onSent();
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Couldn't send it. You can still type a reply.";
+      if (msg.includes("already recorded")) setText(draft.reply);
       setError(msg);
       toast.error(msg);
     } finally {

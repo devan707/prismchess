@@ -44,6 +44,7 @@ let requestRow: Row = {
 };
 let failNotice = false;
 let racePosted = false;
+let blockedNpc = false;
 
 const json = (x: unknown, status = 200) =>
   new Response(JSON.stringify(x), { status, headers: { "content-type": "application/json" } });
@@ -109,6 +110,9 @@ beforeAll(() => {
         ? { ...ticketRow, support_answers: answers }
         : ticketRow;
       return oneOrMany(row, one);
+    }
+    if (path === "custom_pieces") {
+      return oneOrMany({ name: "Rook", def: { name: "Rook" } }, one);
     }
     if (path === "piece_ability_requests") {
       if (method === "PATCH") {
@@ -193,7 +197,7 @@ beforeAll(() => {
         notices.filter((n) => (!link || n.link === link) && (!user || n.user_id === user)),
       );
     }
-    if (path === "blocks") return json([]);
+    if (path === "blocks") return json(blockedNpc ? [{ blocker_id: player, blocked_id: blacksmith.id }] : []);
     if (path === "user_roles") return json([{ user_id: staff, role: "admin" }]);
     if (path === "profiles")
       return json([
@@ -210,6 +214,7 @@ function resetSupport() {
   replies = [];
   failNotice = false;
   racePosted = false;
+  blockedNpc = false;
   ticketRow = {
     ...ticketRow,
     status: "open",
@@ -225,6 +230,7 @@ function resetRequest(partial: Row = {}) {
   replies = [];
   failNotice = false;
   racePosted = false;
+  blockedNpc = false;
   requestRow = {
     id: requestId,
     author_id: player,
@@ -412,6 +418,192 @@ test("known, same, list, and no-fit requests close the way a normal reply does",
     if (one.extra?.list_same_as) expect(requestRow.list_same_as).toBe(one.extra.list_same_as);
     if (one.extra?.list_state) expect(requestRow.list_state).toBe(one.extra.list_state);
   }
+});
+
+test("a retry keeps the recorded answer and rejects different words", async () => {
+  const { draftAssigned, sendAssigned } = await import("../../src/lib/npc-assign.server");
+  resetSupport();
+  await draftAssigned("support", ticket);
+  failNotice = true;
+  await expect(sendAssigned(replies[0].id, BUG_PASSED, staff)).rejects.toThrow();
+  expect(replies[0]?.status).toBe("posted");
+  expect(replies[0]?.body).toBe(BUG_PASSED);
+  failNotice = false;
+  await expect(sendAssigned(replies[0].id, "A different reply the staff typed.", staff)).rejects.toThrow(
+    "already recorded",
+  );
+  expect(answers).toHaveLength(1);
+  expect(answers[0]?.body).toBe(BUG_PASSED);
+  const again = await sendAssigned(replies[0].id, BUG_PASSED, staff);
+  expect(again.posted).toBe(true);
+  expect(answers).toHaveLength(1);
+});
+
+test("a new spoken draft with no outcome does not ask the sorter again", async () => {
+  const { sendAssigned } = await import("../../src/lib/npc-assign.server");
+  resetRequest({
+    kind: "wish",
+    piece_id: "00000000-0000-4000-8000-0000000000f1",
+    request_text: "Please make the rook jump over one square.",
+  });
+  replies = [
+    {
+      id: replyId,
+      npc_id: blacksmith.id,
+      kind: "request",
+      target_id: requestId,
+      player_id: player,
+      draft: "A person needs to look at this.",
+      body: "A person needs to look at this.",
+      why: "Spoken.",
+      status: "waiting",
+      round: 0,
+      created_at: new Date().toISOString(),
+      options: null,
+      facts: packAssignOutcome("The rook can jump.", null),
+    },
+  ];
+  const posted = await sendAssigned(replyId, replies[0].body, staff);
+  expect(posted.posted).toBe(true);
+  expect(requestRow.admin_note).toBe("A person needs to look at this.");
+});
+
+test("a legacy draft without outcome metadata still recomputes, and a failed recompute restores the draft", async () => {
+  const { sendAssigned } = await import("../../src/lib/npc-assign.server");
+  resetRequest({
+    kind: "wish",
+    piece_id: "00000000-0000-4000-8000-0000000000f1",
+    request_text: "Please make the rook jump over one square.",
+  });
+  replies = [
+    {
+      id: replyId,
+      npc_id: blacksmith.id,
+      kind: "request",
+      target_id: requestId,
+      player_id: player,
+      draft: "A person needs to look at this.",
+      body: "A person needs to look at this.",
+      why: "Spoken.",
+      status: "waiting",
+      round: 0,
+      created_at: new Date().toISOString(),
+      options: null,
+      facts: "The rook can jump.",
+    },
+  ];
+  await expect(sendAssigned(replyId, replies[0].body, staff)).rejects.toThrow("AI isn't set up");
+  expect(replies[0]?.status).toBe("waiting");
+  expect(replies[0]?.posted_at).toBeFalsy();
+  expect(requestRow.admin_note).toBeNull();
+});
+
+test("a recorded list answer retry does not put a live request back to asked", async () => {
+  const { sendAssigned } = await import("../../src/lib/npc-assign.server");
+  resetRequest();
+  replies = [
+    {
+      id: replyId,
+      npc_id: blacksmith.id,
+      kind: "request",
+      target_id: requestId,
+      player_id: player,
+      draft: "It's being looked at.",
+      body: "It's being looked at.",
+      why: "Sorted.",
+      status: "waiting",
+      round: 0,
+      created_at: new Date().toISOString(),
+      options: null,
+      facts: packAssignOutcome(null, { list: "The piece hides underground.", say: "It's being looked at." }),
+    },
+  ];
+  failNotice = true;
+  await expect(sendAssigned(replyId, replies[0].body, staff)).rejects.toThrow();
+  expect(requestRow.admin_note).toBe("It's being looked at.");
+  expect(requestRow.list_state).toBe("asked");
+  expect(replies[0]?.status).toBe("posted");
+  requestRow = { ...requestRow, list_state: "live" };
+  failNotice = false;
+  const again = await sendAssigned(replyId, replies[0].body, staff);
+  expect(again.posted).toBe(true);
+  expect(requestRow.list_state).toBe("live");
+});
+
+test("send rejects a request staff already answered and leaves that answer", async () => {
+  const { sendAssigned } = await import("../../src/lib/npc-assign.server");
+  resetRequest({
+    status: "answered",
+    admin_note: "Staff already answered this.",
+    reviewed_by: staff,
+    list_state: "live",
+  });
+  replies = [
+    {
+      id: replyId,
+      npc_id: blacksmith.id,
+      kind: "request",
+      target_id: requestId,
+      player_id: player,
+      draft: "It's being looked at.",
+      body: "It's being looked at.",
+      why: "Sorted.",
+      status: "waiting",
+      round: 0,
+      created_at: new Date().toISOString(),
+      options: null,
+      facts: packAssignOutcome(null, { list: "The piece hides underground.", say: "It's being looked at." }),
+    },
+  ];
+  await expect(sendAssigned(replyId, replies[0].body, staff)).rejects.toThrow("Somebody answered it already.");
+  expect(requestRow.admin_note).toBe("Staff already answered this.");
+  expect(requestRow.list_state).toBe("live");
+  expect(replies[0]?.status).toBe("waiting");
+});
+
+test("send rejects mixed fixed claims on an unfixed bug", async () => {
+  const { draftAssigned, sendAssigned } = await import("../../src/lib/npc-assign.server");
+  resetSupport();
+  await draftAssigned("support", ticket);
+  await expect(
+    sendAssigned(replies[0].id, "I cannot confirm this is fixed. It is fixed now.", staff),
+  ).rejects.toThrow("bug is fixed");
+  await expect(
+    sendAssigned(replies[0].id, "This is fixed. We couldn't reproduce it before, so it's fixed.", staff),
+  ).rejects.toThrow("bug is fixed");
+  expect(answers).toEqual([]);
+  const posted = await sendAssigned(replies[0].id, "I cannot confirm this is fixed.", staff);
+  expect(posted.posted).toBe(true);
+});
+
+test("a failed new-round send restores the draft after the player answered", async () => {
+  const { sendAssigned } = await import("../../src/lib/npc-assign.server");
+  resetRequest({
+    talk: [{ q: "What should the piece do, in one sentence?", a: "It should hide." }],
+    admin_note: null,
+    status: "pending",
+  });
+  replies = [
+    {
+      id: replyId,
+      npc_id: blacksmith.id,
+      kind: "request",
+      target_id: requestId,
+      player_id: player,
+      draft: "A person needs to look at this.",
+      body: "A person needs to look at this.",
+      why: "New round.",
+      status: "waiting",
+      round: 1,
+      created_at: new Date().toISOString(),
+      options: null,
+      facts: packAssignOutcome(null, null),
+    },
+  ];
+  blockedNpc = true;
+  await expect(sendAssigned(replyId, replies[0].body, staff)).rejects.toThrow("blocked");
+  expect(requestRow.admin_note).toBeNull();
+  expect(replies[0]?.status).toBe("waiting");
 });
 
 test("after a player answers, assign drafts the new round", async () => {

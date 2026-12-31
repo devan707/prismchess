@@ -10,7 +10,7 @@ export const ASK_REQUEST = "What should the piece do, in one sentence?";
 const FIXED_CLAIM =
   /\b((?:this|it|the bug)(?:'s| is| is now) fixed|it's fixed|it is fixed|has been fixed|we've fixed|we fixed|bug is (?:now )?fixed|(?:is|are) now fixed|fixed now)\b/i;
 const UNSURE_FIXED =
-  /\b(?:cannot|can't|can not|could not|couldn't|unable to|not sure|don't know|do not know|won't say|will not say|no way to)\b[\s\S]{0,48}\bfixed\b/i;
+  /\b(?:cannot|can't|can not|could not|couldn't|unable to|not sure|don't know|do not know|won't say|will not say|no way to)\b[^.!?\n]{0,48}\bfixed\b/gi;
 
 /** What the player asked, in ordinary words the staff can read. */
 export function askedPlainly(text: string): string {
@@ -22,8 +22,7 @@ export function askedPlainly(text: string): string {
 }
 
 export function claimsBugFixed(text: string): boolean {
-  if (UNSURE_FIXED.test(text)) return false;
-  return FIXED_CLAIM.test(text);
+  return FIXED_CLAIM.test(text.replace(UNSURE_FIXED, " "));
 }
 
 const ASSIGN_MARK = "#assign-outcome ";
@@ -36,16 +35,20 @@ export function spokenFacts(facts?: string | null): string | null {
   return next < 0 ? null : facts.slice(next + 1) || null;
 }
 
+/** New drafts always record whether Send has an outcome, including an explicit none. */
 export function packAssignOutcome(facts: string | null | undefined, outcome: unknown): string | null {
-  if (!outcome) return facts ?? null;
   const rest = spokenFacts(facts ?? null);
-  const line = `${ASSIGN_MARK}${JSON.stringify(outcome)}`;
+  const line = `${ASSIGN_MARK}${JSON.stringify(outcome ?? null)}`;
   return rest ? `${line}\n${rest}` : line;
 }
 
+export function hasAssignOutcome(facts?: string | null): boolean {
+  return !!facts?.startsWith(ASSIGN_MARK);
+}
+
 export function readAssignOutcome<T>(facts?: string | null): T | null {
-  if (!facts?.startsWith(ASSIGN_MARK)) return null;
-  const line = facts.slice(ASSIGN_MARK.length).split("\n")[0] ?? "";
+  if (!hasAssignOutcome(facts)) return null;
+  const line = facts!.slice(ASSIGN_MARK.length).split("\n")[0] ?? "";
   try {
     return JSON.parse(line) as T;
   } catch {

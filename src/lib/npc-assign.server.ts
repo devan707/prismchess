@@ -9,6 +9,7 @@ import {
   bugIsFixed,
   draftFailed,
   handedOff,
+  hasAssignOutcome,
   keepBugHonest,
   looksLikeBug,
   missingAi,
@@ -328,7 +329,10 @@ export async function sendAssigned(replyId: string, body: string, staffId: strin
   const retrying = row.status === "posted";
   if (!retrying && row.status !== "waiting" && row.status !== "ready" && row.status !== "left")
     throw new Error("It's already sent.");
-  const outgoing = retrying ? (row.body || say) : say;
+  const recorded = (row.body || "").replace(/\s+/g, " ").trim();
+  if (retrying && say !== recorded)
+    throw new Error("This answer is already recorded. Send the same words to finish delivery.");
+  const outgoing = retrying ? recorded : say;
   const wrong = wrongWith(outgoing, row.kind, [], true);
   if (wrong) throw new Error(wrong);
 
@@ -368,20 +372,12 @@ export async function sendAssigned(replyId: string, body: string, staffId: strin
     if (!mine) throw new Error("Somebody sent that one already.");
     posted = { ...(mine as NpcRow), body: outgoing };
   }
-  if (posted.kind === "request") {
-    let stored = readAssignOutcome<RequestOutcome>(posted.facts);
-    if (!stored) {
-      const { data: req } = await db
-        .from("piece_ability_requests")
-        .select("id, author_id, request_text, piece_id, kind, details, talk, status, admin_note, list_state, list_told_at")
-        .eq("id", posted.target_id)
-        .maybeSingle();
-      if (req) stored = (await aboutRequest(req as never)).outcome ?? null;
-    }
-    if (stored) await applyRequestOutcome(posted.target_id, stored);
-  }
-  const gone = await deliverNpc(posted, npc()).catch((e) => `It didn't go out: ${(e as Error).message}`);
-  if (gone) {
+  try {
+    if (posted.kind === "request") await prepareRequestSend(posted, retrying);
+    const gone = await deliverNpc(posted, npc());
+    if (gone) throw new Error(gone);
+  } catch (e) {
+    const gone = e instanceof Error ? e.message : "It didn't go out.";
     if (await answerWentOut(posted, npc())) {
       await db.from("npc_replies").update({ why: gone }).eq("id", replyId);
     } else {
@@ -397,6 +393,29 @@ export async function sendAssigned(replyId: string, body: string, staffId: strin
       ? ((await db.from("support_messages").select("message").eq("id", row.target_id).maybeSingle()).data as { message: string } | null)?.message ?? ""
       : ((await db.from("piece_ability_requests").select("request_text").eq("id", row.target_id).maybeSingle()).data as { request_text: string } | null)?.request_text ?? "";
   return asDraft({ ...posted, status: "posted" }, asked, true);
+}
+
+/** Apply a stored outcome only on the first send, and only while the request is still open for it. */
+async function prepareRequestSend(posted: NpcRow, retrying: boolean): Promise<void> {
+  if (await answerWentOut(posted, npc())) return;
+  const { data: req } = await db
+    .from("piece_ability_requests")
+    .select("id, author_id, request_text, piece_id, kind, details, talk, status, admin_note, list_state, list_told_at")
+    .eq("id", posted.target_id)
+    .maybeSingle();
+  if (!req) throw new Error("That request is gone.");
+  if (req.admin_note) throw new Error("Somebody answered it already.");
+  if (!requestStillOpen(req)) throw new Error("This request has changed since the draft. You can still type a reply.");
+  if (retrying) return;
+  let stored = hasAssignOutcome(posted.facts) ? readAssignOutcome<RequestOutcome>(posted.facts) : undefined;
+  if (stored === undefined) stored = (await aboutRequest(req as never)).outcome ?? null;
+  if (stored) await applyRequestOutcome(posted.target_id, stored);
+}
+
+function requestStillOpen(req: { status?: string | null; admin_note?: string | null; list_state?: string | null }): boolean {
+  if (req.admin_note) return false;
+  if (req.status !== "pending") return false;
+  return req.list_state !== "live" && req.list_state !== "building" && req.list_state !== "no_fit";
 }
 
 function claimsNeedHonesty(
