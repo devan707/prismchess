@@ -49,7 +49,8 @@ const TURNED = ["", "uwar", "uarc", "uwiz"], picAt = (V, s) => TURNED[RISE ? D.w
 const step1 = s => RISE && D.dist[D.DOOR][s] === 1;
 /** The Warrior's piece carries a sword as soon as he has one. */
 const artOf = n => n === "chest" ? `chest-${level}` : n === "war" && (ARMS < 0 || (G && armed(shown()))) ? "war-sword" : n;
-const img = (n, cls = "") => `<img src="${HOST.art[artOf(n)]}" alt=""${cls ? ` class="${cls}"` : ""}>`;
+const img = (n, cls = "") => `<img src="${HOST.art[artOf(n)]}" alt="" draggable="false"${cls ? ` class="${cls}"` : ""}>`;
+const MORE = `<span class="more"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg><em>More</em></span>`;
 const calm = HOST.calm;
 let G, past, level = "easy", sel = -1, step = null, busy = false, held = false, lesson = null, danger = false, looking = null, trail = [], path = null, run = 0, used = 0;
 
@@ -360,7 +361,7 @@ function draw() {
   { const n = backsLeft(), few = Number.isFinite(n) && !step; $("back").disabled = !step && (!past.length || !n); $("back").classList.toggle("gone", !BACKS[level] && !step); $("left").textContent = few ? String(n) : ""; $("back").setAttribute("aria-label", few ? `Take back, ${n} left` : "Take back"); } $("danger").setAttribute("aria-pressed", danger); $("level").textContent = NAME[level];
   const p = me >= 0 ? V.b[me] : 0, w = p ? wordsFor(p) : WORDS[looking ?? FIRST], carrying = p && held === me, daze = p ? dazed(V, me) : 0;
   const other = p > 3 && RISE && D.was(V, me), pic = p ? picAt(V, me) : looking ?? FIRST, short = other ? w.turned.short : !p && RISE && pic === "door" ? D.held(V) ? toPull(V).length ? `Still to pull: ${toPull(V).map(nameOf).join(" and ")}. End a turn on a stone square.` : "All three chains are pulled." : w.short : RISE && p && p <= 3 && D.pulled(V, p) ? w.freed : p === D.WAR && (ESCAPE && !armed(V) || HUNT && !D.bears(V)) ? w.bare : !p && crossable(V) && w.mended ? w.mended : !p && looking === "torch" && w.cold && D.wind(V) && !mended(V) ? w.cold : !p && HUNT && pic === "torch" && w.burns && fuel(V) && D.TORCHES.some(t => D.torch(V, t) >= 0) ? w.burns.replace("$N", turnsOf(fuel(V))) : !p && parted() && pic === "torch" && w.final && D.TORCHES.every(t => D.torch(V, t) < 0) ? fuel(V) ? w.final[0].replace("$N", turnsOf(fuel(V))) : w.final[1] : p === D.HOUND && D.hounds(V).find(x => x.s === me)?.low ? w.low  : p === D.ARC && !step && !busy && worded() && kindling().length ? "Fire beside her, so her arrow burns. Tap what should burn." : guardOn(V, me) >= 0 && lost(V, guardOn(V, me)) ? w.search : guardOn(V, me) >= 0 && after(guardOn(V, me)) ? w.hunt : w.short;
-  $("info").innerHTML = `${face(pic) || (ESCAPE && pic === "door" ? `<span class="thingpic gate"></span>` : "<span></span>")}<div><b>${other ? "Turned " : p > 7 ? "Raised " : ""}${other ? nameOf(other) : w.name}${carrying ? " with the chest" : ""}</b><span>${carrying ? "1 square a turn, any way. No powers while its hands are full." : D.lamp(V, p) ? !step && !busy && worded() && toLight(me).some(n => !D.wood(G, D.dec(n).to)) ? "Tap the brush to set it on fire." : `1 square a turn. ${turnsOf(D.lamp(V, p))} of light.` : HUNT && p && p <= 3 && D.stood(V) === me ? `Taking the torch up takes a turn.` : daze ? `Stunned for ${daze} more turn${daze === 1 ? "" : "s"}. You can still take it.` : short}</span></div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>`;
+  $("info").innerHTML = `${face(pic) || (ESCAPE && pic === "door" ? `<span class="thingpic gate"></span>` : "<span></span>")}<div><b>${other ? "Turned " : p > 7 ? "Raised " : ""}${other ? nameOf(other) : w.name}${carrying ? " with the chest" : ""}</b><span>${carrying ? "1 square a turn, any way. No powers while its hands are full." : D.lamp(V, p) ? !step && !busy && worded() && toLight(me).some(n => !D.wood(G, D.dec(n).to)) ? "Tap the brush to set it on fire." : `1 square a turn. ${turnsOf(D.lamp(V, p))} of light.` : HUNT && p && p <= 3 && D.stood(V) === me ? `Taking the torch up takes a turn.` : daze ? `Stunned for ${daze} more turn${daze === 1 ? "" : "s"}. You can still take it.` : short}</span></div>${MORE}`;
   drawPower(me); $("info").dataset.card = p ? PIC[D.kindOf(p)] : looking ?? FIRST;
   if (lesson) return drawLesson(); music(stage()); if (!won && !busy && !step) hinting = news === idle() && !!tellHint(); if (!won && !busy) $("say").textContent = step ? "Second step, or tap the Warrior to stay" : news === idle() && (tellHint() || tellPower() || tellRounds()) || news;
 }
@@ -711,6 +712,7 @@ async function foes() {
 
 // ---- Taps ----
 $("floor").addEventListener("click", e => {
+  if (skipTap) { skipTap = false; return; }
   const b = e.target.closest("button"); if (!b || busy) return; if (lesson) return learn(+(b.dataset.s ?? -1)); if (done()) return; if (tellRounds()) knowRounds();
   if (b.dataset.gate !== undefined && !step) { sel = -1; looking = "door"; return draw(); }
   if (b.dataset.stone !== undefined && !step) { const near = nearest(e); if (near < 0) { sel = -1; looking = "stone"; return draw(); } return tap(near); }
@@ -747,6 +749,44 @@ function tap(s) {
   if (p) { sel = sel === s ? -1 : s; } else { sel = -1; looking = s === G.chest ? "chest" : s === D.DOOR || HUNT && D.isOpen(s) && (s / WIDE | 0) < 4 && !WORDS[dryAt(G, s)] || step1(s) && !bonesAt(G, s) ? "door" : RISE && bonesAt(G, s) ? "bones" : HUNT && (D.torch(G, s) >= 0 || D.stood(G) === s || cold(G, s)) ? "torch" : ["brush", "grass", "blaze", "ember", "planks", "stumps"].includes(dryAt(G, s)) ? dryAt(G, s) : thingAt(G, s)?.is ?? (ESCAPE && D.closed(G, true, s) ? D.THINGS.find((t, i) => t.cell === s && !D.has(G, i)) ? "cell" : "bar" : null); }
   draw();
 }
+/** A computer mouse can drag a hero. A finger still taps, then taps. */
+const mouseDrag = e => e.pointerType === "mouse" && e.button === 0;
+function squareAt(e) {
+  const box = $("floor").getBoundingClientRect(), c = Math.floor((e.clientX - box.left) / box.width * WIDE), r = Math.floor((e.clientY - box.top) / box.height * ROWS());
+  return c < 0 || r < 0 || c >= WIDE || r >= ROWS() ? -1 : r * WIDE + c;
+}
+function heroAt(s) {
+  if (s < 0 || busy || lesson || done()) return -1;
+  if (step) return s === step.mid ? s : -1;
+  const p = shown().b[s]; return p && p <= 3 ? s : -1;
+}
+let haul = null, skipTap = false, ghost = null;
+function follow(e) { if (ghost) { ghost.style.left = `${e.clientX}px`; ghost.style.top = `${e.clientY}px`; } }
+function lift(e) {
+  const pic = $("men").querySelector(`[data-p="${haul.from}"] img`); if (!pic) return;
+  ghost = pic.cloneNode(); ghost.className = "drag-ghost"; ghost.draggable = false; document.body.append(ghost); follow(e);
+  $("men").querySelector(`[data-p="${haul.from}"]`)?.classList.add("held-drag");
+}
+function dropGhost() { ghost?.remove(); ghost = null; $("men").querySelector(".held-drag")?.classList.remove("held-drag"); }
+$("floor").addEventListener("pointerdown", e => {
+  skipTap = false; if (!mouseDrag(e)) return; const s = heroAt(squareAt(e)); if (s < 0) return;
+  haul = { id: e.pointerId, from: s, x: e.clientX, y: e.clientY, moved: false };
+});
+$("floor").addEventListener("pointermove", e => {
+  if (!haul || e.pointerId !== haul.id) return;
+  if (!haul.moved && Math.hypot(e.clientX - haul.x, e.clientY - haul.y) < 7) return;
+  if (!haul.moved) {
+    haul.moved = true; skipTap = true; try { $("floor").setPointerCapture(e.pointerId); } catch {}
+    if (!step && sel !== haul.from) tap(haul.from); lift(e);
+  }
+  follow(e);
+});
+function endHaul(e) {
+  if (!haul || (e && e.pointerId !== haul.id)) return; const h = haul; haul = null; dropGhost();
+  if (!h.moved) return; skipTap = true; const s = squareAt(e); if (s >= 0 && s !== h.from) tap(s);
+}
+$("floor").addEventListener("pointerup", endHaul);
+$("floor").addEventListener("pointercancel", e => { if (haul && e.pointerId === haul.id) { haul = null; dropGhost(); } });
 async function firstStep(go, next, mid) {
   const m = D.dec(go), hit = !!G.b[mid], after = D.play(D.clone(G), go); busy = true; if (PATROL) D.GUARDS.forEach((_, i) => { if (after.men[i * 6] >= 0) after.men.set(G.men.subarray(i * 6, i * 6 + 6), i * 6); }); // halfway, the guards haven't seen anything yet
   for (const u of $("floor").querySelectorAll("u")) u.remove();
@@ -798,7 +838,7 @@ const powerGuide = k => { const w = QUEST.powers[k]; return `<li>Your ${WORDS[HE
 function guide() {
   sheet(`<div class="top"><h2>How to play</h2></div>${QUEST.intro ? `<button class="btn" data-do="intro">${QUEST.opening ? "Practice the first steps" : "Play the intro"}</button>` : ""}${QUEST.opening && !calm ? `<button class="btn" data-do="film">Watch the opening</button>` : ""}<ul>${QUEST.guide ? [...QUEST.guide, ...HUNT && FLOOR().hunt.flame ? QUEST.dry.guide : [], ...met() ? QUEST.later ?? [] : []].map(l => `<li>${l}</li>`).join("") : `
   <li>Your three heroes start at the door. You move one of them, then one enemy moves.</li><li>Land on the chest to pick it up. The hero carrying it goes only 1 square a turn.</li>
-  <li>If that hero is taken, the chest drops. Enemies can carry it back.</li><li>Lifting the chest wakes something up. Leave someone near the door.</li>${QUEST.powers ? Object.keys(QUEST.powers).map(k => powerGuide(k)).join("") : ""}<li>Bring the chest to the door to win. Lose all three heroes and it's over.</li><li>Tap any piece, friend or enemy, to see where it can go. Some move differently here than in other Prism Chess games. Squares shaded red are where an enemy can take you.</li>`}</ul>
+  <li>If that hero is taken, the chest drops. Enemies can carry it back.</li><li>Lifting the chest wakes something up. Leave someone near the door.</li>${QUEST.powers ? Object.keys(QUEST.powers).map(k => powerGuide(k)).join("") : ""}<li>Bring the chest to the door to win. Lose all three heroes and it's over.</li><li>Tap any piece, friend or enemy, to see where it can go. Some move differently here than in other Prism Chess games. Squares shaded red are where an enemy can take you.</li><li>On a computer you can drag a hero to a square. A tap still works.</li><li>Tap the bar under the board for more.</li>`}</ul>
   <div class="who">${[...QUEST.who ?? ["war", "arc", "wiz", "ske", "nec", "ass", "lich", "chest"], ...HUNT && FLOOR().hunt.flame ? QUEST.dry.who : [], ...met() ? QUEST.whoLater ?? [] : []].map(k => `<button data-do="card:${k}">${face(k) || `<span class="thingpic gate"></span>`}${WORDS[k].name}</button>`).join("")}</div><button class="btn main" data-do="close">Back to the game</button>`);
 }
 /** A small open floor that shows where a piece goes and what it can take, worked out by the rules themselves. */
