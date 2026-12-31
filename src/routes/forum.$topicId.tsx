@@ -194,7 +194,7 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
           <h2 className="break-words font-display text-2xl font-bold leading-tight">{topic.title}</h2>
           {editing === topic.id
             ? <EditBox body={topic.body} onSave={async (t) => { await onEdit("topic", topic.id, t); }} onCancel={() => setEditing(null)} />
-            : words && <div className="mt-3 break-words"><PostBody body={words} pictures={topic.pictures} /></div>}
+            : words && <div className="mt-3 break-words"><PostBody body={words} pictures={topic.pictures} links={!!topic.update_kind} /></div>}
           {video && <div className="mt-4"><PostVideoPlayer video={video} /></div>}
           {postPictures(topic.pictures).length > 0 && <div className="mt-4"><PostPictures pictures={topic.pictures} /></div>}
           {(topic.board || topic.shared || topic.shared_design || topic.shared_design_name) && (
