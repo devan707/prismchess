@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { keepOfficial, officialFor } from "@/game/ai/official";
 import { stopPractice } from "@/game/ai/practice-run";
 import { boardCode, loadTraining, opponentInWords } from "@/game/ai/training";
+import { useMyOpponent } from "@/hooks/useMyOpponent";
 import { getAccountUser } from "@/lib/guest";
 import { getGameOpponent } from "@/lib/opponent.functions";
 import type { PlayableGame } from "@/lib/playable";
@@ -23,6 +24,7 @@ export function OpponentCard({ game }: { game: PlayableGame }) {
   const [open, setOpen] = useState(false);
   const [mine, setMine] = useState(false);
   const [words, setWords] = useState("");
+  const { turn } = useMyOpponent(game.id, game.design);
   const gameId = game.id.startsWith("published:") ? game.id.slice("published:".length) : null;
 
   // Read after the page is up, because the server doesn't know what's on this device.
@@ -50,7 +52,7 @@ export function OpponentCard({ game }: { game: PlayableGame }) {
       here = false;
     };
     // `open` reads it again after practicing.
-  }, [game, gameId, fetchOpponent, open]);
+  }, [game, gameId, fetchOpponent, open, turn]);
   useEffect(() => stopPractice, []);
 
   return (
@@ -68,7 +70,7 @@ export function OpponentCard({ game }: { game: PlayableGame }) {
             <DialogTitle>Train your opponent</DialogTitle>
             <DialogDescription>
               This is your own copy of the computer for {game.name}. Training it doesn't change
-              anyone else's.
+              anyone else's. It's kept with your account.
             </DialogDescription>
           </DialogHeader>
           <PracticePanel

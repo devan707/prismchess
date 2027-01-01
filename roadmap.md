@@ -1,5 +1,10 @@
 # Roadmap
 
+## Training the computer opponent (January 1)
+- [x] Levels, playing styles, orders in the player's own words, kept with their account
+- [x] Training takes 8 shards a level, back when it couldn't get better; own words take 8
+- [ ] Devan decides whether the free AI extras (first guide, ability check, fixes) should take shards too
+
 ## Library looks, notices and a smoother feed (January 1)
 - [x] Notices for the staff go to the desk; the bell is only about Devan's own games, pieces and posts
 - [x] Feed boards are set up before the cover fades; the loading screen gets the feed and its pictures ready

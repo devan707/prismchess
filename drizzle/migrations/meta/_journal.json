@@ -134,6 +134,13 @@
       "when": 1798841342707,
       "tag": "0018_drawing_styles",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798843366184,
+      "tag": "0019_my_opponents",
+      "breakpoints": true
     }
   ]
 }

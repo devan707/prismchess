@@ -558,11 +558,11 @@ function Sandbox() {
       if (res.updated) toast.success(res.draft ? "Saved privately. Add a cover to publish." : "Updated for everyone.");
       openShare({ post: gamePost({ id: res.id, slug: res.slug, name }), name, path: `/g/${res.slug}`, fresh: true });
       // What was trained here goes along with a new game. For a game that's already out, the
-      // maker decides that under Practice.
+      // maker decides that under Opponent.
       const trained = res.updated ? null : officialFrom(loadTraining(draftId(design), design));
-      if (trained?.learned) {
+      if (trained) {
         await ship({ data: { gameId: res.id, opponent: { ...trained } } }).catch(() => {
-          toast.message("The game is shared, but its trained opponent didn't go along. You can add it under Practice.");
+          toast.message("The game is shared, but its trained opponent didn't go along. You can add it under Opponent.");
         });
       }
     } catch (e) {
@@ -661,7 +661,7 @@ function Sandbox() {
             <TabsList>
               <TabsTrigger value="rules">Rules</TabsTrigger>
               <TabsTrigger value="looks">Looks</TabsTrigger>
-              <TabsTrigger value="practice">Practice</TabsTrigger>
+              <TabsTrigger value="practice">Opponent</TabsTrigger>
               <TabsTrigger value="save">Save</TabsTrigger>
             </TabsList>
             <TabsContent value="rules" className="mt-4 space-y-3">

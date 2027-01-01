@@ -1747,6 +1747,28 @@ export type Database = {
         }
         Relationships: []
       }
+      my_opponents: {
+        Row: {
+          game: string
+          training: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          game: string
+          training: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          game?: string
+          training?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           body: string | null
@@ -2076,6 +2098,28 @@ export type Database = {
           redrawn_at?: string | null
           thumb?: boolean
           user_id?: string | null
+        }
+        Relationships: []
+      }
+      paid_training: {
+        Row: {
+          created_at: string
+          daily: number
+          extra: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          daily: number
+          extra: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          daily?: number
+          extra?: number
+          user_id?: string
         }
         Relationships: []
       }
@@ -3226,6 +3270,7 @@ export type Database = {
           badge: string
         }[]
       }
+      end_training: { Args: { _back: boolean; _user: string }; Returns: Json }
       feature_badge: { Args: { _badge: string }; Returns: string }
       feed_totals: {
         Args: { _from?: number; _least?: number; _to?: number }
@@ -3402,6 +3447,7 @@ export type Database = {
         Args: { _id: string; _shards: number; _user: string }
         Returns: Json
       }
+      pay_training: { Args: { _shards: number; _user: string }; Returns: Json }
       player_counts: {
         Args: Record<PropertyKey, never>
         Returns: {

@@ -8,12 +8,15 @@
 import { normalizeLearned, type Learned } from "./learned";
 import type { Replies } from "./losses";
 import { BUILTIN_OPPONENTS } from "./official-builtin";
+import { cleanStyle, type PlayStyle } from "./style";
 import type { Training } from "./training";
 
 export interface Official {
   /** The board it was trained on. On a changed board it no longer counts. */
   board: string;
   learned: Learned | null;
+  /** How it likes to play. Somebody else's own words stay with them. */
+  style?: PlayStyle;
   proof: Training["proof"];
   /** Practice games it took. */
   games: number;
@@ -34,20 +37,22 @@ export function cleanOfficial(x: unknown): Official | null {
   const replies = Object.entries(o.replies ?? {})
     .filter(([k, v]) => /^[0-9a-z]{1,14}$/.test(k) && typeof v === "string" && v.length <= 160)
     .slice(-MOST_REPLIES);
+  const style = cleanStyle(o.style);
   const out: Official = {
     board: o.board,
     learned: normalizeLearned(o.learned),
+    ...(style ? { style: { id: style.id, learned: style.learned } } : {}),
     proof: o.proof ? { score: count(o.proof.score, 100), games: count(o.proof.games, 1e6) } : null,
     games: count(o.games, 1e7),
     replies: Object.fromEntries(replies),
     losses: count(o.losses, 1e6),
   };
-  return out.learned || replies.length ? out : null;
+  return out.learned || replies.length || (style && style.id !== "even") ? out : null;
 }
 
 /** What would ship with a game, from what was trained on this device. Null when there's nothing to ship. */
-export const officialFrom = (t: Training): Official | null =>
-  cleanOfficial({ ...t, games: t.sides.w + t.sides.b + t.sides.d });
+export const officialFrom = (t: Training, came?: Official | null): Official | null =>
+  cleanOfficial({ ...t, learned: t.learned ?? (came?.board === t.board ? came.learned : null), style: t.style ?? undefined, games: t.sides.w + t.sides.b + t.sides.d });
 
 export function keepOfficial(id: string, o: Official | null): void {
   if (typeof window === "undefined") return;

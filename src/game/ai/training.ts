@@ -2,8 +2,9 @@
 import type { Design, PieceDef } from "../types";
 import { normalizeLearned, type Learned } from "./learned";
 import type { Replies } from "./losses";
-import { officialFor, type Official } from "./official";
+import { cleanOfficial, officialFor, type Official } from "./official";
 import type { Sample } from "./practice";
+import { cleanStyle, withStyle, type PlayStyle } from "./style";
 import { edgeFrom, type Tally } from "./verdict";
 
 export interface Training {
@@ -27,6 +28,13 @@ export interface Training {
   /** How fast this device plays: games, and the seconds they took. */
   speed: { games: number; seconds: number };
   done: boolean;
+  /** How often practice made it better. It starts at level 1, and each time is a level. */
+  level: number;
+  /** How the player wants it to play. Null is the way it came. */
+  style: PlayStyle | null;
+  /** When it last changed, and when practice was last forgotten, so two devices can tell which is newer. */
+  at: number;
+  forgot: number;
 }
 
 const PREFIX = "menagerie.ai.training.v1:";
@@ -44,6 +52,10 @@ export const freshTraining = (board: string): Training => ({
   losses: 0,
   speed: { games: 0, seconds: 0 },
   done: false,
+  level: 0,
+  style: null,
+  at: 0,
+  forgot: 0,
 });
 
 /** The database keeps a design's fields in its own order, so they're put in one order first. */
@@ -94,14 +106,17 @@ function read(id: string): Training | null {
       ...x,
       learned: normalizeLearned(x.learned),
       samples: Array.isArray(x.samples) ? x.samples : [],
+      level: x.level ?? (x.learned && x.proof ? 1 : 0),
+      style: cleanStyle(x.style),
     };
   } catch {
     return null;
   }
 }
 
-export function saveTraining(id: string, t: Training): void {
+export function saveTraining(id: string, now: Training, at = Date.now()): void {
   if (typeof window === "undefined") return;
+  const t = { ...now, at };
   const put = (x: Training) => window.localStorage.setItem(PREFIX + id, JSON.stringify(x));
   try {
     put(t);
@@ -122,8 +137,8 @@ export function loadTraining(id: string, design: Design): Training {
   if (!t) return freshTraining(board);
   if (t.board === board) return t;
   // Old positions can't come up on a changed board more than by chance, and those still count.
-  const { learned, proof, replies, losses } = t;
-  return { ...freshTraining(board), learned, proof, replies, losses };
+  const { learned, proof, replies, losses, level, style, at, forgot } = t;
+  return { ...freshTraining(board), learned, proof, replies, losses, level, style, at, forgot };
 }
 
 /**
@@ -138,9 +153,43 @@ export function learnedFor(
   const came = officialFor(id);
   const official = came && (!design || came.board === boardCode(design)) ? came : null;
   return {
-    learned: own?.learned ?? official?.learned ?? null,
+    learned: withStyle(own?.learned ?? official?.learned ?? null, own?.style ?? official?.style),
     replies: { ...official?.replies, ...own?.replies },
     losses: own?.losses ?? 0,
+  };
+}
+
+/** The same without its style. Practice improves this part, and is played in the style. */
+export function knowsFor(id: string, design: Design): { learned: Learned | null; style: PlayStyle | null } {
+  const own = read(id), came = officialFor(id), official = came?.board === boardCode(design) ? came : null;
+  return { learned: own?.learned ?? official?.learned ?? null, style: own?.style ?? official?.style ?? null };
+}
+
+/** What goes to the player's account: everything but the practice games themselves. */
+export const forAccount = (t: Training) => ({ ...t, samples: [], test: null });
+
+/** Anything from the network goes through here. */
+export function cleanTraining(x: unknown): Training | null {
+  if (!x || typeof x !== "object") return null;
+  const t = x as Partial<Training>, board = typeof t.board === "string" && t.board.length <= 20 ? t.board : null;
+  if (!board) return null;
+  const n = (v: unknown, most = 1e9) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(most, v)) : 0);
+  const same = cleanOfficial({ ...t, board, games: 0 });
+  return {
+    ...freshTraining(board), learned: normalizeLearned(t.learned), proof: same?.proof ?? null, replies: same?.replies ?? {}, style: cleanStyle(t.style),
+    misses: n(t.misses, 99), sides: { w: n(t.sides?.w), b: n(t.sides?.b), d: n(t.sides?.d) }, plies: n(t.plies), losses: n(t.losses, 1e6),
+    speed: { games: n(t.speed?.games), seconds: n(t.speed?.seconds) }, done: t.done === true, level: Math.round(n(t.level, 999)), at: n(t.at, 1e14), forgot: n(t.forgot, 1e14),
+  };
+}
+
+/** One opponent from two devices. The higher level counts, unless the other one was told to forget after that. */
+export function mergeTraining(a: Training, b: Training): Training {
+  const first = a.forgot > b.at ? a : b.forgot > a.at ? b : a.level !== b.level ? (a.level > b.level ? a : b) : a.at >= b.at ? a : b;
+  const other = first === a ? b : a, newer = a.at >= b.at ? a : b;
+  return {
+    ...first, style: newer.style,
+    replies: { ...other.replies, ...first.replies }, losses: Math.max(a.losses, b.losses), at: Math.max(a.at, b.at), forgot: Math.max(a.forgot, b.forgot),
+    samples: first.samples.length || other.board !== first.board || first.forgot > other.at ? first.samples : other.samples,
   };
 }
 
@@ -150,7 +199,7 @@ export function learnedFor(
  */
 export function copyTraining(from: string, to: string): void {
   const t = read(from);
-  if (!t || !(t.learned || t.speed.games || t.losses)) return;
+  if (!t || !(t.learned || t.speed.games || t.losses || t.style)) return;
   const there = read(to);
   if (!there) return saveTraining(to, t);
   const ahead =
@@ -160,6 +209,8 @@ export function copyTraining(from: string, to: string): void {
     ...(ahead ? there : t),
     learned: ahead ? there.learned : (t.learned ?? there.learned),
     proof: ahead ? there.proof : t.learned ? t.proof : there.proof,
+    level: ahead || !t.learned ? there.level : t.level,
+    style: t.style ?? there.style,
     replies: { ...there.replies, ...t.replies },
     losses: Math.max(there.losses, t.losses),
   });
@@ -176,7 +227,7 @@ export function forgetTraining(id: string): void {
 /** Drops practice, and keeps what it remembers from games people beat it in. */
 export function forgetPractice(id: string): void {
   const t = read(id);
-  if (t) saveTraining(id, { ...freshTraining(t.board), replies: t.replies, losses: t.losses });
+  if (t) saveTraining(id, { ...freshTraining(t.board), replies: t.replies, losses: t.losses, style: t.style, forgot: Date.now() });
 }
 
 // ── In words ───────────────────────────────────────────────────────────────
@@ -221,7 +272,7 @@ const games = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "game" : 
 export function opponentInWords(own: Training, official: Official | null): string {
   const practiced = own.sides.w + own.sides.b + own.sides.d;
   const first = own.learned
-    ? "This is your own copy, and it got better from practice."
+    ? `This is your own copy, and it trained up to level ${own.level + 1}.`
     : official?.learned
       ? `It trained for this game over ${games(official.games)} against itself.`
       : practiced

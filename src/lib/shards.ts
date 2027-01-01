@@ -14,6 +14,8 @@ export const SHARDS = {
   drawing: 30,
   /** The coach's review of a game, and each question to him. */
   coach: 8,
+  /** Training the computer up a level, or telling it how to play in your own words. */
+  training: 8,
   /** A guide for new players, written for them. */
   guide: 8,
   /** One line about a game, or an emoji. */
@@ -162,6 +164,8 @@ export const PRICES = [
   { what: "Have him change a piece or a game", n: SHARDS.ask, line: "Each time you ask" },
   { what: "Have a picture or a cover drawn", n: SHARDS.drawing, line: "Or a picture changed" },
   { what: "Ask the coach about a game", n: SHARDS.coach },
+  { what: "Train your computer opponent up a level", n: SHARDS.training, line: "You get them back if it can't get better" },
+  { what: "Tell it how to play in your own words", n: SHARDS.training },
   { what: "Have a game's guide written again", n: SHARDS.guide },
   { what: "Have a line or an emoji picked for you", n: SHARDS.small },
   { what: "Use a picture of your own", n: SHARDS.picture },

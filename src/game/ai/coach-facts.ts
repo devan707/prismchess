@@ -11,7 +11,8 @@ import { describePiece } from "../describe-piece";
 import { list, pieceLines } from "../explain";
 import { matesOf } from "../moves";
 import { POWERS, powerOfMove } from "../powers";
-import type { Color, GameState, Move, PieceDef, PieceId, Square } from "../types";
+import { initialStateFromDesign } from "../rules";
+import type { Color, Design, GameState, Move, PieceDef, PieceId, Square } from "../types";
 import type { LookBack, Moment } from "./look-back";
 
 type Registry = Record<PieceId, PieceDef>;
@@ -73,6 +74,15 @@ export function piecesInWords(state: GameState): string {
     .filter((d): d is PieceDef => !!d)
     .map((d) => `${d.name}: ${pieceLines(d)?.join(" ") ?? describePiece(d)}`.slice(0, 700))
     .join("\n");
+}
+
+/** The pieces a game starts with, for telling the computer how to play. */
+export function piecesFor(design: Design): { id: string; name: string; how: string }[] {
+  const s = initialStateFromDesign(design);
+  return [...new Set([...design.placements.map((p) => p.pieceId)])].flatMap((id) => {
+    const d = s.registry[id];
+    return d ? [{ id, name: d.name.slice(0, 60), how: (pieceLines(d)?.join(" ") ?? describePiece(d)).slice(0, 400) }] : [];
+  }).slice(0, 40);
 }
 
 function sayMoment(m: Moment, registry: Registry): string {

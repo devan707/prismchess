@@ -1,15 +1,16 @@
 /**
  * Runs practice for one game.
  *
- * It keeps going until the player stops it or it has nothing more to learn, and
- * picks up where it left off next time. The games themselves are played by
+ * It keeps going until the computer is a level better, the player stops it, or it
+ * has nothing more to learn, and picks up where it left off next time. The games themselves are played by
  * `practice.worker.ts`, away from the page.
  */
 import type { Design } from "../types";
 import { fromPlaybook, type Learned } from "./learned";
 import { loadPlaybook } from "./playbook";
 import type { PracticeMessage, PracticeRequest } from "./practice.worker";
-import { learnedFor, loadTraining, saveTraining, type Training } from "./training";
+import { withStyle, type PlayStyle } from "./style";
+import { knowsFor, loadTraining, saveTraining, type Training } from "./training";
 import { noTally, verdict, type Tally } from "./verdict";
 
 /** Games before the first new version, and before each one after that. */
@@ -17,9 +18,9 @@ export const FIRST_LESSON = 240;
 const NEXT_LESSON = 160;
 const MOST_SAMPLES = 700;
 /** After this many new versions in a row that were no better, practice has done what it can. */
-const ENOUGH = 2;
+const ENOUGH = 3;
 
-export type Doing = "starting" | "playing" | "testing" | "stopped" | "done" | "failed";
+export type Doing = "starting" | "playing" | "testing" | "stopped" | "better" | "done" | "failed";
 export interface Progress {
   id: string;
   doing: Doing;
@@ -46,10 +47,12 @@ export class Run {
   private lastSave = 0;
   private listeners = new Set<(p: Progress) => void>();
   private readonly base: Learned;
+  private readonly style: PlayStyle | null;
 
   constructor(
     readonly id: string,
     private readonly design: Design,
+    private readonly onEnd?: (how: Doing) => void,
   ) {
     this.t = loadTraining(id, design);
     // Asked to go on after it had finished: learn from newer games than last time.
@@ -60,14 +63,16 @@ export class Run {
         misses: 0,
         samples: this.t.samples.slice(-FIRST_LESSON / 3),
       };
-    this.base = learnedFor(id, design).learned ?? fromPlaybook(loadPlaybook(id));
+    const knows = knowsFor(id, design);
+    this.base = knows.learned ?? fromPlaybook(loadPlaybook(id));
+    this.style = knows.style;
     for (let i = helpers(); i > 0; i--) this.hire(i);
     void this.stayAwake();
   }
 
   /** What the computer uses now: proven training, the opponent that came with the game, or old lessons. */
   private get now(): Learned {
-    return this.t.learned ?? this.base;
+    return withStyle(this.t.learned ?? this.base, this.style)!;
   }
 
   /** A phone that goes to sleep stops practicing, so ask it to stay awake. */
@@ -99,7 +104,7 @@ export class Run {
     if (this.over) return;
     if (t.test) {
       this.doing = "testing";
-      return this.tell(w, { type: "pair", learned: t.test.learned, old: this.now });
+      return this.tell(w, { type: "pair", learned: withStyle(t.test.learned, this.style)!, old: this.now });
     }
     this.doing = "playing";
     if (!this.learning && t.samples.length >= this.wanted) {
@@ -161,6 +166,8 @@ export class Run {
       t.misses = 0;
       // The stronger version plays differently, so learn the next step mostly from its own games.
       t.samples = t.samples.slice(-Math.floor(FIRST_LESSON / 3));
+      t.level++;
+      return this.end("better");
     } else if (++t.misses >= ENOUGH) {
       t.done = true;
       return this.end("done");
@@ -176,7 +183,7 @@ export class Run {
   }
 
   private get over(): boolean {
-    return this.doing === "stopped" || this.doing === "done" || this.doing === "failed";
+    return this.doing === "stopped" || this.doing === "better" || this.doing === "done" || this.doing === "failed";
   }
 
   private end(how: Doing): void {
@@ -188,6 +195,7 @@ export class Run {
     void this.awake?.release().catch(() => {});
     if (active === this) active = null;
     this.tellAll();
+    this.onEnd?.(how);
   }
 
   stop(): void {
@@ -224,10 +232,10 @@ let active: Run | null = null;
 export const practicing = (id: string): Run | null => (active?.id === id ? active : null);
 
 /** One game practices at a time. */
-export function startPractice(id: string, design: Design): Run {
+export function startPractice(id: string, design: Design, onEnd?: (how: Doing) => void): Run {
   if (active?.id === id) return active;
   active?.stop();
-  active = new Run(id, design);
+  active = new Run(id, design, onEnd);
   return active;
 }
 export function stopPractice(): void {

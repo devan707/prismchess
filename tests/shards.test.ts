@@ -210,8 +210,8 @@ test("a drawing on its way is remembered until it's here", () => {
 });
 
 test("the page with the prices names everything that takes shards", () => {
-  const { ask, game, newPiece, drawing, coach, guide, small, picture } = SHARDS;
-  expect(PRICES.map((p) => p.n).sort()).toEqual([ask, game, newPiece, newPiece, drawing, coach, guide, small, picture].sort());
+  const { ask, game, newPiece, drawing, coach, training, guide, small, picture } = SHARDS;
+  expect(PRICES.map((p) => p.n).sort()).toEqual([ask, game, newPiece, newPiece, drawing, coach, training, training, guide, small, picture].sort());
   expect(new Set(PRICES.map((p) => p.what)).size).toBe(PRICES.length);
   expect(SHARD_REWARDS.flatMap((r) => ("n" in r ? [r.n] : []))).toEqual([FIRST_SHARE.shards, FRIEND.shards, ...(Date.now() < EARLY.until ? [EARLY.shards] : []), BADGE_SHARDS, ...RAID_SHARDS.map((r) => r.shards)]);
   expect(runsLow({ daily: 10, extra: 4 })).toBe(true);

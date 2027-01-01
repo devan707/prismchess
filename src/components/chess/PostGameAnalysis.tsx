@@ -17,6 +17,7 @@ import { factsInWords, piecesInWords, plainReview } from "@/game/ai/coach-facts"
 import type { LookBack, Moment } from "@/game/ai/look-back";
 import { loadPlaybook, resetPlaybook, type Playbook } from "@/game/ai/playbook";
 import { usePaid } from "@/components/pieces/maker/Paid";
+import { forgetMyOpponent } from "@/lib/opponent.functions";
 import { SHARDS, type Chest } from "@/lib/shards";
 import { BoardMarks } from "@/components/chess/review/BoardMarks";
 import { initialStateFromDesign, replayMoves } from "@/game/rules";
@@ -158,9 +159,10 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
     await runReview(look, onChest, tagged);
   };
 
+  const forgetMine = useServerFn(forgetMyOpponent);
   const onReset = async () => {
     if (!(await ask({ title: "Make the computer forget?", line: `It drops what it learned about ${designName}, from chats, practice and lost games. This can't be undone.`, yes: "Forget it", danger: true }))) return;
-    if (variantId) forgetTraining(variantId);
+    if (variantId) { forgetTraining(variantId); void forgetMine({ data: { game: variantId } }).catch(() => {}); }
     const fresh = resetPlaybook(variantId);
     setPlaybookState(fresh);
   };
@@ -191,7 +193,7 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
                   <Badge variant="secondary">caution ×{playbook.cautionMultiplier.toFixed(2)}</Badge>
                   <Badge variant="secondary">aggression {playbook.aggressionBonus >= 0 ? "+" : ""}{Math.round(playbook.aggressionBonus)}</Badge>
                   <Badge variant="secondary">{playbook.gamesReviewed} games reviewed</Badge>
-                  {trained?.learned && <Badge variant="secondary">better from practice</Badge>}
+                  {trained?.learned && <Badge variant="secondary">trained for this game</Badge>}
                   {!!trained?.losses && <Badge variant="secondary">better moves from {trained.losses} lost {trained.losses === 1 ? "game" : "games"}</Badge>}
                   {Object.entries(playbook.pieceValueMultipliers).map(([id, m]) => (
                     <Badge key={`pv-${id}`} variant="secondary" title="Piece value multiplier the engine applies next game">
