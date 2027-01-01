@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ChevronRight, Heart } from "@/components/icons";
-import { whatWentWrong } from "@/components/npcs/words";
+import { HE_IS, whatWentWrong } from "@/components/npcs/words";
 import { Checkbox } from "@/components/ui/checkbox";
 import { addNpcRule } from "@/lib/npc-teach.functions";
 import { AvatarFace } from "@/components/profile/AvatarFace";
@@ -171,6 +171,8 @@ function Waiting({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknow
   const [text, setText] = useState(line.body);
   const [note, setNote] = useState("");
   const [remember, setRemember] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const n = npcOf(line.npc), noteId = `note-${line.id}`, keepId = `keep-${line.id}`;
   const keepRule = async () => {
@@ -181,12 +183,13 @@ function Waiting({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknow
   };
   const again = async () => {
     setBusy(true);
+    setRetryError(null);
     try {
       await keepRule();
       const { ideas } = await retryNpc({ data: { id: line.id, note, from: text.trim() || undefined } });
       toast.success(ideas.length > 1 ? `Here are ${ideas.length} new ones. Tap the one you like` : "Here's another try");
       await onDone();
-    } catch (e) { problem(e); }
+    } catch (e) { setRetryError(`No new line passed, so the old one stays. ${whatWentWrong(e)}`); }
     setBusy(false);
   };
   const decide = async (post: boolean) => {
@@ -219,17 +222,18 @@ function Waiting({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknow
       {line.liked && <Liked />}
       {line.why && <p className="text-xs text-muted-foreground">Why: {line.why}</p>}
       {line.note && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">You said: {line.note}</p>}
-      <form className="space-y-1.5" onSubmit={(e) => { e.preventDefault(); if (rewrites && note.trim().length > 1) void again(); }}>
-        <Label htmlFor={noteId}>Tell the {n.name.split(" ").at(-1)} what to do differently</Label>
+      {!noteOpen ? <Button variant="ghost" className="-ml-4 text-muted-foreground" aria-expanded={false} onClick={() => setNoteOpen(true)}>Tell {HE_IS[line.npc].him} what's off</Button> : <form className="space-y-1.5 rounded-lg border p-3" onSubmit={(e) => { e.preventDefault(); if (rewrites && note.trim().length > 1) void again(); }}>
+        <Label htmlFor={noteId}>Tell {HE_IS[line.npc].him} what's off</Label>
         <div className="flex gap-2">
-          <Input id={noteId} className="h-11 min-w-0 flex-1" maxLength={300} value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} placeholder="Shorter. Less mean." />
+          <Textarea id={noteId} autoFocus rows={2} className="min-h-11 min-w-0 flex-1 [field-sizing:content]" maxLength={300} value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} placeholder="The second sentence isn't true" />
           {rewrites && <Button type="submit" variant="outline" className="h-11" disabled={busy || note.trim().length < 2}>{busy ? "Writing…" : "Try again"}</Button>}
         </div>
         <label htmlFor={keepId} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
           <Checkbox id={keepId} checked={remember} disabled={busy} onCheckedChange={(v) => setRemember(v === true)} /> Remember this for next time
         </label>
         <p className="text-xs text-muted-foreground">It counts for everything written after this too.</p>
-      </form>
+      </form>}
+      {retryError && <p role="alert" className="text-sm [overflow-wrap:anywhere]">{retryError}</p>}
       <div className="flex gap-2">
         <Button disabled={busy || !text.trim()} onClick={() => decide(true)}>{[line.body, ...line.ideas].includes(text.trim()) ? "Post it" : "Post your version"}</Button>
         <Button variant="ghost" disabled={busy} onClick={() => decide(false)}>Throw it away</Button>

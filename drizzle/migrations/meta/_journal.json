@@ -50,6 +50,13 @@
       "when": 1798767656625,
       "tag": "0006_quest_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798768000000,
+      "tag": "0007_teach_npcs",
+      "breakpoints": true
     }
   ]
 }

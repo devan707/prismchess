@@ -115,7 +115,9 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
   `src/lib/npc-voices.ts`. `npc_rules` — its standing rules, on or off, at most 20 on at a time (`npc_rules_most`).
   Both are closed to everybody but the server, which checks for an admin. When they can't be read, the NPCs go by
   the built-in text.
-- What the staff said about a line stays in `npc_replies.why`, the way it does today. `npc_replies.facts` is what the line was written from, once that column is there.
+- What the staff said about a line stays in `npc_replies.why`; earlier draft feedback in `note` still feeds the lessons.
+  `npc_replies.facts` is what the line was written from, once that column is there. Trying again and trying out share
+  the owner's own limit of 60 taps a day, separate from the NPCs' automatic work; every new choice passes the fixed checker.
 
 ### Admin
 

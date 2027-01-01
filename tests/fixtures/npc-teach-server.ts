@@ -9,7 +9,7 @@ const jester = npcOf("jester"), mine = { how: "Like a pirate.", likes: "ships", 
 // The database and the AI, as far as the server sees them.
 const sent: { method: string; path: string; body: any }[] = [];
 let missing = false, line = "Snow won. Cold.", open = true;
-const row = { id: "00000000-0000-4000-8000-0000000000aa", npc_id: jester.id, kind: "game", target_id: "00000000-0000-4000-8000-0000000000bb", draft: "First.", body: "First.", why: "", note: null, options: null, status: "waiting", facts: "Black won." };
+const row = { id: "00000000-0000-4000-8000-0000000000aa", npc_id: jester.id, kind: "game", target_id: "00000000-0000-4000-8000-0000000000bb", draft: "First.", body: "First.", why: "", note: null as string | null, options: null, status: "waiting", facts: "Black won." };
 beforeAll(() => {
   Object.assign(process.env, { SUPABASE_URL: "http://db.test", SUPABASE_SERVICE_ROLE_KEY: "test", LOVABLE_API_KEY: "test" });
   globalThis.fetch = (async (input: any, init: any = {}) => {
@@ -30,6 +30,10 @@ test("without the tables they go by the built-in text and keep working", async (
   missing = true;
   expect(await taughtTo("jester")).toEqual({ voice: VOICES.jester, rules: [] });
   missing = false;
+  row.note = "The second sentence isn't true.";
+  const { memoryOf } = await import("../../src/lib/npcs.server");
+  expect((await memoryOf(jester)).lessons[0]?.note).toBe(row.note);
+  row.note = null;
 });
 test("a try-out writes nothing but its own count", async () => {
   const { tryOut } = await import("../../src/lib/npc-teach.server");

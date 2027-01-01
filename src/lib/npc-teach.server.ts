@@ -12,11 +12,14 @@ import { blankEmails } from "@/lib/support-words";
 
 /** The owner's own tries in a day, each tap one. They never count toward what the NPCs may ask. */
 export const TRIES_A_DAY = 60;
-async function countTry(): Promise<void> {
+export async function countTry(): Promise<void> {
   if (!(await withinLimit("npc:owner-try", TRIES_A_DAY, 86_400))) throw new Error(`You've used all ${TRIES_A_DAY} tries for today. You can still write the line yourself.`);
 }
 const voice: Think = (s, p) => askAi(HE, s, p, 600, AbortSignal.timeout(25_000), 0.9);
 const check: Think = (s, p) => askAi(LOOKS, s, p, 2000, AbortSignal.timeout(25_000));
+/** All owner-requested choices use only the owner's tap limit, never the automatic NPC allowance. */
+export const ownerAsk = (model: string, system: string, prompt: string, words: number, temperature?: number) =>
+  askAi(model, system, prompt, words, AbortSignal.timeout(25_000), temperature);
 const text = (...parts: (string | null | undefined)[]) => blankEmails(parts.filter(Boolean).join("\n")).slice(0, 3000);
 const house = `What's true about the game:\n${HOUSE_FACTS.map((f) => `- ${f}`).join("\n")}`;
 

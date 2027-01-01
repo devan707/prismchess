@@ -422,17 +422,17 @@ async function ask(model: string, system: string, prompt: string, words: number,
 
 /** What this one said lately, what the staff made of it, and what the owner taught it. `but` is left out. */
 export async function memoryOf(npc: Npc, but?: string): Promise<{ past: string[]; lessons: Lesson[] } & Taught> {
-  const said = () => db.from("npc_replies").select("id, draft, body, why, status, decided_by").eq("npc_id", npc.id).in("status", ["waiting", "ready", "posted", "dropped"])
+  const said = () => db.from("npc_replies").select("id, draft, body, why, note, status, decided_by").eq("npc_id", npc.id).in("status", ["waiting", "ready", "posted", "dropped"])
     .neq("draft", "").neq("kind", "update").order("created_at", { ascending: false });
   // What the staff said about one stays, however long ago it was.
-  const [{ data }, { data: told }] = await Promise.all([said().limit(60), said().like("why", "Staff: %").limit(20)]);
-  type Row = Pick<NpcRow, "id" | "draft" | "body" | "why" | "status" | "decided_by">;
+  const [{ data }, { data: told }] = await Promise.all([said().limit(60), said().or("why.like.Staff: %,note.not.is.null").limit(20)]);
+  type Row = Pick<NpcRow, "id" | "draft" | "body" | "why" | "note" | "status" | "decided_by">;
   const rows = ((data ?? []) as Row[]).filter((r) => r.id !== but), noted = ((told ?? []) as Row[]).filter((r) => r.id !== but);
   const changed = rows.filter((r) => r.decided_by && (r.status === "dropped" || r.body !== r.draft) && !noted.some((n) => n.id === r.id)).slice(0, 10);
   return {
     ...(await taughtTo(npc.key)),
     past: rows.filter((r) => r.status !== "dropped").slice(0, 12).map((r) => r.body),
-    lessons: [...noted, ...changed].map((r) => ({ wrote: r.draft, became: r.status === "dropped" ? null : r.body, note: staffNote(r.why) ?? undefined, open: r.status === "waiting" })),
+    lessons: [...noted, ...changed].map((r) => ({ wrote: r.draft, became: r.status === "dropped" ? null : r.body, note: staffNote(r.why) ?? r.note ?? undefined, open: r.status === "waiting" })),
   };
 }
 
@@ -546,6 +546,8 @@ export async function sayAgain(id: string, note: string, from?: string): Promise
   const row = data as NpcRow | null, npc = row && npcById(row.npc_id);
   if (!row || !npc) throw new Error("That one isn't waiting anymore.");
   if (row.kind === "update" || row.options) throw new Error("This one can't be written again. Change the words yourself.");
+  const { countTry, ownerAsk: ask } = await import("@/lib/npc-teach.server");
+  await countTry();
   const kind = row.kind as NpcTalk, most = ideasFor(kind), wrote = from?.trim() || row.body;
   // What it's about, including the facts saved with the line. The Wizard doesn't try a wish twice.
   const about = await (await import("@/lib/npc-teach.server")).aboutOf(row)
@@ -578,7 +580,15 @@ export async function sayAgain(id: string, note: string, from?: string): Promise
         continue;
       }
     }
-    ideas = [...ideas, ...fine].slice(0, most);
+    // The staff's new choices still pass the same fixed second look as every other AI line.
+    const { CHECKER, checkAsk, readCheck } = await import("@/lib/npc-voice");
+    const checked: string[] = [];
+    for (const say of fine) {
+      try {
+        if (readCheck(await ask(LOOKS, CHECKER, checkAsk(about, { say, like: false, hand: false, why: "" }), 2000)).ok) checked.push(say);
+      } catch (e) { checkFail = e; }
+    }
+    ideas = [...ideas, ...checked].slice(0, most);
   }
   if (ideas.length) {
     must(await db.from("npc_replies").update({ body: ideas[0], why: withNote(row.why, note, ideas) }).eq("id", id).eq("status", "waiting"));

@@ -15,6 +15,7 @@ type Row = Record<string, any>;
 const sent: { method: string; path: string; body: any }[] = [];
 let row: Row;
 let writes = 0, looks = 0;
+let checkOk = true, triesOpen = true;
 let plan: {
   writes: (unknown | "fail")[];
   looks: (unknown | "fail")[];
@@ -40,6 +41,7 @@ beforeAll(() => {
     const method = init.method ?? input.method ?? "GET";
     const body = init.body ? JSON.parse(init.body) : null;
     if (url.host !== "db.test") {
+      if (body?.messages?.[0]?.content === (await import("../../src/lib/npc-voice")).CHECKER) return reply({ ok: checkOk, wrong: checkOk ? "" : "It would fit any post." });
       const model = String(body?.model ?? "");
       if (model.includes("gpt") || model.includes("luna")) {
         const next = plan.looks[looks++] ?? "fail";
@@ -53,7 +55,7 @@ beforeAll(() => {
     const path = url.pathname.replace("/rest/v1/", "");
     const oneRow = wantsOne(init, input);
     if (method !== "GET") sent.push({ method, path, body });
-    if (path === "rpc/take_rate_limit") return json(true);
+    if (path === "rpc/take_rate_limit") return json(triesOpen);
     if (path === "npc_replies") {
       if (method === "PATCH") {
         row = { ...row, ...body };
@@ -71,6 +73,7 @@ beforeEach(() => {
   sent.length = 0;
   writes = 0;
   looks = 0;
+  checkOk = true; triesOpen = true;
   row = {
     id, npc_id: jester.id, kind: "game", target_id: target, draft: old, body: old, liked: false,
     why: withNote("", "Shorter", ["Old A", "Old B", "Old C"]), note: null, options: null, status: "waiting",
@@ -89,6 +92,17 @@ test("three checked ideas are saved for the staff to pick from", async () => {
   expect(row.body).toBe(one);
   expect(ideasOf(row.why)).toEqual([one, two, three]);
   expect(triedOf(row.why).flat()).toContain("Old A");
+  expect(sent.filter((s) => s.path === "rpc/take_rate_limit").map((s) => [s.body._key, s.body._max])).toEqual([["npc:owner-try", 60]]);
+  // Every choice still needs the original checker; no failure replaces the waiting body.
+  checkOk = false;
+  plan = { writes: [{ small: false, lines: ["The Bishop waited by the far door."] }, { small: false, lines: ["The Bishop waited by the far door."] }], looks: [passAll([one]), passAll([one])] };
+  writes = 0; looks = 0;
+  await expect(sayAgain(id, "Something useful")).rejects.toThrow();
+  expect(row.body).toBe(one);
+  triesOpen = false;
+  const before = writes;
+  await expect(sayAgain(id, "Try once more")).rejects.toThrow("all 60 tries for today");
+  expect(writes).toBe(before);
 });
 
 test("a later generation failure still saves the ideas that already passed", async () => {
