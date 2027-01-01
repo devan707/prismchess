@@ -8,7 +8,7 @@
 - Hearts, reactions and comments already work on those posts. **Ratings don't.**
 - A YouTube link in a post already becomes a tap-to-play video.
 - A maker can attach a game or piece built here. On Home it isn't a live board yet.
-- Outside games only reach Home with something playable attached, or when you feature them.
+- Outside games only reach Home with something playable attached or your pick.
 
 ## Part 1. Outside games in the feed
 
@@ -61,8 +61,7 @@
 
 ## Part 3. Like, comment, rate, and play a demo
 
-- **Like and comment:** as today.
-- **Rate:** the same 1 to 5 prisms as our own games. You can rate after you opened the game from its post or played the demo. Nobody rates their own, and the score shows after 5 ratings, as everywhere else.
+- **Rate:** the same 1 to 5 prisms as our own games. You can rate after you opened the game from its post or played the demo. You can.t rate your own. The score shows after 5 ratings, as everywhere else.
 - **Ideas** without a link get likes and comments. They can be rated once they have a demo.
 - **Demo:** the maker builds a small version here, or just one piece, and adds it to the post. It opens as a live board in the feed like our other games, marked **Demo**, with a line about what's different from the full game.
 - The demo and the post count as one thing, so the same game doesn't fill two cards in All.
@@ -97,7 +96,7 @@ Demos run on our own boards. We don't load other websites inside Prism Chess: ma
 | The maker's own comments | move the post back up every time | move it up **once every 7 days** |
 
 - One lasting post keeps all likes, comments and ratings together. A maker who tries to post it again is taken to the first one to add what's new.
-- Comments from others still move a post up. Comment limits stay as they are. You and your moderators have no limits.
+- Comments from others still move a post up. You and your moderators have no limits.
 
 ## Part 6. The 60 days, and what comes after
 
@@ -142,13 +141,12 @@ I update your two waiting drafts, **New year, new look** and **Showcase is open 
 ## Optional ideas
 
 - A maker's first picture on an outside post is free during the special. Today each picture costs 1 shard.
-- A "Founding maker" badge.
 
 ## How we'll know it works
 
 - Tests for: the limits, one lasting post, who may rate, what reaches All during and after the special, founding posts keeping their place, and the feed's rhythm: a forum post within the first three cards, one card from us in ten, and nothing moving once it's placed.
 - Two weeks after it goes live, compare the visit records with before: how far people scroll, how many try a board, and how many post or make something.
-- In the browser on phone and computer, as a visitor, a player and the maker: post with a video, open the link, rate, play a demo, move a new piece.
+- In the browser on phone and computer, as a visitor, a player and a maker.
 
 ## Technical details
 
