@@ -1,4 +1,4 @@
-# Outside games in the Home feed, and a + button to post
+# A better mixed Home feed, outside games in it, and a + button to post
 
 **The goal:** people who poured months into a chess game find a welcome here, get real feedback, and have a good reason to build a playable demo on Prism Chess.
 
@@ -26,12 +26,43 @@
   ♥ 12    comments 4    rating 4.3    share
 ```
 
-- Games playable here still lead. Outside posts are at least five cards apart and never among the first two.
+- Games playable here still lead. At most one card in ten is an outside post (see Part 2).
 - Links open in a new tab and say which site they go to.
 - Only the maker sees "Want players to try it right here? Add a demo." Players don't get nagged.
 - The maker also sees how many people opened their game from Prism Chess. That shows them we send players.
 
-## Part 2. Like, comment, rate, and play a demo
+## Part 2. How the feed mixes things
+
+**Today** each card gets a score for being new, popular or liked, and the highest goes next. I ran that with your real games, pieces and posts. Games and new pieces take turns for about 45 cards before the first forum post. Dark Prism lands around card 83, and the Wizard, the chest and 3D chess after 85. Almost nobody gets that far.
+
+**New: a steady rhythm.** Every ten cards follow this pattern. The score only picks which game, piece or post fills a place.
+
+```text
+  1 Game     2 Piece    3 Forum    4 Game    5 Outside game
+  6 Game     7 From us  8 Piece    9 Forum  10 Game
+```
+
+- Something you can play always sits between two things you read.
+- Nine of ten cards are games, pieces and posts. Only one is ours. While there are enough, at least half of the games are made by players.
+- When a kind runs out, a game takes its place. No maker comes twice within four cards.
+- What you saw this week waits. Cards already on your screen never move.
+
+**"From us" takes turns, and fits the person:**
+
+| Card | Who sees it |
+|---|---|
+| **Make your own piece:** type an idea, the Wizard builds it | Hasn't made a piece |
+| **Turn your piece into a game** | Made a piece, no game yet |
+| **What's on your mind?** A question to answer, which opens a post with it filled in | Hasn't posted this week |
+| **Show your chess game** (Founding makers) | Hasn't used Showcase |
+| Dark Prism, community chest, 3D chess, leaders once they're open | Everyone |
+
+- Each invitation has **Not now**, which hides it for two weeks. None comes again within 30 cards.
+- **Announcements:** the newest one is the second card until you open or close it, and replaces the separate news box for returning players. For newcomers it stays below the welcome. Older ones from the last 30 days can fill a "From us" place.
+- **Someone waiting for an opponent** still comes right after the first card, because that can't wait.
+- Filters and search show only what you asked for, without invitations.
+
+## Part 3. Like, comment, rate, and play a demo
 
 - **Like and comment:** as today.
 - **Rate:** the same 1 to 5 prisms as our own games. You can rate after you opened the game from its post or played the demo. Nobody rates their own, and the score shows after 5 ratings, as everywhere else.
@@ -42,7 +73,7 @@
 
 Demos run on our own boards. We don't load other websites inside Prism Chess: many block it, it's risky for players, and it removes the reason to build here.
 
-## Part 3. The + button
+## Part 4. The + button
 
 - **Phone:** a round **+** at the bottom right of Home, above the tabs.
 - **Computer:** a **Post** button in the feed's side column.
@@ -59,7 +90,7 @@ Demos run on our own boards. We don't load other websites inside Prism Chess: ma
 - You need to be signed in. A visitor who taps it signs up and then lands on the form they picked.
 - The form gets its own **Video** field for a YouTube link, with a preview.
 
-## Part 4. Posting limits
+## Part 5. Posting limits
 
 | What | Today | New |
 |---|---|---|
@@ -71,7 +102,7 @@ Demos run on our own boards. We don't load other websites inside Prism Chess: ma
 - One lasting post keeps all likes, comments and ratings together. A maker who tries to post it again is taken to the first one to add what's new.
 - Comments from others still move a post up. Comment limits stay as they are. You and your moderators have no limits.
 
-## Part 5. The 60 days, and what comes after
+## Part 6. The 60 days, and what comes after
 
 **We never charge for posting.** Showcase is free during the special and after it. So we don't call it "free for 60 days", because that sounds like a bill is coming. We call it **Founding makers**: "For the first 60 days, your game goes straight into the Home feed with a picture or video."
 
@@ -90,23 +121,24 @@ Demos run on our own boards. We don't load other websites inside Prism Chess: ma
 
 **Money later:** charge for extras, never for being here. For example, a clearly marked promoted spot, or a trailer the Wizard makes. It only makes sense once there are enough players to be worth paying for, and isn't part of this build.
 
-## Part 6. New pieces you can move
+## Part 7. New pieces you can move
 
 - A **New piece** post gets a small board with a few pieces to take. Tap the piece, then a square. The other side stands still.
 - **Start over** puts it back. No info window and no opening moves, just like the game boards now.
 - Several new pieces on one card stay as they are. Pieces that need a very big board keep today's picture.
 
-## Part 7. Announcements
+## Part 8. Announcements
 
 I update your two waiting drafts, **New year, new look** and **Showcase is open to everyone**, with the + button, ratings, demos and Founding makers. They stay drafts until you publish them.
 
 ## Build order
 
 1. Limits, one lasting post, ratings and the special's switch
-2. Outside games in the feed, the Showcase filter and demos
-3. The + button and the video field
-4. Movable new pieces
-5. Announcement drafts, and a full check on phone and computer
+2. The feed's new rhythm and the cards from us
+3. Outside games in the feed, the Showcase filter and demos
+4. The + button and the video field
+5. Movable new pieces
+6. Announcement drafts, and a full check on phone and computer
 
 ## Not in this build
 
@@ -120,7 +152,8 @@ I update your two waiting drafts, **New year, new look** and **Showcase is open 
 
 ## How we'll know it works
 
-- Tests for: the limits, one lasting post, who may rate, what reaches All during and after the special, founding posts keeping their place, and the distance between outside posts.
+- Tests for: the limits, one lasting post, who may rate, what reaches All during and after the special, founding posts keeping their place, and the feed's rhythm: a forum post within the first three cards, one card from us in ten, and nothing moving once it's placed.
+- Two weeks after it goes live, compare the visit records with before: how far people scroll, how many try a board, and how many post or make something.
 - In the browser on phone and computer, as a visitor, a player and the maker: post with a video, open the link, rate, play a demo, move a new piece.
 
 ## Technical details
@@ -138,7 +171,9 @@ I update your two waiting drafts, **New year, new look** and **Showcase is open 
 - `inFeed()` in `src/lib/showcase.ts` stays the single rule and takes the special's dates, media, likes and creation time. `check_showcase` keeps its own "playable" test for bringing a post back up; that definition doesn't change.
 - Media means an approved picture or `videoIn(body)`. A picture still waiting for review doesn't count yet.
 - `readFeed` gets a `section: "showcase"` option with its own paging, so the filter also finds posts that All leaves out.
-- `grow()` in `src/lib/home-feed.ts` gets the spacing rule. It still only appends, so placed cards never move.
+- `grow()` in `src/lib/home-feed.ts` picks a lane for each position from the ten-card pattern, then the best entry in that lane by `pull()`, seen history and luck. It counts the placed slots, so it still only appends. The lead game keeps place 1.
+- The home page asks for forum posts separately from games and pieces, so a busy day of new pieces can't push posts out of the first page.
+- Invitations are chosen from what Home already loads (pieces, games) plus the player's own recent topics. "Not now" is kept on the device. Questions come from a short fixed list in code.
 - An outside post with a demo hides that game's own card in All. Search and the other filters still find both.
 
 **Screens**
