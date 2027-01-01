@@ -19,11 +19,11 @@ async function music(stage, again) {
   try {
     room ??= new (window.AudioContext || window.webkitAudioContext)(); const want = HOST.sound.music && !document.hidden ? stage : 0;
     if (want) room.resume?.(); if (playing?.stage === want) { if (want) playing.gain.gain.setTargetAtTime(loud(want), room.currentTime, .1); return; }
-    if (playing) { const p = playing; playing = null; p.gain.gain.setTargetAtTime(0, room.currentTime, .35); setTimeout(() => { try { p.tape.stop(); } catch {} }, 2200); }
+    if (playing) { const p = playing; playing = null; p.gain.gain.setTargetAtTime(0, room.currentTime, .6); setTimeout(() => { try { p.tape.stop(); } catch {} }, 3600); }
     if (!want) return; const gain = room.createGain(); gain.gain.value = 0; gain.connect(room.destination); const mine = playing = { stage: want, gain, tape: null };
     const sound = await (tapes[want] ??= fetch(HOST.music[want]).then(r => r.arrayBuffer()).then(b => room.decodeAudioData(b))); if (playing !== mine) return;
     const tape = mine.tape = room.createBufferSource(); tape.buffer = sound; tape.loop = true; tape.loopStart = .25; tape.loopEnd = LENGTH[want] + .25; tape.connect(gain); tape.start(0, .25);
-    gain.gain.setTargetAtTime(loud(want), room.currentTime, want === 1 ? 1.2 : .25); if (want < 3) music.next = tapes[want + 1] ??= fetch(HOST.music[want + 1]).then(r => r.arrayBuffer()).then(b => room.decodeAudioData(b));
+    gain.gain.setTargetAtTime(loud(want), room.currentTime, want === 1 ? 1.2 : .7); if (want < 3) music.next = tapes[want + 1] ??= fetch(HOST.music[want + 1]).then(r => r.arrayBuffer()).then(b => room.decodeAudioData(b));
   } catch { tapes[stage] = undefined; playing = null; }
 }
 /** How many seconds each loop lasts. A quest with its own music says so itself. */
@@ -59,7 +59,8 @@ async function openingScene(quest) {
 /** Story cards over the board, see tales.js. */
 async function cardScene(cards) {
   const s = document.getElementById("scene"); s.className = "telling"; s.hidden = false;
-  await tellTale(s, cards, { art: HOST.art, calm: still, hear: n => hear(n, .5) }); s.hidden = true; s.innerHTML = "";
+  await tellTale(s, cards, { art: HOST.art, calm: still, hear: n => hear(n, .5) });
+  if (!still) { s.classList.add("bye"); await new Promise(r => setTimeout(r, 320)); } s.hidden = true; s.innerHTML = "";
 }
 /** Stage 1. The title first, since music needs a tap. Tapping a level is what goes on, so nobody gets one they didn't choose. Then the mission. */
 async function missionScene(quest, levels, pick, fresh) {
@@ -72,8 +73,10 @@ async function missionScene(quest, levels, pick, fresh) {
   const on = TALE && levels.some(l => l.won) ? `<button class="btn main" data-on>${quest.story.on ?? "Go on with the story"}</button>` : "";
   const title = scene(`${people("chest-hard")}<h2>${quest.name}</h2><p class="aim">${quest.story.aim}</p>${on}${rows}`, "title", 0);
   document.querySelector("#scene [data-on]")?.addEventListener("click", () => send({ on: true }));
+  veil(true); // the board doesn't show between the first screen, the story and the mission
   pick(await title); hear("sparkle", .4); if (fresh) { await openingScene(quest); fresh(); } if (TALE?.start) await cardScene(TALE.start);
-  return scene(`${quest.faces ? portrait(quest.faces.mission) : people(loot())}<div class="tale"><h3>${quest.story.heading ?? "Your mission"}</h3>${lines(quest.story.mission)}</div><button class="btn main" data-go="play">Begin</button><button class="btn" data-go="guide">How to play</button>`, "mission", 0);
+  const begun = scene(`${quest.faces ? portrait(quest.faces.mission) : people(loot())}<div class="tale"><h3>${quest.story.heading ?? "Your mission"}</h3>${lines(quest.story.mission)}</div><button class="btn main" data-go="play">Begin</button><button class="btn" data-go="guide">How to play</button>`, "mission", 0);
+  setTimeout(veil, 500, false); return begun;
 }
 /** Stage 2: the chest is lifted and the floor shakes. */
 function liftedScene(quest) {

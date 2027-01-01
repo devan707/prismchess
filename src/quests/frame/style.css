@@ -115,7 +115,7 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 
 /* The story moments */
 #scene{position:fixed;inset:0;z-index:25;background:#05080af2;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 20px;text-align:center;animation:in .35s both;overflow:hidden}
-#scene[hidden]{display:none}#scene.telling{background:#05060c;padding:0;animation:none}#scene.bye{opacity:0;transition:opacity .25s}
+#scene[hidden]{display:none}#scene.telling{background:#05060c;padding:0;animation:in .4s both}#scene.bye{opacity:0;transition:opacity .25s}
 @keyframes in{from{opacity:0}}@keyframes rise{from{opacity:0;translate:0 14px}}
 #scene:not(.telling) h2{font-size:clamp(28px,8.6vw,42px);color:#f6e3b4;text-shadow:0 0 26px #eea64a99,0 2px 3px #000;text-wrap:balance}
 #scene:not(.telling) p{font-size:18px;line-height:1.45;text-wrap:balance;max-width:26em}#scene .btn{max-width:380px;flex:none;position:relative}

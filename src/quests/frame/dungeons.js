@@ -141,7 +141,6 @@ export const DUNGEONS = [
     id: "the-escape",
     name: "The Escape",
     look: "night",
-    loops: [96, 106.6667, 106.6667],
     goal: "everyone",
     shield: false,
     map: [

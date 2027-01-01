@@ -78,7 +78,7 @@ export function playYard(root, steps, { art, calm = false, hear = () => {}, nigh
     const hush = (ms) => { quiet = true; const b = birds; birds = null; if (!b) return; const from = b.volume, t0 = Date.now(), t = setInterval(() => { const k = Math.min(1, (Date.now() - t0) / ms); b.volume = from * (1 - k); if (k === 1) { b.pause(); clearInterval(t); } }, 40); };
     const seen = () => { if (document.hidden) birds?.pause(); };
     const later = () => { chirp = setTimeout(() => { if (over) return; if (lastChirp) lastChirp = false; else if (!quiet && !document.hidden && Math.random() < .55) { sing(); lastChirp = true; } later(); }, 7000 + Math.random() * 11000); };
-    const end = (skipped) => { if (over) return; over = true; hush(300); clearInterval(practice); clearTimeout(chirp); document.removeEventListener("keydown", key, true); document.removeEventListener("visibilitychange", seen); answer?.(); done(skipped); };
+    const end = (skipped) => { if (over) return; over = true; hush(300); clearInterval(practice); clearTimeout(chirp); document.removeEventListener("keydown", key, true); document.removeEventListener("visibilitychange", seen); answer?.(); if (!skipped || calm) return done(skipped); box.classList.add("yd-out"); setTimeout(() => done(true), 450); };
     const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); end(true); } };
     document.addEventListener("keydown", key, true); document.addEventListener("visibilitychange", seen);
 

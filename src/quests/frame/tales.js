@@ -17,6 +17,7 @@ const NEWCOMERS = { ...SPEAKERS, princess: "The princess", warrior: "The Warrior
  *  takes: how long the camera needs for it, in ms, on a card with no words. It fades in slowly then, and the next card comes just before it's there.
  *  shows: the only one in it, and up close. When that's who speaks, no small face comes with the words.
  *  vivid: keeps its colors in a look back, because the light in it is what matters.
+ *  melts: it comes up over the last one, for two paintings that only differ in a detail. All the others go through the dark.
  *  moves: what moves in it, see tale.js. under and grows: the painting it starts from and how the change spreads, for one that changes before your eyes. */
 export const PAINTED = {
   // Close, because there's a sword at the bottom of it and the Warrior may not have found his yet.
@@ -50,12 +51,12 @@ export const PAINTED = {
   crowned: { file: "tale-raid-father", from: [270, 400, 1.7], to: [270, 340, 1.95] },
   // The Lich King's face was a mask. It came off.
   fallen: { file: "tale-raid-fall", from: [540, 675, 1.02], to: [490, 540, 1.2] },
-  still: { file: "tale-raid-fall-still", from: [490, 540, 1.2], to: [480, 500, 1.32] },
+  still: { melts: true, file: "tale-raid-fall-still", from: [490, 540, 1.2], to: [480, 500, 1.32] },
   // First what fell off him: the skull was a mask.
   mask: { file: "tale-raid-fall", from: [330, 990, 1.85], to: [440, 1000, 2.05] },
   // Without the princess. The two differ only in his eyes, so the first ends close to him and the second stays there.
   "fallen-alone": { file: "tale-raid-fall-alone", shows: "king", from: [480, 675, 1.06], to: [400, 470, 1.7] },
-  "still-alone": { file: "tale-raid-fall-still-alone", from: [400, 470, 1.7], to: [400, 455, 1.8] },
+  "still-alone": { melts: true, file: "tale-raid-fall-still-alone", from: [400, 470, 1.7], to: [400, 455, 1.8] },
   // Back from his look back, as close as before it.
   "fallen-after": { file: "tale-raid-fall", from: [490, 540, 1.2], to: [488, 528, 1.25] },
   "fallen-alone-after": { file: "tale-raid-fall-alone", shows: "king", from: [400, 470, 1.7], to: [400, 462, 1.75] },
@@ -88,8 +89,8 @@ export const PAINTED = {
   noon: { file: "tale-begin-1-window" },
   // The princess hears it from the doorway: it's her who remembers this.
   study: { file: "tale-look-room" },
-  // The courtyard: everybody first, moving in on the king and queen, who come next. Then one pair at a time, so it's clear who is spoken to.
-  yard: { file: "tale-begin-3-courtyard", from: [540, 660, 1.02], to: [300, 470, 1.5], takes: 3600 },
+  // The courtyard: everybody first, in one slow look. Then one pair at a time, so it's clear who is spoken to.
+  yard: { file: "tale-begin-3-courtyard", from: [540, 660, 1.02], to: [520, 560, 1.12], takes: 3600 },
   "yard-queen": { file: "tale-begin-3a-queen", from: [530, 620, 1.04], to: [520, 540, 1.14] },
   "yard-princess": { file: "tale-begin-3b-princess", from: [580, 620, 1.06], to: [640, 520, 1.18] },
   "yard-warrior": { file: "tale-begin-3c-warrior", from: [500, 620, 1.04], to: [540, 520, 1.14] },
@@ -222,7 +223,7 @@ export const TALES = {
       // The day goes only now, over the two of them in the yard, while the king is inside.
       { dusk: true, lines: [[SCENE, "The daylight fades.", "dusk"], ["warrior", "It's barely past noon."]] },
       { pic: "chamber", lines: [["king", "What is it?"], ["brother", "Look outside. The light is leaving the day."]] },
-      { pic: "noon", lines: [["king", "The days are getting shorter."], ["brother", "It's the dark sorcerer. Only the light can stop him."], ["king", "Then ride with me, brother. We have a dragon to slay."], ["brother", "I'll bring the dark one. They belong together."]] },
+      { pic: "noon", lines: [["king", "The days are getting shorter."], ["brother", "It's the dark sorcerer. Only the light can stop him."], ["king", "And the dragon that stole it still guards it, under the mountain."], ["brother", "No one has ever come back from there."], ["king", "Then ride with me, brother. We have a dragon to slay."], ["brother", "I'll bring the dark one. They belong together."]] },
       { pic: "yard", lines: [[QUIET]] },
       { pic: "yard-queen", lines: [["queen", "Come home before dark."]] },
       { pic: "yard-princess", lines: [["king", "Daughter, stay by your mother."]] },

@@ -14,10 +14,11 @@ header h1{font-size:21px;overflow:hidden;text-overflow:ellipsis}
 #bar #danger{order:2}
 #bar #back{order:3;flex-grow:1.25}
 #foot{margin:8px 8px 0}
-#info{min-height:86px;border:1.5px solid #eebb55b3;background:#141b1ed9;box-shadow:0 0 16px #eebb5526}
+#info{height:auto;min-height:98px;padding-block:6px;border:1.5px solid #eebb55b3;background:#141b1ed9;box-shadow:0 0 16px #eebb5526}
 #info.armed{padding-right:120px}
+#lesson,.night #lesson{height:auto;min-height:86px}
 .lv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .lv .btn{margin:0}
 .lv [aria-pressed=true]{background:var(--ink);color:#14191b;border-color:var(--ink)}
 @media(max-width:380px){header h1{font-size:19px}.pill{padding:0 8px}}
-@media(max-height:640px){header{height:44px}#say{min-height:36px;font-size:14.5px}#bar{padding-top:9px}#bar .corner{min-height:46px}#foot{margin-top:4px}#info{min-height:72px}}
+@media(max-height:640px){header{height:44px}#say{min-height:36px;font-size:14.5px}#bar{padding-top:9px}#bar .corner{min-height:46px}#foot{margin-top:4px}#info{min-height:86px}}

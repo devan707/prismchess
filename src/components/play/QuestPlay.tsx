@@ -177,6 +177,12 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       }
     }
 
+    /** The level and its music fade before the next page comes. */
+    const leave = (go: () => void) => {
+      tell({ sound: { effects: 0, music: 0 }, leaving: true });
+      setTimeout(() => { if (alive) go(); }, 450);
+    };
+
     const hear = (e: MessageEvent<Said>) => {
       if (!e.source || e.source !== frame.current?.contentWindow || e.data?.quest !== quest.id) return;
       const { open, begun, won, next, again, on, badge, flip, kept, level, share, like: heart, talk, rate } = e.data;
@@ -191,9 +197,9 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       if (talk) openComments(post);
       if (rate && [1, 2, 3, 4, 5].includes(rate)) void openRating(post, rate);
       if (badge) void navigate({ to: "/badge" });
-      if (next && questOf(next) && realmWith(next)) void navigate({ to: "/quests/$id", params: { id: next } });
+      if (next && questOf(next) && realmWith(next)) leave(() => void navigate({ to: "/quests/$id", params: { id: next } }));
       const realm = on && realmWith(quest.id);
-      if (realm) void navigate({ to: "/realms/$id", params: { id: realm.id } });
+      if (realm) leave(() => void navigate({ to: "/realms/$id", params: { id: realm.id } }));
       if (won && levelsOf(quest.id).includes(won.level) && Array.isArray(won.moves)) {
         rememberWon(quest.id, won.level);
         const good = (n?: number | null) => (Number.isInteger(n) && n! > 0 ? n! : null);

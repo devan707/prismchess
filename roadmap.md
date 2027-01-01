@@ -1,7 +1,10 @@
 # Roadmap
 
 - [x] One Menu button on every screen of all nine levels: music and effects switches, records, restart, back to the map
-- [ ] Music loud enough to hear on a phone in every level (waits for Devan to listen on his phone)
+- [x] Music plays on Devan's phone in every level
+- [x] Every slideshow: fades between scenes, words after the picture, music fades, no text outside its box
+- [x] The Escape has dark music; the dragon is named again before the king rides out
+- [ ] Devan decides whether The Gate, the castle rooms and the Roof should get darker music too
 
 - [x] Restore the castle Warrior’s second step after an attack, including the Sword of Light
 

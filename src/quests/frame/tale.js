@@ -30,46 +30,67 @@ export const faceOf = (pic, who, art) => (who === SCENE || PAINTED[pic]?.shows =
 export function tellTale(root, cards, { art, calm = false, hear = () => {}, steer, from = 0, names = SPEAKERS, skip = "Skip" }) {
   return new Promise((done) => {
     const beats = cards.flatMap((c, i) => c.lines.map((line, k) => ({ card: c, first: k === 0, i, line })));
-    root.innerHTML = `<div class="st" role="dialog" aria-modal="true" aria-label="Story"><div class="st-frame"><div class="st-pics"></div><div class="st-words"><img alt="" hidden><div aria-live="polite"></div><button class="st-next" aria-label="Next">${ONWARD}</button></div></div><button class="st-skip">${skip}</button></div>`;
+    root.innerHTML = `<div class="st" role="dialog" aria-modal="true" aria-label="Story"><div class="st-frame"><div class="st-pics"></div><div class="st-words st-hush"><img alt="" hidden><div aria-live="polite"></div><button class="st-next" aria-label="Next">${ONWARD}</button></div></div><button class="st-skip">${skip}</button></div>`;
     const box = root.firstChild, pics = box.querySelector(".st-pics"), words = box.querySelector(".st-words"), face = words.querySelector("img"), says = words.querySelector("div"), next = box.querySelector(".st-next");
     let past = false, pic; for (const b of beats) { pic = b.card.pic ?? pic; b.face = faceOf(pic, b.line[0], art); }
-    let at = (from === "last" ? beats.length - 1 : from) - 1, since = 0, timer = 0, over = false, shown = null;
+    let at = (from === "last" ? beats.length - 1 : from) - 1, since = 0, timer = 0, over = false, shown = null, run = 0, rush = null;
     const ahead = [...paintings(cards, art), ...new Set(beats.map((b) => b.face).filter(Boolean))].map((src) => { const p = new Image(); p.src = src; return p; });
-    const end = (skipped = false) => { if (over) return; over = true; clearTimeout(timer); document.removeEventListener("keydown", key, true); removeEventListener("resize", fit); ahead.length = 0; done(skipped); };
-    const paint = (name, was) => {
-      const p = painted(name), src = art[p.file]; if (shown === name) return; shown = name;
-      const old = [...pics.children], slow = was !== past || p.takes, lives = p.moves && !calm; let img = document.createElement("img"); img.alt = ""; img.src = lives && p.under ? art[p.under] : src;
+    const end = (skipped = false) => {
+      if (over) return; over = true; run++; clearTimeout(timer); document.removeEventListener("keydown", key, true); removeEventListener("resize", fit); ahead.length = 0;
+      if (calm || !box.animate) return done(skipped);
+      box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: skipped ? 280 : 500, easing: "ease-in", fill: "forwards" }).finished.then(() => done(skipped), () => done(skipped));
+    };
+    /** Puts a painting up, and the camera sets off. melts: it comes up over the last one. Otherwise the last one is gone into the dark already. */
+    const paint = (name, melts, comes) => {
+      const p = painted(name), src = art[p.file], old = [...pics.children], lives = p.moves && !calm; let img = document.createElement("img"); img.alt = ""; img.src = lives && p.under ? art[p.under] : src;
       if (lives) { const all = document.createElement("div"); all.innerHTML = MOVES[p.moves](p, art); all.prepend(img); img = all; }
-      img.className = `${lives ? "st-live" : ""}${past ? " st-past" : ""}${p.vivid ? " st-vivid" : ""}`; pics.append(img);
+      img.className = `${lives ? "st-live" : ""}${past ? " st-past" : ""}${p.vivid ? " st-vivid" : ""}`; if (!melts) for (const o of old) o.remove(); pics.append(img);
       const from = p.from ?? [540, 675, 1.02], to = p.to ?? [540, 640, 1.12];
       if (calm || !img.animate) { img.style.transform = FRAMED(from); for (const o of old) o.remove(); return; }
       img.animate([{ transform: FRAMED(from) }, { transform: FRAMED(to) }], { duration: p.takes ?? 14000, easing: p.takes ? "ease-in-out" : "ease-out", fill: "both" });
-      if (old.length) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: slow ? 1300 : 550, fill: "both" }).finished.then(() => old.forEach((o) => o.remove()), () => {});
+      img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: comes, easing: "ease-in-out", fill: "both" }).finished.then(() => { if (melts) for (const o of old) o.remove(); }, () => {});
     };
+    /** Is it there to be seen? A slow connection keeps nobody in the dark for long. */
+    const loaded = (name) => { const p = painted(name); return Promise.race([Promise.all([p.file, p.under].map((f) => f && art[f]).filter(Boolean).map((src) => { const i = new Image(); i.src = src; return i.decode().catch(() => {}); })), new Promise((r) => setTimeout(r, 2500))]); };
     /** What stands in the box under the picture. Without a face the words take the whole box. */
     const write = ({ card, face: src, line: [who, say] }) => {
       const quiet = !say && !card.title; says.innerHTML = ""; face.hidden = !src; if (src && face.getAttribute("src") !== src) face.src = src;
-      words.className = `st-words${quiet ? " st-quiet" : ""}${who === SCENE ? " st-scene" : src || quiet ? "" : " st-alone"}${card.title ? " st-end" : ""}`;
+      words.className = `st-words${quiet ? " st-quiet" : ""}${who === SCENE ? " st-scene" : src || quiet ? "" : " st-alone"}${card.title ? " st-end" : ""}${words.classList.contains("st-hush") ? " st-hush" : ""}`;
       const add = (tag, text) => { const e = document.createElement(tag); e.textContent = text; says.append(e); };
       if (card.title) add("h2", card.title); if (names[who]) add("b", names[who]); if (say) add("p", say);
     };
     /** As high as the longest line needs, so the picture and the words keep their places from the first line to the last. */
     const fit = () => { words.style.minHeight = ""; let high = 0; for (const b of beats) { write(b); high = Math.max(high, words.offsetHeight); } words.style.minHeight = `${high}px`; if (beats[at]) write(beats[at]); };
-    const step = () => {
-      clearTimeout(timer); if (++at >= beats.length) return end(); since = Date.now();
-      const { card, line: [, say, sound] } = beats[at]; const was = past; past = !!card.past; box.classList.toggle("st-back", past); box.classList.toggle("st-dusk", !!card.dusk); if (past && !was) hear("memory"); if (card.pic) paint(card.pic, was);
-      const quiet = !say, last = at === beats.length - 1;
-      write(beats[at]);
-      if (!calm && says.animate && !quiet) says.animate([{ opacity: 0, translate: "0 8px" }, { opacity: 1, translate: "0 0" }], { duration: 320, delay: past !== was ? 650 : 0, easing: "ease-out", fill: "backwards" });
+    /** The line, once its picture is there. */
+    const speak = (b) => {
+      const { card, line: [, say, sound] } = b, quiet = !say && !card.title, last = at === beats.length - 1, was = face.hidden ? "" : face.getAttribute("src");
+      since = Date.now(); write(b); words.classList.remove("st-hush");
+      if (!calm && says.animate && !quiet) { says.animate([{ opacity: 0, translate: "0 6px" }, { opacity: 1, translate: "0 0" }], { duration: 380, easing: "ease-out", fill: "backwards" }); if (!face.hidden && was !== b.face) face.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: "ease-out" }); }
       next.setAttribute("aria-label", last ? "Go on" : "Next"); if (sound) hear(sound);
-      if (quiet) timer = setTimeout(step, painted(card.pic).takes ? painted(card.pic).takes - 300 : last && card.pic ? 2600 : 1900);
+      if (quiet) timer = setTimeout(step, painted(card.pic).takes ? painted(card.pic).takes - 900 : last && card.pic ? 2800 : 2200);
+    };
+    const mood = (card) => { box.classList.toggle("st-back", past); box.classList.toggle("st-dusk", !!card.dusk); };
+    /** To another picture: the words go, the picture goes into the dark, the next one comes out of it, and only then somebody speaks. A tap meanwhile goes straight to the words. */
+    const turn = async (b) => {
+      const mine = ++run, { card } = b, was = past, first = shown === null, p = painted(card.pic), slow = was !== !!card.past || p.takes, melts = !first && !!p.melts; shown = card.pic;
+      let quick = false, wake = () => {}; const wait = (ms) => (quick || calm ? undefined : new Promise((r) => { wake = r; setTimeout(r, ms); })); rush = () => { quick = true; wake(); };
+      words.classList.add("st-hush"); const ready = loaded(card.pic), goes = slow ? 560 : 420, comes = melts ? 1100 : slow ? 1100 : 750;
+      if (!first && !melts && !calm && pics.animate) { for (const o of pics.children) o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: goes, easing: "ease-in", fill: "forwards" }); await wait(goes + 60); } else if (!first) await wait(200);
+      if (!calm) await ready; if (mine !== run) return;
+      past = !!card.past; pics.style.transition = "none"; mood(card); void pics.offsetWidth; pics.style.transition = ""; // the daylight changes in the dark, not on the next picture
+      if (past && !was) hear("memory"); paint(card.pic, melts, quick ? 300 : comes); await wait(comes * .8); if (mine !== run) return; rush = null; speak(b);
+    };
+    const step = () => {
+      clearTimeout(timer); if (++at >= beats.length) return end(); const b = beats[at], { card } = b;
+      if (card.pic && card.pic !== shown) return void turn(b);
+      past = !!card.past; mood(card); speak(b);
     };
     /** A tap that comes with the last one doesn't throw away a line nobody has read. */
-    const go = () => { if (Date.now() - since > 260) step(); };
+    const go = () => { if (over) return; if (rush) rush(); else if (Date.now() - since > 260) step(); };
     function key(e) { if (e.key === "Escape") { e.stopPropagation(); end(true); } else if (e.key === "ArrowRight") go(); }
     document.addEventListener("keydown", key, true);
     box.onclick = (e) => (e.target.closest(".st-skip") ? end(true) : go());
-    steer?.(() => { if (at < 1) return false; at -= 2; step(); return true; });
+    steer?.(() => { if (at < 1) return false; run++; rush = null; at -= 2; step(); return true; });
     fit(); addEventListener("resize", fit); document.fonts?.ready.then(() => { if (!over) fit(); }); step(); next.focus({ preventScroll: true });
   });
 }
@@ -84,17 +105,23 @@ export async function playFilm(root, film, name, { art, tape = null, skip = "Ski
   film.shots.forEach((q, i) => { pics[i].src = src(q); says[i].textContent = q.say; }); head.textContent = name;
   let over = false, skipped = false, done; const ended = new Promise((r) => (done = r));
   const look = () => { for (const a of all) document.hidden ? a.pause() : a.play(); document.hidden ? tape?.pause() : tape?.play()?.catch(() => {}); };
-  const end = () => { if (over) return; over = true; tape?.pause(); document.removeEventListener("visibilitychange", look); done(); };
-  box.onclick = (e) => { if (e.target.closest(".st-skip")) { skipped = !over; end(); } };
+  let hushing = 0; const hush = (ms) => {
+    if (!tape || hushing) return; if (tape.fade) { hushing = 1; return tape.fade(ms); }
+    const v = tape.volume, t0 = Date.now(); hushing = setInterval(() => { const k = Math.min(1, (Date.now() - t0) / ms); tape.volume = v * (1 - k); if (k === 1) clearInterval(hushing); }, 40);
+  };
+  const end = () => { if (over) return; over = true; clearInterval(hushing); tape?.pause(); document.removeEventListener("visibilitychange", look); done(); };
+  /** Skipping fades too, only faster. */
+  box.onclick = (e) => { if (!e.target.closest(".st-skip") || skipped || over) return; skipped = true; hush(380); reel.parentNode.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" }).finished.then(end, end); };
   await Promise.race([Promise.all(pics.slice(0, 2).map((p) => p.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 2500)), ended]);
   if (over) return skipped;
   const run = (el, frames, from, to, how = {}) => all.push(el.animate(frames, { delay: from * 1000, duration: (to - from) * 1000, fill: "both", ...how }));
   film.shots.forEach((q, i) => {
-    run(pics[i], [{ transform: FRAMED(q.from) }, { transform: FRAMED(q.to) }], q.at, ends(i) + (i < film.shots.length - 1 ? .55 : film.end - film.title)); run(pics[i], [{ opacity: 0 }, { opacity: 1 }], q.at, q.at + (i ? .55 : .7));
-    run(says[i], [{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .88 }, { opacity: 0 }], q.at + .45, ends(i) - .05);
+    run(pics[i], [{ transform: FRAMED(q.from) }, { transform: FRAMED(q.to) }], q.at, ends(i) + (i < film.shots.length - 1 ? .9 : film.end - film.title)); run(pics[i], [{ opacity: 0 }, { opacity: 1 }], q.at, q.at + .9, { easing: "ease-in-out" });
+    run(says[i], [{ opacity: 0 }, { opacity: 1, offset: .16 }, { opacity: 1, offset: .86 }, { opacity: 0 }], q.at + .75, ends(i) - .05);
   });
-  for (const el of [reel.querySelector("i"), head]) run(el, [{ opacity: 0 }, { opacity: 1 }], film.title - .15, film.title + .2);
-  run(reel, [{ opacity: 1 }, { opacity: 0 }], film.end - .5, film.end, { fill: "forwards" }); all.at(-1).onfinish = end;
+  for (const el of [reel.querySelector("i"), head]) run(el, [{ opacity: 0 }, { opacity: 1 }], film.title - .2, film.title + .6);
+  run(reel, [{ opacity: 1 }, { opacity: 0 }], film.end - .8, film.end, { fill: "forwards" }); all.at(-1).onfinish = end;
+  /* and its music with it */ const last = reel.animate([{ opacity: 1 }, { opacity: 1 }], { duration: (film.end - 1.5) * 1000 }); all.push(last); last.onfinish = () => hush(1450);
   tape?.play()?.catch(() => {}); // a phone that wants a tap first leaves it silent
   document.addEventListener("visibilitychange", look); await ended;
   for (const a of all) a.cancel();

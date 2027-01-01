@@ -32,7 +32,7 @@ async function music(n, later = 0, fade = .45) {
   if (old) { playing = null; if (n && old.n === n) from = (old.from + hall.currentTime - old.at + later) % TUNES[n][0]; }
   const quiet = () => { if (!old) return; old.gain.gain.setTargetAtTime(0, hall.currentTime, fade); setTimeout(() => { try { old.src.stop(); } catch {} }, fade * 6000); };
   if (!n || !sound) return quiet(); const mine = playing = { n, from, at: 0, gain: hall.createGain(), src: hall.createBufferSource() }, buf = await tape(n); quiet(); if (playing !== mine) return; if (!buf) { playing = null; return; } // the next tap tries again
-  const [len, loud, round, again = 0] = TUNES[n]; mine.src.buffer = buf; if (round) { mine.src.loop = true; mine.src.loopStart = .25 + again; mine.src.loopEnd = len + .25; } mine.gain.gain.value = 0; mine.src.connect(mine.gain).connect(hall.destination); mine.at = hall.currentTime; mine.src.start(0, .25 + from); mine.loud = loud; mine.gain.gain.setTargetAtTime(Math.min(1.5, loud * VOL.music), hall.currentTime, old ? .3 : .12);
+  const [len, loud, round, again = 0] = TUNES[n]; mine.src.buffer = buf; if (round) { mine.src.loop = true; mine.src.loopStart = .25 + again; mine.src.loopEnd = len + .25; } mine.gain.gain.value = 0; mine.src.connect(mine.gain).connect(hall.destination); mine.at = hall.currentTime; mine.src.start(0, .25 + from); mine.loud = loud; mine.gain.gain.setTargetAtTime(Math.min(1.5, loud * VOL.music), hall.currentTime, old ? .7 : .4);
 }
 onSound = () => { wake(); if (playing?.loud) playing.gain.gain.setTargetAtTime(Math.min(1.5, playing.loud * VOL.music), hall.currentTime, .2); };
 /** Browsers only allow sound after a tap. */
@@ -307,8 +307,8 @@ async function begin(l, st = 1, card) {
 
 // ---- the first screen and the card before each stage, as in the other levels
 function front(html, cls) {
-  const e = $("front"); e.innerHTML = html; e.className = cls; e.hidden = false; e.scrollTop = 0;
-  return new Promise(done => { e.onclick = x => { const b = x.target.closest("[data-go]"); if (!b) return; e.onclick = null; wake(); e.classList.add("bye"); setTimeout(() => { e.hidden = true; e.innerHTML = ""; done(b.dataset.go); }, calm ? 0 : 260); }; });
+  const e = $("front"); e.innerHTML = html; e.className = cls; e.hidden = false; e.scrollTop = 0; if (cls !== "title") setTimeout(veil, 420, false);
+  return new Promise(done => { e.onclick = x => { const b = x.target.closest("[data-go]"); if (!b) return; e.onclick = null; wake(); veil(cls === "title"); e.classList.add("bye"); setTimeout(() => { e.hidden = true; e.innerHTML = ""; done(b.dataset.go); }, calm ? 0 : 260); }; });
 }
 const title = () => front(`<img class="cast" src="img/${ST === 2 ? "c-s1" : "c-t1"}.webp" alt=""><h2>${ST === 2 ? "The Roof" : "The Throne Room"}</h2><p class="aim">${ST === 2 ? "Take the Dark Prism from the sorcerer." : "Bring back the light before the sun goes down."}</p><div class="picks">${Object.entries(LEVEL).map(([k, [n, t]], i) => `<button data-go="${k}"><span class="pic" style="opacity:${1 - i * .2}">${LIGHT("translate(50 50) scale(2.1)")}</span><span><b>${n}${WONDOTS(k)}</b>${t}</span></button>`).join("")}</div>`, "title");
 /** Where you are, what you have to do, and what loses it. */
@@ -410,37 +410,44 @@ const ENDING = [
 const SLIDES = { story: OPENING, between: BETWEEN, edge: EDGE, after: AFTER, ending: ENDING };
 /** Where a painting stands when the camera looks at x, y this close. It never shows the painting's edge. */
 const look = (x, y, z) => { const m = (z - 1) / 2, c = v => Math.max(-m, Math.min(m, (.5 - v) * z)) * 100; return `translate(${c(x).toFixed(2)}%,${c(y).toFixed(2)}%) scale(${z})`; };
-/** A painting comes up over the last one and the camera travels across it. The same painting stays for the next line. */
+/** A painting comes up out of the dark and the camera travels across it. The same painting stays for the next line. */
 function paint({ pic, past, cam, ms = 10000, fx, flash: hit }) {
-  const e = $("scene"), shots = e.firstElementChild, last = shots.lastElementChild; if (last?.dataset.pic === pic) return; e.classList.toggle("past", !!past); e.dataset.fx = fx || "";
+  const e = $("scene"), shots = e.firstElementChild, last = shots.lastElementChild; if (last?.dataset.pic === pic) return; shots.innerHTML = ""; e.classList.toggle("past", !!past); e.dataset.fx = fx || "";
   $("title").textContent = past ? "Years ago" : /^(c-(t4|t5|n.))?$/.test(pic) || pic === "c-t3" && stage === 2 ? "Dark Prism" : HERE(); shots.insertAdjacentHTML("beforeend", pic ? img(pic) : "<b></b>"); const d = shots.lastElementChild; d.dataset.pic = pic; if (past) d.className = "faded";
   if (cam) { const a = look(...cam.slice(0, 3)), z = look(...cam.slice(3)); d.style.transform = calm ? look(.5, .5, 1) : z; if (!calm) d.animate?.([{ transform: a }, { transform: z }], { duration: ms, easing: "cubic-bezier(.33,.1,.3,1)", fill: "both" }); }
   if (hit) { noise("light-rise"); if (!calm) { e.classList.remove("hit"); void e.offsetWidth; e.classList.add("hit"); } }
-  setTimeout(() => { while (shots.children.length > 1 && shots.lastElementChild === d) shots.firstElementChild.remove(); }, 1200);
 }
-/** Shows a slideshow over the board. The game underneath waits as it is. */
-async function slides(beats) {
+/** Shows a slideshow over the board. The game underneath waits as it is. It comes and goes through the dark. stay: another screen comes right after, so the board stays dark. */
+async function slides(beats, stay) {
   for (const b of beats) { if (b.pic) new Image().src = `img/${b.pic}.webp`; if (b.who && !b.alone) new Image().src = portraitUrl(b.face || CAST[b.who][1]); if (b.tune) reel(b.tune); }
-  const e = $("scene"), was = [end, busy]; end = "scene"; busy = true; e.className = ""; e.innerHTML = `<div class="shots"></div><div class="motes">${Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 61.8) % 100}%;animation-delay:${-(i * 1.7) % 11}s;animation-duration:${8 + i * 5 % 7}s;scale:${.5 + i * 3 % 5 / 4}"></i>`).join("")}</div>`; e.hidden = false; await tell(beats);
-  e.hidden = true; e.innerHTML = ""; $("title").textContent = HERE(); [end, busy] = was;
+  const e = $("scene"), was = [end, busy]; end = "scene"; busy = true; e.className = ""; e.innerHTML = `<div class="shots"></div><div class="motes">${Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 61.8) % 100}%;animation-delay:${-(i * 1.7) % 11}s;animation-duration:${8 + i * 5 % 7}s;scale:${.5 + i * 3 % 5 / 4}"></i>`).join("")}</div>`; const soft = ms => calm ? 0 : wait(ms); veil(true); await soft(360); e.hidden = false; await tell(beats, () => setTimeout(veil, 40, false), () => { veil(true); return soft(380); });
+  e.hidden = true; e.innerHTML = ""; $("title").textContent = HERE(); [end, busy] = was; if (!stay) setTimeout(veil, 60, false);
 }
 /** To the foot of the stairs, up, and out of sight. */
 function upstairs(p) { const d = men[p], here = G; d.style.transitionDuration = ".9s"; place(p, 1, 9); setTimeout(() => { if (G !== here || end !== "scene") return; place(p, 0, 9); d.style.opacity = 0; }, 900); }
 /** Shows the lines. A tap goes on, Skip ends it. The panel is as high as its longest line needs, so it stays the same size and shows every word. */
-function tell(beats) {
+function tell(beats, begun, leave) {
   return new Promise(done => {
-    let at = -1, since = 0, clock = 0; const talk = $("talk"), all = $("all");
+    let at = -1, since = 0, clock = 0, run = 0, rush = null, out = false; const talk = $("talk"), all = $("all");
     const panel = i => { const b = beats[i], [name, face] = CAST[b.who] || []; talk.innerHTML = `${name ? `${b.alone ? "" : `<img src="${portraitUrl(b.face || face)}" alt="">`}<div${b.alone ? ' class="alone"' : ""}><b>${name}</b><p></p></div>` : `<div class="tells${b.end ? " fin" : ""}"><p></p></div>`}<button aria-label="${i === beats.length - 1 ? "Start" : "Next"}"><svg viewBox="0 0 24 24"><path d="M8 5l8 7-8 7"/></svg></button>`; talk.querySelector("p").textContent = b.say || ""; };
     const size = () => { if (talk.hidden) return; talk.style.height = ""; let h = 0; beats.forEach((b, i) => { panel(i); h = Math.max(h, talk.offsetHeight); }); if (h) talk.style.height = Math.min(h, Math.max(146, all.clientHeight - 230)) + "px"; panel(Math.max(at, 0)); };
-    const next = () => {
-      clearTimeout(clock); if (++at >= beats.length) return over(); since = Date.now(); const b = beats[at], p = CAST[b.who]?.[2]; paint(b); if (b.part || b.hush) music(null, 0, .9); else if (b.tune) music(b.tune, b.later); if (b.auto) clock = setTimeout(next, b.auto);
+    /** Another painting: the words go, the last one goes into the dark, the next comes out of it, and only then somebody speaks. A tap meanwhile goes straight to the words. A flash hides the change by itself. */
+    const next = async () => {
+      if (out) return; clearTimeout(clock); if (++at >= beats.length) return over(); const b = beats[at], p = CAST[b.who]?.[2], shots = $("scene").firstElementChild, mine = ++run, turns = shots.lastElementChild?.dataset.pic !== b.pic;
+      if (b.part || b.hush) music(null, 0, .9); else if (b.tune) music(b.tune, b.later, .8);
+      if (turns) {
+        let quick = false, wake = () => {}; const rest = ms => quick || calm ? undefined : new Promise(r => { wake = r; setTimeout(r, ms); }); rush = () => { quick = true; wake(); }; since = Date.now(); talk.classList.add("hush");
+        const i = new Image(), ready = b.pic ? (i.src = `img/${b.pic}.webp`, Promise.race([i.decode().catch(() => {}), wait(2500)])) : 0;
+        if (shots.children.length) { if (!calm) shots.animate([{ opacity: 1 }, { opacity: 0 }], { duration: b.flash ? 160 : 450, easing: "ease-in" }); await rest(b.flash ? 140 : 430); } await ready; if (mine !== run) return; paint(b); if (b.auto) clock = setTimeout(next, b.auto); await rest(750); if (mine !== run) return; rush = null;
+      } else if (b.auto) clock = setTimeout(next, b.auto);
+      since = Date.now(); talk.classList.remove("hush");
       men.forEach((d, i) => { d.classList.toggle("speaks", i === p); d.classList.toggle("hears", !!b.to?.some(t => CAST[t][2] === i)); }); panel(at); talk.classList.toggle("quiet", !b.say); talk.scrollTop = 0;
     };
-    const tap = e => { e.stopPropagation(); if (e.type !== "click") return; if (e.target.closest("#skip")) skip(); else if (Date.now() - since > 260) next(); }, key = e => { if (e.key === "Escape") skip(); else if (e.key === "ArrowRight") next(); };
-    const kinds = ["click", "pointerdown", "pointerup", "pointermove"];
+    const tap = e => { e.stopPropagation(); if (e.type !== "click") return; if (e.target.closest("#skip")) skip(); else go(); }, key = e => { if (e.key === "Escape") skip(); else if (e.key === "ArrowRight") go(); };
+    const go = () => { if (rush) rush(); else if (Date.now() - since > 260) next(); }, kinds = ["click", "pointerdown", "pointerup", "pointermove"];
     const skip = () => { const i = beats.findIndex((b, i) => i > at && b.part); if (i < 0) over(); else { at = i - 1; next(); } };
-    const over = () => { clearTimeout(clock); for (const k of kinds) all.removeEventListener(k, tap, true); removeEventListener("keydown", key); removeEventListener("resize", size); talk.hidden = $("skip").hidden = true; all.classList.remove("telling"); men.forEach(d => { d.classList.remove("speaks", "hears"); d.style.transitionDuration = ""; }); done(); };
-    for (const k of kinds) all.addEventListener(k, tap, true); addEventListener("keydown", key); addEventListener("resize", size); talk.hidden = $("skip").hidden = false; all.classList.add("telling"); size(); document.fonts?.ready.then(size); next();
+    const over = async () => { if (out) return; out = true; run++; clearTimeout(clock); await leave(); for (const k of kinds) all.removeEventListener(k, tap, true); removeEventListener("keydown", key); removeEventListener("resize", size); talk.hidden = $("skip").hidden = true; all.classList.remove("telling"); men.forEach(d => { d.classList.remove("speaks", "hears"); d.style.transitionDuration = ""; }); done(); };
+    for (const k of kinds) all.addEventListener(k, tap, true); addEventListener("keydown", key); addEventListener("resize", size); talk.classList.add("hush"); talk.hidden = $("skip").hidden = false; all.classList.add("telling"); size(); document.fonts?.ready.then(() => { if (!out) size(); }); begun(); next();
   });
 }
 // ---- sheets
@@ -474,7 +481,7 @@ addEventListener("keydown", e => { if (e.key === "Escape" && !FINAL()) close(); 
 /** From the first screen: the level, the story, what you have to do, the practice, the board. */
 async function start() {
   stage = ST; list = []; lesson = null; told = false; replay(); music(null); if (ST === 1) for (const b of OPENING) { new Image().src = `img/${b.pic}.webp`; reel(b.tune); }
-  const g0 = G, l = CARRIED || await title(); if (G !== g0) return; level = l; if (ST === 1) await slides(OPENING); told = true; begin(level, ST, true);
+  const g0 = G, l = CARRIED || await title(); if (G !== g0) return; level = l; if (ST === 1) await slides(OPENING, true); told = true; begin(level, ST, true);
 }
 { const s = savedGame(); if (Array.isArray(s?.learned)) learned = s.learned; let on = false;
   if (!CARRIED && s?.v === 12 && LEVEL[s.level] && s.told && !s.over && s.list?.length > 1) try { level = s.level; told = true; list = s.list.slice(0, s.list.length - s.list.length % 2); replay(); on = !C.over(G); if (on) score(); } catch {}

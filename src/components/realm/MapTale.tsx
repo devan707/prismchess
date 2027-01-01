@@ -67,6 +67,9 @@ export default function MapTale({ id, first = false, onDone }: { id: string; fir
   useEffect(() => {
     const box = root.current!, tale = TALES[id] as Tale, still = !animationsOn();
     let gone = false;
+    box.classList.add("st-hold");
+    /** Out of the story as softly as into it. */
+    const leave = async () => { if (!still && box.animate) await box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, easing: "ease-in-out", fill: "forwards" }).finished.catch(() => {}); };
     musicByItself(true);
     const heard = new Map<HTMLAudioElement, number>();
     const hear = (sound: string, loudness = 0.5) => {
@@ -101,6 +104,7 @@ export default function MapTale({ id, first = false, onDone }: { id: string; fir
         if (!gone && !skipped) rememberSeen("yard");
       }
       if (!gone && !skipped) await tellTale(box, tale.cards, { ...how, skip: "Skip story" });
+      if (!gone) await leave();
       if (!gone) done.current();
     })();
     return () => { gone = true; hush(); box.querySelector<HTMLElement>(".st-skip")?.click(); song?.end(); musicByItself(false); box.innerHTML = ""; };

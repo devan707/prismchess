@@ -40,3 +40,9 @@ function openPause() {
 addEventListener("message", e => { if (e.source !== parent || !e.data) return; if (e.data.menu) openPause(); if (e.data.close) closePause(); });
 // The story goes on with a key. Not while the menu lies over it.
 addEventListener("keydown", e => { if (!document.getElementById("pause")) { if (e.key === "Escape" && document.querySelector("#over .sheet:not(.end)")) { e.stopPropagation(); openPause(); } return; } e.stopPropagation(); if (e.key === "Escape") closePause(); }, true);
+
+// ---- From one scene to the next
+/** The dark that lies over the board while one scene goes and the next comes. */
+function veil(on) { let v = document.getElementById("veil"); if (!v) { v = document.createElement("div"); v.id = "veil"; document.body.append(v); void v.offsetWidth; } v.classList.toggle("on", !!on); }
+/** Somebody goes to the map or the next level: the picture and the music (see QuestPlay) go softly. */
+addEventListener("message", e => { if (e.source === parent && e.data?.leaving) document.documentElement.classList.add("leaves"); });

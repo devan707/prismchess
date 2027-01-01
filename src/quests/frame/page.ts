@@ -29,8 +29,8 @@ const TORN: Record<string, string> = { war: art.hero, "war-sword": art["hero-swo
 const UNARMORED = ["the-escape", "the-road"];
 /** The sounds only a quest makes. */
 const own = byName(import.meta.glob<string>("./sfx/*.mp3", { eager: true, query: "?url&no-inline", import: "default" }));
-/** Which loops a quest plays (music/<name>-1 to -3; one without a third stage of its own keeps the second). How long they are is `loops` in dungeons.js. */
-const TUNES: Record<string, string> = { "the-escape": "escape", "the-road": "road", "the-gate": "gate" };
+/** Which loops a quest plays when it has its own; the two dungeons, The Escape and Dungeon Raid, share the dark "suspense" ones (music/<name>-1 to -3; one without a third stage of its own keeps the second). How long they are is `loops` in dungeons.js. */
+const TUNES: Record<string, string> = { "the-road": "road", "the-gate": "gate" };
 const sfx = byName(
   import.meta.glob<string>("../../assets/sfx/{capture,checkmate,explosion,fire-breath,hit-fire,launch-arrow,lightning,magic-burst,move,raise,sparkle}.mp3", { eager: true, query: "?url&no-inline", import: "default" }),
 );

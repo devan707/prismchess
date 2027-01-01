@@ -10,7 +10,7 @@ export function tapeOf(url: string, volume: number) {
   gain.connect(a.destination);
   let piece: AudioBuffer | null = null, source: AudioBufferSourceNode | null = null;
   /** How far the film was at its last stop, and when it went on, in milliseconds. */
-  let at = 0, since: number | null = null;
+  let at = 0, since: number | null = null, fading = false;
   const sound = () => {
     if (since === null || source || !piece || a.state !== "running") return;
     const from = (at + performance.now() - since) / 1000;
@@ -24,7 +24,9 @@ export function tapeOf(url: string, volume: number) {
   fetch(url).then((r) => r.arrayBuffer()).then((b) => a.decodeAudioData(b)).then((b) => { piece = b; sound(); }).catch(() => { /* then it stays silent */ });
   const tape = {
     play() { since ??= performance.now(); sound(); return Promise.resolve(); },
-    setVolume(v: number) { gain.gain.value = Math.max(0, v); },
+    setVolume(v: number) { if (!fading) gain.gain.value = Math.max(0, v); },
+    /** Down to nothing, for the end of the film. */
+    fade(ms: number) { fading = true; gain.gain.setValueAtTime(gain.gain.value, a.currentTime); gain.gain.linearRampToValueAtTime(0, a.currentTime + ms / 1000); },
     pause() {
       if (since !== null) at += performance.now() - since;
       since = null;
