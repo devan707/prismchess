@@ -6,3 +6,4 @@
 - Order the Home feed on the device with the pure `grow()` in `src/lib/home-feed.ts`, which only ever appends; placed cards must not move while someone scrolls. Its `RHYTHM` decides which kind comes next and scores only pick within a kind, so learning can never push a kind out.
 - Keep what one person saw and likes in their own browser; the server only gets per-card daily totals (`feed_stats`), so the feed learns from everyone without profiles of anyone.
 - Let `inFeed()` in `src/lib/showcase.ts` alone decide which posts reach everyone's feed, so Home and Community can't disagree.
+- Gather everything the owner acts on at `/admin` through the same server functions and cards as the separate admin pages; a second copy of a rule would let the two disagree. Staff-only summaries and approvals live in `desk_notes`, never on the player's own row, because players can read that row.

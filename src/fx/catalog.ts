@@ -143,6 +143,11 @@ export const FX: Record<AttackFx, FxSpec> = {
     hit: { sheet: "hit-snow", gone: 60, sound: "hit-snowball" },
     exit: "fall",
   },
+  slash: {
+    name: "Sword swing",
+    hit: { sheet: "slash", gone: 170, sound: "hit-blade", heard: 90 },
+    exit: "fall",
+  },
 };
 
 /** What the piece builder offers, in order. */
@@ -165,6 +170,7 @@ export const SHOT_CHOICES: AttackFx[] = [
 ];
 export const CAPTURE_CHOICES: AttackFx[] = [
   "none",
+  "slash",
   "chomp",
   "lightning",
   "explosion",

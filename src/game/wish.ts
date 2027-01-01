@@ -46,7 +46,7 @@ export function vocabulary(): string {
   return kinds.map((k) => {
     const parts = new Map<string, Map<string, string>>();
     const seen = (l: Line, once = "") => {
-      for (const p of new Set(Object.keys(KIND[k].start).concat("reach", "who", "where", "safe", "whose", "turns", "dir", "sides", "many", "room", "kings", "spot", "life", "at"))) {
+      for (const p of new Set(Object.keys(KIND[k].start).concat("reach", "who", "where", "safe", "whose", "turns", "dir", "sides", "many", "room", "kings", "spot", "life", "at", "wall"))) {
         const info = partOf(l, p);
         if (!info) continue;
         const all = parts.get(p) ?? new Map<string, string>();
@@ -305,6 +305,8 @@ function plainWays(t: string): Line[] {
   return [line("own", { far, dir: dir || "all", ...(jump ? { jump: "yes" } : {}), ...(/\bwithout (taking|capturing)\b|\bcan'?t (take|capture)\b/.test(t) ? { does: "move" } : {}) })];
 }
 
+/** "Into the wall and it bursts", "off the edge": what it pushes is taken at the edge of the board. */
+const EDGE = /\b(?:into|against|off|over|at|hits?|reach(?:es)?)\b[^.;]{0,16}\b(?:walls?|edge|border|board|side)\b/;
 const STILL = /\b(wall|gate|door|tower|watchtower|fence|bridge|well|statue|castle|fort|fortress|shrine|pillar|trap|stairs|ring|tree|rock|totem|banner|flag|altar|portal|building|structure)\b/;
 
 const foes = (t: string): Line["v"] => (/\b(enem(y|ies)|opponent)/.test(t) ? { whose: "foes" } : {});
@@ -356,8 +358,8 @@ function abilityIn(said: string): Line | null {
   }
   if (/\bcastl(e|es|ing)\b/.test(t)) return line("team", { then: "castle", who: who || "R" });
   if (/\b(pulls?|drags?|reels?|magnet\w*|attracts?|lassos?|hooks?)\b/.test(t)) return line("team", { then: "pull", who, far: String(Math.min(8, Math.max(2, squaresIn(t)?.[1] ?? 5))), often: often ?? "3", whose: /\b(friends?|own|my|your)\b/.test(t) ? "mine" : /\b(any|every) piece\b/.test(t) ? "both" : "foes" });
-  if (/\b(push(es)?|shoves?|knocks? back|kicks?)\b/.test(t)) return line("team", { then: "throw", who, far: String(Math.min(8, squaresIn(t)?.[1] ?? 1)), often: often ?? "1", whose: /\b(friends?|own|my|your)\b/.test(t) ? "mine" : /\b(any|every) piece\b/.test(t) ? "both" : "foes" });
-  if (/\b(throws?|launch(es)?|flings?|toss(es)?|hurls?|catapults?)\b/.test(t)) return line("team", { then: "throw", who, far: String(Math.min(8, squaresIn(t)?.[1] ?? 3)), often: often ?? "3", ...foes(t) });
+  if (/\b(push(es)?|shoves?|knocks? back|kicks?)\b/.test(t)) return line("team", { then: "throw", who, far: String(Math.min(8, squaresIn(t)?.[1] ?? 1)), often: often ?? "1", whose: /\b(friends?|own|my|your)\b/.test(t) ? "mine" : /\b(any|every) piece\b/.test(t) ? "both" : "foes", ...(EDGE.test(t) ? { wall: "crush" } : {}) });
+  if (/\b(throws?|launch(es)?|flings?|toss(es)?|hurls?|catapults?)\b/.test(t)) return line("team", { then: "throw", who, far: String(Math.min(8, squaresIn(t)?.[1] ?? 3)), often: often ?? "3", ...foes(t), ...(EDGE.test(t) ? { wall: "crush" } : {}) });
   if (/\b(mirror(?:s|ed)?|twins?|copies every move|same move|shares? (?:one|a|the same|their) (?:life|soul)|linked)\b/.test(t) || (ONE_LIFE.test(t) && /\b(?:when|if|once) (?:either )?(?:one|either)\b/.test(t))) return line("team", { then: "mirror", who: who || SELF, ...(ONE_LIFE.test(t) ? { life: "one" } : {}) });
   if (/\b(along|carr(y|ies)|brings? .* with it|together|pack|side by side)\b/.test(t) && !/\bback\b/.test(t)) {
     const all = /\b(all|every(one|body|thing)?|both|pieces|pawns|knights|bishops|rooks|queens|passengers|two|three|four|[2-8])\b/.test(t);

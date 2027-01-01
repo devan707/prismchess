@@ -4,8 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { Avatar } from "@/components/forum/parts";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Send } from "@/components/icons";
-import { getDmThread, sendDm, markDmRead } from "@/lib/social.functions";
+import { Heart, Send } from "@/components/icons";
+import { getDmThread, heartDm, sendDm, markDmRead } from "@/lib/social.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { MessageText } from "@/components/social/MessageText";
 import { ReportDialog } from "@/components/social/ReportDialog";
@@ -18,7 +18,7 @@ export const Route = createFileRoute("/_authenticated/messages/$threadId")({
   component: ThreadPage,
 });
 
-interface Message { id: string; sender_id: string; body: string; created_at: string; read_at: string | null }
+interface Message { id: string; sender_id: string; body: string; created_at: string; read_at: string | null; hearted_at: string | null }
 interface Other { id: string; username: string; display_name: string | null; avatar: string | null; avatar_url: string | null }
 
 function ThreadPage() {
@@ -26,6 +26,7 @@ function ThreadPage() {
   const fetchThread = useServerFn(getDmThread);
   const send = useServerFn(sendDm);
   const markRead = useServerFn(markDmRead);
+  const giveHeart = useServerFn(heartDm);
   const [meId, setMeId] = useState<string | null>(null);
   const [other, setOther] = useState<Other | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -59,11 +60,27 @@ function ThreadPage() {
           markRead({ data: { threadId } }).catch(() => {});
         },
       )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "dm_messages", filter: `thread_id=eq.${threadId}` },
+        (payload) => {
+          const { id, hearted_at } = payload.new as Message;
+          setMessages((prev) => prev.map((x) => (x.id === id ? { ...x, hearted_at } : x)));
+        },
+      )
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [threadId, markRead]);
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+
+  const heart = async (m: Message) => {
+    const on = !m.hearted_at;
+    const put = (at: string | null) => setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, hearted_at: at } : x)));
+    put(on ? new Date().toISOString() : null);
+    try { await giveHeart({ data: { id: m.id, on } }); }
+    catch (e) { put(m.hearted_at); toast.error(e instanceof Error ? e.message : "That didn't work. Try again."); }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,10 +117,17 @@ function ThreadPage() {
         {messages.map((m) => {
           const mine = m.sender_id === meId;
           return (
-            <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+            <div key={m.id} className={`flex items-center ${mine ? "justify-end" : "justify-start"}`}>
               <div className={`max-w-[75%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl px-3 py-2 text-sm ${mine ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
                 <MessageText body={m.body} />
               </div>
+              {mine ? m.hearted_at && (
+                <span role="img" aria-label="They gave this a heart" className="order-first mr-2"><Heart className="h-4 w-4 fill-current text-heart" aria-hidden /></span>
+              ) : (
+                <button type="button" aria-pressed={!!m.hearted_at} aria-label="Give this message a heart" onClick={() => void heart(m)} className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${m.hearted_at ? "text-heart" : "text-muted-foreground hover:text-foreground"}`}>
+                  <Heart className={`h-4 w-4 ${m.hearted_at ? "fill-current" : ""}`} aria-hidden />
+                </button>
+              )}
             </div>
           );
         })}

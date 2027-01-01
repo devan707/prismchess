@@ -721,6 +721,39 @@ def motes(t):
     return f
 
 
+def slash(t):
+    """A sword swings across the square and leaves an arc of light behind it."""
+    f = Frame(1.5, 1.5)
+    swing, fade = out(min(1, t / 0.42), 2.6), 1 - ramp(t, 0.42, 1)
+    cx, cy, r = 0.58, 1.02, 0.66
+    a0, a1 = math.radians(-118), math.radians(28)
+    now = a0 + (a1 - a0) * swing
+    back = a0 + (a1 - a0) * ramp(t, 0.16, 0.8) * 0.9
+    at = lambda a, k: (cx + math.cos(a) * r * k, cy + math.sin(a) * r * k)
+    if now - back > 0.03:
+        n = 22
+        angles = [back + (now - back) * i / n for i in range(n + 1)]
+        outer = [at(a, 1.0) for a in angles]
+        inner = [at(a, 1 - 0.34 * math.sin(math.pi * min(1, i / n * 0.9 + 0.1))) for i, a in enumerate(angles)]
+        edge = [(x * U, y * U) for x, y in outer + inner[::-1]]
+        f.glow(f.mask(lambda d: d.polygon(edge, fill=255), 0.012), ICE, 0.55 * fade)
+        f.glow(f.mask(lambda d: d.polygon(edge, fill=255), 0.045), ICE, 0.4 * fade)
+        f.beam(outer, 0.014, IVORY, 1.5 * fade)
+    # The blade itself, gone once the swing is done.
+    steel = 1 - ramp(t, 0.36, 0.56)
+    if steel > 0.02:
+        d, s = (math.cos(now), math.sin(now)), (-math.sin(now), math.cos(now))
+        p = lambda along, side: (cx + d[0] * along + s[0] * side, cy + d[1] * along + s[1] * side)
+        solid(f, [p(0.7, 0), p(0.6, -0.042), p(0.2, -0.042), p(0.2, 0)], (0.95, 0.97, 1), steel)
+        solid(f, [p(0.7, 0), p(0.6, 0.042), p(0.2, 0.042), p(0.2, 0)], (0.56, 0.62, 0.72), steel)
+        solid(f, [p(0.165, -0.12), p(0.205, -0.12), p(0.205, 0.12), p(0.165, 0.12)], (0.78, 0.6, 0.28), steel)
+        solid(f, [p(0.165, -0.024), p(0.165, 0.024), p(0.03, 0.024), p(0.03, -0.024)], (0.16, 0.12, 0.12), steel)
+        solid(f, [p(0.035, -0.04), p(0.035, 0.04), p(-0.01, 0.04), p(-0.01, -0.04)], (0.78, 0.6, 0.28), steel)
+    if t > 0.2:
+        spray(f, (t - 0.2) / 0.8, 0.78, 0.72, 12, 0.4, 17, [IVORY, GOLD, ICE], length=0.13, width=0.014, gravity=0.08)
+    return f
+
+
 # name: (draw, frames, milliseconds, loops)
 SHEETS = {
     "arrow": (arrow, 8, 480, True),
@@ -750,6 +783,7 @@ SHEETS = {
     "dust": (dust, 10, 460, False),
     "smoulder": (smoulder, 16, 760, False),
     "motes": (motes, 14, 720, False),
+    "slash": (slash, 14, 560, False),
 }
 
 

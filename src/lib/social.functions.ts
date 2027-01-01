@@ -252,7 +252,7 @@ export const getDmThread = createServerFn({ method: "POST" })
       .from("profiles").select("id, username, display_name, avatar, avatar_url").eq("id", otherId).maybeSingle();
     const { data: messages } = await supabase
       .from("dm_messages")
-      .select("id, sender_id, body, created_at, read_at")
+      .select("id, sender_id, body, created_at, read_at, hearted_at")
       .eq("thread_id", data.threadId)
       // The newest ones, when there are very many.
       .order("created_at", { ascending: false })
@@ -274,7 +274,7 @@ export const sendDm = createServerFn({ method: "POST" })
     const { error, data: inserted } = await context.supabase
       .from("dm_messages")
       .insert({ thread_id: data.threadId, sender_id: context.userId, body: data.body })
-      .select("id, sender_id, body, created_at, read_at").single();
+      .select("id, sender_id, body, created_at, read_at, hearted_at").single();
     if (error) throw new Error(error.message);
 
     // Notify the other thread participant.
@@ -314,6 +314,16 @@ export const sendDm = createServerFn({ method: "POST" })
     }
 
     return inserted;
+  });
+
+/** A heart on a message you got, or off again. The database lets nobody heart their own. */
+export const heartDm = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: UuidSchema, on: z.boolean() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { data: done, error } = await context.supabase.from("dm_messages").update({ hearted_at: data.on ? new Date().toISOString() : null }).eq("id", data.id).neq("sender_id", context.userId).select("id");
+    if (error || !done?.length) throw new Error("That didn't work. Try again.");
+    return { ok: true };
   });
 
 export const markDmRead = createServerFn({ method: "POST" })

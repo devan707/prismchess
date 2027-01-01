@@ -314,7 +314,7 @@ function anyAbility(some: PieceId[]): Power {
   if (does === "throw" && rnd() < 0.4) {
     p.pull = true;
     p.far = pick([2, 3, 5, 8]);
-  }
+  } else if (does === "throw" && p.whose && rnd() < 0.5) p.crush = true;
   if ((does === "freeze" || does === "shield") && rnd() < 0.4) p.all = true;
   if ((does === "freeze" || does === "shield") && rnd() < 0.6) p.turns = pick([1, 3, 5, 6]);
   if (does === "burst") p.hits = pick(["one", "blast"]);

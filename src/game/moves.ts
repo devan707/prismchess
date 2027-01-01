@@ -2698,8 +2698,14 @@ function throwsFrom(state: GameState, from: Square, p: Power, i: number): Move[]
     }
     const at = plus(from, d), mate = teammate(state, at, piece.color, named, p.whose);
     if (!mate) continue;
+    let edge = false;
     for (let n = 1; n <= (p.far ?? 3); n++) {
       const to = plus(at, d, n);
+      // There's no board left to land on, so it hits the edge. Only an enemy is taken that way.
+      if (p.crush && !edge && board[to.r]?.[to.c] === undefined) {
+        edge = true;
+        if (mate.color !== piece.color && worksOn("take", registry[mate.id])) out.push(...pastArmor(state, [{ from, to: at, piece, captured: mate, kind: "powerTake", ability: i }]));
+      }
       if (board[to.r]?.[to.c] !== null || stuckAt(state, mate.id, to, mate.color)) continue;
       out.push({ from, to, piece, captured: null, target: mate, kind: "teamThrow", ability: i, mate: { from: at, to } });
     }

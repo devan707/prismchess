@@ -110,3 +110,13 @@
 - [x] Published the feed and posted "New year, new look" with its Home picture
 - [ ] Forum laid out like a standard forum: sections with topic counts and the latest reply (offered, not started)
 - [ ] Later: sponsored spots, always labelled "Sponsored"
+
+## The owner's desk, and the last requests
+
+- [x] One admin page with numbers, everything that needs Devan, the list to build, the helpers and the offers
+- [x] Requests in plain words, approve, reply or decline, and a prompt to paste for one or all of them
+- [x] "I'm away": helper drafts go out after 6 hours for 3 days
+- [x] Hearts on private messages; comments and forum posts had them
+- [x] Asked for and built: a sword swing, Orc and Goblin looks, pushing an enemy into the edge of the board
+- [ ] Devan publishes, then okays the four answers and the news post on the desk
+- [ ] Waiting for the players: Passenger (himyname), tobo (noble_gambit_312), more SCPs (cosmic_king_536)

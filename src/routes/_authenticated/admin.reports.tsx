@@ -6,13 +6,12 @@ import { inbox } from "@/lib/support-inbox";
 import { firstToAnswer } from "@/lib/request-order";
 import {
   adminListReports,
-  adminResolveReport,
-  adminSettlePost,
   adminListAbilityRequests,
   adminResolveAbilityRequest,
 } from "@/lib/admin.functions";
 import { SupportTicket, type SupportMessage } from "@/components/admin/SupportTicket";
 import { MessageTranslation, ReplyTranslation } from "@/components/admin/MessageTranslation";
+import { ReportCard, type Report } from "@/components/admin/ReportCard";
 import { AssignNpc } from "@/components/admin/AssignNpc";
 import { adminListSupportMessages } from "@/lib/support.functions";
 import { Button } from "@/components/ui/button";
@@ -30,7 +29,6 @@ export const Route = createFileRoute("/_authenticated/admin/reports")({
   component: ReportsPage,
 });
 
-type Report = Awaited<ReturnType<typeof adminListReports>>[number];
 type AbilityReq = Awaited<ReturnType<typeof adminListAbilityRequests>>[number];
 
 type Tab = "reports" | "abilities" | "support";
@@ -38,8 +36,6 @@ type Tab = "reports" | "abilities" | "support";
 function ReportsPage() {
   const fetchRole = useServerFn(getMyRole);
   const list = useServerFn(adminListReports);
-  const resolve = useServerFn(adminResolveReport);
-  const settle = useServerFn(adminSettlePost);
   const listAbilities = useServerFn(adminListAbilityRequests);
   const resolveAbility = useServerFn(adminResolveAbilityRequest);
   const listSupport = useServerFn(adminListSupportMessages);
@@ -69,22 +65,6 @@ function ReportsPage() {
 
   if (allowed === null) return <AppShell title="Reports and messages" back="/more"><p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p></AppShell>;
   if (!allowed) return <AppShell title="Reports and messages" back="/more"><p className="py-10 text-center text-sm">This page is for staff.</p></AppShell>;
-
-  const act = async (id: string, status: "resolved" | "dismissed") => {
-    try {
-      await resolve({ data: { reportId: id, status } });
-      toast.success(`Marked ${status}`);
-      reload();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
-  };
-
-  const decide = async (r: Report, putBack: boolean) => {
-    try {
-      await settle({ data: { kind: r.target_type as "game", id: r.target_id, putBack } });
-      toast.success(putBack ? "It's back. Reports can't hide it again." : "Hidden from other players.");
-      reload();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
-  };
 
   const open = abilities.filter((r) => r.status === "pending").sort(firstToAnswer);
   // One with a reply waits for the player, not for the staff.
@@ -131,39 +111,7 @@ function ReportsPage() {
           {!loading && rows.length === 0 ? <EmptyState title="No reports" /> : null}
           <ul className="space-y-2">
             {rows.map((r) => (
-              <li key={r.id} className="prism-panel rounded-xl border p-3 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className={`mr-2 inline-block rounded px-1.5 py-0.5 text-xs first-letter:uppercase ${r.status === "open" ? "bg-primary/15 text-foreground" : "bg-muted text-muted-foreground"}`}>{r.status}</span>
-                    <span className="font-medium first-letter:uppercase">{r.target_type.replace("_", " ")}</span>
-                    {r.post ? null : <code className="ml-2 text-xs text-muted-foreground">{r.target_id}</code>}
-                    {r.post?.hidden ? <span className="ml-2 text-xs text-muted-foreground">Hidden from players</span> : null}
-                  </div>
-                  <div className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString()}</div>
-                </div>
-                {r.post ? (
-                  <Link to={r.post.link as "/"} hash={r.target_type === "comment" ? "comments" : undefined} className="mt-1 block border-l-2 pl-2 text-muted-foreground whitespace-pre-wrap break-words hover:text-foreground">
-                    {r.post.body}
-                  </Link>
-                ) : null}
-                {r.reason ? <><p dir="auto" className="mt-1 whitespace-pre-wrap">{r.reason}</p><MessageTranslation source={{ kind: "report", id: r.id }} original={r.reason} /></> : null}
-                {r.post?.hidden ? (
-                  <div className="mt-2 flex gap-2">
-                    <Button size="sm" onClick={() => decide(r, true)}>Put it back</Button>
-                    {r.status === "open" ? <Button size="sm" variant="outline" onClick={() => decide(r, false)}>Keep it hidden</Button> : null}
-                  </div>
-                ) : r.status === "open" ? (
-                  <div className="mt-2 flex gap-2">
-                    {r.post ? <Button size="sm" onClick={() => decide(r, false)}>Hide it</Button> : null}
-                    <Button size="sm" variant={r.post ? "outline" : "default"} onClick={() => act(r.id, "resolved")}>Resolve</Button>
-                    <Button size="sm" variant="outline" onClick={() => act(r.id, "dismissed")}>Dismiss</Button>
-                  </div>
-                ) : (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Handled {r.handled_at ? new Date(r.handled_at).toLocaleString() : ""}{r.resolution ? ` · ${r.resolution}` : ""}
-                  </p>
-                )}
-              </li>
+              <ReportCard key={r.id} report={r} onChange={reload} />
             ))}
           </ul>
         </>

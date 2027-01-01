@@ -30,3 +30,8 @@ export type Askable = (typeof ASKABLE)[number];
 
 /** Letters that mean something in a search stay plain letters. */
 export const plainSearch = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&").replace(/[,()"]/g, " ").trim()}%`;
+
+/** Whether a waiting draft may go out while the owner is away. Never an update, a new topic or a letter, never one
+ *  the owner said something about, and never one that failed to go out. */
+export const mayGoAlone = (row: { kind: NpcPost; why: string; close_started?: boolean }) =>
+  !hasTitle(row.kind) && row.kind !== "letter" && !row.close_started && !row.why.startsWith("Staff: ") && !/^It didn't go out|^The bug is fixed/.test(row.why);

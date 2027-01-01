@@ -57,7 +57,7 @@ function anyValue(l: Line, part: string): string | undefined {
 }
 function anyLine(k: Exclude<Line["k"], "path" | "kept">, set: Line["v"] = {}): Line {
   let l = line(k, set);
-  for (const part of Object.keys({ ...KIND[k].start, dir: "", who: "", where: "", reach: "", whose: "", turns: "", sides: "", many: "", room: "", kings: "", spot: "", life: "", at: "" })) {
+  for (const part of Object.keys({ ...KIND[k].start, dir: "", who: "", where: "", reach: "", whose: "", turns: "", sides: "", many: "", room: "", kings: "", spot: "", life: "", at: "", wall: "" })) {
     if (part in set || rnd() < 0.35) continue;
     const v = anyValue(l, part);
     if (v !== undefined) l = setPart(l, part, v);

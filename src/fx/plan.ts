@@ -7,7 +7,7 @@ import type { SoundName } from "@/audio/sounds";
 import type { GameState, Move, Piece, Square } from "@/game/types";
 import { bodyAt, broad, cellsOf, firstOf, isFirst, tall } from "@/game/big";
 import { matesOf } from "@/game/moves";
-import { isPowerMove } from "@/game/powers";
+import { abilitiesOf, isPowerMove } from "@/game/powers";
 import {
   captureFx,
   captureSound,
@@ -156,7 +156,8 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
     breaks(plan, prev, move, hit);
   } else if (move.kind === "powerTake") {
     // A power reaches over anything, so it strikes from above unless the maker gave the piece a shot.
-    const pick = def?.fx?.shot ? shotFx(def) : "lightning";
+    // One that's pushed into the edge bursts there.
+    const pick = abilitiesOf(def)[move.ability ?? -1]?.does === "throw" ? "explosion" : def?.fx?.shot ? shotFx(def) : "lightning";
     const how = pickOr(FX[pick].exit);
     const lands = attack(plan, pick, from, to, lost, how, thud);
     if (lands) leaving = how;

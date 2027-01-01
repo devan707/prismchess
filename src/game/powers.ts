@@ -78,6 +78,9 @@ export interface Power {
   kings?: true;
   /** Throw: the other way round. The first piece in a line, up to so far away, comes right beside it. */
   pull?: true;
+  /** Throw, of the other side's pieces: one that reaches the edge of the board before it has gone that far is
+   *  crushed there, and taken. Otherwise it only lands where there's room. */
+  crush?: true;
   /** Freeze and shield: for this many turns. Left out: 2. */
   turns?: number;
   /** Again: the extra move has to take something. */
@@ -399,7 +402,7 @@ export function knownPower(p: Power | undefined): Power | undefined {
     case "grow": return names && !p.when ? p : undefined;
     case "leave": return names && !p.when && (!p.each || aroundPlaces(p.dir)) ? p : undefined;
     case "castle":
-    case "throw": return whole(p.far, 1, MAX_FAR) && !p.when && (p.whose === undefined || (p.does === "throw" && p.whose !== "self")) ? p : undefined;
+    case "throw": return whole(p.far, 1, MAX_FAR) && !p.when && (p.whose === undefined || (p.does === "throw" && p.whose !== "self")) && (p.crush === undefined || (p.crush === true && p.does === "throw" && !p.pull && !!p.whose)) ? p : undefined;
     case "swap": return p.whose !== "self" && (p.kings === undefined || (p.kings === true && p.whose !== "foes")) ? p : undefined;
     case "freeze":
     case "shield": return (p.all === undefined || p.all === true) && (p.turns === undefined || whole(p.turns, 1, MAX_TURNS)) ? p : undefined;

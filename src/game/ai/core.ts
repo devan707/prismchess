@@ -350,6 +350,8 @@ export interface PowerType {
   wide: Map<number, Int16Array>;
   /** By type: may this power be used on it, or bring it in? */
   ok: boolean[];
+  /** By type: may a throw crush it against the edge of the board? Empty when it never does. */
+  hits: boolean[];
   /** The types a summon can bring in. */
   types: number[];
   fresh: number;
@@ -658,7 +660,7 @@ export class Rules {
 
   private powerOf(t: PieceType, power: Power, i: number): PowerType | null {
     if (power.does === "again" || power.does === "dash")
-      return { kind: power.does === "dash" ? K_DASH : K_AGAIN, p: power, dirs: [], min: 1, max: 0, reach: [], wide: new Map(), ok: [], types: [], fresh: waitBits(freshOf(power), i), ring: null };
+      return { kind: power.does === "dash" ? K_DASH : K_AGAIN, p: power, dirs: [], min: 1, max: 0, reach: [], wide: new Map(), ok: [], hits: [], types: [], fresh: waitBits(freshOf(power), i), ring: null };
     if (!isAction(power)) return null;
     const kind = isSteady(power) ? K_VOLLEY : KIND_NAME.indexOf(POWERS[power.does].kind);
     const named = powerPieces(t.def, power);
@@ -691,6 +693,7 @@ export class Rules {
       reach,
       wide: new Map(),
       ok,
+      hits: power.crush ? this.types.map((x) => worksOn("take", x.def)) : [],
       types: this.types.flatMap((_, k) => (ok[k] ? [k] : [])),
       fresh: waitBits(freshOf(power), i),
       ring: power.does === "summon" && power.each ? this.ringOf(t, power) : null,
@@ -3549,8 +3552,13 @@ export class Position {
         if (at < 0 || !this.joins(at, us, power)) continue;
         const stuck = this.walks(R.types[typeOf(bd[at])]),
           its = bd[at] & 1;
+        let edge = false;
         for (let k = 1; k <= power.p.far!; k++) {
           const q = this.shift(at, k * dr, k * dc);
+          if (power.p.crush && !edge && q < 0) {
+            edge = true;
+            if (its !== us && power.hits[typeOf(bd[at])] && !(bd[at] & SHIELD_BITS) && !this.armoured(at, bd[at], s, T) && !this.boosted(at, "shot", this.side(at, s))) out[n++] = mk(s, at, K_PTAKE, tag);
+          }
           if (q >= 0 && !bd[q] && !(stuck && R.farSide(q, its))) out[n++] = mk(s, q, kind, tag);
         }
       }

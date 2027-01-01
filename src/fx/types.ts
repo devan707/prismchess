@@ -20,7 +20,8 @@ export type AttackFx =
   | "shark"
   | "fire"
   | "burst"
-  | "snowball";
+  | "snowball"
+  | "slash";
 
 /** How a captured piece leaves the board. Stored by name too. */
 export type Exit =

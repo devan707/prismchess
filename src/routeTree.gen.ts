@@ -54,6 +54,7 @@ import { Route as PiecesNewRouteImport } from './routes/pieces.new'
 import { Route as QuestsIdRouteImport } from './routes/quests.$id'
 import { Route as RealmsIdRouteImport } from './routes/realms.$id'
 import { Route as VIdRouteImport } from './routes/v.$id'
+import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminAnnouncementsRouteImport } from './routes/_authenticated/admin.announcements'
 import { Route as AuthenticatedAdminArtRouteImport } from './routes/_authenticated/admin.art'
 import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin.audit'
@@ -308,6 +309,11 @@ const VIdRoute = VIdRouteImport.update({
   path: '/v/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAdminAnnouncementsRoute =
   AuthenticatedAdminAnnouncementsRouteImport.update({
     id: '/admin/announcements',
@@ -523,6 +529,7 @@ export interface FileRoutesByFullPath {
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/multiplayer/join/$token': typeof MultiplayerJoinTokenRoute
   '/pieces/$slug/edit': typeof PiecesSlugEditRoute
+  '/admin/': typeof AuthenticatedAdminIndexRoute
   '/messages/': typeof AuthenticatedMessagesIndexRoute
   '/multiplayer/': typeof AuthenticatedMultiplayerIndexRoute
   '/admin/npcs/$key': typeof AuthenticatedAdminNpcsKeyRoute
@@ -595,6 +602,7 @@ export interface FileRoutesByTo {
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/multiplayer/join/$token': typeof MultiplayerJoinTokenRoute
   '/pieces/$slug/edit': typeof PiecesSlugEditRoute
+  '/admin': typeof AuthenticatedAdminIndexRoute
   '/messages': typeof AuthenticatedMessagesIndexRoute
   '/multiplayer': typeof AuthenticatedMultiplayerIndexRoute
   '/admin/npcs/$key': typeof AuthenticatedAdminNpcsKeyRoute
@@ -671,6 +679,7 @@ export interface FileRoutesById {
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/multiplayer/join/$token': typeof MultiplayerJoinTokenRoute
   '/pieces/$slug_/edit': typeof PiecesSlugEditRoute
+  '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/messages/': typeof AuthenticatedMessagesIndexRoute
   '/_authenticated/multiplayer/': typeof AuthenticatedMultiplayerIndexRoute
   '/_authenticated/admin/npcs_/$key': typeof AuthenticatedAdminNpcsKeyRoute
@@ -747,6 +756,7 @@ export interface FileRouteTypes {
     | '/api/public/unsubscribe'
     | '/multiplayer/join/$token'
     | '/pieces/$slug/edit'
+    | '/admin/'
     | '/messages/'
     | '/multiplayer/'
     | '/admin/npcs/$key'
@@ -819,6 +829,7 @@ export interface FileRouteTypes {
     | '/api/public/unsubscribe'
     | '/multiplayer/join/$token'
     | '/pieces/$slug/edit'
+    | '/admin'
     | '/messages'
     | '/multiplayer'
     | '/admin/npcs/$key'
@@ -894,6 +905,7 @@ export interface FileRouteTypes {
     | '/api/public/unsubscribe'
     | '/multiplayer/join/$token'
     | '/pieces/$slug_/edit'
+    | '/_authenticated/admin/'
     | '/_authenticated/messages/'
     | '/_authenticated/multiplayer/'
     | '/_authenticated/admin/npcs_/$key'
@@ -1269,6 +1281,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/admin/': {
+      id: '/_authenticated/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/announcements': {
       id: '/_authenticated/admin/announcements'
       path: '/admin/announcements'
@@ -1524,6 +1543,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHistoryIdRoute: typeof AuthenticatedHistoryIdRoute
   AuthenticatedOwnIdRoute: typeof AuthenticatedOwnIdRoute
   AuthenticatedUUsernameRoute: typeof AuthenticatedUUsernameRoute
+  AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedAdminNpcsKeyRoute: typeof AuthenticatedAdminNpcsKeyRoute
 }
 
@@ -1552,6 +1572,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHistoryIdRoute: AuthenticatedHistoryIdRoute,
   AuthenticatedOwnIdRoute: AuthenticatedOwnIdRoute,
   AuthenticatedUUsernameRoute: AuthenticatedUUsernameRoute,
+  AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
   AuthenticatedAdminNpcsKeyRoute: AuthenticatedAdminNpcsKeyRoute,
 }
 

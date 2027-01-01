@@ -636,10 +636,60 @@ export type Database = {
           },
         ]
       }
+      desk_notes: {
+        Row: {
+          advice: string | null
+          approved_at: string | null
+          build_state: string | null
+          built_at: string | null
+          created_at: string
+          fit: string | null
+          kind: string
+          owner_note: string | null
+          size: string | null
+          target_id: string
+          tries: number
+          updated_at: string
+          wants: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          advice?: string | null
+          approved_at?: string | null
+          build_state?: string | null
+          built_at?: string | null
+          created_at?: string
+          fit?: string | null
+          kind: string
+          owner_note?: string | null
+          size?: string | null
+          target_id: string
+          tries?: number
+          updated_at?: string
+          wants?: string | null
+        }
+        Update: {
+          advice?: string | null
+          approved_at?: string | null
+          build_state?: string | null
+          built_at?: string | null
+          created_at?: string
+          fit?: string | null
+          kind?: string
+          owner_note?: string | null
+          size?: string | null
+          target_id?: string
+          tries?: number
+          updated_at?: string
+          wants?: string | null
+        }
+        Relationships: []
+      }
       dm_messages: {
         Row: {
           body: string
           created_at: string
+          hearted_at: string | null
           id: string
           read_at: string | null
           sender_id: string
@@ -649,6 +699,7 @@ export type Database = {
         Insert: {
           body: string
           created_at?: string
+          hearted_at?: string | null
           id?: string
           read_at?: string | null
           sender_id: string
@@ -657,6 +708,7 @@ export type Database = {
         Update: {
           body?: string
           created_at?: string
+          hearted_at?: string | null
           id?: string
           read_at?: string | null
           sender_id?: string
@@ -1893,17 +1945,20 @@ export type Database = {
       }
       npcs: {
         Row: {
+          alone_until: string | null
           id: string
           key: string
           on_duty: boolean
         }
         ComputedFields: never
         Insert: {
+          alone_until?: string | null
           id: string
           key: string
           on_duty?: boolean
         }
         Update: {
+          alone_until?: string | null
           id?: string
           key?: string
           on_duty?: boolean

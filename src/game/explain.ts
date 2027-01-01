@@ -338,7 +338,7 @@ export function abilityInWords(p: Power, fixed = false): string[] {
   if (p.does === "throw" && p.pull)
     return [`${whenOf(p)} it can pull ${some ?? (p.whose === "foes" ? "an enemy" : p.whose === "both" ? "any piece" : "one of your pieces")} in line with it, up to ${count(p.far!)} away, right beside it. Nothing may stand between them.`];
   if (p.does === "throw")
-    return [`${whenOf(p)} it can throw ${some ?? (p.whose === "foes" ? "an enemy" : p.whose === "both" ? "any piece" : "one of your pieces")} beside it up to ${count(p.far!)} further, over anything. It lands on an empty square.`];
+    return [`${whenOf(p)} it can throw ${some ?? (p.whose === "foes" ? "an enemy" : p.whose === "both" ? "any piece" : "one of your pieces")} beside it up to ${count(p.far!)} further, over anything. It lands on an empty square.`, ...(p.crush ? ["An enemy that hits the edge of the board on the way is crushed there, and taken."] : [])];
   const { verb, any, after, note } = POWERS[(p as Action).does];
   const lostBy = p.does === "return" && p.whose ? ` that ${p.whose === "both" ? "either" : "the other"} side has lost` : "";
   const what = lostBy ? `${some ?? "a piece"}${lostBy},` : p.does === "become" ? some! : p.does === "swap" && p.whose && !some ? (p.whose === "foes" ? "an enemy" : "any piece")

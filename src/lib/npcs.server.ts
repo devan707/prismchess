@@ -12,8 +12,9 @@ import { bugCloseReady, bugFixedReply, sortBug, type SortedBug } from "@/lib/bug
 import { closeMark, finishClosing, shouldReopenClose, type CloseRow } from "@/lib/ability-close";
 import { ALREADY, alreadyAsk, alreadyDoes, alreadyLine, clarifyAsk, clarifyRules, DOES, ON_THE_LIST, PASSED_ON, AGAIN, againFor, ideasFor, NEW_LOOK, newLookAsk, notesOf, passed, promptFor, readAgain, readClarity, rulesFor, speak, staffNote, triedOf, withNote, wishWith, wrongInUpdate, wrongWith, type About, type Lesson, type NpcKind, type NpcPost, type NpcTalk, type Talk, type Think } from "@/lib/npc-voice";
 import { taughtTo, type Taught } from "@/lib/npc-book.server";
+import { AWAY_WAITS_HOURS } from "@/lib/desk";
 import { FIRST_CHECKED, NPCS, npcById, npcOf, type Npc } from "@/lib/npcs";
-import { hasTitle } from "@/lib/npc-chat";
+import { hasTitle, mayGoAlone } from "@/lib/npc-chat";
 import { withinLimit } from "@/lib/rate-limit.server";
 import { blankEmails } from "@/lib/support-words";
 
@@ -76,6 +77,7 @@ export async function npcRound(): Promise<void> {
   const working = NPCS.filter((n) => on?.some((o) => o.id === n.id));
   if (!working.length) return;
   if (await reopenClosing(working)) return;
+  await letOut();
   if (await postDue(working)) return;
   if (!process.env.LOVABLE_API_KEY) return;
   // Somebody who wrote to one of them in private is waiting, so that comes before looking around.
@@ -668,6 +670,20 @@ async function closeUnfinished(id: string): Promise<boolean> {
   if (!parent.list_told_at) return true;
   const { data: attached } = must(await db.from("piece_ability_requests").select("id").eq("list_same_as", id).is("list_told_at", null).limit(1));
   return !!attached?.length;
+}
+
+/** The owner is away and said so. What has waited a few hours gets its turn, one each round, the same way as what
+ *  they okay themselves. Nothing that says something is built: that's only true once it's published. */
+async function letOut(): Promise<void> {
+  const { data: alone } = await db.from("npcs").select("id").eq("on_duty", true).gt("alone_until", new Date().toISOString());
+  if (!alone?.length) return;
+  const { data } = await db.from("npc_replies").select("id, kind, target_id, why, close_started").eq("status", "waiting").in("npc_id", alone.map((n) => n.id)).is("asked_by", null).lt("created_at", ago(AWAY_WAITS_HOURS * 3_600_000)).order("created_at").limit(20);
+  for (const row of data ?? []) {
+    if (!mayGoAlone(row as Pick<NpcRow, "kind" | "why" | "close_started">)) continue;
+    if (row.kind === "request" && await closeUnfinished(row.target_id as string)) continue;
+    await db.from("npc_replies").update({ status: "ready", post_after: row.kind === "message" ? new Date().toISOString() : await nextTurn() }).eq("id", row.id).eq("status", "waiting");
+    return;
+  }
 }
 
 /** Posts the one that's been due the longest. True when there was one. */
