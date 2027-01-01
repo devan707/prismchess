@@ -36,7 +36,7 @@ test("a badge that takes shards, or what other people do, isn't a quick way", ()
 
 test("the raid level they haven't won, and never a quest that's still closed", () => {
   const quest = (badges: string[]) => waysToMore({ ...NEW, badges }, 9).find((x) => x.kind === "quest");
-  expect([quest([])!.what, quest([])!.shards]).toEqual(["Win Dungeon Raid on Easy", 100]);
+  expect([quest([])!.what, quest([])!.shards]).toEqual(["Win The Escape on Easy", 25]);
   expect(quest(["dungeon-raid-easy"])!.what).toBe("Win Dungeon Raid on Medium");
   const raid = ["easy", "normal", "hard", "impossible"].map((l) => `dungeon-raid-${l}`);
   expect(quest(raid)!.what).toBe("Win The Escape on Easy");
