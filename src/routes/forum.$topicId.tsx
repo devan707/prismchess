@@ -27,7 +27,8 @@ import { postPictures, videoIn } from "@/lib/post-media";
 import { PostBody } from "@/components/announcements/PostBody";
 import { HiddenNote } from "@/components/HiddenNote";
 
-import { OutsideLink, ShowcaseChips, ShowcaseFacts, ShowcaseTools, TestQuestion } from "@/components/forum/Showcase";
+import { OutsideGame } from "@/components/forum/OutsideGame";
+import { ShowcaseChips, ShowcaseFacts, ShowcaseTools, TestQuestion } from "@/components/forum/Showcase";
 import { playableHere } from "@/lib/showcase";
 
 export const Route = createFileRoute("/forum/$topicId")({
@@ -178,6 +179,7 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
   const onBlocked = () => { forgetFeed(); void load(); };
   const playable = playableHere(topic);
   const mine = !!me && me.id === topic.author_id;
+  const outside = topic.stage === "elsewhere" || topic.stage === "idea";
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -202,12 +204,17 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
             : words && <div className="mt-3 break-words"><PostBody body={words} pictures={topic.pictures} links={!!topic.update_kind} /></div>}
           {video && <div className="mt-4"><PostVideoPlayer video={video} /></div>}
           {postPictures(topic.pictures).length > 0 && <div className="mt-4"><PostPictures pictures={topic.pictures} /></div>}
-          {(topic.board || topic.shared || topic.shared_design || topic.shared_design_name) && (
+          {!outside && (topic.board || topic.shared || topic.shared_design || topic.shared_design_name) && (
             <div className="mt-4">
               <WithPost topicId={topic.id} card={topic.shared} board={topic.board} own={topic.shared_design_name ?? (topic.shared_design ? "Custom game" : null)} joinTo={joinTo} />
             </div>
           )}
-          {topic.stage && <div className="mt-4 space-y-3 empty:hidden"><OutsideLink url={topic.outside_url} playable={playable} /><ShowcaseFacts t={topic} /></div>}
+          {outside && (
+            <div className="mt-4">
+              <OutsideGame joinTo={joinTo} game={{ id: topic.id, title: topic.title, stage: topic.stage, url: topic.outside_url, card: topic.shared, own_board: topic.shared_design_name ?? (topic.shared_design ? "Custom game" : null), note: null, score: topic.score, rated: topic.rated, tried: topic.tried, opens: topic.opens, mine }} />
+            </div>
+          )}
+          {topic.stage && <div className="mt-4 empty:hidden"><ShowcaseFacts t={topic} /></div>}
           <HiddenNote hidden={topic.is_hidden} />
         </div>
         <PostFoot post={topic} title={topic.title} replies={replies.length} onTap={(code) => void onTap("topic", topic, code)} joinTo={joinTo} here />

@@ -3,10 +3,14 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import type { AdminAction } from "@/components/admin/AdminMenu";
 import { WhatsNewCard } from "@/components/announcements/WhatsNewCard";
 import { NewPieces, OpenChallenge } from "@/components/community/AutoCards";
-import { changeTopic } from "@/components/community/feed-store";
+import { changeTopic, forgottenAt } from "@/components/community/feed-store";
 import { useOnSight } from "@/components/community/OnSight";
 import { PostCard } from "@/components/community/PostCard";
 import { useReacting } from "@/components/community/Reactions";
+import { InviteCard, LeadersCard } from "@/components/home-feed/Invites";
+import { NewsCard, newsSeen } from "@/components/home-feed/NewsCard";
+import { PostButton } from "@/components/home-feed/PostButton";
+import { Sight } from "@/components/home-feed/Sight";
 import { TryCard } from "@/components/home-feed/TryCard";
 import { useCentered } from "@/components/home-feed/useCentered";
 import { AddToHomeScreenCard } from "@/components/home/AddToHomeScreen";
@@ -32,13 +36,18 @@ import { Input } from "@/components/ui/input";
 import { BUILTIN_GAMES, loadSavedGames, type SavedGame } from "@/game/library";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { adminSetTopicFlags } from "@/lib/admin.functions";
+import { recentNews, type NewsItem } from "@/lib/announcements.functions";
 import { readFeed, type FeedItem, type TopicItem } from "@/lib/feed.functions";
-import { noteSeen, readSeen } from "@/lib/feed-seen";
+import { notNow, putAway, readSeen, readTaste, tellAll, visited } from "@/lib/feed-seen";
+import { feedWorth } from "@/lib/feed-stats.functions";
 import { joinPath, useForumViewer } from "@/lib/forum-viewer";
 import { myProgress, type Progress } from "@/lib/get-started";
 import { peopleYouKnow, strongestFirst, type Match } from "@/lib/home";
-import { grow, pick, SHOWS, tagsOf, takeTurns, type Entry, type FeedGameCard, type Seen, type Show, type Slot } from "@/lib/home-feed";
+import { asOne, grow, invitesFor, laneOf, pick, SHOWS, tagsOf, takeTurns, type Did, type Entry, type FeedGameCard, type Invite, type Seen, type Show, type Slot, type Taste } from "@/lib/home-feed";
+import type { Leader } from "@/lib/leaders";
+import { getLeaders } from "@/lib/leaders.functions";
 import { listMyMatches } from "@/lib/multiplayer.functions";
+import { myPosting } from "@/lib/outside.functions";
 import { listMyPieces } from "@/lib/piece-builder.functions";
 import { builtinPost, gamePost } from "@/lib/post";
 import { recentGames, type RecentGame } from "@/lib/recent-games";
@@ -85,7 +94,7 @@ function lookHere(): Here {
 }
 
 /** What an account adds. Null while it loads, and for someone without one. */
-interface Mine { matches: Match[]; friends: Friends; pieces: MyPiece[]; games: MyGame[]; progress: Progress | null }
+interface Mine { matches: Match[]; friends: Friends; pieces: MyPiece[]; games: MyGame[]; progress: Progress | null; posting: { lastPost: string | null; showed: boolean } | null }
 
 // The page comes with the newcomer's Home in it. Anyone else's is put in its
 // place before the first paint, so it never flashes by.
@@ -109,14 +118,15 @@ function Home() {
       setAccount(guest ? "guest" : "player");
       // One part that fails leaves the others standing.
       const or = <T,>(p: Promise<T[]>) => p.catch(() => [] as T[]);
-      const [matches, friends, pieces, games, progress] = await Promise.all([
+      const [matches, friends, pieces, games, progress, posting] = await Promise.all([
         or(listMyMatches()),
         guest ? [] : or(listFriends()),
         guest ? [] : or(listMyPieces()),
         guest ? [] : or(listMyPublishedGames()),
         guest ? null : myProgress().catch(() => null),
+        guest ? null : myPosting().catch(() => null),
       ]);
-      if (alive) setMine({ matches, friends, pieces, games, progress });
+      if (alive) setMine({ matches, friends, pieces, games, progress, posting });
     })().catch(() => { if (alive) setAccount("none"); });
     return () => { alive = false; };
   }, []);
@@ -127,7 +137,10 @@ function Home() {
   const known = account === "none" || mine !== null;
   // An account with nothing in it yet is a newcomer too, so the lessons come first there.
   const newHere = known && matches.length + here.recent.length + here.saved.length + (mine?.pieces.length ?? 0) + (mine?.games.length ?? 0) === 0;
-  const wizardAbove = !here.back || (newHere && !stepsShown);
+  // What the invitations in the feed go by. Null until it's known, so nobody is asked for what they already did.
+  const did = useMemo((): Did | null => (!known ? null : {
+    pieces: mine?.pieces.length ?? 0, games: (mine?.games.length ?? 0) + here.saved.length, lastPost: mine?.posting?.lastPost ?? null, showed: mine?.posting?.showed ?? false,
+  }), [known, mine, here.saved]);
 
   return (
     <AppShell themeSwitch width="cards">
@@ -136,11 +149,7 @@ function Home() {
           <h1 className="sr-only">Prism Chess</h1>
           {/* First until its steps are done or it's closed, whatever else has something to say. */}
           <GetStarted progress={mine?.progress ?? null} loading={!known} signedIn={here.signedIn} onShow={setStepsShown} />
-          {/* Without news there is nothing in here on a phone, so it shouldn't leave a gap either. The news is at the top right. */}
-          <div className="max-lg:has-[>:only-child]:hidden lg:flex lg:flex-row-reverse lg:gap-3 lg:[&>:first-child:not(:last-child)]:flex-1">
-            <WhatsNewCard />
-            <PlayButton className="w-80 only:mx-auto only:w-[28rem]" />
-          </div>
+          <PlayButton className="mx-auto w-[28rem]" />
           {here.signedIn && !known
             // Holds the place, so nothing jumps under a thumb when the games arrive.
             ? <div role="status" aria-label="Loading your games" className="prism-panel h-28 animate-pulse rounded-xl border motion-reduce:animate-none" />
@@ -172,7 +181,7 @@ function Home() {
           <Doors />
         </section>
       )}
-      <Feed player={account === "player"} people={known && here.back ? people : null} wizard={!wizardAbove} />
+      <Feed player={account === "player"} people={known && here.back ? people : null} did={did} back={here.back} />
     </AppShell>
   );
 }
@@ -199,12 +208,13 @@ function WelcomeClip() {
 }
 
 // ── The feed ────────────────────────────────────────────────────────────────
-const FILTERS: [Show | undefined, string][] = [[undefined, "All"], ["new", "New"], ["popular", "Popular"], ["signature", "Signature"], ["pieces", "Pieces"], ["forum", "Forum"]];
+const FILTERS: [Show | undefined, string][] = [[undefined, "All"], ["new", "New"], ["popular", "Popular"], ["signature", "Signature"], ["pieces", "Pieces"], ["showcase", "Showcase"], ["forum", "Forum"]];
 const EMPTY: Record<Show, string> = {
   new: "Nothing new in the last two weeks.",
   popular: "Nothing is popular enough yet. A game gets here with real plays, likes and comments.",
   signature: "No signature games here.",
   pieces: "No new pieces in the feed.",
+  showcase: "Nothing here yet. Made a chess game, here or anywhere else? Yours can be the first.",
   forum: "No posts yet.",
 };
 
@@ -230,37 +240,94 @@ const others = (items: FeedItem[]) => items.flatMap((x): Entry[] =>
 /** How many cards come at a time. */
 const STEP = 10;
 
+/** Before we know what somebody already made, only the places above the first card from us. */
+const SAFE = 6;
+/** Home asks for these one by one, so a busy day of one kind doesn't push out another. */
+const KINDS = ["pieces", "forum", "showcase"] as const;
+type Kind = (typeof KINDS)[number];
+type Next = Record<Kind, string | null>;
+
 /** What the feed has loaded, and the cards in the order they came. */
-interface Loaded { games: Discovery | null; posts: FeedItem[]; next: string | null; slots: Slot[]; seed: number; seen: Seen; failed: boolean }
+interface Loaded {
+  games: Discovery | null; posts: FeedItem[]; next: Next; news: NewsItem[]; leaders: Leader[];
+  slots: Slot[]; seed: number; seen: Seen; taste: Taste; worth: Record<string, number>; failed: boolean;
+}
 /** Kept while somebody looks at a game or a post, so going back finds the feed where they left it. */
 let kept: { viewer: string; at: number; feed: Loaded } | null = null;
 const KEPT_FOR = 15 * 60_000;
 
-const poolOf = (f: Pick<Loaded, "games" | "posts">, extra: Entry[]): Entry[] =>
-  [...gamesFrom(f.games).map((game): Entry => ({ kind: "game", id: game.id, game })), ...others(f.posts), { kind: "dark-prism", id: "dark-prism" }, { kind: "chest", id: "chest" }, { kind: "soon-3d", id: "soon-3d" }, ...extra];
+/** Everything there is. What All may show of it is in `forAll`. */
+const poolOf = (f: Pick<Loaded, "games" | "posts" | "news" | "leaders">, extra: Entry[]): Entry[] => [
+  ...gamesFrom(f.games).map((game): Entry => ({ kind: "game", id: game.id, game })), ...others(f.posts),
+  ...f.news.map((news): Entry => ({ kind: "news", id: `news:${news.id}`, news })),
+  { kind: "dark-prism", id: "dark-prism" }, { kind: "chest", id: "chest" }, { kind: "soon-3d", id: "soon-3d" },
+  ...(f.leaders.length ? [{ kind: "leaders" as const, id: "leaders" }] : []), ...extra,
+];
+/** All has the posts that got in, and a demo and its post count as one thing. */
+const forAll = (pool: Entry[], slots: Slot[], lead: string | null): Entry[] =>
+  asOne(pool.filter((e) => e.kind !== "topic" || e.topic.in_all), new Set([...slots.map((s) => s.id), ...(lead ? [lead] : [])]));
 const leadOf = (d: Discovery | null) => { const g = d?.week ?? d?.featured[0]; return g ? `published:${g.slug}` : null; };
 
 /** Games, pieces, posts and our own cards in one list that doesn't end. src/lib/home-feed.ts has the order. */
-function Feed({ player, people, wizard }: { player: boolean; people: ReturnType<typeof peopleYouKnow> | null; wizard: boolean }) {
+function Feed({ player, people, did, back }: {
+  player: boolean; people: ReturnType<typeof peopleYouKnow> | null;
+  /** What they made and posted before. Null until it's known. */
+  did: Did | null;
+  /** They were here before, so the news is in the feed instead of above it. */
+  back: boolean;
+}) {
   const { show, q = "" } = Route.useSearch();
   const navigate = Route.useNavigate();
   const viewer = useForumViewer();
-  const [feed, setFeed] = useState<Loaded | null>(() => (kept && Date.now() - kept.at < KEPT_FOR ? kept.feed : null));
+  const [feed, setFeed] = useState<Loaded | null>(() => (kept && Date.now() - kept.at < KEPT_FOR && kept.at > forgottenAt() ? kept.feed : null));
   const now = useRef(feed);
   now.current = feed;
   const busy = useRef(false);
   const top = useRef<HTMLDivElement>(null);
-  const extra = useMemo((): Entry[] => [...(people ? [{ kind: "people" as const, id: "people" }] : []), ...(wizard ? [{ kind: "wizard" as const, id: "wizard" }] : [])], [people, wizard]);
-  const extras = useRef(extra);
-  extras.current = extra;
+  const [away, setAway] = useState<string[]>([]);
+  useEffect(() => setAway(putAway()), []);
+  const ready = did !== null;
+  const extra = useMemo((): Entry[] => [
+    ...(people ? [{ kind: "people" as const, id: "people" }] : []),
+    ...(did ? invitesFor(did, away) : []).map((kind): Entry => ({ kind, id: kind })),
+  ], [people, did, away]);
+  const extras = useRef({ extra, ready });
+  extras.current = { extra, ready };
+  const wasBack = useRef(back);
+  wasBack.current = back;
 
+  /** Adds `n` more cards under the ones there are. */
+  const grown = (f: Loaded, n: number, repeat = false): Slot[] => {
+    const lead = leadOf(f.games), newest = f.news[0], news = newest && `news:${newest.id}`;
+    const unread = !!newest && newsSeen() !== newest.id;
+    // A newcomer missed nothing yet, and has the newest news above the feed.
+    const all = forAll(poolOf(f, extras.current.extra), f.slots, lead).filter((e) => wasBack.current || e.kind !== "news");
+    return grow(f.slots, all, n, { seen: f.seen, taste: f.taste, worth: f.worth, seed: f.seed, lead, second: wasBack.current && unread ? news : null, repeat });
+  };
   const load = useCallback(async () => {
-    const [g, f] = await Promise.allSettled([listDiscoveryGames(), readFeed({ data: { outside: true } })]);
-    const got = {
-      games: g.status === "fulfilled" ? g.value : null, posts: f.status === "fulfilled" ? f.value.items : [], next: f.status === "fulfilled" ? f.value.next : null,
-      seed: Math.floor(Math.random() * 2 ** 31), seen: readSeen(), failed: g.status === "rejected" || f.status === "rejected",
+    const [g, n, w, l, ...pages] = await Promise.allSettled([
+      listDiscoveryGames(), recentNews(), feedWorth(), getLeaders({ data: { only: "makers", most: 5 } }), ...KINDS.map((only) => readFeed({ data: { only } })),
+    ]);
+    const got: Loaded = {
+      games: g.status === "fulfilled" ? g.value : null, news: n.status === "fulfilled" ? n.value : [], worth: w.status === "fulfilled" ? w.value : {}, leaders: l.status === "fulfilled" ? l.value.boards.makers ?? [] : [],
+      posts: pages.flatMap((p) => (p.status === "fulfilled" ? p.value.items : [])),
+      next: Object.fromEntries(KINDS.map((k, i) => { const p = pages[i]; return [k, p?.status === "fulfilled" ? p.value.next : null]; })) as Next,
+      seed: Math.floor(Math.random() * 2 ** 31), seen: readSeen(), taste: readTaste(), slots: [], failed: g.status === "rejected" || pages.some((p) => p.status === "rejected"),
     };
-    setFeed({ ...got, slots: grow([], poolOf(got, extras.current), STEP, { ...got, lead: leadOf(got.games) }) });
+    setFeed({ ...got, slots: grown(got, extras.current.ready ? STEP : SAFE) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // The cards from us come once we know who they fit.
+  useEffect(() => {
+    if (ready && feed && feed.slots.length < STEP) setFeed((f) => (f && f.slots.length < STEP ? { ...f, slots: grown(f, STEP - f.slots.length) } : f));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, !feed]);
+  // What people look at goes on now and then, and when they leave.
+  useEffect(() => {
+    visited();
+    const every = setInterval(tellAll, 30_000), hidden = () => { if (document.hidden) setTimeout(tellAll, 0); };
+    document.addEventListener("visibilitychange", hidden);
+    return () => { clearInterval(every); document.removeEventListener("visibilitychange", hidden); setTimeout(tellAll, 0); };
   }, []);
   // A player's own feed leaves out whoever they blocked, so one kept for somebody else doesn't count.
   useEffect(() => { if (!now.current) void load(); }, [load]);
@@ -276,31 +343,40 @@ function Feed({ player, people, wizard }: { player: boolean; people: ReturnType<
     if (!f || busy.current) return;
     busy.current = true;
     try {
-      let { posts, next } = f;
+      if (all && !extras.current.ready) return; // the effect above goes on once it's known
+      let { posts } = f;
+      const next = { ...f.next };
       const placed = new Set(f.slots.map((s) => s.id));
-      // Older posts come before anything comes again.
-      if (next && (!all || poolOf(f, extra).filter((e) => !placed.has(e.id)).length < STEP)) {
-        const page = await readFeed({ data: { before: next } }).catch(() => null);
+      const left = (k: Kind) => forAll(poolOf(f, []), f.slots, null).filter((e) => !placed.has(e.id) && laneOf(e) === ({ pieces: "piece", forum: "forum", showcase: "outside" } as const)[k]).length;
+      // Older ones come before anything comes again. A filter asks only for its own.
+      const wanted = KINDS.filter((k) => next[k] && (all ? left(k) < 3 : q.trim() || show === k || (show === "new" && k === "pieces")));
+      const pages = await Promise.all(wanted.map((only) => readFeed({ data: { only, before: next[only] } }).catch(() => null)));
+      wanted.forEach((k, i) => {
+        const page = pages[i];
         if (page) {
           const has = new Set(posts.map((x) => x.id));
           posts = [...posts, ...page.items.filter((x) => !has.has(x.id))];
-          next = page.next;
-        } else if (!all) next = null;
-      }
-      setFeed((was) => was && { ...was, posts, next, slots: all ? grow(was.slots, poolOf({ games: was.games, posts }, extra), STEP, { seen: was.seen, seed: was.seed, repeat: true }) : was.slots });
+          next[k] = page.next;
+        } else if (!all) next[k] = null;
+      });
+      setFeed((was) => { if (!was) return was; const now = { ...was, posts, next }; return { ...now, slots: all ? grown(now, STEP, true) : was.slots }; });
     } finally { busy.current = false; }
   };
 
+  /** News they closed or read. */
+  const [closed, setClosed] = useState<string[]>([]);
   const pool = useMemo(() => (feed ? poolOf(feed, extra) : []), [feed, extra]);
   const list = useMemo((): { key: string; entry: Entry; again: boolean }[] => {
     if (!all) return pick(pool, show, q).map((entry) => ({ key: entry.id, entry, again: false }));
     const byId = new Map(pool.map((e) => [e.id, e]));
-    return (feed?.slots ?? []).flatMap((s) => { const entry = byId.get(s.id); return entry ? [{ key: s.key, entry, again: s.again }] : []; });
-  }, [all, feed, pool, show, q]);
+    return (feed?.slots ?? []).flatMap((s) => { const entry = byId.get(s.id); return entry && !closed.includes(s.key) ? [{ key: s.key, entry, again: s.again }] : []; });
+  }, [all, feed, pool, show, q, closed]);
   const { open, put, tryIt, close } = useCentered(list);
   const firstAgain = list.find((x) => x.again)?.key;
   const lead = leadOf(feed?.games ?? null);
-  const goesOn = all ? list.length > 0 : !!feed?.next && show !== "popular" && show !== "signature";
+  const goesOn = all ? list.length > 0 && ready : !!feed && (show === "pieces" || show === "forum" || show === "showcase" ? !!feed.next[show] : show === "new" ? !!feed.next.pieces : !show && KINDS.some((k) => feed.next[k]));
+  const newest = feed?.news[0]?.id;
+  const putOff = (kind: Invite) => { notNow(kind); setAway(putAway()); };
 
   const onTap = useReacting((id, to) => setFeed((f) => f && { ...f, posts: changeTopic(f.posts, id, to) }));
   const { isModOrAdmin } = useIsAdmin();
@@ -346,9 +422,11 @@ function Feed({ player, people, wizard }: { player: boolean; people: ReturnType<
       // Its two columns are for a full page. In the feed it stays one.
       case "dark-prism": return <div className="lg:[&_.overflow-hidden.p-0]:block!"><RealmCard realm={REALMS[0]} heading="Dark Prism" /></div>;
       case "chest": return <ChestCard player={player} />;
-      case "wizard": return <WizardCard />;
+      case "news": return <NewsCard news={e.news} newest={back && e.news.id === newest} onDone={() => setClosed((c) => [...c, key])} />;
+      case "leaders": return <LeadersCard rows={feed?.leaders ?? []} />;
       case "people": return <People people={people ?? []} />;
       case "soon-3d": return <ComingSoon3D signedIn={player} />;
+      case "make-piece": case "make-game": case "talk": case "show": { const { kind } = e as { kind: Invite }; return <InviteCard kind={kind} onAway={() => putOff(kind)} />; }
     }
   };
 
@@ -356,11 +434,13 @@ function Feed({ player, people, wizard }: { player: boolean; people: ReturnType<
     <div className="mt-6 border-t pt-4 lg:grid lg:grid-cols-[12rem_minmax(0,40rem)] lg:justify-center lg:gap-x-10 lg:pt-6">
       <aside className="hidden lg:block">
         <div className="sticky top-20 space-y-4">
+          <PostButton />
           {search()}
           <div role="group" aria-label="What to show" className="space-y-0.5">{filter("flex min-h-11 w-full items-center text-sm")}</div>
         </div>
       </aside>
       <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+        <PostButton round />
         <div ref={top} id="feed" className="scroll-mt-16" />
         <h2 className="sr-only">Feed</h2>
         <div className="sticky top-[var(--bar)] z-20 -mx-3 border-b bg-background/95 px-3 py-1 backdrop-blur-xl sm:-mx-4 sm:px-4 lg:hidden">
@@ -368,14 +448,11 @@ function Feed({ player, people, wizard }: { player: boolean; people: ReturnType<
         </div>
         <div aria-label="Feed" role="feed" aria-busy={!feed} className="space-y-4 pt-3 lg:pt-0">
           {feed?.failed && <div role="alert" className="prism-panel flex items-center justify-between gap-3 rounded-xl border p-4 text-sm">Some of the feed couldn't be loaded.<Button variant="outline" onClick={() => void load()}>Try again</Button></div>}
-          {all && (
-            <Link to="/forum/new" className="flex min-h-11 items-center rounded-md border border-input bg-background/50 px-3 text-sm text-muted-foreground transition hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Ask, or show something you made</Link>
-          )}
           {!feed ? (
             <div role="status" aria-label="Loading the feed" className="prism-panel h-[32rem] animate-pulse rounded-xl border motion-reduce:animate-none" />
           ) : list.length ? list.map((x, i) => (
             <Fragment key={x.key}>
-            <Sight id={x.entry.id}>
+            <Sight entry={x.entry}>
               {x.key === firstAgain && <p className="pb-4 pt-2 text-center text-sm text-muted-foreground">You've seen everything new. Here are some worth another go.</p>}
               {/* A game of the week says so on its own card. */}
               {all && x.key === lead && !feed.games?.week && <h3 className="mb-2 text-xs font-semibold text-muted-foreground">Featured game</h3>}
@@ -390,25 +467,13 @@ function Feed({ player, people, wizard }: { player: boolean; people: ReturnType<
             </div>
           )}
           {feed && goesOn && <More key={`${show ?? ""}:${list.length}:${feed.posts.length}`} load={() => void more()} />}
+          {show === "showcase" && <Button asChild variant="outline" className="w-full"><Link to="/forum/new" search={{ section: "showcase", stage: "elsewhere" }}>Show your chess game</Link></Button>}
           {show === "forum" && <Button asChild variant="outline" className="w-full"><Link to="/forum">Open the Forum</Link></Button>}
           {show === "pieces" && <Button asChild variant="outline" className="w-full"><Link to="/pieces">See all pieces</Link></Button>}
         </div>
       </div>
     </div>
   );
-}
-
-/** Remembers on this device that half of it was on the screen, so the next visit starts with something else. */
-function Sight({ id, children }: { id: string; children: React.ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const eye = new IntersectionObserver(([e]) => { if (e?.isIntersecting) { eye.disconnect(); noteSeen(id); } }, { threshold: 0.5 });
-    eye.observe(el);
-    return () => eye.disconnect();
-  }, [id]);
-  return <div ref={ref}>{children}</div>;
 }
 
 /** The filters on a phone, with the search behind a button. */

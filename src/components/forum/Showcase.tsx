@@ -27,12 +27,12 @@ export function ShowcaseChips(t: { stage: string | null; playable: boolean; test
 }
 
 /** The one link in a post that can be tapped. It says which site it opens. */
-export function OutsideLink({ url, playable }: { url: string | null; playable?: boolean }) {
+export function OutsideLink({ url, playable, onOpen }: { url: string | null; playable?: boolean; onOpen?: () => void }) {
   const link = outsideLink(url);
   if (!link) return null;
   return (
-    <Button asChild variant={playable ? "outline" : "default"} className="h-auto min-h-11 max-w-full whitespace-normal py-2 [overflow-wrap:anywhere]">
-      <a href={link.url} target="_blank" rel="noopener noreferrer nofollow ugc">Open on {link.site} <ArrowRight aria-hidden /><span className="sr-only">(new tab)</span></a>
+    <Button asChild variant={playable ? "outline" : "default"} className="h-auto min-h-11 max-w-full flex-1 whitespace-normal py-2 [overflow-wrap:anywhere]">
+      <a href={link.url} onClick={onOpen} onAuxClick={onOpen} target="_blank" rel="noopener noreferrer nofollow ugc">Open on {link.site} <ArrowRight aria-hidden /><span className="sr-only">(new tab)</span></a>
     </Button>
   );
 }
@@ -140,7 +140,7 @@ export function ShowcaseTools({ id, t, playable, featured, onDone }: { id: strin
       return true;
     } catch (e) { toast.error(errorText(e)); return false; } finally { setBusy(false); }
   };
-  const add = (kind: "game" | "piece", what: string) => send({ shared: { kind, id: what } }, "Added. Your post is in the feed on Home now.");
+  const add = (kind: "game" | "piece", what: string) => send({ shared: { kind, id: what } }, "Added. Players can try it right in your post now.");
   const pickGame = async (g: GamePick) => {
     setPicking(null);
     const game = await findPlayable(g.id).catch(() => null);
@@ -158,7 +158,7 @@ export function ShowcaseTools({ id, t, playable, featured, onDone }: { id: strin
     <section aria-label="Your post" className="prism-panel space-y-3 rounded-xl border p-3">
       {elsewhere && !playable && (
         <div className="space-y-2">
-          <p className="text-sm">{featured ? "People could try it right here." : "Want this in the feed on Home?"} Build a version, or just one piece of it, and add it here.</p>
+          <p className="text-sm">Want players to try it right here? Build a small version, or just one piece of it, and add it as a demo.{featured ? "" : " It also keeps your post in the feed on Home for good."}</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" className="min-h-11" disabled={busy} onClick={() => setPicking("game")}><Swords /> Add a game</Button>
             <Button variant="secondary" className="min-h-11" disabled={busy} onClick={() => setPicking("piece")}><Sparkles /> Add a piece</Button>

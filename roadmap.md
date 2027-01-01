@@ -1,5 +1,17 @@
 # Roadmap
 
+## Mixed Home feed, outside games and the + button (the approved plan)
+- [x] Limits, one lasting post, ratings and the Founding makers switch
+- [x] The feed's rhythm of ten and the cards from us, with Not now
+- [x] The feed learns: time spent, what people do, what they missed, a bit of chance (Devan, January 1)
+- [x] Measure how the feed does (coming back, time, actions) and show it on the Numbers page
+- [x] Outside games in All, the Showcase filter and demos
+- [x] The + button and the video field
+- [x] New pieces you can move
+- [x] Side menu fits the new layout
+- [x] Full check on phone and computer
+- [ ] Devan: publish the site, then start Founding makers on the Numbers page and publish the drafts under Updates
+
 - [x] First cover per game free until January 15, including drawing and upload
 - [x] New games stay private until their cover is approved and the maker publishes; clear About → Cover → Publish steps
 - [x] Explain the standard and free offer in the cover tools

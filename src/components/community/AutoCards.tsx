@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { GameCover } from "@/components/GameCover";
@@ -21,6 +21,7 @@ import { shortTimeControl } from "@/lib/time-control";
 import { when } from "@/lib/when";
 import { countsAs, GameBoardHere, GameInFeed, PieceInFeed } from "./Attached";
 import { boardRoom, OnSight } from "./OnSight";
+import { fitsInCard, PieceBoard, withPicture } from "./PieceBoard";
 
 /** Something the game posts by itself: slimmer than a player's post. */
 function Auto({ icon, kind, at, foot, children }: { icon: ReactNode; kind: string; at: string; foot?: ReactNode; children: ReactNode }) {
@@ -67,34 +68,44 @@ function OneGame({ game: g, kind, at }: { game: FeedGame; kind: string; at: stri
   );
 }
 
+/** New pieces by one maker, with the chosen one on a small board where it can be moved. */
 export function NewPieces({ item: { pieces, at } }: { item: Extract<FeedItem, { kind: "pieces" }> }) {
-  const [p] = pieces;
+  const [picked, setPicked] = useState(pieces[0]?.id);
+  const p = pieces.find((x) => x.id === picked) ?? pieces[0];
+  const def = useMemo(() => p && withPicture(p.def, p.image_url), [p]);
+  if (!p || !def) return null;
   const post = piecePost(p);
-  if (pieces.length === 1) {
-    return (
-      <Auto icon={<Sparkles />} kind="New piece" at={when(at)} foot={<SocialRow post={post} given={countsOf(p)} off={p.comments_off} />}>
-        {p.description && <p className="mb-2.5 line-clamp-3 break-words text-sm text-foreground/85">{p.description}</p>}
-        <PieceInFeed post={post} def={p.def} image={p.image_url} by={p.author} />
-        <AskedHim wish={p.wish} makes="piece" className="mt-3" />
-      </Auto>
-    );
-  }
   return (
-    <Auto icon={<Sparkles />} kind={`${pieces.length} new pieces`} at={when(at)}>
-      {p.author && <MakerLink maker={p.author} className="-mt-2.5" />}
-      <div className="grid grid-cols-3 gap-2">{pieces.slice(0, TILES).map((x) => <PieceTile key={x.id} piece={x} />)}</div>
+    <Auto icon={<Sparkles />} kind={pieces.length > 1 ? `${pieces.length} new pieces` : "New piece"} at={when(at)} foot={<SocialRow post={post} given={countsOf(p)} off={p.comments_off} />}>
+      {fitsInCard(def) ? (
+        <>
+          <p className="title-card break-words text-base"><Link to="/pieces/$slug" params={{ slug: p.slug }} className="hover:underline">{p.name}</Link></p>
+          {p.author && <MakerLink maker={p.author} className="-my-1" />}
+          {p.description && <p className="mt-1 line-clamp-3 break-words text-sm text-foreground/85">{p.description}</p>}
+          <div className="mx-auto mt-2.5 max-w-[min(100%,58svh)]"><PieceBoard key={p.id} def={def} /></div>
+        </>
+      ) : (
+        <>
+          {p.description && <p className="mb-2.5 line-clamp-3 break-words text-sm text-foreground/85">{p.description}</p>}
+          <PieceInFeed post={post} def={p.def} image={p.image_url} by={p.author} />
+        </>
+      )}
+      {pieces.length > 1 && (
+        <div role="group" aria-label="Which piece to try" className="mt-1 grid grid-cols-6 gap-1.5">
+          {pieces.slice(0, TILES).map((x) => <PieceTile key={x.id} piece={x} on={x.id === p.id} onPick={() => setPicked(x.id)} />)}
+        </div>
+      )}
       {pieces.length > TILES && <p className="pt-2 text-xs text-muted-foreground">And {pieces.length - TILES} more on their page.</p>}
+      <AskedHim wish={p.wish} makes="piece" className="mt-3" />
     </Auto>
   );
 }
-function PieceTile({ piece: p }: { piece: FeedPiece }) {
-  const own = p.def as unknown as PieceDef;
-  const def: PieceDef = { ...own, imageUrl: p.image_url ?? own.imageUrl };
+function PieceTile({ piece: p, on, onPick }: { piece: FeedPiece; on: boolean; onPick: () => void }) {
+  const def = withPicture(p.def, p.image_url);
   return (
-    <Link to="/pieces/$slug" params={{ slug: p.slug }} className={TILE}>
-      <span className="flex aspect-square items-center justify-center bg-piece-tile"><PieceById id={def.id} color="w" def={def} className="text-6xl" /></span>
-      <span className="block truncate p-1.5">{p.name}</span>
-    </Link>
+    <button type="button" aria-pressed={on} aria-label={`Try ${p.name}`} title={p.name} onClick={onPick} className={`${TILE} cursor-pointer aria-pressed:border-primary aria-pressed:ring-1 aria-pressed:ring-primary`}>
+      <span className="flex aspect-square items-center justify-center bg-piece-tile"><PieceById id={def.id} color="w" def={def} className="text-4xl" /></span>
+    </button>
   );
 }
 

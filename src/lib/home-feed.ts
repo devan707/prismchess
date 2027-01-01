@@ -1,10 +1,11 @@
+import type { NewsItem } from "@/lib/announcements.functions";
 import type { FeedPiece, TopicItem } from "@/lib/feed.functions";
 import { isFresh } from "@/lib/home";
 import type { Counts, Post } from "@/lib/post";
 import type { PublicProfile } from "@/lib/public-profiles.server";
 
 /** The feed on Home: what goes in it, in which order, and what each filter keeps. */
-export const SHOWS = ["new", "popular", "signature", "pieces", "forum"] as const;
+export const SHOWS = ["new", "popular", "signature", "pieces", "showcase", "forum"] as const;
 export type Show = (typeof SHOWS)[number];
 
 export type Tag = "Game of the week" | "New" | "Popular" | "Signature";
@@ -29,9 +30,25 @@ export type Entry =
   | { kind: "game"; id: string; game: FeedGameCard }
   | { kind: "topic"; id: string; topic: TopicItem }
   | { kind: "pieces"; id: string; at: string; pieces: FeedPiece[] }
+  | { kind: "news"; id: string; news: NewsItem }
   | { kind: OursKind; id: string };
-/** Cards of our own, and the one with the people a player knows. */
-export type OursKind = "dark-prism" | "chest" | "wizard" | "people" | "soon-3d";
+/** Cards that ask for something. Each goes to whoever hasn't done it yet, and can be put away. */
+export const INVITES = ["make-piece", "make-game", "talk", "show"] as const;
+export type Invite = (typeof INVITES)[number];
+/** Cards of our own. */
+export type OursKind = Invite | "dark-prism" | "chest" | "people" | "soon-3d" | "leaders";
+
+/** What a player did before, as far as Home knows. */
+export interface Did { pieces: number; games: number; lastPost: string | null; showed: boolean }
+const DAY = 86_400_000;
+/** The invitations that fit somebody, without the ones they put away. */
+export function invitesFor(did: Did, off: readonly string[] = [], now = Date.now()): Invite[] {
+  const fits: Record<Invite, boolean> = {
+    "make-piece": did.pieces === 0, "make-game": did.pieces > 0 && did.games === 0,
+    talk: !did.lastPost || now - Date.parse(did.lastPost) > 7 * DAY, show: !did.showed,
+  };
+  return INVITES.filter((i) => fits[i] && !off.includes(i));
+}
 
 /** Only what's true of it: fresh for two weeks, on the real Popular list, picked by us. */
 export function tagsOf(g: { id: string; created_at: string }, lists: { week: string | null; popular: string[]; featured: string[] }, now = Date.now()): Tag[] {
@@ -55,20 +72,21 @@ export function takeTurns<T extends { id: string }>(...lists: T[][]): T[] {
   return out;
 }
 
-/** What this device saw in the feed before: how often, and when last. */
-export type Seen = Record<string, [times: number, last: number]>;
-/** One place in the feed. Once everything had its turn, the same thing can come `again`. */
-export interface Slot { key: string; id: string; again: boolean }
+/** What this device saw in the feed before: how often, when last, and whether they did something with it. */
+export type Seen = Record<string, [times: number, last: number, did?: number]>;
+/** What somebody tends to stop for, by trait. Above 0 is more than most. Only on their own device. */
+export type Taste = Record<string, number>;
+/** One place in the feed. Once everything had its turn, the same thing can come `again`. An `extra`
+ *  one stands outside the rhythm. */
+export interface Slot { key: string; id: string; again: boolean; extra?: true }
 
-const DAY = 86_400_000;
 /** 1 for something from right now, half of it after six days. */
 const fresh = (at: string | null, now: number) => (at ? 0.5 ** (Math.max(0, now - Date.parse(at)) / (6 * DAY)) : 0);
 /** What people did with it, up to 1. It grows slowly, so a big one doesn't push out the rest. */
 const liked = (did: number) => Math.min(1, Math.log10(1 + did) * 0.4);
-const OURS: Record<OursKind, number> = { "dark-prism": 1.5, people: 1, chest: 0.8, wizard: 0.7, "soon-3d": 0.6 };
 
-/** How much the feed wants to show something: new things most, then what's popular, then games from
- *  elsewhere that we featured, then our signature games. Everything else has 1, so it gets its turn too. */
+/** How much the feed wants to show something: new things most, then what's popular and what we picked.
+ *  Everything else has 1, so it gets its turn too. */
 export function pull(e: Entry, now: number): number {
   switch (e.kind) {
     case "game": {
@@ -77,64 +95,149 @@ export function pull(e: Entry, now: number): number {
     }
     case "pieces": return 1 + 3 * fresh(e.at, now) + liked(e.pieces.reduce((n, p) => n + p.play_count + 3 * (p.like_count + p.comment_count), 0));
     case "topic": return 1 + 1.5 * fresh(e.topic.at, now) + (e.topic.featured ? 1.5 : 0) + liked(3 * (e.topic.replies + e.topic.like_count));
-    default: return OURS[e.kind];
+    // News they missed comes before the rest of ours while it's fresh.
+    case "news": return 0.7 + 1.3 * fresh(e.news.published_at, now);
+    default: return e.kind === "dark-prism" ? 1.2 : 1;
   }
 }
 
-const groupOf = (e: Entry) => (e.kind === "game" || e.kind === "topic" || e.kind === "pieces" ? e.kind : "ours");
-const makerOf = (e: Entry) =>
-  e.kind === "game" ? e.game.author?.username : e.kind === "pieces" ? e.pieces[0]?.author?.username : e.kind === "topic" ? e.topic.author?.username : null;
+/** How a card does with everyone: from -0.5, when people pass it by, to 2, when they stop, stay and do
+ *  something. A few views say little, so it starts near 0 and takes its time. */
+export function keenness([views, seconds, acts]: readonly [number, number, number]): number {
+  const stay = (seconds + 20 * 5) / (views + 20) / 5, act = (acts + 20 * 0.15) / (views + 20) / 0.15;
+  return Math.max(-0.5, Math.min(2, 0.5 * (stay - 1) + 0.5 * (act - 1)));
+}
 
-/** Between 0.85 and 1.15, another one each visit, so the feed doesn't open the same way every time. */
+type Lane = "game" | "piece" | "forum" | "outside" | "ours";
+/** Every ten cards: something to play always stands between two things to read. */
+export const RHYTHM: readonly Lane[] = ["game", "piece", "forum", "game", "outside", "game", "ours", "piece", "forum", "game"];
+/** In the last place of every ten, chance alone picks the game, so a quiet one is found too. */
+const CHANCE = RHYTHM.length - 1;
+const fromElsewhere = (e: Entry) => e.kind === "topic" && (e.topic.showcase?.stage === "elsewhere" || e.topic.showcase?.stage === "idea");
+export const laneOf = (e: Entry): Lane =>
+  e.kind === "game" ? "game" : e.kind === "pieces" ? "piece" : e.kind === "topic" ? (fromElsewhere(e) ? "outside" : "forum") : "ours";
+const isRead = (e: Entry | undefined) => e?.kind === "topic" || e?.kind === "news";
+const makerOf = (e: Entry) =>
+  e.kind === "game" ? e.game.author?.username : e.kind === "pieces" ? e.pieces[0]?.author?.username : e.kind === "topic" ? e.topic.author?.username ?? e.topic.author?.name : null;
+
+/** What a card has in common with others, to learn what somebody likes. */
+export function traitsOf(e: Entry): string[] {
+  const maker = makerOf(e), by = maker ? [`by:${maker}`] : [];
+  switch (e.kind) {
+    case "game": return [...by, ...e.game.tags.map((t) => `tag:${t}`), e.game.author ? "game:players" : "game:ours", `size:${e.game.rows * e.game.cols > 64 ? "big" : e.game.rows * e.game.cols < 64 ? "small" : "usual"}`];
+    case "topic": return [...by, `stage:${e.topic.showcase?.stage ?? "talk"}`, ...(e.topic.pictures?.length ? ["pictures"] : [])];
+    case "pieces": return by;
+    default: return [e.kind];
+  }
+}
+/** From 0.7 for what they always pass by to 1.7 for what they keep stopping for. */
+const suits = (e: Entry, taste: Taste) => Math.max(0.7, Math.min(1.7, 1 + 0.15 * traitsOf(e).reduce((n, t) => n + (taste[t] ?? 0), 0)));
+/** What one look at a card says about their taste. What they learned before fades a little each time. */
+export function learn(taste: Taste, e: Entry, seconds: number, acted: boolean): Taste {
+  const by = acted ? 1 : seconds >= 10 ? 0.5 : seconds < 1.5 ? -0.1 : 0;
+  if (!by) return taste;
+  const next: Taste = Object.fromEntries(Object.entries(taste).map(([k, n]): [string, number] => [k, n * 0.99]).filter(([, n]) => Math.abs(n) > 0.02));
+  for (const t of traitsOf(e)) next[t] = Math.max(-3, Math.min(5, (next[t] ?? 0) + by));
+  return Object.fromEntries(Object.entries(next).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 80));
+}
+
+/** Another number for each thing each visit, so the feed doesn't open the same way every time. */
 function luck(id: string, seed: number): number {
   let h = seed | 0;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
   h = Math.imul(h ^ (h >>> 15), 2246822519);
-  return 0.85 + 0.3 * (((h ^ (h >>> 13)) >>> 0) / 2 ** 32);
+  return (((h ^ (h >>> 13)) >>> 0) / 2 ** 32);
 }
 
 /** At least this many others before something comes again, when there are that many. */
-const GAP = 12;
+const GAP = 12, OURS_GAP = 30;
 
-/** Adds up to `n` places under the ones there are, which never move. Everything in `pool` comes once
- *  before anything comes again, and only with `repeat`. From then on it goes on forever, and what
- *  pulls more comes more often. */
-export function grow(slots: Slot[], pool: Entry[], n: number, o: { seen?: Seen; seed?: number; now?: number; lead?: string | null; repeat?: boolean } = {}): Slot[] {
-  const { seen = {}, seed = 0, now = Date.now(), lead, repeat = false } = o;
+interface Grow {
+  seen?: Seen; taste?: Taste; seed?: number; now?: number;
+  /** What everyone did with each card, see keenness. */
+  worth?: Record<string, number>;
+  lead?: string | null;
+  /** Comes right after the lead, outside the rhythm: news they haven't opened. */
+  second?: string | null;
+  repeat?: boolean;
+}
+
+/** Adds up to `n` places under the ones there are, which never move. RHYTHM says what kind comes next, and
+ *  the score which one. When a kind runs out, a game takes its place. Everything new comes before anything
+ *  comes again, and only with `repeat`. From then on it goes on forever. */
+export function grow(slots: Slot[], pool: Entry[], n: number, o: Grow = {}): Slot[] {
+  const { seen = {}, taste = {}, worth = {}, seed = 0, now = Date.now(), lead, second, repeat = false } = o;
   const out = [...slots], byId = new Map(pool.map((e) => [e.id, e]));
-  const shown = new Map<string, number>();
-  for (const s of out) shown.set(s.id, (shown.get(s.id) ?? 0) + 1);
-  const worth = new Map(pool.map((e) => [e.id, pull(e, now)]));
+  const shown = new Map<string, number>(), last = new Map<string, number>();
+  out.forEach((s, i) => { shown.set(s.id, (shown.get(s.id) ?? 0) + 1); last.set(s.id, i); });
   const gap = Math.min(GAP, Math.floor(pool.length / 2));
-  const add = (id: string) => {
+  const want = new Map(pool.map((e) => [e.id, (pull(e, now) + (worth[e.id] ?? 0)) * suits(e, taste)]));
+  const add = (id: string, extra?: true) => {
     const times = shown.get(id) ?? 0;
-    out.push({ key: times ? `${id}#${times}` : id, id, again: times > 0 });
+    // Ours come around by themselves, so they don't say that everything new is over.
+    const again = times > 0 && laneOf(byId.get(id)!) !== "ours";
+    last.set(id, out.length);
+    out.push({ key: times ? `${id}#${times}` : id, id, again, ...(extra && { extra }) });
     shown.set(id, times + 1);
   };
-  if (!out.length && n > 0 && lead && byId.has(lead)) { add(lead); n--; }
   for (; n > 0; n--) {
-    const left = pool.filter((e) => !shown.has(e.id));
-    if (!left.length && !repeat) break;
-    const near = new Set(gap ? out.slice(-gap).map((s) => s.id) : []);
-    const last = out.slice(-3).flatMap((s) => byId.get(s.id) ?? []).reverse();
-    const makers = new Set(last.map(makerOf).filter(Boolean));
+    if (!out.length && lead && byId.has(lead)) { add(lead); continue; }
+    if (out.length === 1 && second && byId.has(second) && !shown.has(second)) { add(second, true); continue; }
+    const at = out.reduce((k, s) => k + (s.extra ? 0 : 1), 0) % RHYTHM.length;
+    const lane = RHYTHM[at] ?? "game";
+    const before = byId.get(out.at(-1)?.id ?? "");
+    const makers = new Set(out.slice(-3).flatMap((s) => { const e = byId.get(s.id); return (e && makerOf(e)) || []; }));
     const score = (e: Entry) => {
-      const [times, when] = seen[e.id] ?? [0, 0];
-      // Another luck each time it comes, so the second round isn't the first one over again.
-      let w = worth.get(e.id)! * luck(`${e.id}${shown.get(e.id) ?? ""}`, seed);
-      // First what they haven't seen this week. When it all comes again, whose turn it is counts.
-      w *= left.length ? (now - when < 7 * DAY ? 0.6 ** Math.min(times, 4) : 1) : 1 / (shown.get(e.id) ?? 1);
-      // Two games in a row are fine. Two of anything else are not, and least of all two of a kind.
-      const game = e.kind === "game", other = last.findIndex((x) => (x.kind === "game") !== game);
-      if ((other < 0 ? last.length : other) >= (game ? 2 : 1)) w *= last[0] && groupOf(last[0]) === groupOf(e) ? 0.1 : 0.2;
-      if (makers.has(makerOf(e) ?? "")) w *= 0.4;
-      return w;
+      const [times, when, did] = seen[e.id] ?? [0, 0];
+      const chance = luck(`${e.id}${shown.get(e.id) ?? ""}`, seed);
+      let w = at === CHANCE ? 0.1 + chance : want.get(e.id)! * (0.7 + 0.6 * chance);
+      // What they saw this week waits. Something they liked doesn't have to wait as long.
+      if (now - when < (did ? 3 : 7) * DAY) w *= 0.05 * 0.6 ** Math.min(times, 4);
+      else if (did) w *= 1.2;
+      return w / (1 + (shown.get(e.id) ?? 0));
     };
-    const [best] = (left.length ? left : pool.filter((e) => !near.has(e.id))).map((e) => ({ id: e.id, w: score(e) })).sort((a, b) => b.w - a.w);
-    if (!best) break;
-    add(best.id);
+    const games = out.flatMap((s) => { const e = byId.get(s.id); return e?.kind === "game" ? [e] : []; });
+    const ownTurn = games.filter((g) => g.game.author).length * 2 < games.length + 1;
+    const best = (from: Entry[], strict: boolean): Entry | undefined => {
+      let c = from.filter((e) => !(isRead(before) && isRead(e)) && !(strict && makers.has(makerOf(e) ?? "")));
+      // At least half of the games are by players, while there are enough.
+      const theirs = ownTurn ? c.filter((e) => e.kind === "game" && e.game.author) : [];
+      if (theirs.length && c.every((e) => e.kind === "game")) c = theirs;
+      return c.map((e) => ({ e, w: score(e) })).sort((a, b) => b.w - a.w)[0]?.e;
+    };
+    // News and our other cards take turns.
+    const told = lane === "ours" && [...out].reverse().map((s) => byId.get(s.id)).find((e) => e && laneOf(e) === "ours")?.kind === "news";
+    const unseen = (l: Lane) => {
+      const all = pool.filter((e) => laneOf(e) === l && !shown.has(e.id));
+      const others = l === "ours" && told ? all.filter((e) => e.kind !== "news") : [];
+      return others.length ? others : all;
+    };
+    const back = (l: Lane) => pool.filter((e) => laneOf(e) === l && shown.has(e.id) && out.length - last.get(e.id)! > (l === "ours" ? OURS_GAP : gap));
+    const orders: Lane[] = [...new Set<Lane>([lane, "game", "piece", "forum"])];
+    let next: Entry | undefined;
+    for (const strict of [true, false]) for (const l of orders) next ??= best(unseen(l), strict) ?? (repeat && l === "ours" ? best(back(l), strict) : undefined);
+    if (repeat) for (const strict of [true, false]) for (const l of orders) next ??= best(back(l), strict);
+    // Without a single game there is no rhythm to keep.
+    if (!next && !pool.some((e) => e.kind === "game")) next = pool.find((e) => !shown.has(e.id));
+    if (!next) break;
+    add(next.id);
   }
   return out;
+}
+
+/** A demo and the post it belongs to count as one thing, so All shows whichever of them came first. */
+export function asOne(pool: Entry[], placed: ReadonlySet<string>): Entry[] {
+  const gone = new Set<string>();
+  for (const e of pool) {
+    const twin = e.kind === "topic" ? e.topic.twin : null;
+    if (twin) gone.add(placed.has(twin) && !placed.has(e.id) ? e.id : twin);
+  }
+  return !gone.size ? pool : pool.flatMap((e): Entry[] => {
+    if (gone.has(e.id) && !placed.has(e.id)) return [];
+    if (e.kind !== "pieces" || placed.has(e.id)) return [e];
+    const pieces = e.pieces.filter((p) => !gone.has(`p:${p.id}`));
+    return pieces.length ? [{ ...e, pieces }] : [];
+  });
 }
 
 const madeAt = (e: Entry) => (e.kind === "game" ? e.game.created_at ?? "" : e.kind === "pieces" ? e.at : "");
@@ -145,7 +248,8 @@ function keeps(e: Entry, show: Show): boolean {
     case "popular": return e.kind === "game" && e.game.tags.includes("Popular");
     case "signature": return e.kind === "game" && e.game.tags.includes("Signature");
     case "pieces": return e.kind === "pieces";
-    case "forum": return e.kind === "topic";
+    case "showcase": return e.kind === "topic" && !!e.topic.showcase.stage;
+    case "forum": return e.kind === "topic" && !e.topic.showcase.stage;
   }
 }
 
@@ -157,7 +261,12 @@ function words(e: Entry): string {
     case "pieces": return e.pieces.map((p) => `${p.name} ${p.description} ${who(p.author)}`).join(" ");
     case "dark-prism": return "Dark Prism story";
     case "chest": return "Community chest shards";
-    case "wizard": return "Wizard idea create";
+    case "news": return `${e.news.title} ${e.news.body}`;
+    case "make-piece": return "Wizard idea create make a piece";
+    case "make-game": return "Make a game create";
+    case "talk": return "";
+    case "show": return "Showcase your chess game";
+    case "leaders": return "Leaderboard top makers";
     case "people": return "Players you know friends";
     case "soon-3d": return "3D chess";
   }

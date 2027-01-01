@@ -5,6 +5,7 @@ import { getMyRole } from "@/lib/profile.functions";
 import { SHOWS_AT } from "@/lib/leaders";
 import { adminGetStats } from "@/lib/admin.functions";
 
+import { FeedReport, SpecialSwitch } from "@/components/admin/FeedAdmin";
 import { AppShell } from "@/components/shell/AppShell";
 export const Route = createFileRoute("/_authenticated/admin/stats")({
   head: () => ({ meta: [{ title: "Stats · Prism Chess" }] }),
@@ -48,6 +49,8 @@ function StatsPage() {
         <Stat label="Finished this week" value={s.finished7} />
       </div>
       <p className="prism-panel rounded-xl border p-3 text-sm"><b className="font-semibold">The Wizard got it right:</b> {gotRight(s.wizard.week)} this week, {gotRight(s.wizard.before)} before. Counted from players who tapped the thumb or “Not what I meant”.</p>
+      <SpecialSwitch />
+      <FeedReport />
       <section className="prism-panel rounded-xl border p-3">
         <h2 className="title-card">Leaderboards and counts</h2>
         <p className="mb-2 text-xs text-muted-foreground">Each one shows itself to players once it&rsquo;s big enough.</p>

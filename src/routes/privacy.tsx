@@ -101,6 +101,12 @@ function PrivacyPage() {
             people are here, and delete it after about an hour.
           </li>
           <li>
+            <strong>The feed on Home:</strong> what you look at and like there is kept on your own device,
+            to show you things you may enjoy. We only add up, for each card, how often and how long it was
+            looked at, without who. When you open a game on another site from here, we note that once, by your
+            player number, or for a visitor a one-way code made from the IP address. Its maker sees only how many.
+          </li>
+          <li>
             <strong>Gifts:</strong> if you give to the community chest, how much, when, whether
             it&rsquo;s weekly, and Stripe&rsquo;s number for the payment. We never see your card. Your name
             shows in the community feed only if you tick that.

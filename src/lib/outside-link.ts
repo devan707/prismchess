@@ -8,3 +8,5 @@ export function outsideLink(typed: string | null | undefined): { url: string; si
   return { url, site: host.replace(/^www\./, "") };
 }
 export const LINK_HELP = "Copy it from the address bar. It should start with https://";
+/** The same page with another ending is the same game. The database has the same rule (outside_key_of). */
+export const outsideKey = (url: string) => url.replace(/[?#].*$/s, "").toLowerCase().replace(/^https:\/\/(www\.)?/, "").replace(/\/+$/, "");

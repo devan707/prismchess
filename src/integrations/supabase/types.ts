@@ -722,6 +722,31 @@ export type Database = {
         }
         Relationships: []
       }
+      feed_stats: {
+        Row: {
+          acts: number
+          day: string
+          item: string
+          seconds: number
+          views: number
+        }
+        ComputedFields: never
+        Insert: {
+          acts?: number
+          day?: string
+          item: string
+          seconds?: number
+          views?: number
+        }
+        Update: {
+          acts?: number
+          day?: string
+          item?: string
+          seconds?: number
+          views?: number
+        }
+        Relationships: []
+      }
       first_cover_drawings: {
         Row: {
           created_at: string
@@ -915,10 +940,13 @@ export type Database = {
           last_activity_at: string
           like_count: number
           made_by: string | null
+          maker_bumped_at: string | null
           missing_rule: string | null
           outside_key: string | null
           outside_url: string | null
           pictures: NonNullable<Json>
+          rating_count: number
+          rating_sum: number
           reaction_counts: NonNullable<Json>
           reply_count: number
           shared_builtin_id: string | null
@@ -950,10 +978,13 @@ export type Database = {
           last_activity_at?: string
           like_count?: number
           made_by?: string | null
+          maker_bumped_at?: string | null
           missing_rule?: string | null
           outside_key?: string | null
           outside_url?: string | null
           pictures?: NonNullable<Json>
+          rating_count?: number
+          rating_sum?: number
           reaction_counts?: NonNullable<Json>
           reply_count?: number
           shared_builtin_id?: string | null
@@ -984,10 +1015,13 @@ export type Database = {
           last_activity_at?: string
           like_count?: number
           made_by?: string | null
+          maker_bumped_at?: string | null
           missing_rule?: string | null
           outside_key?: string | null
           outside_url?: string | null
           pictures?: NonNullable<Json>
+          rating_count?: number
+          rating_sum?: number
           reaction_counts?: NonNullable<Json>
           reply_count?: number
           shared_builtin_id?: string | null
@@ -1253,6 +1287,7 @@ export type Database = {
           id: string
           note: string
           prisms: number
+          topic_id: string | null
           updated_at: string
           user_id: string
           why: string | null
@@ -1265,6 +1300,7 @@ export type Database = {
           id?: string
           note?: string
           prisms: number
+          topic_id?: string | null
           updated_at?: string
           user_id: string
           why?: string | null
@@ -1276,6 +1312,7 @@ export type Database = {
           id?: string
           note?: string
           prisms?: number
+          topic_id?: string | null
           updated_at?: string
           user_id?: string
           why?: string | null
@@ -1293,6 +1330,13 @@ export type Database = {
             columns: ["game_id"]
             isOneToOne: false
             referencedRelation: "published_games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "game_ratings_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "forum_topics"
             referencedColumns: ["id"]
           },
         ]
@@ -1865,6 +1909,49 @@ export type Database = {
           on_duty?: boolean
         }
         Relationships: []
+      }
+      outside_opens: {
+        Row: {
+          created_at: string
+          opened: boolean
+          topic_id: string
+          tried: boolean
+          user_id: string | null
+          who: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          opened?: boolean
+          topic_id: string
+          tried?: boolean
+          user_id?: string | null
+          who: string
+        }
+        Update: {
+          created_at?: string
+          opened?: boolean
+          topic_id?: string
+          tried?: boolean
+          user_id?: string | null
+          who?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outside_opens_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "forum_topics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outside_opens_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       paid_drawings: {
         Row: {
@@ -2566,6 +2653,25 @@ export type Database = {
         }
         Relationships: []
       }
+      showcase_special: {
+        Row: {
+          ends_at: string
+          id: boolean
+          starts_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ends_at: string
+          id?: boolean
+          starts_at: string
+        }
+        Update: {
+          ends_at?: string
+          id?: boolean
+          starts_at?: string
+        }
+        Relationships: []
+      }
       solo_games: {
         Row: {
           checked: boolean | null
@@ -3035,6 +3141,10 @@ export type Database = {
         }[]
       }
       feature_badge: { Args: { _badge: string }; Returns: string }
+      feed_totals: {
+        Args: { _from?: number; _least?: number; _to?: number }
+        Returns: Json
+      }
       fill_chest: { Args: { _user: string }; Returns: number }
       fill_due_chests: { Args: { _most?: number }; Returns: Json }
       finished_games: {
@@ -3179,6 +3289,7 @@ export type Database = {
       my_opponents: { Args: Record<PropertyKey, never>; Returns: string[] }
       next_fill: { Args: Record<PropertyKey, never>; Returns: string }
       next_monday: { Args: Record<PropertyKey, never>; Returns: string }
+      note_feed: { Args: { _rows: Json }; Returns: undefined }
       note_friend: { Args: { _code: string; _user: string }; Returns: boolean }
       notice_plays: {
         Args: { _kind: string; _link: string; _maker: string; _name: string }
@@ -3187,6 +3298,7 @@ export type Database = {
       offer_redraw: { Args: { _id: string; _user: string }; Returns: boolean }
       on_boards: { Args: { _staff?: boolean }; Returns: string[] }
       open_chest: { Args: { _user: string }; Returns: Json }
+      outside_key_of: { Args: { _url: string }; Returns: string }
       outside_link: { Args: { _url: string }; Returns: string }
       paid_shards: { Args: Record<PropertyKey, never>; Returns: number }
       part_when_low: { Args: Record<PropertyKey, never>; Returns: number }

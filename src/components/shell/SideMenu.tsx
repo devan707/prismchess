@@ -6,6 +6,9 @@ import { REALMS } from "@/quests/realms";
 
 const ROW = "flex min-h-11 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
+/** The page they are on is marked. */
+const HERE = { className: `${ROW} aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground`, activeOptions: { exact: true, includeHash: false, includeSearch: true } };
+
 function Group({ name, children }: { name: string; children: React.ReactNode }) {
   return (
     <section className="space-y-0.5">
@@ -28,24 +31,30 @@ export function SideMenu() {
         <SheetDescription className="sr-only">Every part of Prism Chess</SheetDescription>
         <nav aria-label="Explore" className="mt-5 space-y-5" onClick={(e) => { if ((e.target as Element).closest("a")) setOpen(false); }}>
           <Group name="In the feed">
-            <Link to="/" search={{ show: "new" }} hash="feed" className={ROW}>New games and pieces</Link>
-            <Link to="/" search={{ show: "popular" }} hash="feed" className={ROW}>Popular</Link>
-            <Link to="/" search={{ show: "signature" }} hash="feed" className={ROW}>Signature games</Link>
+            <Link to="/" search={{ show: "new" }} hash="feed" {...HERE}>New games and pieces</Link>
+            <Link to="/" search={{ show: "popular" }} hash="feed" {...HERE}>Popular</Link>
+            <Link to="/" search={{ show: "signature" }} hash="feed" {...HERE}>Signature games</Link>
+            <Link to="/" search={{ show: "showcase" }} hash="feed" {...HERE}>Showcase</Link>
+          </Group>
+          <Group name="Make and share">
+            <Link to="/pieces/new" {...HERE}>Make a piece</Link>
+            <Link to="/create" {...HERE}>Make a game</Link>
+            <Link to="/forum/new" {...HERE}>Write a post</Link>
           </Group>
           <Group name="Explore">
-            <Link to="/realms/$id" params={{ id: REALMS[0].id }} className={ROW}>Dark Prism</Link>
-            <Link to="/discover" search={{ show: "games" }} className={ROW}>All games</Link>
-            <Link to="/pieces" className={ROW}>All pieces</Link>
-            <Link to="/forum" search={{ section: "showcase" }} className={ROW}>Showcase</Link>
-            <Link to="/discover" className={ROW}>Latest activity</Link>
-            <Link to="/leaderboard" className={ROW}>Leaderboard</Link>
+            <Link to="/realms/$id" params={{ id: REALMS[0].id }} {...HERE}>Dark Prism</Link>
+            <Link to="/discover" search={{ show: "games" }} {...HERE}>All games</Link>
+            <Link to="/pieces" {...HERE}>All pieces</Link>
+            <Link to="/discover" {...HERE}>Latest activity</Link>
+            <Link to="/leaderboard" {...HERE}>Leaderboard</Link>
           </Group>
           <Group name="You">
-            <Link to="/friends" className={ROW}>Friends</Link>
-            <Link to="/messages" className={ROW}>Messages</Link>
-            <Link to="/history" className={ROW}>Past games</Link>
-            <Link to="/help" className={ROW}>Help and support</Link>
-            <Link to="/more" className={ROW}>Settings and more</Link>
+            <Link to="/liked" {...HERE}>Liked</Link>
+            <Link to="/friends" {...HERE}>Friends</Link>
+            <Link to="/messages" {...HERE}>Messages</Link>
+            <Link to="/history" {...HERE}>Past games</Link>
+            <Link to="/help" {...HERE}>Help and support</Link>
+            <Link to="/more" {...HERE}>Settings and more</Link>
           </Group>
         </nav>
       </SheetContent>

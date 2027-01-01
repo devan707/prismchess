@@ -98,6 +98,18 @@ export const getLatestUpdate = createServerFn({ method: "GET" }).handler(async (
   return (data ?? null) as Json;
 });
 
+/** News in the feed on Home. */
+export interface NewsItem { id: string; title: string; body: string; kind: string; pictures: Json; cta_label: string | null; cta_href: string | null; forum_topic_id: string | null; published_at: string }
+
+/** The news of the last 30 days, newest first. Works signed out. */
+export const recentNews = createServerFn({ method: "GET" }).handler(async (): Promise<NewsItem[]> => {
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await db.from("announcements").select("id, title, body, kind, pictures, cta_label, cta_href, forum_topic_id, published_at")
+    .eq("active", true).gt("published_at", new Date(Date.now() - 30 * 86_400_000).toISOString()).order("published_at", { ascending: false }).limit(8);
+  if (error) throw new Error(error.message);
+  return data ?? [];
+});
+
 // ---------- Admin ----------
 
 export const listAllAnnouncementsAdmin = createServerFn({ method: "GET" })

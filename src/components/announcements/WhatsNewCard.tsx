@@ -7,7 +7,7 @@ import { AnnouncementModal, type AnnouncementForModal } from "./AnnouncementModa
 
 const SEEN_KEY = "pc:newsSeen";
 
-/** The newest update on the home page, for everyone. Opens the whole post, and
+/** The newest update, above the feed for a newcomer. Everyone else finds it in the feed. Opens the whole post, and
  *  stays until it's been opened or closed. The post itself stays in the forum. */
 export function WhatsNewCard() {
   const fetchLatest = useServerFn(getLatestUpdate);

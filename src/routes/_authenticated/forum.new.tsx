@@ -32,6 +32,10 @@ import { MOST_POST_PICTURES, POST_PICTURE_SIZE, videoIn } from "@/lib/post-media
 import { findPlayable } from "@/lib/playable";
 import type { Post } from "@/lib/post";
 import { emptyShowcase, OutsideField, showcaseInput, ShowcaseMore, showcaseProblem, StagePicker } from "@/components/forum/Showcase";
+import { FeedPromise } from "@/components/forum/FeedPromise";
+import { QUESTIONS } from "@/lib/feed-questions";
+import { myOutsidePost, showcaseSpecial } from "@/lib/outside.functions";
+import { STAGES, type Special, type Stage } from "@/lib/showcase";
 import { DARK_PRISM_CATEGORY, playerSection, SHOWCASE_CATEGORY, type PlayerSection } from "@/lib/updates";
 import type { SharedCard } from "@/lib/shared-cards.server";
 
@@ -45,10 +49,13 @@ const KINDS = [
 export const Route = createFileRoute("/_authenticated/forum/new")({
   head: () => ({ meta: [{ title: "New post · Prism Chess" }] }),
   // ?add=board: straight to picking what goes with it. ?section=dark-prism or help: the topic goes in that section.
-  validateSearch: (s: Record<string, unknown>): { add?: Kind; section?: PlayerSection } => {
+  // ?stage=elsewhere: what kind of Showcase post. ?ask=3: a question from the feed, to answer.
+  validateSearch: (s: Record<string, unknown>): { add?: Kind; section?: PlayerSection; stage?: Stage; ask?: number } => {
     const add = KINDS.find((k) => k.kind === s.add)?.kind;
     const section = playerSection(s.section);
-    return { ...(add && { add }), ...(section && { section }) };
+    const stage = section === SHOWCASE_CATEGORY ? STAGES.find((x) => x.stage === s["stage"])?.stage : undefined;
+    const ask = Number(s["ask"]);
+    return { ...(add && { add }), ...(section && { section }), ...(stage && { stage }), ...(s["ask"] !== undefined && QUESTIONS[ask] && { ask }) };
   },
   component: NewTopicPage,
 });
@@ -74,18 +81,18 @@ function NewTopicPage() {
   const navigate = useNavigate();
   const create = useServerFn(createTopic);
   const { isModOrAdmin } = useIsAdmin();
-  const { add, section } = Route.useSearch();
+  const { add, section, stage, ask: asked } = Route.useSearch();
   const [share, setShare] = useState<PendingShare | null>(readShare);
   const [board, setBoard] = useState<PickedBoard | null>(null);
   const [picking, setPicking] = useState<Kind | null>(share ? null : (add ?? null));
-  const [title, setTitle] = useState(share?.name ?? "");
+  const [title, setTitle] = useState(share?.name ?? (asked === undefined ? "" : QUESTIONS[asked] ?? ""));
   const [body, setBody] = useState(share?.post ? `Take a look at ${share.name}.` : "");
   const [featured, setFeatured] = useState(false);
   const [busy, setBusy] = useState(false);
   const [me, setMe] = useState<{ name: string } | null>(null);
   const added = !!share || !!board;
   const showing = section === SHOWCASE_CATEGORY;
-  const [show, setShow] = useState(() => emptyShowcase());
+  const [show, setShow] = useState(() => emptyShowcase(stage));
   const missing = showing ? showcaseProblem(show, added) : null;
   const here = showing && show.stage === "here";
   const upload = useServerFn(uploadArt);
@@ -95,8 +102,12 @@ function NewTopicPage() {
   const latest = useRef(pics);
   latest.current = pics;
   useEffect(() => () => latest.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
-  const { video } = videoIn(body);
-
+  const [link, setLink] = useState("");
+  const { video } = videoIn(link.trim() || body);
+  const badLink = !!link.trim() && !videoIn(link.trim()).video;
+  const said = [body.trim(), badLink ? "" : link.trim()].filter(Boolean).join("\n\n");
+  const [special, setSpecial] = useState<Special | null>(null);
+  useEffect(() => { if (showing) showcaseSpecial().then(setSpecial).catch(() => { /* the form works without it */ }); }, [showing]);
 
   useEffect(() => {
     supabase.rpc("get_my_profile").then(({ data }) => {
@@ -162,11 +173,20 @@ function NewTopicPage() {
     e.preventDefault();
     setBusy(true);
     try {
+      // One post for each game keeps its likes and comments together. Asked before any picture is sent.
+      if (showing && show.stage === "elsewhere" && !isModOrAdmin) {
+        const was = await myOutsidePost({ data: { url: show.url } });
+        if (was) {
+          toast.message(`You already have a post for this game. Add what's new to "${was.title}".`);
+          void navigate({ to: "/forum/$topicId", params: { topicId: was.id } });
+          return;
+        }
+      }
       const sent = await sendPics();
       const { id } = await create({
         data: {
           title: title.trim(),
-          body: body.trim(),
+          body: said,
           isFeatured: featured,
           section,
           showcase: showing ? showcaseInput(show) : undefined,
@@ -201,9 +221,14 @@ function NewTopicPage() {
           <Input id="title" required minLength={3} maxLength={140} value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="body">{showing ? "What's different from normal chess?" : "What do you want to say?"}{(added || pics.length > 0) && <span className="font-normal text-muted-foreground"> (optional)</span>}</Label>
-          <Textarea id="body" required={!added && !pics.length} maxLength={8000} rows={5} value={body} onChange={(e) => setBody(e.target.value)} />
-          <p className="px-1 text-xs text-muted-foreground">{showing && show.stage !== "here" ? "The rules help people try it. " : ""}For a video, paste its YouTube link here.</p>
+          <Label htmlFor="body">{showing ? "What's different from normal chess?" : "What do you want to say?"}{(added || pics.length > 0 || !!video) && <span className="font-normal text-muted-foreground"> (optional)</span>}</Label>
+          <Textarea id="body" required={!added && !pics.length && !video} maxLength={8000} rows={5} value={body} onChange={(e) => setBody(e.target.value)} />
+          {showing && show.stage !== "here" && <p className="px-1 text-xs text-muted-foreground">The rules help people try it.</p>}
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="video">Video <span className="font-normal text-muted-foreground">(optional)</span></Label>
+          <Input id="video" type="url" inputMode="url" maxLength={300} placeholder="A YouTube link" value={link} aria-invalid={badLink} aria-describedby="video-help" onChange={(e) => setLink(e.target.value)} />
+          <p id="video-help" className={`px-1 text-xs ${badLink ? "text-destructive" : "text-muted-foreground"}`}>{badLink ? "That isn't a YouTube video. Copy the link from its page or its Share button." : "A trailer or a bit of gameplay. It plays right in your post."}</p>
         </div>
         {video && <PostVideoPlayer key={video.id} video={video} />}
         {pics.length > 0 && (
@@ -239,7 +264,7 @@ function NewTopicPage() {
                 <button type="button" className="pick" disabled={busy || pics.length >= MOST_POST_PICTURES} onClick={() => file.current?.click()}><ImagePlus className="h-4 w-4" aria-hidden /> Picture</button>
                 {KINDS.filter((k) => !showing || k.kind !== "board").map(({ kind, label, Icon }) => <button key={kind} type="button" className="pick" onClick={() => setPicking(kind)}><Icon className="h-4 w-4" aria-hidden /> {label}</button>)}
               </div>
-              {showing && !here && <p className="px-1 text-xs text-muted-foreground">It's optional. With one, your post is in the feed on Home too. You can add it later.</p>}
+              {showing && !here && <p className="px-1 text-xs text-muted-foreground">It's optional, and you can add it later. People can try it right in your post.</p>}
               <p className="px-1 text-xs text-muted-foreground">{showing ? "Up to four pictures, 1 shard each." : <>Up to four pictures, 1 shard each. Or a board from a game you played, a whole game, or a piece you made, which people can play right in your post.</>}</p>
             </>
           )}
@@ -251,9 +276,10 @@ function NewTopicPage() {
             Mark as featured
           </label>
         )}
+        {showing && !here && <FeedPromise special={special} />}
         <PostingAs me={me} />
         {missing && <p className="px-1 text-sm text-muted-foreground">{missing}</p>}
-        <Button type="submit" className="w-full" disabled={busy || title.trim().length < 3 || !(body.trim() || added || pics.length) || (pics.length > 0 && !own) || !!missing}>
+        <Button type="submit" className="w-full" disabled={busy || title.trim().length < 3 || !(said || added || pics.length) || badLink || (pics.length > 0 && !own) || !!missing}>
           {busy ? "Posting…" : "Post"}
         </Button>
       </form>

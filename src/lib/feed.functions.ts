@@ -9,7 +9,8 @@ import { postPictures, type PostPicture } from "@/lib/post-media";
 import type { PublicProfile } from "@/lib/public-profiles.server";
 import { isReaction, readCounts, type Reacted, type ReactionCode } from "@/lib/reactions";
 import type { SharedCard } from "@/lib/shared-cards.server";
-import { inFeed, type ShowcaseBits } from "@/lib/showcase";
+import type { Score } from "@/lib/rating";
+import { inFeed, type ShowcaseBits, type Special } from "@/lib/showcase";
 import { UPDATES_CATEGORY } from "@/lib/updates";
 
 /** How many each list is asked for, and how many cards one page shows. */
@@ -40,6 +41,16 @@ export interface TopicItem extends Reacted {
   author: ForumAuthor | null;
   /** What a Showcase post has besides its words. */
   showcase: ShowcaseBits;
+  /** Whether it's in the feed for everyone. Showcase has all of them. */
+  in_all: boolean;
+  /** What its maker built here to go with a game from elsewhere, as its id in the feed. They count as one thing. */
+  twin: string | null;
+  score: Score;
+  /** What I gave it, and whether I opened it or tried it, so I can. */
+  rated: number | null;
+  tried: boolean;
+  /** How many people opened the game from here. Only for its maker. */
+  opens: number | null;
   /** Ones that passed the check. */
   pictures: PostPicture[];
   shared: SharedCard | null;
@@ -77,37 +88,41 @@ export interface FeedPage {
 }
 
 /** Everything new in one list: posts, games, pieces, and what people said about them. For
- *  everyone; a player's own leaves out whoever they blocked. With `outside`, the first page also
- *  has the games from other sites that the team featured, however old their posts are. */
+ *  everyone; a player's own leaves out whoever they blocked. Home asks for one kind at a time with `only`,
+ *  so a busy day of one doesn't push out another: pieces, what people talk about, or all of Showcase. */
 export const readFeed = createServerFn({ method: "POST" })
-  .inputValidator((i: unknown) => z.object({ before: z.string().datetime({ offset: true }).nullable().optional(), outside: z.boolean().optional() }).parse(i ?? {}))
+  .inputValidator((i: unknown) => z.object({ before: z.string().datetime({ offset: true }).nullable().optional(), only: z.enum(["pieces", "forum", "showcase"]).optional() }).parse(i ?? {}))
   .handler(async ({ data }): Promise<FeedPage> => {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { publicProfiles } = await import("@/lib/public-profiles.server");
     const { sharedCards } = await import("./shared-cards.server");
     const { playerHere } = await import("./feed.server");
     const me = await playerHere();
+    const { only } = data, all = !only, skip = { data: [] as never[], error: null };
     const older = <Q extends { lt: (c: string, v: string) => Q }>(q: Q, column: string) => (data.before ? q.lt(column, data.before) : q);
 
-    const TOPIC = "id, title, body, author_id, created_at, edited_at, last_activity_at, is_featured, reply_count, like_count, reaction_counts, pictures, shared_design_name, shared_game_id, shared_piece_id, shared_builtin_id, stage, outside_url, made_by, missing_rule, test_question, adaptation_note, board:shared_position->meta";
+    const TOPIC = "id, title, body, author_id, created_at, edited_at, last_activity_at, is_featured, reply_count, like_count, reaction_counts, pictures, shared_design_name, shared_game_id, shared_piece_id, shared_builtin_id, stage, outside_url, made_by, missing_rule, test_question, adaptation_note, rating_count, rating_sum, board:shared_position->meta";
     const GAME = "id, slug, name, description, like_count, comment_count, play_count, rating_count, rating_sum, comments_off, created_at, author_id, cover_url, rows:design->rows, cols:design->cols, wish" as "id, slug, name, description, like_count, comment_count, play_count, rating_count, rating_sum, comments_off, created_at, author_id, cover_url, rows:design->rows, cols:design->cols";
-    const [topics, games, pieces, comments, gifts, blocks, pinned, featured, outside] = await Promise.all([
-      older(db.from("forum_topics").select(TOPIC).eq("is_hidden", false).eq("is_pinned", false)
+    const inShowcase = <Q extends { not: (c: string, o: string, v: null) => Q; is: (c: string, v: null) => Q }>(q: Q) => (only === "showcase" ? q.not("stage", "is", null) : only === "forum" ? q.is("stage", null) : q);
+    const [topics, games, pieces, comments, gifts, blocks, pinned, featured, outside, special] = await Promise.all([
+      only === "pieces" ? skip : older(inShowcase(db.from("forum_topics").select(TOPIC).eq("is_hidden", false).eq("is_pinned", false)
         // News has its own section and its place on Home, so it never buries what players post.
-        .or(`category.is.null,category.neq.${UPDATES_CATEGORY}`), "last_activity_at").order("last_activity_at", { ascending: false }).limit(MOST),
-      older(db.from("published_games").select(GAME).eq("is_hidden", false), "created_at").order("created_at", { ascending: false }).limit(MOST),
-      older(db.from("custom_pieces").select("id, slug, name, description, def, image_url, like_count, comment_count, play_count, comments_off, created_at, author_id, wish" as "id, slug, name, description, def, image_url, like_count, comment_count, play_count, comments_off, created_at, author_id")
+        .or(`category.is.null,category.neq.${UPDATES_CATEGORY}`)), "last_activity_at").order("last_activity_at", { ascending: false }).limit(MOST),
+      !all ? skip : older(db.from("published_games").select(GAME).eq("is_hidden", false), "created_at").order("created_at", { ascending: false }).limit(MOST),
+      !all && only !== "pieces" ? skip : older(db.from("custom_pieces").select("id, slug, name, description, def, image_url, like_count, comment_count, play_count, comments_off, created_at, author_id, wish" as "id, slug, name, description, def, image_url, like_count, comment_count, play_count, comments_off, created_at, author_id")
         .eq("visibility", "public").eq("is_hidden", false), "created_at").order("created_at", { ascending: false }).limit(MOST),
-      older(db.from("game_comments").select("id, body, author_id, created_at, parent_id, game_id, piece_id, builtin_id").eq("is_hidden", false), "created_at")
+      !all ? skip : older(db.from("game_comments").select("id, body, author_id, created_at, parent_id, game_id, piece_id, builtin_id").eq("is_hidden", false), "created_at")
         .order("created_at", { ascending: false }).limit(MOST),
       // Only with their yes to that, and a weekly gift once. One that went back is gone from here too.
-      older(db.from("gifts" as never).select("id, user_id, shards, weekly, given_at").eq("live", true).eq("show_name", true).eq("returned", 0).not("user_id", "is", null), "given_at")
+      !all ? skip : older(db.from("gifts" as never).select("id, user_id, shards, weekly, given_at").eq("live", true).eq("show_name", true).eq("returned", 0).not("user_id", "is", null), "given_at")
         .order("given_at", { ascending: false }).limit(MOST) as unknown as PromiseLike<{ data: GiftRow[] | null; error: unknown }>,
       me ? db.from("blocks").select("blocked_id").eq("blocker_id", me.id) : { data: [] },
-      data.before ? { data: null } : db.from("forum_topics").select("id, title, stage, is_featured, shared_game_id, shared_piece_id, shared_builtin_id, shared_design_name").eq("is_pinned", true).eq("is_hidden", false)
+      data.before || !all ? { data: null } : db.from("forum_topics").select("id, title, stage, is_featured, shared_game_id, shared_piece_id, shared_builtin_id, shared_design_name").eq("is_pinned", true).eq("is_hidden", false)
         .or(`category.is.null,category.neq.${UPDATES_CATEGORY}`).order("last_activity_at", { ascending: false }).limit(5),
-      data.before ? { data: null } : db.from("published_games").select(GAME).eq("is_hidden", false).eq("is_featured", true).order("created_at", { ascending: true }).limit(20),
-      data.outside && !data.before ? db.from("forum_topics").select(TOPIC).eq("is_hidden", false).eq("is_featured", true).eq("stage", "elsewhere").order("last_activity_at", { ascending: false }).limit(6) : { data: null },
+      data.before || !all ? { data: null } : db.from("published_games").select(GAME).eq("is_hidden", false).eq("is_featured", true).order("created_at", { ascending: true }).limit(20),
+      // The ones we picked are there from the start, however old they are.
+      only === "showcase" && !data.before ? db.from("forum_topics").select(TOPIC).eq("is_hidden", false).eq("is_featured", true).eq("stage", "elsewhere").order("last_activity_at", { ascending: false }).limit(6) : { data: null },
+      only === "pieces" ? { data: null } : db.from("showcase_special").select("starts_at, ends_at").maybeSingle() as PromiseLike<{ data: Special | null }>,
     ]);
     for (const r of [topics, games, pieces, comments]) if (r.error) throw new Error("Couldn't load the feed.");
 
@@ -135,9 +150,10 @@ export const readFeed = createServerFn({ method: "POST" })
     const parents = [...new Set(said.flatMap((c) => (c.parent_id ? [c.parent_id] : [])))];
     const refs = (c: { game_id: string | null; piece_id: string | null; builtin_id: string | null }) => ({ shared_game_id: c.game_id, shared_piece_id: c.piece_id, shared_builtin_id: c.builtin_id });
     const topicIds = of("topic").map((t) => t.id);
+    const outsideIds = of("topic").filter((t) => t.stage === "elsewhere" || t.stage === "idea").map((t) => t.id);
     const about = (k: "game_id" | "piece_id") => [...new Set(said.flatMap((c) => (c[k] ? [c[k]] : [])))];
     const none = { data: [] as never[] };
-    const [cardOf, people, badges, levels, tops, offGames, offPieces, reported, likes, mine] = await Promise.all([
+    const [cardOf, people, badges, levels, tops, offGames, offPieces, reported, likes, mine, rated, tried] = await Promise.all([
       sharedCards([...of("topic"), ...said.map(refs)]),
       publicProfiles([...of("topic"), ...of("game"), ...of("piece"), ...of("gift"), ...said, ...(featured.data ?? [])].map((x) => x.author_id)),
       me ? import("@/lib/badges.functions").then((b) => b.badgesByPlayer(db, of("topic").map((t) => t.author_id))) : ({} as Record<string, import("@/lib/badges.functions").TheirBadges | undefined>),
@@ -149,7 +165,11 @@ export const readFeed = createServerFn({ method: "POST" })
       !me && topicIds.length ? db.from("reports").select("target_id").eq("target_type", "forum_topic").eq("status", "open").in("target_id", topicIds) : none,
       me && topicIds.length ? db.from("forum_likes").select("target_id").eq("user_id", me.id).eq("target_type", "topic").in("target_id", topicIds) : none,
       me && topicIds.length ? db.from("forum_reactions").select("topic_id, code").eq("user_id", me.id).in("topic_id", topicIds) : none,
+      me && outsideIds.length ? db.from("game_ratings").select("topic_id, prisms").eq("user_id", me.id).in("topic_id", outsideIds) : none,
+      me && outsideIds.length ? db.from("outside_opens").select("topic_id").eq("user_id", me.id).in("topic_id", outsideIds) : none,
     ]);
+    const { opensOf } = await import("./outside.server");
+    const opens = me ? await opensOf(of("topic").filter((t) => t.author_id === me.id && t.outside_url).map((t) => t.id)) : new Map<string, number>();
     const faces = me && topicIds.length
       ? new Map(((await db.from("profiles").select("id, avatar_url").in("id", of("topic").map((t) => t.author_id))).data ?? []).map((p) => [p.id, p.avatar_url]))
       : new Map<string, string | null>();
@@ -174,8 +194,9 @@ export const readFeed = createServerFn({ method: "POST" })
       if (blocked.has(r.x.author_id ?? "")) return [];
       if (r.kind === "topic") {
         const t = r.x;
-        if (gone.has(t.id) || !inFeed(t)) return [];
-        const body = clean(t.body);
+        const inAll = inFeed(t, special.data);
+        if (gone.has(t.id) || (!inAll && only !== "showcase")) return [];
+        const body = clean(t.body), card = cardOf(t), outside = t.stage === "elsewhere" || t.stage === "idea";
         return [{
           kind: "topic", at: r.at, id: t.id, title: clean(t.title), body: body.slice(0, WORDS), cut: body.length > WORDS,
           created_at: t.created_at, edited: !!t.edited_at, featured: t.is_featured,
@@ -184,7 +205,12 @@ export const readFeed = createServerFn({ method: "POST" })
           mine: (mine.data ?? []).flatMap((m: { topic_id: string | null; code: string }) => (m.topic_id === t.id && isReaction(m.code) ? [m.code as ReactionCode] : [])),
           own: t.author_id === me?.id, author_id: me ? t.author_id : null, author: by(t.author_id),
           showcase: { stage: t.stage, outside_url: t.outside_url, made_by: t.made_by && clean(t.made_by), missing_rule: t.missing_rule && clean(t.missing_rule), test_question: t.test_question && clean(t.test_question), adaptation_note: t.adaptation_note && clean(t.adaptation_note) },
-          pictures: postPictures(t.pictures), shared: cardOf(t), board: t.board as unknown as BoardMeta | null, own_board: t.shared_design_name && clean(t.shared_design_name),
+          in_all: inAll,
+          twin: outside && card?.by?.id === t.author_id ? (card.post.kind === "game" ? `published:${card.post.slug}` : card.post.kind === "piece" ? `p:${card.post.id}` : null) : null,
+          score: { count: t.rating_count, sum: t.rating_sum },
+          rated: (rated.data ?? []).find((r: { topic_id: string | null; prisms: number }) => r.topic_id === t.id)?.prisms ?? null,
+          tried: (tried.data ?? []).some((r: { topic_id: string }) => r.topic_id === t.id), opens: opens.get(t.id) ?? null,
+          pictures: postPictures(t.pictures), shared: card, board: t.board as unknown as BoardMeta | null, own_board: t.shared_design_name && clean(t.shared_design_name),
         }];
       }
       if (r.kind === "game") return [{ kind: "games", at: r.at, id: `g:${r.x.id}`, games: [gameCard(r.x)] }];
@@ -219,7 +245,7 @@ export const readFeed = createServerFn({ method: "POST" })
       return first.kind === "comments" ? { ...first, comments: group.flatMap((g) => (g.kind === "comments" ? g.comments : [])) } : first;
     });
 
-    if (data.before) return { items, next, first: null };
+    if (data.before || !all) return { items, next, first: null };
     const { BUILTIN_GAMES } = await import("@/game/library");
     const { STANDARD_ID } = await import("@/game/standard");
     const day = pickOfTheDay<DayGame>([

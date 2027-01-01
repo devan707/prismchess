@@ -147,7 +147,7 @@ export const getTopic = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: topic, error } = await context.supabase
       .from("forum_topics")
-      .select("id, title, body, author_id, reply_count, like_count, created_at, edited_at, is_hidden, is_featured, is_pinned, category, stage, outside_url, made_by, missing_rule, test_question, adaptation_note, update_kind, pictures, shared_design, shared_design_name, shared_piece_id, shared_game_id, shared_builtin_id, is_showcase, reaction_counts, board:shared_position->meta")
+      .select("id, title, body, author_id, reply_count, like_count, created_at, edited_at, is_hidden, is_featured, is_pinned, category, stage, outside_url, made_by, missing_rule, test_question, adaptation_note, update_kind, pictures, shared_design, shared_design_name, shared_piece_id, shared_game_id, shared_builtin_id, is_showcase, reaction_counts, rating_count, rating_sum, board:shared_position->meta")
       .eq("id", data.topicId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -173,8 +173,14 @@ export const getTopic = createServerFn({ method: "GET" })
     const liked = new Set((likes ?? []).map((l) => l.target_id));
 
     const { sharedCards } = await import("./shared-cards.server");
-    const [cardOf, mine] = await Promise.all([sharedCards([topic, ...replies]), myReactions(context, topic.id, replies.map((r) => r.id))]);
-    const { reaction_counts, ...rest } = topic;
+    const own = topic.author_id === context.userId, outside = topic.stage === "elsewhere" || topic.stage === "idea";
+    const [cardOf, mine, rated, tried, opens] = await Promise.all([
+      sharedCards([topic, ...replies]), myReactions(context, topic.id, replies.map((r) => r.id)),
+      outside && !own ? context.supabase.from("game_ratings").select("prisms").eq("topic_id", topic.id).eq("user_id", context.userId).maybeSingle() : null,
+      outside && !own ? import("@/integrations/supabase/client.server").then(({ supabaseAdmin: db }) => db.from("outside_opens").select("who").eq("topic_id", topic.id).eq("user_id", context.userId).limit(1)) : null,
+      own && topic.outside_url ? import("./outside.server").then((o) => o.opensOf([topic.id])) : null,
+    ]);
+    const { reaction_counts, rating_count, rating_sum, ...rest } = topic;
     return {
       me: authors[context.userId] ?? null,
       hidden: (all ?? []).length - replies.length,
@@ -186,6 +192,8 @@ export const getTopic = createServerFn({ method: "GET" })
         author: authors[topic.author_id] ?? null,
         liked_by_me: liked.has(topic.id),
         shared: cardOf(topic) as SharedCard | null,
+        score: { count: rating_count, sum: rating_sum },
+        rated: rated?.data?.prisms ?? null, tried: !!tried?.data?.length, opens: opens?.get(topic.id) ?? null,
       },
       replies: replies.map(({ reaction_counts: counts, ...r }) => ({
         ...r, author: authors[r.author_id] ?? null, liked_by_me: liked.has(r.id), shared: cardOf(r) as SharedCard | null, reactions: readCounts(counts), mine: mine(r.id),
@@ -207,6 +215,11 @@ async function visitor() {
 const nameOnly = (name: string | null, npc = false): ForumAuthor | null =>
   name ? { id: null, username: null, name, avatar: null, avatar_url: null, ...(npc ? { npc } : {}) } : null;
 
+async function scoreOfTopic(id: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.from("forum_topics").select("rating_count, rating_sum").eq("id", id).maybeSingle();
+  return { count: data?.rating_count ?? 0, sum: data?.rating_sum ?? 0 };
+}
 /** Which of these topics an NPC started. What a visitor may read doesn't say it. */
 async function byNpcs(topicIds: string[]): Promise<Set<string>> {
   if (!topicIds.length) return new Set();
@@ -251,7 +264,7 @@ export const readTopic = createServerFn({ method: "GET" })
     const { replies, author_name, edited, shared_piece: _piece, reaction_counts, ...topic } = raw as any;
     void _piece;
     const { sharedCards } = await import("./shared-cards.server");
-    const [cardOf, npcs] = await Promise.all([sharedCards([topic, ...replies]), byNpcs([topic.id])]);
+    const [cardOf, npcs, score] = await Promise.all([sharedCards([topic, ...replies]), byNpcs([topic.id]), scoreOfTopic(topic.id)]);
     const post = (p: any) => ({ author: nameOnly(p.author_name, p.npc), author_id: null, edited_at: p.edited ? p.created_at : null, liked_by_me: false });
     return {
       me: null,
@@ -263,6 +276,7 @@ export const readTopic = createServerFn({ method: "GET" })
         shared: cardOf(topic),
         reactions: readCounts(reaction_counts),
         mine: [],
+        score, rated: null, tried: false, opens: null,
       },
       replies: replies.map((r: any) => ({
         id: r.id, body: r.body, created_at: r.created_at, like_count: r.like_count, under: r.under ?? [], ...post(r), shared: cardOf(r), reactions: readCounts(r.reaction_counts), mine: [],
