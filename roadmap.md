@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Home leads with Prism Chess and player-made games; Dark Prism follows Your games and the community, with its existing click-to-watch trailer on the card and map
+
 - [x] King's blessing on the journey home: two slides, and a Warrior line about the battle still ahead
 - [x] Opening: the king goes inside first, then the Princess and Warrior talk in daylight, then it gets dark
 - [x] Pause screen with a way back to the map, in all nine levels

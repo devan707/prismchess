@@ -21,6 +21,7 @@ import { useQuestProgress } from "@/quests/progress";
 import { LEVEL_NAMES, LEVELS, questOf, type Level } from "@/quests/quests";
 import { COLS, insideOf, isOpen, lightOf, mapOf, questsIn, taleAfter, taleSeen, rememberSeen, storyBegun, TILT, waitsFor, type Realm, type Square } from "@/quests/realms";
 import "@/quests/frame/tale.css";
+import { RealmTrailer } from "./RealmTrailer";
 
 const MapTale = lazy(() => import("./MapTale"));
 const QuestLeadersSheet = lazy(() => import("@/components/leaders/QuestLeadersSheet"));
@@ -96,6 +97,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
           <div className="absolute inset-x-1 top-[calc(0.25rem+env(safe-area-inset-top))] flex items-center justify-between [--heart:oklch(0.78_0.13_12)] [&_:is(a,button)]:drop-shadow-[0_1px_3px_#000] [&_:is(a,button):hover]:bg-white/10 [&_:is(a,button):not([aria-pressed=true])]:text-[#f3f5f8]">
             <div className="flex items-center">
               <BackArrow to="/lobby" />
+              {realm.id === "dark-prism" && <RealmTrailer compact />}
               {ranked && (
                 <Button variant="ghost" size="icon" className="w-auto min-w-11 gap-1.5 px-1.5 text-sm" onClick={() => setRanks(true)} aria-label="Leaders">
                   <Trophy aria-hidden /> <span className="max-[399px]:hidden">Leaders</span>

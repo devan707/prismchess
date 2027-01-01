@@ -48,6 +48,8 @@ export const Route = createFileRoute("/")({
       { name: "description", content: PAGE_DESCRIPTION },
       { property: "og:title", content: PAGE_TITLE },
       { property: "og:description", content: SLOGAN_LINE },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:image", content: "https://www.prismchess.app/og-banner.jpg?v=4" },
       { property: "og:url", content: "https://www.prismchess.app/" },
       { name: "twitter:image", content: "https://www.prismchess.app/og-banner.jpg?v=4" },
@@ -124,8 +126,7 @@ function Home() {
   // for a first piece, so the empty "Made by you" doesn't have to.
   const newHere = known && matches.length + here.recent.length + here.saved.length + (mine?.pieces.length ?? 0) + (mine?.games.length ?? 0) === 0;
 
-  // The big spot belongs to Dark Prism now. A shared game we just featured stands first among the signature games.
-  // The game everybody plays this week comes before it. When they're the same, once is enough.
+  // The community leads; Dark Prism follows the games players shared.
   const week = discovery?.week ?? null;
   const weekly = week && <FeaturedShared game={week} week />;
   const story = <RealmCard realm={REALMS[0]} heading="The full game is here" />;
@@ -148,7 +149,6 @@ function Home() {
             <WhatsNewCard />
             <PlayButton className="w-80 only:mx-auto only:w-[28rem]" />
           </div>
-          {story}
           {here.signedIn && !known
             // Holds the place, so nothing jumps under a thumb when the games arrive.
             ? <div role="status" aria-label="Loading your games" className="prism-panel h-28 animate-pulse rounded-xl border motion-reduce:animate-none" />
@@ -157,6 +157,7 @@ function Home() {
           {newHere && !stepsShown && <WizardCard />}
           {weekly}
           {players}
+          {story}
           {chest}
           <Latest />
           {/* One of these at a time. src/lib/prompt-turn.ts has the order. */}
@@ -181,9 +182,9 @@ function Home() {
             <div className="empty:hidden"><WizardCard /></div>
             <div className="lg:col-span-2 lg:row-start-4"><Doors /></div>
           </div>
-          {story}
           {weekly}
           {players}
+          {story}
           {chest}
           <WhatsNewCard />
           <Featured title="Featured game" game={next.game} />

@@ -9,6 +9,7 @@ import { builtinPost } from "@/lib/post";
 import { useQuestProgress } from "@/quests/progress";
 import { chestOf, LEVEL_NAMES, levelsOf, underway } from "@/quests/quests";
 import { questsIn, waitsFor, type Realm } from "@/quests/realms";
+import { RealmTrailer } from "./RealmTrailer";
 
 /** A realm's big card, on Home and on the Play page: its cover, what there is to win, and one button that
  *  goes on where somebody left off. Its quests are only on its map, so the story is played in order. */
@@ -24,7 +25,7 @@ export function RealmCard({ realm, heading }: { realm: Realm; heading: string })
     <Section title={heading}>
       <Card className="overflow-hidden p-0 lg:grid lg:grid-cols-[7fr_5fr]">
         <Link {...map} className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-          <img src={realm.title} alt={realm.subtitle ? `${realm.name}: ${realm.subtitle}` : realm.name} width={1200} height={675} className="block h-auto w-full lg:h-full lg:object-cover" />
+          <img src={realm.title} alt={realm.subtitle ? `${realm.name}: ${realm.subtitle}` : realm.name} loading="lazy" width={1200} height={675} className="block h-auto w-full lg:h-full lg:object-cover" />
         </Link>
         <div className="flex flex-col gap-3 p-4 lg:justify-center lg:p-6">
           <p className="text-sm lg:text-base">The light is gone, and you wake up in a cell. {quests.length} levels, one story, from the dungeon to the castle roof.</p>
@@ -37,6 +38,7 @@ export function RealmCard({ realm, heading }: { realm: Realm; heading: string })
               ? <Button asChild className="sm:flex-1"><Link to="/quests/$id" params={{ id: next!.id }}><Play /> Continue {next!.name}</Link></Button>
               : <Button asChild className="sm:flex-1"><Link {...map}><Play /> {!begun ? "Begin the story" : next ? "Continue the story" : "Play a level again"}</Link></Button>}
             {begun && <Button asChild variant="outline"><Link {...map}>See the map</Link></Button>}
+            {realm.id === "dark-prism" && <RealmTrailer />}
           </div>
           {begun && (
             <p className="text-sm text-muted-foreground">
