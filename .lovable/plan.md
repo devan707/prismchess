@@ -1,168 +1,107 @@
-# A better mixed Home feed, outside games in it, and a + button to post
+# The wrap-up update: opponents with a name, and fewer rough edges
 
-**The goal:** people who poured months into a chess game find a welcome here, get real feedback, and have a good reason to build a playable demo on Prism Chess.
+**Goal:** one round of work, then you publish, post the news and step back.
 
-## What already works
+## Your two questions
 
-- Anyone signed in can show an outside game in the Forum's **Showcase**. Nobody has posted one yet.
-- Hearts, reactions and comments already work on those posts. **Ratings don't.**
-- A YouTube link in a post already becomes a tap-to-play video.
-- A maker can attach a game or piece built here. On Home it isn't a live board yet.
-- Outside games only reach Home with something playable attached or your pick.
+- **Name it and shape it in a chat?** Yes. Both fit in this round, for makers and players.
+- **Share opponents like pieces and games?** Partly. A maker can put theirs in their game, and everyone who plays it meets it by name. A public library of opponents is a multi-day project, so I'd leave it out. What an opponent learns also belongs to one board, so it wouldn't help much in other games.
 
-## Part 1. Outside games in the feed
+## Part 1. Your opponent
 
-**A new Showcase filter** on Home, next to All, New, Popular, Signature, Pieces and Forum. It has every Showcase post, always.
+**A name.** Free, up to 24 letters. It replaces "Computer" beside the board and on the start screen.
 
-**In All**, an outside game or idea shows when it has a picture or a video. Plain links stay under Showcase.
+**A chat, like the Wizard's.** It replaces the "own words" box.
 
 ```text
-  Hex Siege                       [On another site]
-  by maker · 2 days ago
-  [ picture, or video: tap to play ]
-  A siege game on hexagons...
-  [ Try the demo ]   [ Open on itch.io ]
-  ♥ 12    comments 4    rating 4.3    share
+  GRIMBLE                          Level 2
+  "It guards its Knights and attacks early."
+
+  You:      Be braver with your Queen
+  Grimble:  It brings its Queen out sooner now.
+
+  [Attacker] [Defender] [Pawn pusher] [Balanced]
+  [ Say what to change...          ]  Send (8)
 ```
 
-- Games playable here still lead. At most one card in ten is an outside post (see Part 2).
-- Only the maker sees "Want players to try it right here? Add a demo."
-- The maker also sees how many people opened their game from Prism Chess.
+- Each message builds on the last one: "braver", "but keep the Rooks home".
+- The four style buttons stay free. A message costs 8 shards, as now, and they come back if it can't do what was asked.
+- It changes how the opponent plays. It can't promise exact moves, and it says so.
 
-## Part 2. How the feed mixes things
+**In the maker's game.** "Put this opponent in the game" takes along the name, the style and the training. A player who shapes their own copy only changes it for themselves.
 
-**Today** each card gets a score for being new, popular or liked, and the highest goes next. I ran that with your real games, pieces and posts. Games and new pieces take turns for about 45 cards before the first forum post. Dark Prism lands around card 83, and the Wizard, the chest and 3D chess after 85. Few people are likely to scroll that far.
+**No more confusion about training.** The start screen says "Ready to play", and the button becomes "Make it yours". Training moves below the chat, marked as optional.
 
-**New: a steady rhythm.** Every ten cards follow this pattern. The score only picks which game, piece or post fills a place.
+## Part 2. Training that helps more
 
-```text
-  1 Game     2 Piece    3 Forum    4 Game    5 Outside game
-  6 Game     7 From us  8 Piece    9 Forum  10 Game
-```
+1. **Each level builds on the last one** instead of starting from scratch.
+2. **Practice games start from sensible moves**, so fewer are ruined by a lost piece at the start.
+3. **It learns where each piece belongs:** near the center or the edge, forward or back.
 
-- Something you can play always sits between two things you read.
-- Nine of ten cards are games, pieces and posts. Only one is ours. While there are enough, at least half of the games are made by players.
-- When a kind runs out, a game takes its place. No maker comes twice within four cards.
-- What you saw this week waits. Placed cards never move.
+I'll compare old and new training on eight of your most played games. Anything that doesn't help gets left out, and I'll tell you the numbers. Levels people already have stay.
 
-**"From us" takes turns, and fits the person:**
+## Part 3. What real players run into
 
-| Card | Who sees it |
-|---|---|
-| **Make your own piece:** type an idea, the Wizard builds it | Hasn't made a piece |
-| **Turn your piece into a game** | Made a piece, no game yet |
-| **What's on your mind?** A question to answer, which opens a post with it filled in | Hasn't posted this week |
-| **Show your chess game** (Founding makers) | Hasn't used Showcase |
-| Dark Prism, community chest, 3D chess, players you know, leaders once they're open | Everyone |
+I checked the past week of visits (1,268) and walked through the main screens on a phone as a new visitor.
 
-- Each invitation has **Not now**, which hides it for two weeks. None comes again within 30 cards.
-- **Announcements:** the newest one is the second card until you open or close it, and replaces the separate news box for returning players. For newcomers it stays below the welcome. Older ones from the last 30 days can fill a "From us" place.
-- **Someone waiting for an opponent** still comes right after the first card, because that can't wait.
+| What a player notices | What I found | Fix |
+| --- | --- | --- |
+| **The game crashes when the browser translates the page** | 23 visits hit this kind of error, mostly during a game and nearly all from countries where English isn't the main language. I got the crash screen here by imitating translation | Translated pages keep working |
+| **"Build it yourself" on Create seems broken** | 30 of 288 visits tapped it and nothing happened. It's already selected, so there's nothing to see | A tap takes you down to the boards |
+| **Home jumps around on phones** | Measurements from real phones are poor. I couldn't reproduce it on a first visit | Check returning and signed-in visits, and fix the cause if I find it |
+| **A small loading error, mostly on Home** | 15 visits | Find it along with the jumping |
 
-## Part 3. Like, comment, rate, and play a demo
+Good news: nearly everyone who signed up this week finished setting up their account (61 of 63).
 
-- **Rate:** the same 1 to 5 prisms as our own games. You can rate after you opened the game from its post or played the demo. You can.t rate your own. The score shows after 5 ratings, as everywhere else.
-- **Ideas** without a link get likes and comments. They can be rated once they have a demo.
-- **Demo:** the maker builds a small version here, or just one piece, and adds it to the post. It opens as a live board in the feed like our other games, marked **Demo**, with a line about what's different from the full game.
-- The demo and the post count as one thing, so the same game doesn't fill two cards in All.
-- Outside ratings never count toward Popular or the leaderboards, which stay about games played here.
+I'll also fix the automatic test that keeps running out of time, and clear finished items off the to-do list.
 
-Demos run on our own boards. We don't load other websites inside Prism Chess: many block it, and it's risky for players.
+## Part 4. Announcements
 
-## Part 4. The + button
+**1. "162 new looks for your pieces"** is ready and waiting as a draft.
 
-- **Phone:** a round **+** at the bottom right of Home, above the tabs.
-- **Computer:** a **Post** button in the feed's side column.
-- It replaces the "Ask, or show something you made" box, so there is one way to post, not two.
+**2. "New for your pieces: a sword swing, an Orc and a Goblin"** is ready and waiting on your desk.
 
-```text
-  What do you want to post?
-    Write something            a question or a thought
-    Show a game or piece       made on Prism Chess
-    Show a game from elsewhere a link, with a picture or video
-    Share an idea              rules or a prototype
-```
+**3. New, which I'll add as a draft:**
 
-- You need to be signed in. A visitor who taps it signs up and then lands on the form they picked.
-- The form gets its own **Video** field for a YouTube link, with a preview.
+> **Give your opponent a name**
+>
+> The computer doesn't have to be just "the computer" anymore.
+>
+> - **Name it.** Your opponent's name shows beside the board when you play.
+> - **Tell it how to play.** Say "attack early, but look after your Queen", then keep chatting until it feels right. Or tap a style for free.
+> - **Put it in your game.** Made a game? Add your opponent, and everyone who plays it will meet it.
+> - **Train it, if you like.** Every opponent is ready to play. Training is there if you want a tougher one, and it learns more from each level now.
+>
+> I also fixed a crash that could happen when your browser translates the page. If that stopped your game, sorry about that, and please try again.
+>
+> Who will you play against first?
+>
+> Button: **Choose a game**
 
-## Part 5. Posting limits
+I'll change any line that doesn't match what gets built.
 
-| What | Today | New |
-|---|---|---|
-| All posts | 30 a day (most in the last 30 days: 4) | **5 a day** |
-| Outside games and ideas | 2 a day | 2 a day |
-| The same outside game | a new post every 7 days | **one lasting post** |
-| The maker's own comments | move the post back up every time | move it up **once every 7 days** |
+## What's left for you afterwards
 
-- One lasting post keeps all likes, comments and ratings together. A maker who tries to post it again is taken to the first one to add what's new.
-- Comments from others still move a post up. You and your moderators have no limits.
+1. **Publish.** Your live site is behind: your admin desk, the new looks and the Wizard's library style aren't on it yet.
+2. **On your desk:** okay the four answers to players and the sword swing news. Three short helper comments are waiting too.
+3. **Switch on the other two announcements**, ideally a day or two apart.
+4. **January 11:** look at the games that still have no cover.
 
-## Part 6. The 60 days, and what comes after
+Founding makers is already running until March 2, and the Showcase and leaderboard news are already out.
 
-**We never charge for posting.** Showcase is free during the special and after it. "Free for 60 days" would sound like a bill is coming, so we call it **Founding makers**: "For the first 60 days, your game goes straight into the Home feed with a picture or video."
+## Left out on purpose
 
-| | During the 60 days | After |
-|---|---|---|
-| Posting in Showcase | Free | **Free, always** |
-| Likes, comments, ratings, link | Yes | Yes |
-| Posts made during the special | In All | **Keep their place in All** |
-| New outside posts in All | With a picture or video | With a demo, **or** 5 likes, **or** your pick |
+A public library of opponents, a charge for checking ability ideas, Fusion, the quest maker, a new Forum layout and darker castle music.
 
-- The posting form says all this from the first day.
-- **You start it** with a button on your admin page, so the 60 days don't run before you announce it. There you can also see the days left, extend by 30 days, or end it.
-
-**Money later:** charge for extras, never for being here. For example, a clearly marked promoted spot, or a trailer the Wizard makes. Only once there are enough players, and not in this build.
-
-## Part 7. New pieces you can move
-
-- A **New piece** post gets a small board with a few pieces to take. Tap the piece, then a square. The other side stands still.
-- **Start over** puts it back. No info window and no opening moves, just like the game boards now.
-- Pieces that need a very big board keep today's picture.
-
-## Part 8. Announcements
-
-I update your two waiting drafts, **New year, new look** and **Showcase is open to everyone**, with the + button, ratings, demos and Founding makers. They stay drafts until you publish them.
-
-## Build order
-
-1. Limits, one lasting post, ratings and the special's switch
-2. The feed's new rhythm and the cards from us
-3. Outside games in the feed, the Showcase filter and demos
-4. The + button and the video field
-5. Movable new pieces
-6. Announcement drafts, and a full check on phone and computer
-
-## Not in this build
-
-- **Uploading video files.** YouTube covers it for free. Uploads need storage, size limits and someone checking them.
-- **Trailers made by the Wizard.** Worth testing on one game first, to see the quality and real cost before we set a price in shards.
-
-## Optional ideas
-
-- A maker's first picture on an outside post is free during the special. Today each picture costs 1 shard.
-
-## How we'll know it works
-
-- Tests for: the limits, one lasting post, who may rate, what reaches All during and after the special, founding posts keeping their place, and the feed's rhythm: a forum post within the first three cards, one card from us in ten, and nothing moving once it's placed.
-- Two weeks after it goes live, compare the visit records with before: how far people scroll, how many try a board, and how many post or make something.
-- In the browser on phone and computer, as a visitor, a player and a maker.
+**Credits:** you have about 41. There are no pictures to draw. My rough guess is 10 to 20, going by the last round.
 
 ## Technical details
 
-**Database** (one additive migration)
-- `use_limits`: `forum_topics` 30 to 5 per day. Staff are already exempt.
-- `check_showcase()`: one topic per author and `outside_key` for `elsewhere`; `here` and `idea` keep 7 days. `bump_topic_on_reply()`: an author's own reply moves an outside post up once per 7 days.
-- `game_ratings.topic_id`, unique with `user_id`, plus protected rating counters on `forum_topics`. `check_game_rating` rejects own, hidden and blocked posts, and anyone who neither opened the game nor played the demo.
-- `outside_opens`: one server-only row per person and post. `showcase_special`: start and end date, changed only by staff and logged.
-
-**Feed**
-- `grow()` in `src/lib/home-feed.ts` picks a lane per position, then the best entry in it by `pull()`, seen history and luck. It still only appends, and the lead game keeps place 1.
-- Home asks for forum posts separately, so a busy day of new pieces can't push them off the first page. Showcase gets its own paging.
-- `inFeed()` stays the single rule for All. It takes the special's dates, approved pictures or video, likes and creation time.
-- Invitations use what Home already loads plus the player's recent topics. "Not now" stays on the device. Questions come from a short list in code.
-- A demo hides that game's own card in All only.
-
-**Screens**
-- Demos reuse `TryCard` and `LiveBoard`. The piece board shares `tryState` and `standStill` with `TryPiece`, and mounts only on screen.
-- The video field adds its link to the post's text, so older posts keep working. `/forum/new` takes the post type in its address, so sign-up returns to the right form.
+- **Name and chat:** add `name` to `Training` and `Official`, cleaned in `cleanTraining` and `cleanOfficial`, newest wins in `mergeTraining`. Both live in existing JSON columns, so no migration. Ship the style's `says` line, never the player's own words.
+- **Chat:** extend `styleInWords` with the current style, name and last few messages; `readStyle` still clamps the numbers. Keep the conversation on the device. Move `PracticePanel`'s style section into its own component.
+- **Name on screen:** `play.tsx` (`names`), `OpponentCard`. Past games keep "Computer".
+- **Training:** `learnFrom` starts from and pulls toward the proven `Learned`; `opening()` samples from shallow-search moves within a margin; `Learned` gains optional bounded `place` per piece (center, forward), applied to `pstM`/`pstE`. Older saved training reads as zero. Keep the same pass rule in `verdict.ts`.
+- **Translation crash:** reproduced by wrapping text nodes in `<font>` on `/play`. Make React's `removeChild`/`insertBefore` tolerate moved nodes, and check that changing text still updates.
+- **Create:** `MakeGame`/`TwoWays` scroll to `Templates` when the chosen way is tapped again.
+- **Home:** layout shift p75 on mobile is 0.69 against 0.023 in a clean local run; trace React error 418 in the same pass.
+- **Checks:** tests for name cleaning, merging, shipping without private words, building on a level and placement limits; a phone-size run of naming, chatting, shipping and playing, and of a translated game. Remove test data and report the shards used.
