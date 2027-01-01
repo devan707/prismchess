@@ -87,7 +87,8 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 
 - `forum_topics`, `forum_replies`, `forum_likes` — community forum.
   Any signed-in player can start topics and reply. The `check_forum_post` trigger keeps the staff
-  fields (pinned, featured, section) out of players' hands and limits them to 5 topics a day and
+  fields (pinned, featured, section) out of players' hands, except that they may start a topic in
+  the `dark-prism` section, and limits them to 5 topics a day and
   10 replies in 10 minutes. `edited_at` is set when the text changes. `topic_suggestions` is no
   longer used.
   Anyone can read the forum, but the tables stay closed to visitors. They get

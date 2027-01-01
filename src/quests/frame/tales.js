@@ -77,6 +77,10 @@ export const PAINTED = {
   "ending-prisms": { file: "tale-ending-prisms", shows: "wizard" },
   "ending-morning": { file: "tale-ending-morning" },
   "ending-rainbow": { file: "tale-ending-rainbow" },
+  // The Princess comes over to the Warrior, once the king is inside.
+  training: { file: "tale-begin-2-training", from: [540, 660, 1.02], to: [520, 540, 1.14] },
+  // The king and his brother in his chamber beside the yard, before they turn to the window.
+  chamber: { file: "tale-begin-1a-brothers", from: [540, 640, 1.02], to: [560, 560, 1.1] },
   noon: { file: "tale-begin-1-window" },
   // The princess hears it from the doorway: it's her who remembers this.
   study: { file: "tale-look-room" },
@@ -210,19 +214,10 @@ export const TALES = {
       { walks: "king", to: [1, 4] },
       { inside: true },
       { walks: "princess", to: [3, 2] },
-      { who: "princess", line: "You let him win.", wait: true },
-      { who: "warrior", line: "Did I?", wait: true },
-      { who: "princess", line: "I hope you're not going easy on me too.", wait: true },
-      { who: "warrior", line: "Of course not, Princess.", wait: true },
-      { who: "princess", line: "Meet me at the stables in the morning. I want to show you something.", wait: true },
-      { who: "warrior", line: "What could you possibly want to show me at the stables?", wait: true },
-      { who: "princess", line: "She laughs.", wait: true },
-      { who: "princess", line: "We're going to ride.", wait: true },
-      { who: "warrior", line: "Your father wouldn't like that.", wait: true },
-      { who: "princess", line: "He won't know.", wait: true },
     ],
     cards: [
-      { pic: "yard", lines: [["king", "What is it?"], ["brother", "The light is leaving the day. And it's barely past noon."]] },
+      { pic: "training", lines: [["princess", "You let him win."], ["warrior", "Did I?"], ["princess", "I hope you're not going easy on me too."], ["warrior", "Of course not, Princess."], ["princess", "Meet me at the stables in the morning. I want to show you something."], ["warrior", "What could you possibly want to show me at the stables?"], [SCENE, "She laughs."], ["princess", "We're going to ride."], ["warrior", "Your father wouldn't like that."], ["princess", "He won't know."]] },
+      { pic: "chamber", lines: [["king", "What is it?"], ["brother", "The light is leaving the day. And it's barely past noon."]] },
       { pic: "noon", lines: [["king", "The days are getting shorter."], ["brother", "It's the dark sorcerer. Only the light can stop him."], ["king", "Then ride with me, brother. We have a dragon to slay."], ["brother", "I'll bring the dark one. They belong together."]] },
       { pic: "yard", lines: [[QUIET]] },
       { pic: "yard-queen", lines: [["queen", "Come home before dark."]] },

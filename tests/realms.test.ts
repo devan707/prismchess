@@ -189,12 +189,12 @@ test("the beginning gives nobody a reason to doubt the king's brother", () => {
   expect(said).not.toMatch(/raven|hawk|cage|Wizard|uncle|never left|study|"ride"/);
   // He's trusted, and he rides along. The last card is the two of them riding out.
   expect(said).toContain("The king trusted his brother to guard it.");
-  expect(cards.map((c) => c.pic)).toEqual(["yard", "noon", "yard", "yard-queen", "yard-princess", "yard-warrior", "yard-ride"]);
+  expect(cards.map((c) => c.pic)).toEqual(["training", "chamber", "noon", "yard", "yard-queen", "yard-princess", "yard-warrior", "yard-ride"]);
   expect(cards.some((c) => c.past)).toBe(false);
   // After the yard they talk, then the goodbyes. Before the goodbyes it's clear where they're going, and that both of them go.
-  expect(JSON.stringify(cards[0])).toMatch(/What is it\?.*The light is leaving the day/);
-  expect(JSON.stringify(cards[0])).not.toContain("Brother, come and see this.");
-  expect(JSON.stringify(cards[1])).toMatch(/ride with me, brother.*dragon to slay.*I'll bring the dark one/);
+  expect(JSON.stringify(cards[1])).toMatch(/What is it\?.*The light is leaving the day/);
+  expect(JSON.stringify(cards[1])).not.toContain("Brother, come and see this.");
+  expect(JSON.stringify(cards[2])).toMatch(/ride with me, brother.*dragon to slay.*I'll bring the dark one/);
   // Between the beginning and the campfire nobody says a word against him either.
   expect(JSON.stringify([TALES["the-escape"], TALES["the-road"]])).not.toMatch(/uncle|brother|raven/i);
 });
@@ -310,16 +310,6 @@ test("the practice yard teaches the Warrior's taps with one thing to tap at a ti
     "walks king",
     "inside",
     "walks princess",
-    "You let him win.",
-    "Did I?",
-    "I hope you're not going easy on me too.",
-    "Of course not, Princess.",
-    "Meet me at the stables in the morning. I want to show you something.",
-    "What could you possibly want to show me at the stables?",
-    "She laughs.",
-    "We're going to ride.",
-    "Your father wouldn't like that.",
-    "He won't know.",
   ]);
   const mapTale = readFileSync("src/components/realm/MapTale.tsx", "utf8"), yard = readFileSync("src/quests/frame/yard.js", "utf8");
   expect(mapTale).toContain('skip: "Skip intro"');
@@ -338,7 +328,9 @@ test("the practice yard teaches the Warrior's taps with one thing to tap at a ti
   expect(yard).not.toContain('hear("birds", .5)');
   expect(yard).toContain("Math.max(3400, 2400 + line.length * 62)");
   expect(yard).toContain("s.wait");
-  expect(steps.filter((s) => "wait" in s && s.wait).map((s) => "line" in s ? s.line : "")).toEqual([
+  // What the Princess and the Warrior say next comes on their own painting, once the yard is over.
+  expect(TALES.beginning.cards[0].pic).toBe("training");
+  expect(TALES.beginning.cards[0].lines.map(([, line]) => line)).toEqual([
     "You let him win.",
     "Did I?",
     "I hope you're not going easy on me too.",

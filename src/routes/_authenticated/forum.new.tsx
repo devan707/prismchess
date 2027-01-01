@@ -31,6 +31,7 @@ import { wholePicture } from "@/lib/image-edit";
 import { MOST_POST_PICTURES, POST_PICTURE_SIZE, videoIn } from "@/lib/post-media";
 import { findPlayable } from "@/lib/playable";
 import type { Post } from "@/lib/post";
+import { DARK_PRISM_CATEGORY } from "@/lib/updates";
 import type { SharedCard } from "@/lib/shared-cards.server";
 
 type Kind = "board" | "game" | "piece";
@@ -42,10 +43,10 @@ const KINDS = [
 
 export const Route = createFileRoute("/_authenticated/forum/new")({
   head: () => ({ meta: [{ title: "New post · Prism Chess" }] }),
-  // ?add=board: straight to picking what goes with it.
-  validateSearch: (s: Record<string, unknown>): { add?: Kind } => {
+  // ?add=board: straight to picking what goes with it. ?section=dark-prism: the topic goes in that section.
+  validateSearch: (s: Record<string, unknown>): { add?: Kind; section?: typeof DARK_PRISM_CATEGORY } => {
     const add = KINDS.find((k) => k.kind === s.add)?.kind;
-    return add ? { add } : {};
+    return { ...(add && { add }), ...(s.section === DARK_PRISM_CATEGORY && { section: DARK_PRISM_CATEGORY }) };
   },
   component: NewTopicPage,
 });
@@ -71,7 +72,7 @@ function NewTopicPage() {
   const navigate = useNavigate();
   const create = useServerFn(createTopic);
   const { isModOrAdmin } = useIsAdmin();
-  const { add } = Route.useSearch();
+  const { add, section } = Route.useSearch();
   const [share, setShare] = useState<PendingShare | null>(readShare);
   const [board, setBoard] = useState<PickedBoard | null>(null);
   const [picking, setPicking] = useState<Kind | null>(share ? null : (add ?? null));
@@ -161,6 +162,7 @@ function NewTopicPage() {
           title: title.trim(),
           body: body.trim(),
           isFeatured: featured,
+          section,
           pictures: sent.length ? sent.map((p) => p.id) : undefined,
           sharedDesign: share?.design ? { design: share.design, name: share.name } : undefined,
           shared: share?.post ? ({ kind: share.post.kind, id: share.post.id } as never) : undefined,
@@ -184,6 +186,7 @@ function NewTopicPage() {
     <AppShell title="New post" back="/discover" width="narrow">
       <form onSubmit={submit} className="space-y-4">
         <FirstPost writing />
+        {section && <p className="px-1 text-sm text-muted-foreground">This goes in the Dark Prism section.</p>}
         <div className="space-y-1.5">
           <Label htmlFor="title">Title</Label>
           <Input id="title" required minLength={3} maxLength={140} value={title} onChange={(e) => setTitle(e.target.value)} />

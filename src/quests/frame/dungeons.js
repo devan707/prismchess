@@ -207,7 +207,8 @@ export const DUNGEONS = [
           { is: "x", walk: [[1, 3], [1, 4]], look: [4], beam: true },
           { is: "x", walk: [[1, 6], [1, 5]], look: [4], beam: true },
           { is: "s", walk: [[5, 3], [5, 6]] },
-          { is: "s", walk: [[10, 3], [7, 3]] },
+          // Never on the row of your own door, so there is a moment to slip out.
+          { is: "s", walk: [[9, 3], [6, 3]] },
           { is: "s", walk: [[3, 6], [3, 3]] },
           { is: "s", walk: [[7, 4], [10, 4], [10, 6], [7, 6], [7, 4]] },
         ],

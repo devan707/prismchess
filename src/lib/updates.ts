@@ -1,5 +1,7 @@
 /** The kinds of post the team makes in the forum's Updates section. */
 export const UPDATES_CATEGORY = "updates";
+/** The forum section about the realm. Players can start topics in it, see check_forum_post in the database. */
+export const DARK_PRISM_CATEGORY = "dark-prism";
 
 export const UPDATE_KINDS = [
   { value: "update", label: "What's new" },

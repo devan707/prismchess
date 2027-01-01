@@ -15,12 +15,13 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronRight, MessageSquare, Pin, Plus } from "@/components/icons";
 import { toast } from "sonner";
-import { UPDATES_CATEGORY } from "@/lib/updates";
+import { DARK_PRISM_CATEGORY, UPDATES_CATEGORY } from "@/lib/updates";
 import { joinPath, useForumViewer } from "@/lib/forum-viewer";
 import { when } from "@/lib/when";
 
 const SECTIONS = [
   { value: "all", label: "Discussions" },
+  { value: DARK_PRISM_CATEGORY, label: "Dark Prism" },
   { value: UPDATES_CATEGORY, label: "Updates" },
   { value: "featured-showcase", label: "Showcase" },
 ] as const;
@@ -28,6 +29,7 @@ type Section = (typeof SECTIONS)[number]["value"];
 
 const EMPTY: Record<Section, { title: string; line: string }> = {
   all: { title: "No topics yet", line: "Ask a question, or show a game you made." },
+  [DARK_PRISM_CATEGORY]: { title: "No topics yet", line: "Talk about the quests, or what you would build with a quest maker." },
   [UPDATES_CATEGORY]: { title: "No updates yet", line: "News about the game shows up here." },
   "featured-showcase": { title: "Nothing here yet", line: "Games and pieces we pick to feature show up here." },
 };
@@ -62,9 +64,9 @@ function ForumPage() {
       back="/discover"
       width="cards"
       intro="Talk strategy, share games and ask questions."
-      actions={<Button asChild><Link to="/forum/new"><Plus className="mr-1 h-4 w-4" /> New post</Link></Button>}
+      actions={<Button asChild><Link to="/forum/new" search={section === DARK_PRISM_CATEGORY ? { section } : {}}><Plus className="mr-1 h-4 w-4" /> New post</Link></Button>}
     >
-      <nav aria-label="Forum sections" className="mb-5 grid grid-cols-3 gap-2 lg:max-w-2xl">
+      <nav aria-label="Forum sections" className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:max-w-2xl">
         {SECTIONS.map(({ value, label }) => (
           <Link
             key={value}

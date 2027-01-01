@@ -195,6 +195,11 @@ test("the bar, then the door: prying it open is what lets the Warrior out, and t
   }
 });
 
+test("on Hard, no guard's round crosses the row of your own cell door on your side of the hall", () => {
+  const g = D.start(escape, "hard");
+  for (let t = 0; t < 60; t++) { expect(D.GUARDS.some((_: unknown, i: number) => guard(g, i).on === at(10, 3))).toBe(false); D.rounds(g); }
+});
+
 test("every level is a board of its own, and no guard ever stands in another's way", () => {
   const drawings = THREE.map((level) => { D.start(escape, level); return D.FLOOR.map.join() + JSON.stringify(D.FLOOR.guards); });
   expect(new Set(drawings).size).toBe(THREE.length);
