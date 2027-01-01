@@ -5,6 +5,7 @@
 import { useEffect } from "react";
 import { audio, onTouch, resume } from "./context";
 import { makePlayer } from "./player";
+import { hasScore, onScoreChange } from "./focus";
 import { gainOf, musicByItself, musicChosen, onSoundPrefs, soundPrefs } from "./prefs";
 import { signatureTrack, type SignatureTrack } from "./signature";
 
@@ -47,7 +48,7 @@ let aim = -1;
 let ending: ReturnType<typeof setTimeout> | undefined;
 
 const wanted = () =>
-  games > 0 && soundPrefs().music.on && !document.hidden && (!waiting || musicChosen());
+  games > 0 && !hasScore() && soundPrefs().music.on && !document.hidden && (!waiting || musicChosen());
 
 function start(): boolean {
   if (player) return true;
@@ -76,6 +77,12 @@ function loudness(over = 0.05) {
 function update() {
   clearTimeout(ending);
   if (!wanted()) {
+    if (hasScore()) {
+      if (gain) { gain.gain.cancelScheduledValues(0); gain.gain.value = 0; }
+      aim = -1;
+      player?.check();
+      return;
+    }
     if (!player || document.hidden) return player?.check();
     // It fades before it stops, when somebody leaves a game or switches it off.
     gain!.gain.setTargetAtTime(0, audio()!.currentTime, 0.12);
@@ -111,7 +118,7 @@ export function useMusic(name: string, board: { rows: number; cols: number }, un
     update();
     // The browser keeps music waiting until the first tap. Later taps bring it back
     // when something stopped it.
-    const off = [onSoundPrefs(update), onTouch(update)];
+    const off = [onSoundPrefs(update), onTouch(update), onScoreChange(update)];
     document.addEventListener("visibilitychange", seen);
     return () => {
       games--;

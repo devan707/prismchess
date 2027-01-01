@@ -18,6 +18,7 @@ function player(kind: "rooms" | "throne" | "dungeon") {
     constructor() { contexts.push(this); }
     resume() { this.state = "running"; return Promise.resolve(); }
     suspend() { this.state = "suspended"; return Promise.resolve(); }
+    close() { this.state = "closed"; return Promise.resolve(); }
     decodeAudioData() { return Promise.resolve({}); }
     createGain() {
       const g = { gain: { value: 0, setTargetAtTime: (v: number) => gains.push(v) }, connect: () => g };
@@ -49,6 +50,24 @@ function player(kind: "rooms" | "throne" | "dungeon") {
 }
 
 for (const kind of ["rooms", "throne", "dungeon"] as const) {
+  test(`${kind}: leaving a level closes its audio and later taps cannot revive it`, async () => {
+    const p = player(kind);
+    p.api.start(); p.api.tap(); await p.settle();
+    expect(p.starts()).toBe(1);
+    p.events["quest-dispose"]();
+    p.events["pagehide"]();
+    expect(p.contexts[0].state).toBe("closed");
+    p.api.tap(); p.api.start(); await p.settle();
+    expect(p.starts()).toBe(1);
+  });
+
+  test(`${kind}: closing while a track loads prevents late playback`, async () => {
+    const p = player(kind);
+    p.api.start(); p.api.tap(); p.events["quest-dispose"]();
+    await p.settle();
+    expect(p.starts()).toBe(0);
+  });
+
   test(`${kind}: switching sound on starts a restored level without another board tap`, async () => {
     const p = player(kind);
     p.api.start();

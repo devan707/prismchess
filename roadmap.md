@@ -1,5 +1,10 @@
 # Roadmap
 
+- [x] Campfire slides have their own warm, uneasy music with smooth fades and separate music controls
+- [x] Check music ownership across games and stories; shared music yields to Dark Prism and outgoing levels close their audio
+- [x] Check switching all nine levels on the map, track identity and restart position
+- [ ] Reproduce Devan's exact same-track carryover on his level pair (waits for his answer)
+
 - [x] One Menu button on every screen of all nine levels: music and effects switches, records, restart, back to the map
 - [x] Music plays on Devan's phone in every level
 - [x] Every slideshow: fades between scenes, words after the picture, music fades, no text outside its box

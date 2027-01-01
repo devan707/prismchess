@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HAS_MUSIC } from "@/audio/music";
+import { claimScore } from "@/audio/focus";
 import { musicByItself, onSoundPrefs, SOUND_DEFAULTS, soundPrefs, useSoundPrefs } from "@/audio/prefs";
 import { tapeOf } from "@/audio/tape";
 import { SoundSettings } from "@/components/audio/SoundSettings";
@@ -13,6 +14,7 @@ import { QUEEN_PORTRAITS } from "@/quests/queen-portraits";
 import { TALES, type MapTale as Tale } from "@/quests/frame/tales.js";
 import { playYard } from "@/quests/frame/yard.js";
 import tape from "@/quests/frame/music/beginning.mp3?url&no-inline";
+import campfireScore from "@/assets/realms/campfire-secrets.mp3.asset.json";
 import memory from "@/quests/frame/sfx/memory.mp3?url&no-inline";
 import birds from "@/quests/frame/sfx/birds.mp3?url&no-inline";
 import clash from "@/quests/frame/sfx/clash.mp3?url&no-inline";
@@ -66,6 +68,7 @@ export default function MapTale({ id, first = false, onDone }: { id: string; fir
   useBackCloses(!first, () => done.current());
   useEffect(() => {
     const box = root.current!, tale = TALES[id] as Tale, still = !animationsOn();
+    const releaseScore = claimScore();
     let gone = false;
     box.classList.add("st-hold");
     /** Out of the story as softly as into it. */
@@ -83,9 +86,13 @@ export default function MapTale({ id, first = false, onDone }: { id: string; fir
       void a.play().catch(() => { /* then it stays silent */ });
       return a;
     };
-    const song = tale.film && !still ? tapeOf(tape, musicGain()) : null;
+    const scored = id === "campfire";
+    const scoreGain = () => { const { music } = soundPrefs(); return music.on ? Math.min(1, 0.6 * music.volume / SOUND_DEFAULTS.music.volume) : 0; };
+    const song = scored ? tapeOf(campfireScore.url, scoreGain(), { loop: true, fadeIn: 1200 }) : tale.film && !still ? tapeOf(tape, musicGain()) : null;
+    const look = () => { if (scored) { if (document.hidden) song?.pause(); else void song?.play(); } };
+    if (scored) { void song?.play(); document.addEventListener("visibilitychange", look); }
     const hush = onSoundPrefs(() => {
-      song?.setVolume(musicGain());
+      song?.setVolume(scored ? scoreGain() : musicGain());
       for (const [a, loudness] of heard) {
         const gain = effectGain(loudness);
         a.volume = gain;
@@ -104,10 +111,11 @@ export default function MapTale({ id, first = false, onDone }: { id: string; fir
         if (!gone && !skipped) rememberSeen("yard");
       }
       if (!gone && !skipped) await tellTale(box, tale.cards, { ...how, skip: "Skip story" });
+      if (scored) song?.fade(450);
       if (!gone) await leave();
       if (!gone) done.current();
     })();
-    return () => { gone = true; hush(); box.querySelector<HTMLElement>(".st-skip")?.click(); song?.fade(300); setTimeout(() => song?.end(), 320); musicByItself(false); box.innerHTML = ""; };
+    return () => { gone = true; hush(); document.removeEventListener("visibilitychange", look); box.querySelector<HTMLElement>(".st-skip")?.click(); song?.fade(300); setTimeout(() => { song?.end(); releaseScore(); }, 320); musicByItself(false); box.innerHTML = ""; };
   }, [id]);
   return createPortal(<><div ref={root} className={first ? "st-dark" : undefined} /><StorySound /></>, document.body);
 }

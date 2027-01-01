@@ -1,6 +1,7 @@
 import { useCanGoBack, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { claimScore } from "@/audio/focus";
 import { flipSound, musicByItself, musicChosen, onSoundPrefs, saveSound, SOUND_DEFAULTS, soundPrefs, type SoundPrefs } from "@/audio/prefs";
 import { SoundToggle } from "@/components/audio/SoundSettings";
 import { Menu, MessageSquare } from "@/components/icons";
@@ -84,6 +85,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
   const [tries, setTries] = useState(0);
   const [sheet, setSheet] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
+  const playingWindow = useRef<Window | null>(null);
   const win = useRef<Win | null>(null);
   const tell = (message: object) => frame.current?.contentWindow?.postMessage(message, window.location.origin);
   useStillPage(true);
@@ -126,6 +128,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
   useEffect(() => {
     let alive = true, opened = false;
     setFailed(false);
+    const releaseScore = claimScore();
     musicByItself(true); // the quest brings its own, unless music or sound is switched off
     (async () => {
       bringOldRaid(quest.id);
@@ -158,7 +161,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       if (alive) showRecords();
     })().catch(() => { if (alive) setFailed(true); });
     const off = onSoundPrefs(() => tell({ sound: sound() }));
-    return () => { alive = false; off(); musicByItself(false); };
+    return () => { alive = false; off(); playingWindow.current?.postMessage({ dispose: true }, window.location.origin); playingWindow.current = null; musicByItself(false); releaseScore(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quest.id, tries]);
 
@@ -250,11 +253,11 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       </header>
       {page ? (
         <iframe
-          key={tries}
+          key={`${quest.id}:${tries}`}
           ref={frame}
           title={quest.name}
           srcDoc={page}
-          onLoad={() => tell({ hold: over, liked })}
+          onLoad={() => { playingWindow.current = frame.current?.contentWindow ?? null; tell({ hold: over, liked }); }}
           allow="autoplay"
           className="block w-full min-h-0 flex-1 border-0 bg-black"
         />

@@ -48,3 +48,5 @@ function veil(on) { let v = document.getElementById("veil"); if (!v) { v = docum
 function picturesOf(e) { return Promise.race([Promise.all([...e.querySelectorAll("img")].map(i => i.decode().catch(() => {}))), new Promise(r => setTimeout(r, 2500))]); }
 /** Somebody goes to the map or the next level: the picture and the music (see QuestPlay) go softly. */
 addEventListener("message", e => { if (e.source === parent && e.data?.leaving) document.documentElement.classList.add("leaves"); });
+// Do not rely on garbage collection to stop an outgoing level's audio.
+addEventListener("message", e => { if (e.source === parent && e.data?.dispose) dispatchEvent(new Event("quest-dispose")); });

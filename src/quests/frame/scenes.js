@@ -8,13 +8,18 @@ function hear(name, vol = .55, rate = 1) { const v = Math.min(1, vol * HOST.soun
 // so the loop joins up without a gap.
 /** Loud enough for a phone's own speaker: about as loud as the castle. */
 const LOUD = [0, .66, .56, .52], loud = stage => Math.min(1, LOUD[stage] * HOST.sound.music), tapes = []; let room = null, playing = null;
+let disposed = false;
+function stopScore() { if (disposed) return; disposed = true; SOUND.open = false; SOUND.stage = 0; const old = playing; playing = null; try { old?.tape?.stop(); } catch {} void room?.close?.(); }
+addEventListener("pagehide", stopScore);
+addEventListener("quest-dispose", stopScore);
 /** Phones only allow sound after a tap, so nothing plays before the first one. */
-function openSound() { SOUND.open = true; music(SOUND.stage, true); }
+function openSound() { if (disposed) return; SOUND.open = true; music(SOUND.stage, true); }
 // Keep retrying after a phone interrupts audio, or an earlier download failed.
 addEventListener("pointerdown", openSound, true);
 // On a phone it is lifting the finger that allows sound, not touching.
 for (const on of ["pointerup", "click", "keydown"]) addEventListener(on, openSound, true);
 async function music(stage, again) {
+  if (disposed) return;
   if (stage === SOUND.stage && !again) return; SOUND.stage = stage; if (!SOUND.open) return;
   try {
     room ??= new (window.AudioContext || window.webkitAudioContext)(); const want = HOST.sound.music && !document.hidden ? stage : 0;
