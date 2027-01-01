@@ -695,6 +695,8 @@
 .realm-next { filter: drop-shadow(0 0 5px #e4d8ff) drop-shadow(0 0 14px #cdbcff); }
 .realm-breathes { animation: realm-breathes 2.6s ease-in-out infinite; }
 @keyframes realm-breathes { 50% { filter: drop-shadow(0 0 3px #e4d8ff) drop-shadow(0 0 6px #cdbcff); } }
+.realm-home { animation: realm-home 1.8s linear infinite; }
+@keyframes realm-home { to { stroke-dashoffset: -3; } }
 .realm-drifts { animation: realm-drifts 110s linear infinite; }
 @keyframes realm-drifts { to { transform: translateX(-50%); } }
 .realm-lights { animation: realm-lights 420ms ease-out backwards; }

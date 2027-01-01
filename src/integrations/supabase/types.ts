@@ -2250,6 +2250,75 @@ export type Database = {
         }
         Relationships: []
       }
+      quest_records: {
+        Row: {
+          level: string
+          ms: number | null
+          quest: string
+          tries: number
+          turns: number | null
+          user_id: string
+          wins: number
+        }
+        ComputedFields: never
+        Insert: {
+          level: string
+          ms?: number | null
+          quest: string
+          tries?: number
+          turns?: number | null
+          user_id: string
+          wins?: number
+        }
+        Update: {
+          level?: string
+          ms?: number | null
+          quest?: string
+          tries?: number
+          turns?: number | null
+          user_id?: string
+          wins?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quest_records_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quest_saves: {
+        Row: {
+          quest: string
+          save: NonNullable<Json>
+          saved_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          quest: string
+          save: NonNullable<Json>
+          saved_at?: string
+          user_id: string
+        }
+        Update: {
+          quest?: string
+          save?: NonNullable<Json>
+          saved_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quest_saves_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rate_limits: {
         Row: {
           hits: number
@@ -2703,6 +2772,17 @@ export type Database = {
       }
     }
     Functions: {
+      add_quest_record: {
+        Args: {
+          _level: string
+          _ms: number
+          _quest: string
+          _tries: number
+          _turns: number
+          _wins: number
+        }
+        Returns: undefined
+      }
       admin_list_users: {
         Args: { _q?: string }
         Returns: {
@@ -2870,6 +2950,10 @@ export type Database = {
       keep_mistake: {
         Args: { _made: Json; _makes: string; _wish: string; _words: string }
         Returns: undefined
+      }
+      keep_quest_save: {
+        Args: { _quest: string; _save: Json }
+        Returns: string
       }
       keep_visitor_ask: { Args: { _id: string }; Returns: undefined }
       keep_weekly: {

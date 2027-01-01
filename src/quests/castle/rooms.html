@@ -12,7 +12,7 @@ $FONTS
   <header>
     <h1 id="title">The Castle</h1>
     <button id="again" class="round" aria-label="Start this level again"><svg viewBox="0 0 24 24"><path d="M5 12a7.500 7.500 0 1 0 2.400-5.500M7.800 2.600v4.300h4.300"/></svg></button>
-    <button id="menu" class="round" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button id="menu" class="round" aria-label="Pause" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M8.5 5v14M15.5 5v14" stroke-width="3"/></svg></button>
   </header>
   <p id="say" role="status"></p>
   <div id="fit"><div id="board" role="application" aria-label="The board">
@@ -30,7 +30,8 @@ $FONTS
 <div id="veil"></div>
 <div id="front" hidden></div>
 <div id="over"></div>
-<script>const HOST = $HOST;</script>
+<script>const HOST = $HOST;
+$PAUSE</script>
 <script src="../bridge.js?v=$V"></script>
 <script src="engine.js?v=$V"></script>
 <script src="land.js?v=$V"></script>

@@ -127,3 +127,22 @@ test("settings saved by an older version, with music off in them, stay silent", 
   const p = await in3D();
   expect(await heard(p)).toEqual([false, false, false]);
 });
+
+test("in a quest's pause menu the effects and the music switch separately", async () => {
+  const p = await in3D(), on = () => [p.soundPrefs().effects.on, p.soundPrefs().music.on];
+  p.flipSound("effects");
+  expect(on()).toEqual([false, true]);
+  p.flipSound("music");
+  expect(on()).toEqual([false, false]);
+  p.flipSound("effects");
+  expect(on()).toEqual([true, false]);
+  p.flipSound("music");
+  expect(on()).toEqual([true, true]);
+  // Leaving the music on in a quest doesn't bring it to the other games.
+  saved.clear();
+  const q = await in3D();
+  q.flipSound("effects");
+  expect(q.soundPrefs().music.on).toBe(true);
+  q.musicByItself(false);
+  expect(q.soundPrefs().music.on).toBe(false);
+});

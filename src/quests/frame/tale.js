@@ -57,7 +57,7 @@ export function tellTale(root, cards, { art, calm = false, hear = () => {}, stee
     const fit = () => { words.style.minHeight = ""; let high = 0; for (const b of beats) { write(b); high = Math.max(high, words.offsetHeight); } words.style.minHeight = `${high}px`; if (beats[at]) write(beats[at]); };
     const step = () => {
       clearTimeout(timer); if (++at >= beats.length) return end(); since = Date.now();
-      const { card, line: [, say, sound] } = beats[at]; const was = past; past = !!card.past; box.classList.toggle("st-back", past); if (past && !was) hear("memory"); if (card.pic) paint(card.pic, was);
+      const { card, line: [, say, sound] } = beats[at]; const was = past; past = !!card.past; box.classList.toggle("st-back", past); box.classList.toggle("st-dusk", !!card.dusk); if (past && !was) hear("memory"); if (card.pic) paint(card.pic, was);
       const quiet = !say, last = at === beats.length - 1;
       write(beats[at]);
       if (!calm && says.animate && !quiet) says.animate([{ opacity: 0, translate: "0 8px" }, { opacity: 1, translate: "0 0" }], { duration: 320, delay: past !== was ? 650 : 0, easing: "ease-out", fill: "backwards" });

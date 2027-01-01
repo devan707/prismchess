@@ -4,6 +4,8 @@ import beginning from "@/assets/realms/beginning.webp";
 import fogPicture from "@/assets/realms/fog.webp";
 import prismDark from "@/assets/realms/prism-dark.webp";
 import prismLit from "@/assets/realms/prism-lit.webp";
+import theCastle from "@/assets/realms/the-escape.webp";
+import stormyCastle from "@/assets/realms/the-roof.webp";
 import { Check, Lock, MessageSquare, Play } from "@/components/icons";
 import { BackArrow } from "@/components/shell/PageBar";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
@@ -15,7 +17,7 @@ import { openComments, usePost } from "@/lib/social-store";
 import { cn } from "@/lib/utils";
 import { useQuestProgress } from "@/quests/progress";
 import { LEVEL_NAMES, LEVELS, questOf, type Level } from "@/quests/quests";
-import { COLS, isOpen, lightOf, mapOf, questsIn, taleAfter, taleSeen, rememberSeen, storyBegun, TILT, waitsFor, type Realm, type Square } from "@/quests/realms";
+import { COLS, insideOf, isOpen, lightOf, mapOf, questsIn, taleAfter, taleSeen, rememberSeen, storyBegun, TILT, waitsFor, type Realm, type Square } from "@/quests/realms";
 import "@/quests/frame/tale.css";
 
 const MapTale = lazy(() => import("./MapTale"));
@@ -33,7 +35,8 @@ const w = (n: number) => `${+n.toFixed(3)}cqw`;
 
 /** A realm's quests on one long map, the story going up. Always dark, like the quests themselves. */
 export function RealmMap({ realm }: { realm: Realm }) {
-  const map = useMemo(() => mapOf(realm), [realm]);
+  const country = useMemo(() => mapOf(realm), [realm]), hall = useMemo(() => mapOf(realm, true), [realm]), within = useMemo(() => insideOf(realm), [realm]);
+  const allTales = useMemo(() => (country.home ? [...country.tales, country.home] : country.tales), [country]), stops = [...country.stops, ...hall.stops];
   const progress = useQuestProgress();
   const moves = useAnimations();
   const won = questsIn(realm).filter((q) => progress?.won[q.id]?.length).map((q) => q.id);
@@ -41,10 +44,15 @@ export function RealmMap({ realm }: { realm: Realm }) {
   // Some story comes up on its own once, on the way to the quest it leads to. It can be seen again any time.
   const [telling, setTelling] = useState<string>();
   const heard = (tale: string) => { const q = taleAfter(realm, tale); return !q || !progress?.sure || won.includes(q.id) ? undefined : q; };
-  const ahead = progress && map.stops.find((s) => !won.includes(s.quest) && !waits(s.quest))?.quest;
-  const tale = progress && map.tales.find((t) => (t.before === ahead || (!ahead && !t.before && !!taleAfter(realm, t.tale) && won.includes(taleAfter(realm, t.tale)!.id))) && !heard(t.tale) && !taleSeen(t.tale));
+  const ahead = progress && stops.find((s) => !won.includes(s.quest) && !waits(s.quest))?.quest;
+  const tale = progress && allTales.find((t) => (t.before === ahead || (!ahead && !t.before && !!taleAfter(realm, t.tale) && won.includes(taleAfter(realm, t.tale)!.id))) && !heard(t.tale) && !taleSeen(t.tale));
   const next = tale ? undefined : ahead;
   const light = lightOf(realm, won);
+  // The castle has a map of its own. It opens where the story goes on, until somebody goes in or out.
+  const [chosen, setInside] = useState<boolean>();
+  const inside = within.length > 0 && (chosen ?? (!tale && !!progress && (!ahead || within.includes(ahead))));
+  const map = inside ? hall : country, mapTales = inside ? [] : allTales;
+  const doorWaits = within[0] ? waits(within[0]) : undefined;
 
   // The first time, the story begins before the map shows at all. Until it's clear whether somebody
   // has been here before, there's only the dark. A notice about a comment leads straight to the map.
@@ -64,8 +72,12 @@ export function RealmMap({ realm }: { realm: Realm }) {
   const spot = useRef<HTMLElement>(null);
   const at = (here: boolean) => (here ? (e: HTMLElement | null) => { spot.current = e; } : undefined);
   const known = !!progress;
-  useEffect(() => { if (known) spot.current?.scrollIntoView({ block: document.documentElement.scrollHeight > innerHeight * 1.5 ? "center" : "nearest" }); }, [known]);
-  const here = tale?.tale ?? next ?? map.stops.at(-1)?.quest;
+  useEffect(() => {
+    if (!known) return;
+    if (spot.current) spot.current.scrollIntoView({ block: document.documentElement.scrollHeight > innerHeight * 1.5 ? "center" : "nearest" });
+    else window.scrollTo(0, document.documentElement.scrollHeight);
+  }, [known, inside]);
+  const here = tale?.tale ?? next ?? stops.at(-1)?.quest, throughDoor = !!here && !inside && within.includes(here);
 
   const more = map.fog.at(-1)?.name;
 
@@ -88,16 +100,17 @@ export function RealmMap({ realm }: { realm: Realm }) {
           <h1 className="relative z-20 pt-[1.15rem] font-display text-[21px] font-bold leading-tight tracking-wide">
             <span className="mb-2 block font-body text-[10.5px] font-semibold uppercase tracking-[0.25em] text-[#b8c2cf] max-[399px]:opacity-0">Realm</span>
             {realm.name}
-            {realm.subtitle && <span className="mt-1 block font-body text-[11px] font-semibold uppercase tracking-[0.25em] text-[#d9c48a]">{realm.subtitle}</span>}
+            {(inside || realm.subtitle) && <span className="mt-1 block font-body text-[11px] font-semibold uppercase tracking-[0.25em] text-[#d9c48a]">{inside ? "Inside the castle" : realm.subtitle}</span>}
           </h1>
           <Prism light={light} />
         </header>
-        <div className="relative z-10 -mt-px grow [container-type:inline-size]">
+        <div className={cn("relative z-10 -mt-px grow [container-type:inline-size]", within.length > 0 && !known && "invisible")}>
           {/* Under a short map on a tall screen, the country just goes on. */}
-          <div aria-hidden className="absolute inset-0 bg-repeat-y" style={{ backgroundImage: `url(${realm.country})`, backgroundSize: "100% auto", backgroundPosition: `left top ${w(-((((2 - map.rows) % 16) + 16) % 16) * RH)}` }} />
+          <div aria-hidden className="absolute inset-0 bg-repeat-y" style={inside ? { backgroundImage: `url(${realm.hall})`, backgroundSize: "100% auto" } : { backgroundImage: `url(${realm.country})`, backgroundSize: "100% auto", backgroundPosition: `left top ${w(-((((2 - map.rows) % 16) + 16) % 16) * RH)}` }} />
           <div aria-hidden className="absolute inset-x-0 top-0 h-40 bg-[linear-gradient(#1f2640,rgb(31_38_64/0.62)_45%,transparent)]" />
           <div className="relative" style={{ height: `calc(${w(map.rows * RH)} + 3.5rem + env(safe-area-inset-bottom))` }}>
             <div className="absolute inset-x-0 top-0" style={{ height: w(map.rows * RH) }}>
+              {!inside && map.home && <WayHome way={map.home.way} rows={map.rows} lit={!heard(map.home.tale)} moves={moves} />}
               <Path map={map} won={won} moves={moves} />
               {/* The far ones first, so a near one stands in front. */}
               {[...map.stops].reverse().map((s) => {
@@ -116,7 +129,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
                   </Link>
                 );
               })}
-              {map.tales.map((t) => {
+              {mapTales.map((t) => {
                 const { src, wide, tall, foot } = t.picture, first = heard(t.tale), size = { width: 340, height: Math.round(340 * tall) };
                 const place = { left: w((t.col + 0.5 - wide / 2) * U), width: w(wide * U), bottom: w((t.row + 1) * RH - 1.5 - (1 - foot) * wide * tall * U) };
                 if (first) return <img key={t.tale} src={src} alt="" draggable={false} {...size} className="absolute z-[1] h-auto brightness-[0.42] saturate-[0.35]" style={place} />;
@@ -128,7 +141,28 @@ export function RealmMap({ realm }: { realm: Realm }) {
                   </button>
                 );
               })}
-              {realm.beginning && map.stops[0] && (
+              {within.length > 0 && !inside && (
+                <button ref={at(throughDoor)} disabled={!!doorWaits} onClick={() => setInside(true)}
+                  aria-label={doorWaits ? undefined : "Go inside the castle"}
+                  className="group absolute left-1/2 z-[3] flex -translate-x-1/2 flex-col items-center scroll-mb-44 scroll-mt-20 rounded-lg text-center [text-shadow:0_1px_3px_#000,0_0_12px_#070a10,0_0_22px_#070a10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  style={{ top: `calc(100% - ${w(6.1 * RH)})` }}>
+                  <img src={stormyCastle} alt="" draggable={false} width={240} height={240} style={{ width: w(2.3 * U) }}
+                    className={cn("block h-auto transition group-enabled:group-hover:brightness-110", doorWaits && "brightness-[0.42] saturate-[0.35]", throughDoor && "realm-next", throughDoor && moves && "realm-breathes")} />
+                  <span className={cn(NAME, "mt-1 whitespace-nowrap", doorWaits && "text-[#c3ccd6]")}>Inside the castle</span>
+                  <span className="mt-0.5 flex items-center justify-center gap-1 whitespace-nowrap text-[13px] leading-tight text-[#c3ccd6]">
+                    {doorWaits ? <><Lock className="h-4 w-4" /> Win {doorWaits.name} first</> : `${within.filter((q) => won.includes(q)).length} of ${within.length} won`}
+                  </span>
+                </button>
+              )}
+              {inside && map.stops[0] && (
+                <button onClick={() => setInside(false)}
+                  className="group absolute z-[3] flex flex-col items-center gap-1 rounded-lg text-center [text-shadow:0_1px_3px_#000,0_0_12px_#070a10,0_0_22px_#070a10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  style={{ left: w(4.7 * U), width: w(2.6 * U), top: `calc(100% - ${w((map.stops[0].row + 2.6) * RH)})` }}>
+                  <img src={theCastle} alt="" draggable={false} width={240} height={227} className="block h-auto w-4/5 transition group-hover:brightness-110" />
+                  <span className="whitespace-nowrap font-display text-[clamp(13px,3.9cqw,16px)] font-bold leading-tight">Back outside</span>
+                </button>
+              )}
+              {!inside && realm.beginning && map.stops[0] && (
                 <button onClick={() => setTelling(realm.beginning)} aria-label="How it began"
                   className="group absolute z-[3] flex flex-col items-center gap-1.5 text-center [text-shadow:0_1px_3px_#000,0_0_12px_#070a10,0_0_22px_#070a10] focus-visible:outline-none"
                   style={{ left: w((map.stops[0].col < COLS / 2 ? 4.6 : 0.4) * U), width: w(3 * U), top: `calc(100% - ${w((map.stops[0].row + 2.6) * RH)})` }}>
@@ -146,7 +180,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
                   <span className="mt-0.5 block text-[13px] leading-tight">Still to come</span>
                 </div>
               ))}
-              {map.tales.map((t) => {
+              {mapTales.map((t) => {
                 const first = heard(t.tale), look = { left: w((t.col + 0.5) * U), top: `calc(100% - ${w(t.row * RH)})` };
                 return first ? (
                   <div key={t.tale} className={cn(NAMED, "text-[#c3ccd6]")} style={look}>
@@ -156,7 +190,8 @@ export function RealmMap({ realm }: { realm: Realm }) {
               })}
               {map.stops.map((s) => {
                 const best = bestOf(progress?.won[s.quest]), first = waits(s.quest);
-                const place = { left: w((s.col + 0.5) * U), top: `calc(100% - ${w(s.row * RH)})` };
+                // The long names in the castle would touch the left edge.
+                const place = { left: w((s.col + 0.5) * U + (inside && s.col < 2 ? 2.4 : 0)), top: `calc(100% - ${w(s.row * RH)})` };
                 const name = <span className={NAME}>{questOf(s.quest)!.name}</span>;
                 if (first) return (
                   <div key={s.quest} className={cn(NAMED, "text-[#c3ccd6]")} style={place}>
@@ -236,7 +271,7 @@ function Path({ map, won, moves }: { map: ReturnType<typeof mapOf>; won: string[
         const place: CSSProperties = { left: w(c * U + 1.2), bottom: w(r * RH + 0.85), width: w(U - 2.4), height: w(RH - 1.7) };
         const [a, b] = [LIGHTS[i % 5], LIGHTS[(i + 1) % 5]];
         return (
-          <span key={`${c}-${r}`} className="absolute rounded-[3px] border border-[#aebccd]/40 bg-[#39424f] shadow-[0_2px_0_rgb(5_7_12/0.55)]" style={place}>
+          <span key={i} className="absolute rounded-[3px] border border-[#aebccd]/40 bg-[#39424f] shadow-[0_2px_0_rgb(5_7_12/0.55)]" style={place}>
             {lit && (
               <span className={cn("absolute -inset-px rounded-[3px] border border-white/75", moves && "realm-lights")}
                 style={{ background: `linear-gradient(rgb(255 255 255/0.5), transparent 70%), linear-gradient(135deg, ${a}, ${b})`, boxShadow: `0 0 14px 2px ${a}99`, animationDelay: `${250 + 70 * turn++}ms` }} />
@@ -245,6 +280,24 @@ function Path({ map, won, moves }: { map: ReturnType<typeof mapOf>; won: string[
         );
       })}
     </div>
+  );
+}
+
+/** The way home, as somebody would draw it on a map: dots from the last quest back down to the castle. */
+function WayHome({ way, rows, lit, moves }: { way: Square[]; rows: number; lit: boolean; moves: boolean }) {
+  const at = way.map(([c, r]) => [c * U, (rows - r) * RH] as const), last = at[at.length - 1]!, before = at[at.length - 2]!;
+  // A curve through every point.
+  const d = at.slice(1).reduce((path, [x, y], i) => {
+    const a = at[Math.max(0, i - 1)]!, b = at[i]!, e = at[i + 2] ?? [x, y];
+    return `${path}C${b[0] + (x - a[0]) / 6} ${b[1] + (y - a[1]) / 6} ${x - (e[0] - b[0]) / 6} ${y - (e[1] - b[1]) / 6} ${x} ${y}`;
+  }, `M${at[0]![0]} ${at[0]![1]}`);
+  const turn = (Math.atan2(last[1] - before[1], last[0] - before[0]) * 180) / Math.PI;
+  return (
+    <svg aria-hidden viewBox={`0 0 100 ${rows * RH}`} className={cn("pointer-events-none absolute inset-0 h-full w-full overflow-visible", lit ? "opacity-95" : "opacity-35")} fill="none" stroke={lit ? "#f5d78c" : "#c3ccd6"} strokeLinecap="round" strokeLinejoin="round">
+      <path d={d} stroke="#05070c" strokeOpacity={0.55} strokeWidth={2} strokeDasharray="0 3" className={lit && moves ? "realm-home" : undefined} />
+      <path d={d} strokeWidth={1.2} strokeDasharray="0 3" className={lit && moves ? "realm-home" : undefined} />
+      <path d="M-2.2 -2.2L0 0L-2.2 2.2" strokeWidth={1.1} transform={`translate(${last[0]} ${last[1]}) rotate(${turn})`} />
+    </svg>
   );
 }
 

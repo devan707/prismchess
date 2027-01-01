@@ -1,5 +1,7 @@
 import { FONTS } from "@/lib/fonts";
 import type { QuestHost } from "@/quests/frame/page";
+import pause from "@/quests/frame/pause.js?raw";
+import pauseStyle from "@/quests/frame/pause.css?raw";
 import rooms from "./rooms.html?raw";
 import throne from "./throne.html?raw";
 
@@ -15,13 +17,14 @@ const PAGES: Record<string, [folder: string, html: string]> = {
 };
 
 /** Goes up with every change to a file in public/castle, so nobody plays with an old one. */
-const VERSION = "3";
+const VERSION = "4";
 
 export function castlePage(host: QuestHost): string {
-  const [folder, html] = PAGES[host.quest], { quest, save, sound, calm, won, levels } = host;
+  const [folder, html] = PAGES[host.quest], { quest, save, sound, calm, won, levels, records } = host;
   return html
     .replace("$BASE", () => `${window.location.origin}/castle/${folder}/`)
-    .replace("$FONTS", () => `<link rel="stylesheet" href="${FONTS}" media="print" onload="this.media='all'">`)
-    .replace("$HOST", () => JSON.stringify({ quest, save, sound, calm, won, levels }).replace(/</g, "\\u003c"))
+    .replace("$FONTS", () => `<link rel="stylesheet" href="${FONTS}" media="print" onload="this.media='all'"><style>${pauseStyle}</style>`)
+    .replace("$PAUSE", () => pause)
+    .replace("$HOST", () => JSON.stringify({ quest, save, sound, calm, won, levels, records }).replace(/</g, "\\u003c"))
     .replaceAll("$V", VERSION);
 }

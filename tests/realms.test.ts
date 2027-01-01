@@ -5,7 +5,7 @@ import { BUILTIN_GAMES } from "@/game/library";
 import { oursOf } from "@/lib/ours";
 import { builtinPost, pageOf } from "@/lib/post";
 import { QUESTS } from "@/quests/quests";
-import { COLS, isOpen, lightOf, mapOf, questsAlone, questsIn, REALMS, waitsFor, closedBy, storyBegun, taleAfter, taleSeen, rememberSeen, type Chapter } from "@/quests/realms";
+import { COLS, insideOf, isOpen, lightOf, mapOf, questsAlone, questsIn, REALMS, waitsFor, closedBy, storyBegun, taleAfter, taleSeen, rememberSeen, type Chapter } from "@/quests/realms";
 import { cardsFor, PAINTED, QUIET, SCENE, SPEAKERS, TALES, type Card } from "../src/quests/frame/tales.js";
 import { faceOf, paintings } from "../src/quests/frame/tale.js";
 import { LONG, TARGET, TARGETS, WIDE, YARD } from "../src/quests/frame/yard.js";
@@ -64,6 +64,22 @@ test("a quest that isn't in the game yet is left out, and the rest closes up", (
   const with_ = [...story(1), { quest: "not-yet", picture }, { open: true as const }, ...story(1)];
   expect(mapOf({ story: with_ }).stops.length).toBe(2);
   expect(mapOf({ story: with_ })).toEqual(mapOf({ story: [...story(1), { open: true }, ...story(1)] }));
+});
+
+test("the way home leads back to the castle where it began, and the last five quests are inside it", () => {
+  const r = REALMS[0], out = mapOf(r), hall = mapOf(r, true), inside = ["the-locked-hall", "the-courtyard", "the-doorkeepers", "the-throne-room", "the-roof"];
+  expect(insideOf(r)).toEqual(inside);
+  expect(hall.stops.map((s) => s.quest)).toEqual(inside);
+  expect(out.stops.map((s) => s.quest)).toEqual(["the-escape", "the-road", "the-gate", "dungeon-raid"]);
+  expect([...out.stops, ...hall.stops].map((s) => s.quest)).toEqual(questsIn(r).map((q) => q.id));
+  // It starts at the last quest out there, goes down all the way, and ends under the castle.
+  const { way, before, tale } = out.home!;
+  expect([tale, before, taleAfter(r, tale)?.id]).toEqual(["journey-back", "the-locked-hall", "dungeon-raid"]);
+  expect(Math.round(way[0][1])).toBe(out.stops.at(-1)!.row);
+  for (let i = 1; i < way.length; i++) expect(way[i][1]).toBeLessThan(way[i - 1][1]);
+  expect(way.at(-1)![1]).toBeLessThan(out.stops[0].row);
+  // The castle opens with the raid, as before.
+  expect(waitsFor(r, "the-locked-hall", [])?.id).toBe("dungeon-raid");
 });
 
 test("the prism fills with every quest won, and never all the way while there's more to come", () => {
@@ -189,12 +205,15 @@ test("the beginning gives nobody a reason to doubt the king's brother", () => {
   expect(said).not.toMatch(/raven|hawk|cage|Wizard|uncle|never left|study|"ride"/);
   // He's trusted, and he rides along. The last card is the two of them riding out.
   expect(said).toContain("The king trusted his brother to guard it.");
-  expect(cards.map((c) => c.pic)).toEqual(["training", "chamber", "noon", "yard", "yard-queen", "yard-princess", "yard-warrior", "yard-ride"]);
+  expect(cards.map((c) => c.pic)).toEqual(["training", undefined, "chamber", "noon", "yard", "yard-queen", "yard-princess", "yard-warrior", "yard-ride"]);
   expect(cards.some((c) => c.past)).toBe(false);
   // After the yard they talk, then the goodbyes. Before the goodbyes it's clear where they're going, and that both of them go.
-  expect(JSON.stringify(cards[1])).toMatch(/What is it\?.*The light is leaving the day/);
-  expect(JSON.stringify(cards[1])).not.toContain("Brother, come and see this.");
-  expect(JSON.stringify(cards[2])).toMatch(/ride with me, brother.*dragon to slay.*I'll bring the dark one/);
+  expect(JSON.stringify(cards[2])).toMatch(/What is it\?.*The light is leaving the day/);
+  // It gets dark only after the two of them have talked, and the king is inside by then.
+  expect(cards[1]).toEqual({ dusk: true, lines: [[SCENE, "The daylight fades.", "dusk"], ["warrior", "It's barely past noon."]] });
+  expect(TALES.beginning.yard!.some((s) => "dusk" in s)).toBe(false);
+  expect(JSON.stringify(cards[2])).not.toContain("Brother, come and see this.");
+  expect(JSON.stringify(cards[3])).toMatch(/ride with me, brother.*dragon to slay.*I'll bring the dark one/);
   // Between the beginning and the campfire nobody says a word against him either.
   expect(JSON.stringify([TALES["the-escape"], TALES["the-road"]])).not.toMatch(/uncle|brother|raven/i);
 });
@@ -304,8 +323,6 @@ test("the practice yard teaches the Warrior's taps with one thing to tap at a ti
     "Now. Spar with me.",
     "block",
     "strike",
-    "dusk",
-    "It's barely past noon.",
     "Brother, come and see this.",
     "walks king",
     "inside",
@@ -374,6 +391,20 @@ test("the ending closes the stables thread after the morning", () => {
     "Come on. I'll show you now.",
     "Together, they make day and night.",
   ]);
+});
+
+test("on the way home the king gives the Warrior his blessing, and the castle is still ahead of them", () => {
+  const cards = TALES["journey-back"] as { cards: Card[] }, pics = cards.cards.map((c) => c.pic), walk = pics.indexOf("journey-walk");
+  expect(pics.slice(walk - 1, walk + 3)).toEqual(["journey-camp", "journey-walk", "journey-glance", "journey-river"]);
+  expect(cards.cards[walk].lines.map(([who, say]) => `${who}: ${say}`)).toEqual([
+    "king: Thank you, Warrior. For pulling me out of that… and for keeping her safe.",
+    "warrior: I was only doing my duty.",
+    "king: I think she's fond of you.",
+    "warrior: …I… um…",
+    "king: It's okay. You've earned it.",
+    "warrior: Thank you, my king. But we still have a castle to take back.",
+  ]);
+  expect(cards.cards[walk + 1].lines).toEqual([[QUIET]]);
 });
 
 test("the campfire doesn't tell the film from the beginning over", () => {

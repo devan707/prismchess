@@ -53,6 +53,8 @@ const img = (n, cls = "") => `<img src="${HOST.art[artOf(n)]}" alt="" draggable=
 const MORE = `<span class="more"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg><em>More</em></span>`;
 const calm = HOST.calm;
 let G, past, level = "easy", sel = -1, step = null, busy = false, held = false, lesson = null, danger = false, looking = null, trail = [], path = null, run = 0, used = 0;
+/** How long this game has been played, in ms: while the board can be seen and nothing lies over it. NaN: it began before this was counted. */
+let spent = 0;
 
 // How many take backs a game has. The Warrior's first step can always be undone, that isn't one.
 const BACKS = { easy: Infinity, normal: 2, hard: 0, impossible: 0 }, backsLeft = () => Math.max(0, BACKS[level] - used);
@@ -70,14 +72,14 @@ function drawClock() {
   $("turns").parentElement.classList.toggle("low", on && left <= 60000); $("turns").parentElement.classList.toggle("last", on && left <= 15000); $("over").classList.toggle("clocked", on && !done()); $("board").classList.toggle("held", held && on && !done());
 }
 let beat = performance.now(); setInterval(() => {
-  const t = performance.now(), gone = Math.min(1000, t - beat); beat = t; if (!ticking()) return; // never more than a second at once, so a sleeping phone costs nothing
+  const t = performance.now(), gone = Math.min(1000, t - beat); beat = t; if (!held && !lesson && !done() && $("scene").hidden && !$("over").innerHTML && !document.hidden) spent += gone; if (!ticking()) return; // never more than a second at once, so a sleeping phone costs nothing
   const was = Math.ceil(left / 1000); left -= gone; if (Math.ceil(left / 1000) === was && left > 0) return;
   keep(); drawClock(); if (left > 0) { if (was === 61) toast("1 minute left"); return; }
   step = null; sel = -1; $("say").textContent = "Time's up"; draw(); hear("checkmate"); const mine = ++run; setTimeout(() => { if (mine === run && done()) ending(-1); }, 700);
 }, 100);
 // ---- Keeping the game: the moves so far are the whole game ----
 const SAVE = HOST.save, drawing = () => { const q = FLOOR(); return q.map.join("|") + (RISE ? JSON.stringify([q.rise, q.powers]) : ESCAPE ? JSON.stringify([q.things, q.rooms, q.guards, q.sight, q.quits, q.relief, q.reach, q.raised, q.trails, q.pace, ...(q.hunt ? [q.hunt, q.powers] : [])]) : ""); };
-const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ v: 2, drawing: drawing(), past, level, used, left: Number.isFinite(left) ? left : null, over: !!done(), ...(TALE ? { cards: [...heardOf] } : {}) })); } catch {} };
+const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ v: 2, drawing: drawing(), past, level, used, left: Number.isFinite(left) ? left : null, spent, at: Date.now(), over: !!done(), ...(TALE ? { cards: [...heardOf] } : {}) })); } catch {} send({ kept: true }); };
 function saved() { let s = null; try { s = JSON.parse(localStorage.getItem(SAVE)); } catch {} return s; }
 /** Play a list of moves from the start, stopping at any that isn't allowed. */
 function replay(list) {
@@ -549,7 +551,7 @@ async function commit(n) {
   if (m.mid >= 0 && D.kindOf(G.b[m.from]) !== D.ASS && G.b[m.mid]) hits.push(m.mid); if (m.kind !== D.LIFT && m.kind !== D.PASS && m.to !== m.from && G.b[m.to]) hits.push(m.to);
   sel = -1; passing = false; const was = step; step = null; for (const u of $("floor").querySelectorAll("u,.sel,.risk")) u.remove();
   if (m.kind === D.BURST || D.kindles(G, n) || parted() && m.kind === D.SHOOT) $("say").textContent = line;
-  const lamps = [0, 1, 2, 3].map(p => D.lamp(G, p)), before = stage(), hadGot = G.got, moods = PATROL ? D.GUARDS.map((_, i) => lost(G, i) ? 9 : mood(G, i)) : [], pack = HUNT && slow ? D.hunt(D.clone(G), []) : null, dead = RISE && slow ? D.march(D.clone(G), []) : null, told = pack ? pack.find(x => x[0] === "guards")?.[1] ?? [] : PATROL && slow ? D.rounds(D.clone(G), []) : null, walked = m.kind === D.MOVE && D.kindOf(G.b[m.from]) === D.ASS ? D.road(G, n) : null; await (dead ? marched(dead) : pack ? chase(pack) : told ? patrol(told) : show(m, from, slow)); if (mine !== run) return; /* the level was started again meanwhile */ D.play(G, n); past.push(n); if (past.length === 1 && !used) send({ begun: true }); trail = m.kind === D.WAIT ? [] : m.kind === D.SHOOT || m.kind === D.BURST || m.kind === D.PASS ? [[m.from, "was"]] : [[m.from, "was"], [m.to, "was"]]; path = walked?.length > 2 ? walked : null; if (path) for (const s of path.slice(1, -1)) trail.push([s, "was"]); else if (m.mid >= 0) trail.push([m.mid, "was"]);
+  const lamps = [0, 1, 2, 3].map(p => D.lamp(G, p)), before = stage(), hadGot = G.got, moods = PATROL ? D.GUARDS.map((_, i) => lost(G, i) ? 9 : mood(G, i)) : [], pack = HUNT && slow ? D.hunt(D.clone(G), []) : null, dead = RISE && slow ? D.march(D.clone(G), []) : null, told = pack ? pack.find(x => x[0] === "guards")?.[1] ?? [] : PATROL && slow ? D.rounds(D.clone(G), []) : null, walked = m.kind === D.MOVE && D.kindOf(G.b[m.from]) === D.ASS ? D.road(G, n) : null; await (dead ? marched(dead) : pack ? chase(pack) : told ? patrol(told) : show(m, from, slow)); if (mine !== run) return; /* the level was started again meanwhile */ D.play(G, n); past.push(n); if (past.length === 1 && !used) send({ begun: true, level }); trail = m.kind === D.WAIT ? [] : m.kind === D.SHOOT || m.kind === D.BURST || m.kind === D.PASS ? [[m.from, "was"]] : [[m.from, "was"], [m.to, "was"]]; path = walked?.length > 2 ? walked : null; if (path) for (const s of path.slice(1, -1)) trail.push([s, "was"]); else if (m.mid >= 0) trail.push([m.mid, "was"]);
   if (PATROL && !HUNT && moods.some((was, i) => (was === D.ROUND || was === D.BACK) && after(i))) hear("spotted", .5);
   for (const s of new Set(hits)) { trail = trail.filter(t => t[0] !== s); trail.push([s, "hit"]); }
   if (told) for (const t of told) if (t[3] === 1 || t[3] === 2) trail.push([t[2], "hit"]);
@@ -625,7 +627,8 @@ const howl = () => dog("hound-howl", .5, 0, "pack");
 /** The pack's turn: torches burn down, then every hound takes its step at once, and one that jumps at a hero stops the show. */
 async function chase(told) {
   if (past.length < 3) lastDog = {}; let going = []; const falls = !parted() && told.some(x => x[0] === "eyes" || x[0] === "wind"), quiet = async () => { await Promise.all(going); going = []; };
-  for (const [kind, from, to, what] of told) {
+  const mine = run; for (const [kind, from, to, what] of told) {
+    if (mine !== run) return; // started again meanwhile: nothing here may move the view or anybody on the new board
     if (kind === "out") { const e = man(D.cells.find(s => G.b[s] === from)); e?.querySelectorAll(".flame,.burns").forEach(x => x.remove()); hear("torch-out", .6); if (lastStand(G) && !told.some(x => x[0] === "part")) { await quiet(); music(0); await wait(900); howl(); await wait(1100); } if (!falls) continue; }
     if (kind === "wind") { $("up").hidden = $("down").hidden = true; $("say").textContent = "The wind blew out every torch"; hear("torch-out", .8); $("men").querySelectorAll("[data-thing=torch] .fire,[data-thing=torch] .fire+path").forEach(x => x.remove()); }
     if (kind === "cold") { $("men").querySelector(".torch.mine")?.remove(); hear("torch-out", .4); continue; }
@@ -812,9 +815,9 @@ $("info").onclick = () => card($("info").dataset.card); $("menu").onclick = menu
 const sheet = (html, cls = "") => { $("over").innerHTML = `<div class="sheet ${cls}" role="dialog" aria-modal="true">${html}</div>`; send({ open: !cls }); $("over").querySelector("[autofocus]")?.focus({ preventScroll: true }); };
 const close = () => { $("over").innerHTML = ""; send({ open: false }); };
 $("over").addEventListener("click", e => {
-  if (e.target === $("over")) { if (!$("over").querySelector(".end")) close(); return; } const b = e.target.closest("[data-do]"); if (!b) return; const [a, v] = b.dataset.do.split(":");
+  if (e.target === $("over")) { if (!$("over").querySelector(".end")) close(); return; } if (e.target.closest("[data-flip]")) SOUND.open = true; const b = e.target.closest("[data-do]"); if (!b) return; const [a, v] = b.dataset.do.split(":");
   if (a === "close") close(); if (a === "new") { close(); fresh(); } if (a === "back") { close(); takeBack(); } if (a === "torch") { close(); goOn(+v); } if (a === "card") card(v, true); if (a === "guide") guide(); if (a === "intro") { close(); startLesson(); } if (a === "film") { close(); watchOpening(); } if (a === "menu") menu();
-  if (a === "level") { if ((CLOCK[v] || PATROL) && v !== level && past.length) { if (!done()) return fromStart(v); if (PATROL) { close(); level = v; return fresh(); } } setLevel(v); menu(); } if (a === "over") { close(); level = v; fresh(); } if (a === "sound") { SOUND.open = true; send({ sound: true }); } if (a === "badge") send({ badge: true }); if (a === "on") send({ on: true }); if (a === "share") send({ share: level }); if (a === "like") send({ like: true }); if (a === "talk") send({ talk: true }); if (a === "again") { prize = { state: "saving" }; showPrize(); send({ again: true }); }
+  if (a === "level") { if ((CLOCK[v] || PATROL) && v !== level && past.length) { if (!done()) return fromStart(v); if (PATROL) { close(); level = v; return fresh(); } } setLevel(v); menu(); } if (a === "over") { close(); level = v; fresh(); } if (a === "records") sheet(recordSheet()); if (a === "redo") { close(); $("again").onclick(); } if (a === "badge") send({ badge: true }); if (a === "on") send({ on: true }); if (a === "share") send({ share: level }); if (a === "like") send({ like: true }); if (a === "talk") send({ talk: true }); if (a === "again") { prize = { state: "saving" }; showPrize(); send({ again: true }); }
 });
 addEventListener("keydown", e => { if (e.key === "Escape" && !$("over").querySelector(".end")) close(); });
 const NAME = { easy: "Easy", normal: "Medium", hard: "Hard", impossible: "Impossible" }, CHEST = QUEST.prizes ?? { easy: "Wood chest", normal: "Silver chest", hard: "Gold chest", impossible: "Crystal chest" };
@@ -827,10 +830,12 @@ function fromStart(v) {
   sheet(`<div class="top"><h2>Start over on ${h}?</h2></div><p>${PATROL ? `${h} is another puzzle, so it starts from turn 1${CLOCK[v] ? `, with ${CLOCK[v] / 60} minutes on the clock and no take backs` : ""}.` : `${h} is played from turn 1, with ${CLOCK[v] / 60} minutes on the clock and no take backs.`} The ${RUN} you're in now ends.</p><button class="btn main" data-do="over:${v}">Start over on ${h}</button><button class="btn" data-do="close">Keep playing on ${n}</button>`);
 }
 function menu() {
-  sheet(`<div class="top"><h2>Menu</h2><button class="round" data-do="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <p>${LEVEL[level]} Win to get the ${CHEST[level].toLowerCase()}.</p><div class="lv">${HOST.levels.map(l => `<button class="btn" data-do="level:${l}" aria-pressed="${l === level}">${NAME[l]}</button>`).join("")}</div>
-  <button class="btn" data-do="guide">How to play</button><button class="btn" data-do="sound">Sound is ${SOUND.on ? "on" : "off"}</button><button class="btn main" data-do="new">Restart the level</button>`);
+  sheet(`<div class="top"><h2>${done() ? "Menu" : "Paused"}</h2><button class="round" data-do="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <p>${done() ? "" : Number.isFinite(left) ? `<b>The clock is stopped, with ${mmss(left)} left.</b> ` : "Your game is saved. "}${LEVEL[level]} Win to get the ${CHEST[level].toLowerCase()}.</p>${done() ? "" : `<button class="btn main" data-do="close">Keep playing</button>`}<div class="lv">${HOST.levels.map(l => `<button class="btn" data-do="level:${l}" aria-pressed="${l === level}">${NAME[l]}</button>`).join("")}</div>
+  ${soundSwitches()}<div class="pair"><button class="btn" data-do="guide">How to play</button><button class="btn" data-do="records">Your records</button><button class="btn" data-do="redo">Restart</button><button class="btn" data-do="on">Back to the map</button></div>`);
 }
+/** Somebody who looks away from a running clock comes back to the pause menu, not to a clock that goes on at once. */
+document.addEventListener("visibilitychange", () => { if (document.hidden && Number.isFinite(left) && past.length && !held && !lesson && !done() && $("scene").hidden && !$("over").innerHTML) menu(); });
 const HERO = { W: "war", A: "arc", Z: "wiz" };
 /** What a power does, in full, made from its numbers. */
 const powerLines = w => [`${w.name}: instead of moving, its staff can light up. Every enemy it has in view up to ${w.range} squares away misses its next ${turnsOf(w.turns)}.`, "A stunned enemy can still be taken, and it guards nothing. The number on it is how many turns it still misses.", `Stone blocks the light, other pieces don't. Then the staff needs ${turnsOf(w.recharge)} to recharge, and the number beside it counts down.`];
@@ -876,7 +881,7 @@ let rated = 0; function showRated() { for (const b of $("over").querySelectorAll
 let liked = false; function showHeart() { $("over").querySelector("[data-do=like]")?.setAttribute("aria-pressed", liked); showRated(); }
 // ---- The prize. The app keeps it, after the server has gone over the raid; this only shows how that's going. ----
 let prize = null;
-function won() { prize = { state: "saving" }; send({ won: { level, moves: past } }); }
+function won() { prize = { state: "saving" }; send({ won: { level, moves: past, turns: Math.ceil(past.length / 2), ms: Number.isFinite(spent) ? Math.round(spent) : null } }); }
 const PRIZE = {
   saving: c => `<p>Checking your ${RUN}…</p>`,
   kept: c => `<p><b>The ${c} is yours.</b> It's on your page and by your name in the forum.</p>`,
@@ -950,13 +955,13 @@ async function learn(s) {
   }
   if (IS[now.on](s)) { sel = s; draw(); }
 }
-function fresh() { prize = null; heardOf = new Set(); due = []; lastCard = -9; run++; asked++; busy = false; sel = -1; step = null; trail = []; path = null; looking = null; used = 0; wind(); glide.jump = true; seenAt = ""; replay([]); news = idle(); keep(); draw(); }
+function fresh() { prize = null; heardOf = new Set(); due = []; lastCard = -9; run++; asked++; busy = false; sel = -1; step = null; trail = []; path = null; looking = null; used = 0; spent = 0; wind(); glide.jump = true; seenAt = ""; replay([]); news = idle(); keep(); draw(); }
 
 // ---- Talking with the app around it ----
 function send(message) { parent.postMessage({ quest: QUEST.id, ...message }, window.origin); }
 addEventListener("message", e => {
   if (e.source !== parent) return; const m = e.data ?? {};
-  if (m.sound) { HOST.sound = m.sound; film?.(); music(SOUND.stage, true); if ($("over").querySelector("[data-do=sound]")) menu(); }
+  if (m.sound) { film?.(); music(SOUND.stage, true); } // pause.js has put it in HOST already
   if ("liked" in m) { liked = m.liked; showHeart(); }
   if (m.rated) { rated = m.rated; showRated(); }
   if ("hold" in m) { held = m.hold; drawClock(); }
@@ -974,5 +979,5 @@ if (ESCAPE) { const bar = document.createElement("div"); bar.id = "bar"; bar.app
   if (PATROL) { const w = document.createElement("button"); w.id = "wait"; w.className = "corner"; w.innerHTML = `<svg viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg><span>Wait</span>`; w.onclick = pause; $("foes").closest(".corner").hidden = !HUNT; $("danger").hidden = HUNT; $("back").before(w); } } // the board fills its corners here
 document.body.classList.toggle("calm", calm);
 let knows = false; // someone who has played before doesn't need the intro
-{ const s = saved(); knows = !!(s?.past?.length || s?.over || HOST.won.length); level = s?.level === "hard" && !s.v && HOST.levels.includes("impossible") ? "impossible" : HOST.levels.includes(s?.level) ? s.level : HOST.levels[0]; /* Impossible was called Hard before v 2 */ wind(); const same = s?.drawing === drawing() && Array.isArray(s.past); if (same) { used = s.used || 0; if (Number.isFinite(s.left)) left = Math.min(left, s.left); heardOf = new Set(s.cards ?? []); } replay(same ? s.past : []); news = idle(); draw();
+{ const s = saved(); knows = !!(s?.past?.length || s?.over || HOST.won.length); level = s?.level === "hard" && !s.v && HOST.levels.includes("impossible") ? "impossible" : HOST.levels.includes(s?.level) ? s.level : HOST.levels[0]; /* Impossible was called Hard before v 2 */ wind(); const same = s?.drawing === drawing() && Array.isArray(s.past); if (same) { used = s.used || 0; spent = s.spent ?? (s.past.length ? NaN : 0); if (Number.isFinite(s.left)) left = Math.min(left, s.left); heardOf = new Set(s.cards ?? []); } replay(same ? s.past : []); news = idle(); draw();
   if (done()) { const lights = D.over(G) < 0 ? torches() : []; if (lights.length > 1) goOn(lights.length - 1); else fresh(); } else if (G.turn === 1) foes(); if (past.length) document.addEventListener("click", openSound, { once: true }); else begin(); }

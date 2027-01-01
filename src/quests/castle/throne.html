@@ -13,7 +13,7 @@ $FONTS
     <h1 id="title">The Throne Room</h1>
     <button id="level" class="pill" aria-haspopup="dialog">Easy</button>
     <button id="again" class="round" aria-label="Restart the level"><svg viewBox="0 0 24 24"><path d="M5 12a7.5 7.5 0 1 0 2.4-5.5M7.8 2.6v4.3h4.3"/></svg></button>
-    <button id="menu" class="round" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button id="menu" class="round" aria-label="Pause" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M8.5 5v14M15.5 5v14" stroke-width="3"/></svg></button>
     <button id="skip" hidden>Skip</button>
   </header>
   <p id="say" role="status"></p>
@@ -42,7 +42,8 @@ $FONTS
 </main>
 <div id="front" hidden></div>
 <div id="over"></div>
-<script>const HOST = $HOST;</script>
+<script>const HOST = $HOST;
+$PAUSE</script>
 <script src="../bridge.js?v=$V"></script>
 <script src="engine.js?v=$V"></script>
 <script src="game.js?v=$V"></script>

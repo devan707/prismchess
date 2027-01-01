@@ -67,6 +67,14 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
   `feature_badge(badge)`: only their own badges, not for guests, and null clears it. They can't update the table
   themselves. When a badge is taken away its row goes, and the pick with it.
 
+### Quests
+
+- `quest_saves` — the level somebody is in the middle of, one row per quest, as its page keeps it on the device.
+  Written only through `keep_quest_save()`. Which copy goes on, the device's or the account's, is decided in `src/quests/saves.ts`.
+- `quest_records` — tries, wins, fewest turns and best time per level. Written only through `add_quest_record()`, which adds
+  to what's there, so devices add up. The numbers come from the player's device and prove nothing; chests don't depend on them.
+  Both: only the owner reads them, guests keep theirs on the device, and they go with the account.
+
 ### Support & email
 
 - `support_messages` — sent from the form on `/help`, with or without an account. Admins only.

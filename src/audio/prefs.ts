@@ -55,7 +55,7 @@ export function soundPrefs(): SoundPrefs {
 function settle(): SoundPrefs {
   const effects = channel(own.effects, SOUND_DEFAULTS.effects);
   const music = channel(own.music, usualMusic);
-  return { effects, music: effects.on ? music : { ...music, on: own.music?.alone === true } };
+  return { effects, music: effects.on ? music : { ...music, on: music.on && own.music?.alone === true } };
 }
 
 /** The 3D board, quests and signature games have quiet music, unless the player has
@@ -104,6 +104,17 @@ export function toggleSound() {
     keep();
   } else if (own.onlyMusic) saveSound("music", { on: true });
   else saveSound("effects", { on: true });
+}
+
+/** One of the two switches in a quest's pause menu. Unlike the sound switch everywhere else, the effects leave the music as it is. */
+export function flipSound(which: keyof SoundPrefs) {
+  const was = soundPrefs(), on = !(was[which].on && was[which].volume > 0), stays = which === "effects" && !on && was.music.on;
+  saveSound(which, { on, ...(on && !was[which].volume ? { volume: SOUND_DEFAULTS[which].volume } : {}) });
+  if (!stays) return;
+  own.music = { ...own.music, alone: true };
+  prefs = settle();
+  keep();
+  listeners.forEach((l) => l());
 }
 
 export function onSoundPrefs(l: () => void) {

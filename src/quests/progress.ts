@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { myBadges } from "./keep";
 import { badgesHere, bringOldRaid, levelsWon, QUESTS, underway, type Level } from "./quests";
+import { syncSaves } from "./saves";
 import { waitingWins } from "./wins";
 
 export interface QuestProgress {
@@ -33,7 +34,9 @@ export function useQuestProgress(): QuestProgress | null {
     const show = (badges: string[], sure = true) => { if (alive) setProgress(here(badges, sure)); };
     // A slow connection shows what this device knows first, and the rest when it comes.
     const slow = setTimeout(() => show(badgesHere(), false), 1500);
-    myBadges().then((b) => show(b), () => show(badgesHere())).finally(() => clearTimeout(slow));
+    // What was begun on another device counts as begun here. It isn't worth waiting long for.
+    const begun = Promise.race([syncSaves(() => alive).catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
+    Promise.all([myBadges().catch(badgesHere), begun]).then(([b]) => show(b)).finally(() => clearTimeout(slow));
     return () => { alive = false; clearTimeout(slow); };
   }, []);
   return progress;

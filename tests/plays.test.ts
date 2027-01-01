@@ -15,7 +15,7 @@ test("an online game is the play of whoever didn't make it", () => {
 
 test("a raid counts from its first move, once, and not again after a take back to the start", () => {
   const page = readFileSync("src/quests/frame/game.js", "utf8");
-  expect(page).toContain("if (past.length === 1 && !used) send({ begun: true });");
+  expect(page).toContain("if (past.length === 1 && !used) send({ begun: true, level });");
   // Taking back is what raises `used`, and only a new raid sets it to nothing.
   expect(page.match(/\bused\+\+/g)).toHaveLength(1);
   expect(page).toMatch(/function fresh\(\) \{[^}]*used = 0/);

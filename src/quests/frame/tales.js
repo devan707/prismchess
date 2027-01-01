@@ -4,6 +4,7 @@
 //          SCENE is for what can be heard or seen and nobody says. QUIET is a beat with no words at all.
 // The words stand in a box under the painting, never on it. Beside them is a small face of whoever speaks (who-*.webp), unless the painting is a portrait of them already, see shows in PAINTED.
 //   title  a last card, with its name on it.
+//   dusk   the picture goes dark while this card is on it.
 //   past   a look back: somebody remembers this. It looks and sounds different from what happens now, see tale.js.
 // While a quest is played, a line is left out once whoever says it has fallen. `without` lists other cards for that.
 // When each one comes is in game.js (see story there) for the quests, and on the map for the other two.
@@ -72,6 +73,9 @@ export const PAINTED = {
   "journey-king-back": { file: "tale-journey-3-king-back" },
   "journey-map": { file: "tale-journey-4-map" },
   "journey-camp": { file: "tale-journey-5-camp" },
+  // The king thanks the Warrior, a few steps behind her. Then she looks back at the two of them, and nobody says a word.
+  "journey-walk": { file: "tale-journey-5a-walk", from: [540, 640, 1.02], to: [540, 560, 1.1] },
+  "journey-glance": { file: "tale-journey-5b-glance", from: [540, 620, 1.02], to: [700, 480, 1.16], takes: 4200 },
   "journey-river": { file: "tale-journey-6-river" },
   "journey-castle": { file: "tale-journey-7-castle" },
   "ending-prisms": { file: "tale-ending-prisms", shows: "wizard" },
@@ -208,8 +212,6 @@ export const TALES = {
       { strike: "king", block: true, say: "You're the Warrior. Tap the king to strike" },
       { tap: "king", say: "Now the king. Tap him" },
       { strike: "warrior", say: "Strike back. Tap the Warrior" },
-      { dusk: true },
-      { who: "warrior", line: "It's barely past noon." },
       { who: "brother", line: "Brother, come and see this." },
       { walks: "king", to: [1, 4] },
       { inside: true },
@@ -217,7 +219,9 @@ export const TALES = {
     ],
     cards: [
       { pic: "training", lines: [["princess", "You let him win."], ["warrior", "Did I?"], ["princess", "I hope you're not going easy on me too."], ["warrior", "Of course not, Princess."], ["princess", "Meet me at the stables in the morning. I want to show you something."], ["warrior", "What could you possibly want to show me at the stables?"], [SCENE, "She laughs."], ["princess", "We're going to ride."], ["warrior", "Your father wouldn't like that."], ["princess", "He won't know."]] },
-      { pic: "chamber", lines: [["king", "What is it?"], ["brother", "The light is leaving the day. And it's barely past noon."]] },
+      // The day goes only now, over the two of them in the yard, while the king is inside.
+      { dusk: true, lines: [[SCENE, "The daylight fades.", "dusk"], ["warrior", "It's barely past noon."]] },
+      { pic: "chamber", lines: [["king", "What is it?"], ["brother", "Look outside. The light is leaving the day."]] },
       { pic: "noon", lines: [["king", "The days are getting shorter."], ["brother", "It's the dark sorcerer. Only the light can stop him."], ["king", "Then ride with me, brother. We have a dragon to slay."], ["brother", "I'll bring the dark one. They belong together."]] },
       { pic: "yard", lines: [[QUIET]] },
       { pic: "yard-queen", lines: [["queen", "Come home before dark."]] },
@@ -253,6 +257,8 @@ export const TALES = {
       { pic: "journey-king-back", lines: [["king", "Where's your mother?"], ["princess", "Still in the castle."], ["king", "Then take me home."], ["wizard", "The light can hold him. Only both prisms can free him."]] },
       { pic: "journey-map", lines: [[QUIET]] },
       { pic: "journey-camp", lines: [["king", "He told me it was a dark sorcerer."], ["princess", "It was him."], ["king", "And I gave him the prism."]] },
+      { pic: "journey-walk", lines: [["king", "Thank you, Warrior. For pulling me out of that… and for keeping her safe."], ["warrior", "I was only doing my duty."], ["king", "I think she's fond of you."], ["warrior", "…I… um…"], ["king", "It's okay. You've earned it."], ["warrior", "Thank you, my king. But we still have a castle to take back."]] },
+      { pic: "journey-glance", lines: [[QUIET]] },
       { pic: "journey-river", lines: [["warrior", "They walked right through our torches."], ["wizard", "This isn't a torch."]] },
       { pic: "journey-castle", lines: [["warrior", "The sun is going down."], ["wizard", "It may not come up again. Hurry."]] },
     ],

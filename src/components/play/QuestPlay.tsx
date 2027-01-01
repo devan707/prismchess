@@ -1,7 +1,7 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { musicByItself, onSoundPrefs, SOUND_DEFAULTS, soundPrefs, toggleSound } from "@/audio/prefs";
+import { flipSound, musicByItself, onSoundPrefs, SOUND_DEFAULTS, soundPrefs, type SoundPrefs } from "@/audio/prefs";
 import { SoundToggle } from "@/components/audio/SoundSettings";
 import { MessageSquare } from "@/components/icons";
 import { Shard } from "@/components/levels/Shards";
@@ -21,6 +21,8 @@ import type { QuestSound } from "@/quests/frame/page";
 import { keepWin, myBadges, standing } from "@/quests/keep";
 import { badgesHere, bringOldRaid, chestOf, levelsOf, levelsWon, questOf, rememberWon, sharingOf, savedAt, taleTold, type Level, type Quest } from "@/quests/quests";
 import { realmWith } from "@/quests/realms";
+import { countIt, recordsOf, syncRecords, type QuestRecord } from "@/quests/records";
+import { giveSave, keeper, syncSaves } from "@/quests/saves";
 import { chestOfWin, MOST_MOVES, setWaitingWin, waitingWins, type Win } from "@/quests/wins";
 
 /** What the quest's page may say. It only says it: what's true is checked here and on the server. */
@@ -30,17 +32,21 @@ interface Said {
   open?: boolean;
   /** The first move of a new raid. Not said again for one that's carried on. */
   begun?: boolean;
-  won?: { level: Level; moves: number[] };
+  /** The level that began. */
+  level?: Level;
+  won?: { level: Level; moves: number[]; turns?: number; ms?: number | null };
+  /** The game was kept on this device. */
+  kept?: boolean;
   /** Try once more to keep the chest. */
   again?: boolean;
-  /** Tapped "Go on with the story" after a win. */
+  /** Tapped "Go on with the story" after a win, or "Back to the map" in the pause menu. */
   on?: boolean;
   /** Goes on to the next stop of the castle. */
   next?: string;
   /** Tapped "See my page", "Sign in or join" or "Finish my account". */
   badge?: boolean;
-  /** Tapped the sound switch. */
-  sound?: boolean;
+  /** Tapped one of the two sound switches. */
+  flip?: keyof SoundPrefs;
   /** Tapped Share after winning this level. */
   share?: Level;
   /** Tapped the heart or Comment at the end of a raid. */
@@ -89,17 +95,25 @@ export function QuestPlay({ quest }: { quest: Quest }) {
   useEffect(() => { if (hash === "comments") openComments(post); }, [hash, post]);
   useBackCloses(sheet, () => { setSheet(false); tell({ close: true }); });
 
+  const user = useRef<string | null>(null);
+  const showRecords = () => tell({ records: recordsOf(quest.id, user.current) });
+
   useEffect(() => {
-    let alive = true;
+    let alive = true, opened = false;
     setFailed(false);
     musicByItself(true); // the quest brings its own, unless music or sound is switched off
     (async () => {
       bringOldRaid(quest.id);
       // Which chests someone has is nice to know, not worth waiting long for.
-      const [questPage, badges] = await Promise.all([
+      const [questPage, badges, who] = await Promise.all([
         IN_CASTLE.includes(quest.id) ? import("@/quests/castle/page").then((m) => m.castlePage) : import("@/quests/frame/page").then((m) => m.questPage),
         Promise.race([myBadges().catch(badgesHere), new Promise<string[]>((r) => setTimeout(() => r(badgesHere()), 1500))]),
+        keeper().catch(() => null),
+        // A game begun on another device goes on here. Once the quest is open nothing may replace its game.
+        Promise.race([syncSaves(() => alive && !opened).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]),
       ]);
+      opened = true;
+      user.current = who;
       const waiting = waitingWins().map((w) => chestOfWin(w).id);
       const html = questPage({
         quest: quest.id,
@@ -110,13 +124,31 @@ export function QuestPlay({ quest }: { quest: Quest }) {
         won: levelsWon(quest.id, [...badges, ...waiting]),
         tale: taleTold(quest, [...badges, ...waiting]),
         levels: levelsOf(quest.id),
+        records: recordsOf(quest.id, who),
         chests: Object.fromEntries(levelsOf(quest.id).map((l) => [l, chestOf(quest.id, l).picture])),
       });
       if (alive) setPage(html);
+      await syncRecords().catch(() => { /* they wait here */ });
+      if (alive) showRecords();
     })().catch(() => { if (alive) setFailed(true); });
     const off = onSoundPrefs(() => tell({ sound: sound() }));
     return () => { alive = false; off(); musicByItself(false); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quest.id, tries]);
+
+  // The account gets the game a few seconds after a move, and when somebody leaves. Coming back to a
+  // quest that was played on elsewhere meanwhile opens it again where it is now.
+  const later = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    let alive = true;
+    const send = () => { clearTimeout(later.current); later.current = undefined; void giveSave(quest.id, true); };
+    const look = () => {
+      if (document.hidden) return send();
+      syncSaves(() => alive && !document.hidden).then((taken) => { if (alive && taken.includes(quest.id)) setTries((n) => n + 1); }).catch(() => { /* goes on here */ });
+    };
+    document.addEventListener("visibilitychange", look);
+    return () => { alive = false; document.removeEventListener("visibilitychange", look); send(); };
+  }, [quest.id]);
 
   useEffect(() => {
     let alive = true;
@@ -138,10 +170,13 @@ export function QuestPlay({ quest }: { quest: Quest }) {
 
     const hear = (e: MessageEvent<Said>) => {
       if (!e.source || e.source !== frame.current?.contentWindow || e.data?.quest !== quest.id) return;
-      const { open, begun, won, next, again, on, badge, sound: flip, share, like: heart, talk, rate } = e.data;
+      const { open, begun, won, next, again, on, badge, flip, kept, level, share, like: heart, talk, rate } = e.data;
       if (typeof open === "boolean") setSheet(open);
+      if (kept) later.current ??= setTimeout(() => { later.current = undefined; void giveSave(quest.id); }, 4000);
+      const count = (l: Level, more: Partial<QuestRecord>) => { countIt(quest.id, l, more); showRecords(); void syncRecords().then(showRecords, () => { /* it waits here */ }); };
+      if (begun && level && levelsOf(quest.id).includes(level)) count(level, { tries: 1 });
       if (begun) recordCreationPlays({ data: { pieceDefIds: [], gameId: null, builtinId: quest.id } }).catch(() => { /* best effort */ });
-      if (flip) toggleSound();
+      if (flip === "effects" || flip === "music") flipSound(flip);
       if (share && levelsOf(quest.id).includes(share)) openShare(sharingOf(quest, share));
       if (heart) void like(post, latest.current);
       if (talk) openComments(post);
@@ -152,6 +187,8 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       if (realm) void navigate({ to: "/realms/$id", params: { id: realm.id } });
       if (won && levelsOf(quest.id).includes(won.level) && Array.isArray(won.moves)) {
         rememberWon(quest.id, won.level);
+        const good = (n?: number | null) => (Number.isInteger(n) && n! > 0 ? n! : null);
+        count(won.level, { wins: 1, turns: good(won.turns), ms: good(won.ms) });
         win.current = { quest: quest.id, level: won.level, moves: won.moves };
         if (won.moves.length > MOST_MOVES) return prize("refused", won.level);
         void keepIt(win.current, setWaitingWin(win.current));
@@ -183,6 +220,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       </header>
       {page ? (
         <iframe
+          key={tries}
           ref={frame}
           title={quest.name}
           srcDoc={page}

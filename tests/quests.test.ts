@@ -935,7 +935,7 @@ test("she's the Princess wherever the story is told, and stays the Archer in Dun
 // The page runs all these files as one script, so the second of two functions with one name silently replaces the first.
 // That happened: dragging took the name of what moves the view, and The Road opened at the top, without its heroes.
 test("no two functions of the quest's page share a name", () => {
-  const files = ["engine", "dungeons", "words", "land", "tales", "tale", "scenes", "game"];
+  const files = ["pause", "engine", "dungeons", "words", "land", "tales", "tale", "scenes", "game"];
   const names = files.flatMap((f) => [...readFileSync(`src/quests/frame/${f}.js`, "utf8").matchAll(/^(?:export )?(?:.*?; )?(?:async )?function (\w+)/gm)].map((m) => m[1]));
   expect(names).toContain("follow");
   expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);

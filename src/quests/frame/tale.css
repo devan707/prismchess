@@ -10,6 +10,7 @@
 /* The painting, and the words in a box under it. On a short screen the painting loses some of its empty bottom, never its size. */
 .st-frame{--w:min(100vw,60dvh);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100vw;height:100dvh;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
 .st-pics{position:relative;flex:0 1 calc(var(--w)*1.5);min-height:0;width:var(--w);overflow:hidden;-webkit-mask:linear-gradient(#000 86%,#0000);mask:linear-gradient(#000 86%,#0000)}
+/* the day goes, hours too early */.st-pics{transition:filter 2.2s}.st-dusk .st-pics{filter:brightness(.42) saturate(.6) hue-rotate(-12deg)}
 .st-pics>*{inset:0 0 auto!important;height:calc(var(--w)*1.5)!important}
 /* A look back: the colors have faded, and its edges are lost in a pale haze. */
 .st-pics .st-past{filter:sepia(.42) saturate(.62) brightness(1.1) contrast(.88)}

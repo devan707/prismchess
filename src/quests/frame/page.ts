@@ -1,6 +1,8 @@
 import dungeons from "./dungeons.js?raw";
 import engine from "./engine.js?raw";
 import game from "./game.js?raw";
+import pause from "./pause.js?raw";
+import pauseStyle from "./pause.css?raw";
 import land from "./land.js?raw";
 import scenes from "./scenes.js?raw";
 import style from "./style.css?raw";
@@ -9,6 +11,7 @@ import taleStyle from "./tale.css?raw";
 import tales from "./tales.js?raw";
 import words from "./words.js?raw";
 import { FONTS } from "@/lib/fonts";
+import type { QuestRecord } from "@/quests/records";
 
 // The quest's own page, put together for a frame. It stays a page of its own because it brings
 // its own look, rules and computer player, and none of that should touch the rest of the app.
@@ -45,6 +48,8 @@ export interface QuestHost {
   levels: readonly string[];
   /** Levels already won. */
   won: string[];
+  /** Tries, wins, fewest turns and best time, by level. */
+  records: Partial<Record<string, QuestRecord>>;
   /** The picture of each level's chest. */
   chests: Record<string, string>;
   /** With its story cards (tales.js). Dungeon Raid only has them for somebody who came to it through the story. */
@@ -61,8 +66,8 @@ export function questPage(host: QuestHost): string {
   const all = { ...host, art: { ...art, ...(host.tale ? PRINCESS : {}), ...(UNARMORED.includes(host.quest) ? TORN : {}) }, sfx: { ...sfx, ...own }, music: ["", ...[1, 2, 3].map((n) => music[`${TUNES[host.quest] ?? "suspense"}-${n}`] ?? music[`${TUNES[host.quest]}-2`]), music.opening], engine: WORKER };
   // Inside a <script>, "</script>" would end it.
   const front = `const HOST = ${JSON.stringify(all).replace(/</g, "\\u003c")};`;
-  const css = `${style}\n${taleStyle}`.replace(/url\(img\/([\w-]+)\.webp\)/g, (_, n: string) => `url(${art[n]})`);
-  const code = [front, engine, dungeons, words, land, tales, tale, scenes, game].map(script).join("\n");
+  const css = `${style}\n${taleStyle}\n${pauseStyle}`.replace(/url\(img\/([\w-]+)\.webp\)/g, (_, n: string) => `url(${art[n]})`);
+  const code = [front, pause, engine, dungeons, words, land, tales, tale, scenes, game].map(script).join("\n");
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -80,7 +85,7 @@ const BODY = `<main id="app">
     <h1>$NAME</h1>
     <button id="level" class="pill" aria-haspopup="dialog"></button>
     <button id="again" class="round" aria-label="Restart the level"><svg viewBox="0 0 24 24"><path d="M5 12a7.5 7.5 0 1 0 2.4-5.5M7.8 2.6v4.3h4.3"/></svg></button>
-    <button id="menu" class="round" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button id="menu" class="round" aria-label="Pause" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M8.5 5v14M15.5 5v14" stroke-width="3"/></svg></button>
   </header>
   <p id="say" role="status"></p>
   <div id="fit"><div id="board">

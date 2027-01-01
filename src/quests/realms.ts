@@ -8,6 +8,8 @@ import title from "@/assets/realms/dark-prism-cover.webp";
 import country from "@/assets/realms/country.webp";
 import dungeonRaid from "@/assets/realms/dungeon-raid.webp";
 import campfire from "@/assets/realms/campfire.webp";
+import journeyBack from "@/assets/realms/journey-back.webp";
+import castle from "@/assets/realms/castle.webp";
 import theEscape from "@/assets/realms/the-escape.webp";
 import theGate from "@/assets/realms/the-gate.webp";
 import theRoad from "@/assets/realms/the-road.webp";
@@ -41,6 +43,8 @@ export type Chapter =
       alone?: true;
       /** The quest that opens it, when it isn't simply the last one before it that isn't free. */
       after?: string;
+      /** It's inside the castle where the story began, which has a map of its own. */
+      inside?: true;
     }
   | {
       /** Story cards on their own, with nothing to play (frame/tales.js). They come up once the quest before is won, and never hold up the next. */
@@ -48,6 +52,8 @@ export type Chapter =
       name: string;
       picture: MapPicture;
       col?: number;
+      /** The way home: it leads from the last quest out there back down to the castle. */
+      home?: true;
     }
   /** Not told yet, so it lies in fog. A name shows in it, if it has one. */
   | { open: true; name?: string };
@@ -67,6 +73,8 @@ export interface Realm {
   share: string;
   /** The land under it all. It repeats every 16 rows. */
   country: string;
+  /** The floor inside the castle, for the quests that are in there. It repeats too. */
+  hall?: string;
   story: Chapter[];
   /** What came before the first quest. It plays by itself before the map shows for the first time,
    *  and again any time from the foot of the map. */
@@ -83,6 +91,7 @@ export const REALMS: Realm[] = [
     title,
     share: "/covers/dark-prism.jpg",
     country,
+    hall: castle,
     beginning: "beginning",
     story: [
       { quest: "the-escape", picture: { src: theEscape, wide: 3.6, tall: 578 / 612, foot: 0.965 } },
@@ -91,14 +100,14 @@ export const REALMS: Realm[] = [
       { quest: "the-gate", picture: { src: theGate, wide: 3.8, tall: 505 / 620, foot: 0.965 } },
       // It came out first, before there was a story around it. Now it waits its turn like the others.
       { quest: "dungeon-raid", alone: true, picture: { src: dungeonRaid, wide: 4.2, tall: 629 / 714, foot: 0.965 } },
-      // The map picture is the campfire marker until a journey map picture is chosen.
-      { tale: "journey-back", name: "The journey back", picture: { src: campfire, wide: 1.9, tall: 229 / 340, foot: 0.9 } },
+      // Back down the mountain, to the castle they escaped from.
+      { tale: "journey-back", name: "The journey back", home: true, picture: { src: journeyBack, wide: 2.3, tall: 1, foot: 0.97 } },
       // The castle, from its gate to the roof. It waits for the raid, because the journey back starts there.
-      { quest: "the-locked-hall", picture: { src: inTheLockedHall, wide: 3, tall: 1, foot: 0.97 } },
-      { quest: "the-courtyard", picture: { src: inTheCourtyard, wide: 3, tall: 1, foot: 0.97 } },
-      { quest: "the-doorkeepers", picture: { src: inTheDoorkeepers, wide: 3, tall: 1, foot: 0.97 } },
-      { quest: "the-throne-room", picture: { src: inTheThroneRoom, wide: 3, tall: 1, foot: 0.97 } },
-      { quest: "the-roof", picture: { src: inTheRoof, wide: 3, tall: 1, foot: 0.97 } },
+      { quest: "the-locked-hall", picture: { src: inTheLockedHall, wide: 3, tall: 1, foot: 0.97 }, inside: true },
+      { quest: "the-courtyard", picture: { src: inTheCourtyard, wide: 3, tall: 1, foot: 0.97 }, inside: true },
+      { quest: "the-doorkeepers", picture: { src: inTheDoorkeepers, wide: 3, tall: 1, foot: 0.97 }, inside: true },
+      { quest: "the-throne-room", picture: { src: inTheThroneRoom, wide: 3, tall: 1, foot: 0.97 }, inside: true },
+      { quest: "the-roof", picture: { src: inTheRoof, wide: 3, tall: 1, foot: 0.97 }, inside: true },
     ],
   },
 ];
@@ -165,6 +174,7 @@ const FIRST = 3; // the first quest's row, counted from the bottom
 const APART = 7; // rows from one quest to the next
 const MISTY = 2; // and this many more with fog between them
 const ABOVE = 5; // rows over the last one, for its picture
+const DOOR = 5; // rows under the first quest, for the way into the castle
 const TALES = 4; // rows more between two quests with some story between them
 
 export type Square = [col: number, row: number];
@@ -174,6 +184,8 @@ export interface Aside { tale: string; name: string; /** The quest it leads to. 
 export interface RealmMap {
   stops: Stop[];
   tales: Aside[];
+  /** The way home, and the line it takes there: points in squares from the left and from the bottom. */
+  home?: Aside & { way: Square[] };
   /** From each quest's doorstep to the next one's: legs[0] leaves stops[0]. */
   legs: Square[][];
   /** Rows in fog. */
@@ -181,26 +193,41 @@ export interface RealmMap {
   rows: number;
 }
 
-/** Where everything goes. */
-export function mapOf(realm: Pick<Realm, "story">): RealmMap {
+/** The quests inside the castle. */
+export const insideOf = (realm: Pick<Realm, "story">): string[] => told(realm.story).flatMap((c) => ("quest" in c && c.inside ? c.quest : []));
+
+/** Where everything goes, out in the country or inside the castle. */
+export function mapOf(realm: Pick<Realm, "story">, inside = false): RealmMap {
+  const all = told(realm.story), within = insideOf(realm), first = within.length && !inside ? FIRST + DOOR : FIRST;
+  let back: Extract<Chapter, { tale: string }> | undefined;
   const stops: Stop[] = [], fog: RealmMap["fog"] = [], tales: Aside[] = [];
   let misty = false, name: string | undefined, aside: Extract<Chapter, { tale: string }> | undefined;
-  for (const c of told(realm.story)) {
+  for (const c of all) {
+    if (inside !== ("quest" in c && within.includes(c.quest))) continue;
+    if ("tale" in c && c.home) { back = c; continue; }
     if ("open" in c) { misty = true; name = c.name; continue; }
     if ("tale" in c) { aside = c; continue; }
     const last = stops.at(-1);
-    const row = last ? last.row + APART + (misty ? MISTY : 0) + (aside ? TALES : 0) : FIRST;
+    const row = last ? last.row + APART + (misty ? MISTY : 0) + (aside ? TALES : 0) : first;
     if (last && misty) fog.push({ from: last.row + 4.3, to: row - 1.6, name });
     // Level with the path, on the side of the quest it leads to.
     if (last && aside) tales.push({ tale: aside.tale, name: aside.name, before: c.quest, picture: aside.picture, row: last.row + 5, col: aside.col ?? (last.col < COLS / 2 ? 5 : 1) });
     stops.push({ quest: c.quest, picture: c.picture, row, col: c.col ?? (stops.length % 2 ? 5 : 1) });
     misty = false; name = aside = undefined;
   }
-  const top = stops.at(-1)?.row ?? FIRST;
+  const top = stops.at(-1)?.row ?? first;
   // A tale after the last quest, before the fog. It comes up once that quest is won.
   if (aside && stops.length) tales.push({ tale: aside.tale, name: aside.name, before: "", picture: aside.picture, row: top + 5, col: stops.at(-1)!.col < COLS / 2 ? 5 : 1 });
   if (misty && stops.length) fog.push({ from: top + 4.3, to: top + APART + (aside ? TALES : 0), name });
-  return { stops, tales, fog, legs: stops.slice(1).map((to, i) => walk(stops[i], to)), rows: top + ABOVE + (misty ? 3 : 0) + (aside ? TALES : 0) };
+  let home: RealmMap["home"];
+  const [far, near] = [stops.at(-1), stops.at(-2)];
+  if (back && far && near) {
+    // Beside the quest before the last, where the country is empty, and down along the edge from there.
+    const right = near.col < COLS / 2, x = (n: number) => (right ? n : COLS - n), row = near.row + 1, col = right ? 5 : 1;
+    const next = all.slice(all.indexOf(back)).find((c) => "quest" in c);
+    home = { tale: back.tale, name: back.name, before: next?.quest ?? "", picture: back.picture, row, col, way: [[x(7.2), far.row + 0.4], [x(7.7), far.row - 1.6], [x(6.4), row + 2.4], [x(7.5), row - 2.5], [x(7.75), (row + first) / 2], [x(7.7), first], [x(7), 4.6], [x(5.5), 3.9]] };
+  }
+  return { stops, tales, home, fog, legs: stops.slice(1).map((to, i) => walk(stops[i], to)), rows: top + ABOVE + (misty ? 3 : 0) + (aside ? TALES : 0) };
 }
 
 /** A king's walk from one doorstep to the next. It goes up between the two quests, so it never
