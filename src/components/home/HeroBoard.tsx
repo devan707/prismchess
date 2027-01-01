@@ -29,18 +29,19 @@ const top = (r: number) => `${(r / 3) * 100}%`;
 
 /** A few moves that play by themselves, to show what the game is. It stands in
  *  where HeroClip can't play. With animations off it's a still picture. */
-export function HeroBoard() {
+export function HeroBoard({ paused = false }: { paused?: boolean }) {
   const moving = useAnimations();
   const [move, setMove] = useState(0);
   const [round, setRound] = useState(0);
 
   useEffect(() => {
     if (!moving) { setMove(0); return; }
+    if (paused) return;
     const t = setTimeout(() => {
       if (move === WAIT.length - 1) { setRound((n) => n + 1); setMove(0); } else setMove(move + 1);
     }, WAIT[move]);
     return () => clearTimeout(t);
-  }, [moving, move]);
+  }, [moving, move, paused]);
 
   // Halfway in the still picture, otherwise from the Archer to the knight.
   const flight: [number, number] = !moving ? [2, 1] : move === 0 ? [1, 2] : [3, 0];

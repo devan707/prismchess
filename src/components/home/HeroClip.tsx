@@ -10,7 +10,7 @@ import { TRAILER_ID, TRAILER_URL } from "@/lib/about";
 
 /** The welcome clip, with the trailer behind a small button. The trailer has sound and comes from
  *  YouTube, so it never starts by itself and nothing goes to YouTube before the tap. */
-export function HeroClip() {
+export function HeroClip({ paused = false }: { paused?: boolean }) {
   const [trailer, setTrailer] = useState(false);
   const watch = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
@@ -32,7 +32,7 @@ export function HeroClip() {
   }
   return (
     <div className="relative">
-      <Clip />
+      <Clip paused={paused} />
       {/* Small, under the clip's words. The space around it takes the tap too. */}
       <button
         ref={watch}
@@ -49,7 +49,7 @@ export function HeroClip() {
 /** What the game is, in 20 seconds without sound: normal chess, new pieces, one of your own,
  *  and a friend to play. With animations off, on a data saver, or where the clip can't play,
  *  the small board stands here instead. It stops while it's out of sight. */
-function Clip() {
+function Clip({ paused }: { paused: boolean }) {
   const moving = useAnimations();
   const video = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
@@ -57,6 +57,7 @@ function Clip() {
   useEffect(() => {
     const v = video.current;
     if (!moving || failed || !v) return;
+    if (paused) { v.pause(); return; }
     if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return setFailed(true);
     const seen = new IntersectionObserver(([entry]) => {
       // A pause that comes before the start isn't a refusal.
@@ -64,10 +65,10 @@ function Clip() {
       else v.pause();
     }, { threshold: 0.25 });
     seen.observe(v);
-    return () => seen.disconnect();
-  }, [moving, failed]);
+    return () => { seen.disconnect(); v.pause(); };
+  }, [moving, failed, paused]);
 
-  if (!moving || failed) return <HeroBoard />;
+  if (!moving || failed) return <HeroBoard paused={paused} />;
   return (
     <video
       ref={video}

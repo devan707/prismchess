@@ -65,3 +65,10 @@
 ## Build list (not ready to build yet)
 
 - Fusion: a piece combines with one it captures, and moves like both. Both a rule for the whole board and an ability of single pieces. Maker's settings: own pieces, captured ones or both; how many times; which pieces may (kings, pawns). Needs its own look: art for classic pairs, two small pieces side by side for others, a +N for more, and a breakdown in the piece's info. Starts with movement only, powers later.
+
+## Hybrid Home mock-up
+
+- [x] Keep the welcome opening above the feed on the unlisted mock-up only
+- [x] Plain category filters without Forum, and a side drawer for navigation
+- [x] Check desktop and phone, drawer, filters and playable cards; keep current Home unchanged
+- [x] Announcements above the feed, top-right on desktop; selected featured game first in All

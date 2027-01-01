@@ -18,6 +18,14 @@ test("the lists take turns, and no game comes twice", () => {
   expect(takeTurns(ids("abc"), ids("bd"), ids("xyz")).map((x) => x.id).join("")).toBe("abxdycz");
 });
 
+test("a selected featured game leads the mixed feed without appearing twice", () => {
+  const selected = game("Featured"), fresh = game("Fresh", ["New"]);
+  const ordered = takeTurns([selected], [fresh, selected], [selected, game("Signature", ["Signature"])]);
+  const entries = mix(ordered, [{ kind: "chest", id: "chest" }]);
+  expect(entries.map((x) => x.id)).toEqual(["Featured", "Fresh", "chest", "Signature"]);
+  expect(pick(entries, "new", "").map((x) => x.id)).toEqual(["Fresh"]);
+});
+
 test("other things come between the games, and nothing gets lost", () => {
   const other = (id: string) => ({ kind: "chest", id }) as Entry;
   expect(mix([game("1"), game("2"), game("3")], [other("a"), other("b"), other("c")]).map((x) => x.id).join("")).toBe("12a3bc");

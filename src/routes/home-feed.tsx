@@ -12,6 +12,8 @@ import { useCentered } from "@/components/home-feed/useCentered";
 import { ChestCard } from "@/components/home/ChestCard";
 import { WizardCard } from "@/components/home/WizardCard";
 import { YourGames } from "@/components/home/YourGames";
+import { Doors } from "@/components/home/Doors";
+import { HeroClip } from "@/components/home/HeroClip";
 import type { MyGame } from "@/components/home/MadeByYou";
 import { ChevronDown, ChevronRight, Hammer, Megaphone, Play, Search, X } from "@/components/icons";
 import { menuPicture } from "@/components/menuPicture";
@@ -34,7 +36,7 @@ import { listDiscoveryGames, listMyPublishedGames } from "@/lib/social.functions
 import { REALMS } from "@/quests/realms";
 
 const TITLE = "Home feed mock-up | Prism Chess";
-const ABOUT = "A try-out of Home as one feed, where games open into a board as you scroll.";
+const ABOUT = "A hybrid Home mock-up: the welcome and news above a feed of playable chess games and community posts.";
 
 /** A mock-up that nothing links to, to compare with Home. Its parts are in src/components/home-feed. */
 export const Route = createFileRoute("/home-feed")({
@@ -54,7 +56,7 @@ export const Route = createFileRoute("/home-feed")({
 
 type Discovery = Awaited<ReturnType<typeof listDiscoveryGames>>;
 
-const FILTERS: [Show | undefined, string][] = [[undefined, "All"], ["new", "New"], ["popular", "Popular"], ["signature", "Signature"], ["pieces", "Pieces"], ["forum", "Forum"]];
+const FILTERS: [Show | undefined, string][] = [[undefined, "All"], ["new", "New"], ["popular", "Popular"], ["signature", "Signature"], ["pieces", "Pieces"]];
 const EMPTY: Record<Show, string> = {
   new: "Nothing new in the last two weeks.",
   popular: "Nothing is popular enough yet. A game gets here with real plays, likes and comments.",
@@ -75,7 +77,8 @@ function gamesFrom(d: Discovery | null): { shown: FeedGameCard[]; older: FeedGam
     id: `published:${g.slug}`, post: gamePost(g), description: g.description, cover: g.cover_url ?? undefined, rows: g.rows ?? 8, cols: g.cols ?? 8,
     author: g.author, counts: countsOf(g), off: g.comments_off, created_at: g.created_at, tags: tagsOf(g, lists),
   });
-  const shown = takeTurns(d.week ? [card(d.week)] : [], d.newest.map(card), d.popular.map(card), [...d.featured.map(card), ...ours]);
+  const lead = d.week ?? d.featured[0];
+  const shown = takeTurns(lead ? [card(lead)] : [], d.newest.map(card), d.popular.map(card), [...d.featured.map(card), ...ours]);
   const ids = new Set(shown.map((g) => g.id));
   return { shown, older: d.archive.map(card).filter((g) => !ids.has(g.id)) };
 }
@@ -96,6 +99,8 @@ function HomeFeed() {
   const [next, setNext] = useState<string | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const top = useRef<HTMLDivElement>(null);
+  const [searchAsked, setSearchAsked] = useState(0);
+  const askSearch = () => { setSearchAsked((n) => n + 1); top.current?.scrollIntoView(); };
 
   const load = useCallback(async () => {
     setState("loading");
@@ -111,14 +116,14 @@ function HomeFeed() {
     const { shown, older } = gamesFrom(games);
     const [first = [], ...later] = pages;
     const posts = others(first);
-    const fixed: Entry[] = [{ kind: "dark-prism", id: "dark-prism" }, { kind: "chest", id: "chest" }, { kind: "wizard", id: "wizard" }];
-    const told: Entry[] = news ? [{ kind: "news", id: `news:${news.id}`, title: news.title, body: news.body }] : [];
-    const between = [...told, ...takeTurns(posts.filter((p) => p.kind === "topic"), fixed, posts.filter((p) => p.kind === "pieces"))];
+    const fixed: Entry[] = [{ kind: "dark-prism", id: "dark-prism" }, { kind: "chest", id: "chest" }];
+    const between = takeTurns(posts.filter((p) => p.kind === "topic"), fixed, posts.filter((p) => p.kind === "pieces"));
     // What comes later goes under the rest, so nothing moves under somebody's thumb.
     const all = [...mix(shown.map(gameEntry), between), ...later.flatMap(others)];
     return [...all, ...(q.trim() ? older.map(gameEntry) : [])];
-  }, [games, news, pages, q]);
+  }, [games, pages, q]);
   const list = useMemo(() => pick(entries, show, q), [entries, show, q]);
+  const featured = games?.week ?? games?.featured[0];
   const { open, put, tryIt, close } = useCentered(list);
 
   const more = async () => {
@@ -144,7 +149,7 @@ function HomeFeed() {
     <label className="relative block">
       <span className="sr-only">Search the feed</span>
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-      <Input type="search" value={q} placeholder="Search the feed" onChange={(e) => go({ show, q: e.target.value }, false)} className="h-11 pl-9 pr-11 [&::-webkit-search-cancel-button]:hidden" />
+      <Input autoFocus={searchAsked > 0} type="search" value={q} placeholder="Search the feed" onChange={(e) => go({ show, q: e.target.value }, false)} className="h-11 pl-9 pr-11 [&::-webkit-search-cancel-button]:hidden" />
       {q && <button type="button" aria-label="Clear the search" onClick={() => go({ show })} className="absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>}
     </label>
   );
@@ -178,48 +183,54 @@ function HomeFeed() {
   };
 
   return (
-    <MockShell>
+    <MockShell onSearch={askSearch}>
       <p className="flex min-h-11 items-center justify-between gap-3 border-b text-xs text-muted-foreground">
-        Mock-up. Nothing links to this page.
+        Hybrid mock-up · Your current Home is unchanged.
         <Link to="/" className="inline-flex min-h-11 items-center gap-0.5 font-medium text-primary">See Home today <ChevronRight className="h-4 w-4" aria-hidden /></Link>
       </p>
-      <div className="lg:grid lg:grid-cols-[12rem_minmax(0,36rem)_17rem] lg:justify-between lg:gap-x-6 lg:pt-4">
+      <section aria-label="Welcome to Prism Chess" className="space-y-4 border-b py-5 sm:py-6">
+        <div className="space-y-4 lg:grid lg:grid-cols-[5fr_7fr] lg:items-center lg:gap-8 lg:space-y-0">
+          <div className="space-y-2 text-center lg:text-left">
+            <h1 className="font-display text-2xl font-bold leading-tight text-balance sm:text-4xl">{SLOGAN}</h1>
+            <p className="text-sm text-muted-foreground text-balance sm:text-base">{SLOGAN_LINE}</p>
+            <Link to="/forum" search={{ section: "showcase" }} className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">Already made a chess game? Show it to the community.</Link>
+            <div className="flex justify-center gap-2 lg:justify-start">
+              <Button asChild><Link to="/create"><Hammer /> Create</Link></Button>
+              <Button asChild variant="secondary"><Link to="/lobby"><Play /> Play</Link></Button>
+            </div>
+          </div>
+          <WelcomeClip />
+        </div>
+        <div className="grid gap-4 lg:grid-cols-[5fr_7fr] lg:gap-8">
+          <WizardCard />
+          <div className="space-y-3">
+            <Yours player={player} />
+            {news && card({ kind: "news", id: `news:${news.id}`, title: news.title, body: news.body })}
+          </div>
+        </div>
+        <Doors />
+      </section>
+      <div className="lg:grid lg:grid-cols-[12rem_minmax(0,40rem)] lg:justify-center lg:gap-x-10 lg:pt-5">
         <aside className="hidden lg:block">
           <div className="sticky top-20 space-y-4">
             {search}
             <div role="group" aria-label="What to show" className="space-y-0.5">
-              {filter("flex min-h-11 w-full cursor-pointer items-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
+              {filter("flex min-h-11 w-full cursor-pointer items-center text-sm text-muted-foreground hover:text-foreground aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:underline aria-pressed:underline-offset-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
             </div>
-            <nav aria-label="More places" className="border-t pt-3 text-sm">
-              {([["Dark Prism", { to: "/realms/$id", params: { id: REALMS[0].id } }], ["Leaderboard", { to: "/leaderboard" }], ["Showcase", { to: "/forum", search: { section: "showcase" } }], ["All pieces", { to: "/pieces" }]] as const).map(([name, to]) => (
-                <Link key={name} {...(to as unknown as { to: "/" })} className="flex min-h-11 items-center rounded-md px-3 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{name}</Link>
-              ))}
-            </nav>
+            <p className="border-t pt-3 text-xs leading-relaxed text-muted-foreground">Games and conversation, in one place. Use the menu above to explore elsewhere.</p>
           </div>
         </aside>
-        <div className="lg:col-start-3 lg:row-start-1">
-          <div className="space-y-3 pt-3 lg:sticky lg:top-20 lg:pt-0">
-            <section>
-              <h1 className="font-display text-xl font-bold leading-tight text-balance">{SLOGAN}</h1>
-              <p className="mt-1 text-sm text-muted-foreground max-lg:hidden">{SLOGAN_LINE}</p>
-              <div className="mt-3 flex gap-2">
-                <Button asChild className="flex-1"><Link to="/create"><Hammer /> Create</Link></Button>
-                <Button asChild variant="secondary" className="flex-1"><Link to="/lobby"><Play /> Play</Link></Button>
-              </div>
-            </section>
-            <Yours player={player} />
-          </div>
-        </div>
         <div className="min-w-0 lg:col-start-2 lg:row-start-1">
           <div ref={top} className="scroll-mt-14" />
+          <h2 className="title-section pt-4 lg:pt-0">Explore the community</h2>
           <div className="sticky top-[var(--bar)] z-20 -mx-3 mt-2 border-b bg-background/95 px-3 py-1.5 backdrop-blur-xl sm:-mx-4 sm:px-4 lg:hidden">
-            <Strip search={search} filter={filter("pick shrink-0 px-3")} searching={!!q} />
+            <Strip search={search} filter={filter("min-h-11 shrink-0 cursor-pointer px-2 text-xs text-muted-foreground hover:text-foreground aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:underline aria-pressed:underline-offset-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")} searching={!!q} asked={searchAsked} />
           </div>
           <div aria-label="Home feed" role="feed" aria-busy={state === "loading"} className="space-y-4 pt-3 lg:pt-0">
             {state === "failed" && <div role="alert" className="prism-panel flex items-center justify-between gap-3 rounded-xl border p-4 text-sm">Couldn't load players' games and posts.<Button variant="outline" onClick={() => void load()}>Try again</Button></div>}
             {state === "loading" ? (
               <div role="status" aria-label="Loading the feed" className="prism-panel h-[32rem] animate-pulse rounded-xl border motion-reduce:animate-none" />
-            ) : list.length ? list.map((e) => <div key={e.id}>{card(e)}</div>) : (
+            ) : list.length ? list.map((e) => <div key={e.id}>{!show && !q.trim() && featured && e.id === `published:${featured.slug}` && <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{games?.week ? "Game of the week" : "Featured game"}</h3>}{card(e)}</div>) : (
               <div className="prism-panel space-y-3 rounded-xl border p-6 text-center">
                 <p className="text-sm text-muted-foreground">{q ? `Nothing found for "${q}".` : show ? EMPTY[show] : "Nothing here yet."}</p>
                 <Button variant="outline" onClick={() => go({})}>Show everything</Button>
@@ -236,9 +247,16 @@ function HomeFeed() {
   );
 }
 
+/** A mock-only pause control for the existing silent welcome preview. */
+function WelcomeClip() {
+  const [paused, setPaused] = useState(false);
+  return <div><HeroClip paused={paused} /><button type="button" onClick={() => setPaused(!paused)} className="inline-flex min-h-11 items-center text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{paused ? "Resume welcome preview" : "Pause welcome preview"}</button></div>;
+}
+
 /** The filters on a phone, with the search behind a button. */
-function Strip({ search, filter, searching }: { search: React.ReactNode; filter: React.ReactNode; searching: boolean }) {
+function Strip({ search, filter, searching, asked }: { search: React.ReactNode; filter: React.ReactNode; searching: boolean; asked: number }) {
   const [on, setOn] = useState(searching);
+  useEffect(() => { if (asked || searching) setOn(true); }, [asked, searching]);
   return (
     <>
       <div className="flex items-center gap-1">
