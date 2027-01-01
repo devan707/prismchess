@@ -1,5 +1,10 @@
 # Roadmap
 
+## Easier player messages
+- [x] Start or reopen a conversation from Messages with a friend picker and search
+- [x] Long messages grow the box, then scroll inside it; Enter sends and Shift+Enter adds a line
+- [x] Check the new conversation flow and message box on desktop and phone
+
 ## Optional Ko-fi support
 - [x] Restore a quiet Ko-fi support link in the side menu and About using Devan’s confirmed address
 - [x] Check the support link on phone and desktop

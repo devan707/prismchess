@@ -8,6 +8,7 @@ import { Avatar } from "@/components/forum/parts";
 import { Button } from "@/components/ui/button";
 import { listDmThreads } from "@/lib/social.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { NewMessageDialog } from "@/components/social/NewMessageDialog";
 
 export const Route = createFileRoute("/_authenticated/messages")({
   head: () => ({ meta: [{ title: "Messages · Prism Chess" }] }),
@@ -44,6 +45,10 @@ function MessagesLayout() {
       <div className="grid grid-cols-[minmax(0,1fr)] md:h-[calc(100dvh-7rem)] md:grid-cols-[18rem_minmax(0,1fr)]">
         {/* A phone shows the list or one conversation, never both. */}
         <aside className={`md:block md:overflow-y-auto md:border-r ${threadId ? "hidden" : ""}`}>
+          <div className="flex items-center justify-between gap-2 border-b p-3">
+            <h2 className="title-section">Conversations</h2>
+            <NewMessageDialog onOpened={() => void refresh()} />
+          </div>
           {loading ? (
             <p role="status" className="p-6 text-center text-sm text-muted-foreground">Loading…</p>
           ) : threads.length === 0 ? (

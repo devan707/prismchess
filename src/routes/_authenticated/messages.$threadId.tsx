@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Avatar } from "@/components/forum/parts";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Send } from "@/components/icons";
 import { getDmThread, sendDm, markDmRead } from "@/lib/social.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -110,16 +110,26 @@ function ThreadPage() {
         <div ref={endRef} />
       </div>
       {npcById(other?.id) && <p className="border-t px-4 pt-2 text-xs text-muted-foreground">{npcById(other?.id)!.name} is an NPC and answers within a little while. You get 5 messages to the NPCs a day.</p>}
-      <form onSubmit={submit} className={`${npcById(other?.id) ? "" : "border-t "}p-3 flex gap-2`}>
-        <Input
+      <form onSubmit={submit} className={`${npcById(other?.id) ? "" : "border-t "}flex items-end gap-2 p-3`}>
+        <Textarea
+          rows={1}
           value={input}
           onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
           aria-label="Message"
+          aria-describedby="message-entry-hint"
           placeholder="Write a message"
           maxLength={2000}
           disabled={busy}
+          className="max-h-40 min-h-11 min-w-0 flex-1 resize-none [field-sizing:content]"
         />
-        <Button type="submit" size="icon" aria-label="Send" disabled={busy || !input.trim()}>
+        <p id="message-entry-hint" className="sr-only">Enter to send. Shift and Enter for a new line.</p>
+        <Button type="submit" size="icon" className="h-11 w-11 shrink-0" aria-label="Send" disabled={busy || !input.trim()}>
           <Send />
         </Button>
       </form>
