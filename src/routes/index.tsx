@@ -29,7 +29,9 @@ import { builtinPost, gamePost, pageOf } from "@/lib/post";
 import { BUILTIN_GAMES, loadSavedGames, type GameType, type SavedGame } from "@/game/library";
 import { STANDARD_ID } from "@/game/standard";
 import { myProgress, type Progress } from "@/lib/get-started";
-import { freshlyFeatured, peopleYouKnow, toTryNext, type Match } from "@/lib/home";
+import { RealmCard } from "@/components/realm/RealmCard";
+import { REALMS } from "@/quests/realms";
+import { peopleYouKnow, toTryNext, type Match } from "@/lib/home";
 import { listMyMatches } from "@/lib/multiplayer.functions";
 import { listMyPieces } from "@/lib/piece-builder.functions";
 import { startOf } from "@/lib/playable";
@@ -122,14 +124,12 @@ function Home() {
   // for a first piece, so the empty "Made by you" doesn't have to.
   const newHere = known && matches.length + here.recent.length + here.saved.length + (mine?.pieces.length ?? 0) + (mine?.games.length ?? 0) === 0;
 
-  // A shared game we just featured gets the big card, near the top, while it's new.
+  // The big spot belongs to Dark Prism now. A shared game we just featured stands first among the signature games.
   // The game everybody plays this week comes before it. When they're the same, once is enough.
   const week = discovery?.week ?? null;
-  const fresh = freshlyFeatured(discovery?.featured ?? []);
-  const special = fresh?.id === week?.id ? null : fresh;
   const weekly = week && <FeaturedShared game={week} week />;
-  const spotlight = special && <FeaturedShared game={special} />;
-  const signature = <SignatureGames shared={(discovery?.featured ?? []).filter((g) => g !== special)} />;
+  const story = <RealmCard realm={REALMS[0]} heading="The full game is here" />;
+  const signature = <SignatureGames shared={discovery?.featured ?? []} />;
   // Near the top on purpose: sharing a game puts it where everyone lands.
   const players = !noGames && <NewGames newest={discovery?.newest ?? null} popular={discovery?.popular ?? []} />;
   // Under what players made, which it helps pay for.
@@ -148,6 +148,7 @@ function Home() {
             <WhatsNewCard />
             <PlayButton className="w-80 only:mx-auto only:w-[28rem]" />
           </div>
+          {story}
           {here.signedIn && !known
             // Holds the place, so nothing jumps under a thumb when the games arrive.
             ? <div role="status" aria-label="Loading your games" className="prism-panel h-28 animate-pulse rounded-xl border motion-reduce:animate-none" />
@@ -156,7 +157,6 @@ function Home() {
           {newHere && !stepsShown && <WizardCard />}
           {weekly}
           {players}
-          {spotlight}
           {chest}
           <Latest />
           {/* One of these at a time. src/lib/prompt-turn.ts has the order. */}
@@ -164,7 +164,7 @@ function Home() {
           <AddToHomeScreenCard />
           {known && <People people={people} />}
           {known && !newHere && <MadeByYou pieces={mine?.pieces ?? []} games={mine?.games ?? []} drafts={here.saved} />}
-          <Featured title={next.isNew || special ? "Try something new" : "Featured game"} game={next.game} />
+          <Featured title={next.isNew ? "Try something new" : "Featured game"} game={next.game} />
           {signature}
           {soon}
         </div>
@@ -181,12 +181,12 @@ function Home() {
             <div className="empty:hidden"><WizardCard /></div>
             <div className="lg:col-span-2 lg:row-start-4"><Doors /></div>
           </div>
+          {story}
           {weekly}
           {players}
-          {spotlight}
           {chest}
           <WhatsNewCard />
-          {!special && <Featured title="Featured game" game={next.game} />}
+          <Featured title="Featured game" game={next.game} />
           <Latest />
           {signature}
           {soon}

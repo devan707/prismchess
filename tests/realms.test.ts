@@ -5,7 +5,7 @@ import { BUILTIN_GAMES } from "@/game/library";
 import { oursOf } from "@/lib/ours";
 import { builtinPost, pageOf } from "@/lib/post";
 import { QUESTS } from "@/quests/quests";
-import { COLS, isOpen, lightOf, mapOf, cardsInOrder, questsIn, REALMS, waitsFor, closedBy, storyBegun, taleAfter, taleSeen, rememberSeen, type Chapter } from "@/quests/realms";
+import { COLS, isOpen, lightOf, mapOf, questsAlone, questsIn, REALMS, waitsFor, closedBy, storyBegun, taleAfter, taleSeen, rememberSeen, type Chapter } from "@/quests/realms";
 import { cardsFor, PAINTED, QUIET, SCENE, SPEAKERS, TALES, type Card } from "../src/quests/frame/tales.js";
 import { faceOf, paintings } from "../src/quests/frame/tale.js";
 import { LONG, TARGET, TARGETS, WIDE, YARD } from "../src/quests/frame/yard.js";
@@ -93,14 +93,16 @@ test("quests open one by one, on a win in the one before, and a free one is open
   expect(waitsFor({ story: [q("not-yet"), q(a)] }, a, [])).toBeUndefined();
 });
 
-test("Dungeon Raid stays open to everyone", () => {
-  expect(closedBy("dungeon-raid", [])).toBeUndefined();
+test("Dungeon Raid waits its turn, but whoever has played it keeps it", () => {
+  expect(closedBy("dungeon-raid", [])?.first.id).toBe("the-gate");
+  expect(closedBy("dungeon-raid", ["the-gate"])).toBeUndefined();
+  expect(closedBy("dungeon-raid", ["dungeon-raid"])).toBeUndefined();
+  expect(closedBy("dungeon-raid", [], ["dungeon-raid"])).toBeUndefined();
 });
 
-test("every realm and every quest has one card, a realm right before its first quest", () => {
-  const ids = cardsInOrder().map((c) => c.id);
-  expect([...ids].sort()).toEqual([...REALMS, ...QUESTS].map((x) => x.id).sort());
-  for (const r of REALMS) expect(ids[ids.indexOf(r.id) + 1]).toBe(questsIn(r)[0].id);
+test("every quest is on a realm's map or has a card of its own, never both", () => {
+  const ids = [...REALMS.flatMap((r) => questsIn(r)), ...questsAlone()].map((q) => q.id);
+  expect([...ids].sort()).toEqual(QUESTS.map((q) => q.id).sort());
 });
 
 test("a realm can be liked and talked about like a quest, and leads to its map", () => {
