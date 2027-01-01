@@ -6,7 +6,8 @@
 - [x] Remove retained shared-player playback between games and block shared chess music on every Dark Prism page
 - [x] Check all nine level handoffs signed in as Devan; each starts its assigned track and closes its audio when leaving
 - [x] Opening scenes own the soundtrack and respect Music off even when effects are on
-- [ ] Confirm the original same-track carryover is gone after reloading preview (waits for Devan's playback check)
+- [x] Devan confirmed the music fix worked in preview
+- [x] Dark Prism map has its own original score, separate sound controls and checked story, trailer and level handoffs
 
 - [x] One Menu button on every screen of all nine levels: music and effects switches, records, restart, back to the map
 - [x] Music plays on Devan's phone in every level

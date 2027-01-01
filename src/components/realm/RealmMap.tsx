@@ -22,6 +22,8 @@ import { LEVEL_NAMES, LEVELS, questOf, type Level } from "@/quests/quests";
 import { COLS, insideOf, isOpen, lightOf, mapOf, questsIn, taleAfter, taleSeen, rememberSeen, storyBegun, TILT, waitsFor, type Realm, type Square } from "@/quests/realms";
 import "@/quests/frame/tale.css";
 import { RealmTrailer } from "./RealmTrailer";
+import { SoundButton } from "@/components/audio/SoundSettings";
+import { MapMusic } from "./MapMusic";
 
 const MapTale = lazy(() => import("./MapTale"));
 const QuestLeadersSheet = lazy(() => import("@/components/leaders/QuestLeadersSheet"));
@@ -49,6 +51,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
   const waits = (quest: string) => (progress?.sure ? waitsFor(realm, quest, won, progress.begun) : undefined);
   // Some story comes up on its own once, on the way to the quest it leads to. It can be seen again any time.
   const [telling, setTelling] = useState<string>();
+  const [trailerOpen, setTrailerOpen] = useState(false);
   const heard = (tale: string) => { const q = taleAfter(realm, tale); return !q || !progress?.sure || won.includes(q.id) ? undefined : q; };
   const ahead = progress && stops.find((s) => !won.includes(s.quest) && !waits(s.quest))?.quest;
   const tale = progress && allTales.find((t) => (t.before === ahead || (!ahead && !t.before && !!taleAfter(realm, t.tale) && won.includes(taleAfter(realm, t.tale)!.id))) && !heard(t.tale) && !taleSeen(t.tale));
@@ -89,6 +92,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
 
   return (
     <>
+    {realm.id === "dark-prism" && !hidden && !telling && !trailerOpen && <MapMusic />}
     <div inert={hidden} className="flex min-h-dvh flex-col bg-[#0c1113] text-[#f3f5f8] [color-scheme:dark]">
       <div style={comes}
         className="relative mx-auto flex w-full max-w-[480px] flex-1 flex-col overflow-clip sm:[mask-image:linear-gradient(90deg,transparent,#000_7%,#000_93%,transparent)]">
@@ -97,14 +101,14 @@ export function RealmMap({ realm }: { realm: Realm }) {
           <div className="absolute inset-x-1 top-[calc(0.25rem+env(safe-area-inset-top))] flex items-center justify-between [--heart:oklch(0.78_0.13_12)] [&_:is(a,button)]:drop-shadow-[0_1px_3px_#000] [&_:is(a,button):hover]:bg-white/10 [&_:is(a,button):not([aria-pressed=true])]:text-[#f3f5f8]">
             <div className="flex items-center">
               <BackArrow to="/lobby" />
-              {realm.id === "dark-prism" && <RealmTrailer compact />}
+              {realm.id === "dark-prism" && <RealmTrailer compact onOpenChange={setTrailerOpen} />}
               {ranked && (
                 <Button variant="ghost" size="icon" className="w-auto min-w-11 gap-1.5 px-1.5 text-sm" onClick={() => setRanks(true)} aria-label="Leaders">
                   <Trophy aria-hidden /> <span className="max-[399px]:hidden">Leaders</span>
                 </Button>
               )}
             </div>
-            <Talk realm={realm} />
+            <div className="flex items-center"><SoundButton /><Talk realm={realm} /></div>
           </div>
         </div>
         {/* The sky lies behind the map, so the last quest can stand up into it. */}

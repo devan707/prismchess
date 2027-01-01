@@ -5,10 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 /** No video element or media request until the viewer asks to watch. Closing unmounts it and stops sound. */
-export function RealmTrailer({ compact = false }: { compact?: boolean }) {
+export function RealmTrailer({ compact = false, onOpenChange }: { compact?: boolean; onOpenChange?: (open: boolean) => void }) {
   const [open, setOpen] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(value) => { setOpen(value); onOpenChange?.(value); }}>
       <DialogTrigger asChild>
         <Button variant={compact ? "ghost" : "outline"} size={compact ? "icon" : "default"}
           aria-label="Watch the Dark Prism trailer, 15 seconds">
