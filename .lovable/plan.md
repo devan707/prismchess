@@ -44,9 +44,8 @@ After **Share with everyone**, the same window moves on, whichever way the game 
 ```
 
 - The game goes live before step 2. Nobody loses it by closing the window, and the Wizard can draw from the finished game.
-- Step 2 shows the card players see now, so makers see what a cover would change.
+- Step 2 shows the card players see now, so makers see the difference.
 - Makers who skip see **Add a cover** at the top of their game's page and on its card in Create. Only they see it, and it goes away once there is a cover.
-- Updating a game that already has a cover skips step 2.
 - The Wizard's cover still costs 30 shards.
 
 ## Part 3. The share kit
@@ -88,7 +87,6 @@ Pictures and a YouTube video can go with all three.
 - A maker can tick **I'm looking for testers** and ask one question, such as "Is the new piece too strong?"
 - The question stands above the replies, so players know what to say.
 - Showcase can be filtered by **Playable here** and **Wants testers**.
-- Shared games on Prism Chess can ask too, through their Showcase post.
 
 **How a game from elsewhere, or an idea, reaches the Community feed**
 
@@ -96,7 +94,7 @@ The maker adds one thing people can play here:
 - a version of the game, or
 - just one of its pieces.
 
-That answers games we can't fully build yet. Someone with a hexagon board can still bring their strangest piece, and players can try it right in the post. The team can also feature any outside game.
+That answers games we can't fully build yet. Someone with a hexagon board can still bring their strangest piece, and players can try it right in the post. The team can feature one too.
 
 Only the maker sees this, under their own post: "Want this in the Community feed? Build a version, or just one piece, and add it here." Once they add it, the post moves up as new and gets both labels.
 
@@ -129,7 +127,7 @@ I'll check each of these on phone and computer, and write an announcement as a d
 
 ## How we'll know it works
 
-The number to watch is how many makers get a first useful reply, and how many testers come back to try another game. The number of posts alone says little. I can look this up for you whenever you ask.
+The number to watch is how many makers get a first useful reply, and how many testers come back to try another game. The number of posts alone says little.
 
 ## From the second opinion
 
@@ -140,12 +138,10 @@ The number to watch is how many makers get a first useful reply, and how many te
 ## Optional ideas, not included
 
 - A weekly playtest: you pick one game from Wants testers, and everyone is invited to try it.
-
 - The first cover from the Wizard is free for every maker.
 - One bell notice to the 11 makers whose games have no cover.
 - Outside games also reach the feed after their maker comments on two other players' games.
 - A "Play on Prism Chess" button makers can put on their own site.
-- A monthly "most wanted" list from the missing-rule answers.
 
 ## Technical details
 
@@ -162,7 +158,6 @@ The number to watch is how many makers get a first useful reply, and how many te
 - `check_forum_post` accepts a new `showcase` category. Only the author or staff can change the new fields, and a changed link is checked and counted like a new one
 - A trigger checks the address and both limits. Staff are exempt, as with today's limits.
 - `public_forum_topics` and `public_forum_topic` return the new fields, so signed-out readers see the same
-- No change to who can read or write
 
 **Showcase:** `showcase` joins `PLAYER_SECTIONS`. The unused `featured-showcase` section and its links move to it, including `promotions.functions.ts`.
 
