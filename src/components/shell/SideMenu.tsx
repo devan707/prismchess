@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Menu } from "@/components/icons";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { REALMS } from "@/quests/realms";
+import { SUPPORT_URL } from "@/lib/about";
 
 const ROW = "flex min-h-11 w-full items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -62,6 +63,12 @@ export function SideMenu() {
             </a>
             <p className="px-2 text-xs text-muted-foreground">Share your games and find testers on Reddit.</p>
           </Group>
+          <div className="border-t pt-3">
+            <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer" className={ROW}>
+              <span>Support development <span className="text-xs" aria-hidden>↗</span><span className="sr-only"> (opens in a new tab)</span></span>
+            </a>
+            <p className="px-2 text-xs text-muted-foreground">Enjoying Prism Chess? Support what comes next on Ko-fi.</p>
+          </div>
         </nav>
       </SheetContent>
     </Sheet>

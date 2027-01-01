@@ -16,6 +16,10 @@ export const Route = createFileRoute("/about")({
     meta: [
       { title: "About · Prism Chess" },
       { name: "description", content: "Who makes Prism Chess, and how to support it." },
+      { property: "og:title", content: "About · Prism Chess" },
+      { property: "og:description", content: "Who makes Prism Chess, and how to support its development." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: About,
@@ -37,15 +41,15 @@ function About() {
         <p className="border-t pt-4">
           Prism Chess is free to play and build in. Shards only pay for the AI.
         </p>
-        {giving?.on ? (
+        <div className="space-y-3">
+          <h2 className="title-section">Support development</h2>
+          <p>If you’re getting something out of Prism Chess and want to help me develop new games, tools and features, you can support my work on Ko-fi. It’s completely optional.</p>
+          <Out to={SUPPORT_URL} variant="secondary"><Heart /> Support on Ko-fi</Out>
+        </div>
+        {giving?.on && (
           <>
             <p>If you love it and want to see it stay alive, give to the community chest. Gifts pay for the AI and support me.</p>
             <GiveLink className="w-full" />
-          </>
-        ) : (
-          <>
-            <p>If you love it and want to see it stay alive, help pay for the hosting.</p>
-            <Out to={SUPPORT_URL}><Heart /> Support Prism Chess</Out>
           </>
         )}
         <p className="border-t pt-4">Are you a developer? The code is open on GitHub, and collaborators are welcome.</p>
@@ -61,7 +65,7 @@ function About() {
 function Out({ to, variant, children }: { to: string; variant?: "secondary"; children: ReactNode }) {
   return (
     <Button asChild variant={variant} className="w-full">
-      <a href={to} target="_blank" rel="noreferrer">
+      <a href={to} target="_blank" rel="noopener noreferrer">
         {children} <ExternalLink /> <span className="sr-only">(opens in a new tab)</span>
       </a>
     </Button>

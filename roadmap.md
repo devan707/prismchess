@@ -1,8 +1,8 @@
 # Roadmap
 
 ## Optional Ko-fi support
-- [ ] Restore a quiet Ko-fi support link in the side menu and About; waits for Devan’s Ko-fi address
-- [ ] Check the support link on phone and desktop
+- [x] Restore a quiet Ko-fi support link in the side menu and About using Devan’s confirmed address
+- [x] Check the support link on phone and desktop
 
 ## Community link and Dark Prism discovery
 - [x] Add r/prismchess to the side menu; checked on desktop and phone
