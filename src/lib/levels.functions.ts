@@ -20,6 +20,8 @@ export const checkIn = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => z.object({ set: z.string().regex(/^[\w-]{1,60}$/).optional() }).parse(i))
   .handler(async ({ data, context }): Promise<News | null> => {
     const [{ SETS, findSet }, { supabaseAdmin }] = await Promise.all([import("@/looks/catalog"), import("@/integrations/supabase/client.server")]);
+    const { checkSoloGames } = await import("@/lib/solo-check.server");
+    await checkSoloGames(context.userId).catch((e) => console.warn("[solo] not checked:", (e as Error).message));
     const { data: news, error } = await supabaseAdmin.rpc("check_in", {
       _user: context.userId, _all_sets: SETS.length, ...(data.set && findSet(data.set) ? { _set: data.set } : {}),
     });

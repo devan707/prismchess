@@ -71,6 +71,13 @@
       "when": 1798772689680,
       "tag": "0009_teach_npcs",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798774313753,
+      "tag": "0010_closer_checks",
+      "breakpoints": true
     }
   ]
 }

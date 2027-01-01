@@ -223,6 +223,9 @@ export const ratePost = createServerFn({ method: "POST" })
     const first = !changed.data.length;
     if (first) {
       if (!(await played(post, row.name, userId))) throw new Error("Play it first, then say how it was.");
+      // The database looks as well, and can't know what this connection played before they had an account.
+      const { withinLimit } = await import("./rate-limit.server");
+      await withinLimit(`played:${post.id}:${userId}`, 5, 86_400);
       const { error } = await supabase.from("game_ratings").insert({ [col]: post.id, user_id: userId, ...words } as never);
       // Two taps at once: the second one changes the first.
       if (error?.code === "23505") await again();
@@ -266,10 +269,8 @@ export const likePost = createServerFn({ method: "POST" })
       const { noticeLike } = await import("./made-notices.server");
       await noticeLike(post.kind, post.id, context.userId).catch((e) => console.warn("[likes] notice failed:", (e as Error).message));
     }
-    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    const { data: row } = post.kind === "builtin"
-      ? await db.from("builtin_games").select("like_count").eq("id", post.id).maybeSingle()
-      : await db.from(post.kind === "game" ? "published_games" : "custom_pieces").select("like_count").eq("id", post.id).maybeSingle();
+    // Nothing is said about one they can't see.
+    const row = await postRow(post, await whoAmI());
     return { liked: on, likes: row?.like_count ?? 0 };
   });
 
@@ -330,8 +331,9 @@ export const readComments = createServerFn({ method: "POST" })
     // While they're off, only the maker and staff still see what was said, so it can be put back as it was.
     if (page.off && !page.canSwitch) return { ...page, comments: [] };
 
-    const anyone = await visitor();
-    const { data: rows, error } = await anyone.from("game_comments").select(COMMENT).eq(col, which.id)
+    // Who may read this was settled above. The database itself shows a visitor nothing while comments are off.
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await db.from("game_comments").select(COMMENT).eq(col, which.id).eq("is_hidden", false)
       .order("created_at", { ascending: false }).limit(MOST);
     if (error) throw new Error(error.message);
     const { hiddenCommentsForMe } = await import("./hidden.server");
@@ -339,9 +341,8 @@ export const readComments = createServerFn({ method: "POST" })
     // An answer can be newer than the cut while the comment it's under is older.
     const have = new Set(all.map((c) => c.id));
     const above = [...new Set(all.flatMap((c) => (c.parent_id && !have.has(c.parent_id) ? [c.parent_id] : [])))];
-    if (above.length) all.push(...((await anyone.from("game_comments").select(COMMENT).in("id", above)).data ?? []));
+    if (above.length) all.push(...((await db.from("game_comments").select(COMMENT).in("id", above).eq("is_hidden", false)).data ?? []));
 
-    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { publicProfiles, uploadedPictures } = await import("@/lib/public-profiles.server");
     const { badgesByPlayer, levelsByPlayer } = await import("@/lib/badges.functions");
     const writers = [...new Set(all.map((c) => c.author_id))];

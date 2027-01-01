@@ -168,7 +168,9 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
   and `variant_play_stats`, read on the server.
 
 **Important RLS helpers (all SECURITY DEFINER):**
-- `has_role(uid, role)` — role check.
+- `has_role(uid, role)` — role check. False while that account is suspended.
+- These and the social gates below answer a signed-in player only about themselves. A function that needs to know
+  whether somebody else is staff asks `works_here(uid)`, which only other database functions can call.
 - `is_match_participant(match_id, uid)` — gate for `match_*` rows.
 - `has_accepted_terms()` — true for guests and for accounts that accepted the
   terms. The "Terms come first" policies use it on everything a player can add.
@@ -182,6 +184,12 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 - `bump_*` family — keep denormalized counters in sync
   (`forum_topics.reply_count`, `published_games.comment_count`, like
   counts on topics/replies/pieces/games).
+- `keep_terms_honest()` — only current terms can be accepted, and setup needs a name, an age and the terms.
+  `terms_now()` holds the oldest versions that still count: change it together with `src/lib/legal.ts`.
+- `keep_edit_time()`, `said_now()`, `read_now()`, `one_play()`, `played_first()` — times, plays and ratings that
+  players can't make up.
+- `not_checked_yet()` — a solo game counts for points and badges once `src/lib/solo-check.server.ts` has played
+  its moves again (`solo_games.checked`).
 - `bump_dm_thread()` — updates `dm_threads.last_message_at`.
 - `set_updated_at()` — generic `updated_at` maintainer.
 

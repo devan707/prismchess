@@ -10,7 +10,7 @@ import { requestMove as engineRequestMove, cancel as engineCancel, type AiSearch
 import { isAiDebugEnabled } from "@/lib/ai-debug";
 import { loadPlaybook, mergeCloudPlaybook, difficultyCloudScale, type Playbook } from "@/game/ai/playbook";
 import { learnedFor } from "@/game/ai/training";
-import { getVariantPlaybook, submitGameReport, type ReportedMove } from "@/lib/ai-learning.functions";
+import { getVariantPlaybook, submitGameReport } from "@/lib/ai-learning.functions";
 import { loadCurrentMeta } from "@/game/design";
 import { recordCreationPlays } from "@/lib/player-email.functions";
 import { recordVariantPlay } from "@/lib/variant-stats.functions";
@@ -325,21 +325,13 @@ export function useGame(opts: UseGameOptions) {
     reportedRef.current = true;
     const variantId = typeof window !== "undefined" ? loadCurrentMeta()?.id : "__default__";
     const aiColor: "w" | "b" = opts.humanColor === "w" ? "b" : "w";
-    let result: "ai_win" | "ai_loss" | "draw" = "draw";
-    if ("winner" in status) result = status.winner === aiColor ? "ai_win" : "ai_loss";
-    const moves: ReportedMove[] = state.history.map((m) => ({
-      m: m.from ? `${m.from.r * 100 + m.from.c}-${m.to.r * 100 + m.to.c}` : `drop@${m.to.r * 100 + m.to.c}`,
-      p: m.piece.id,
-      c: m.captured?.id,
-      s: m.piece.color,
-    }));
+    // Who won, the server sees for itself.
     submitGameReport({
       data: {
         variantId: variantId ?? "__default__",
         difficulty: variantLevel(opts.difficulty),
-        result,
         aiColor,
-        moves,
+        moves: state.history as never,
       },
     }).catch(() => { /* not signed in or offline — fine */ });
   }, [gameOver, ended, standard, status.kind, state.turn, state.history, opts.humanColor, opts.difficulty, both]);

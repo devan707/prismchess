@@ -428,6 +428,7 @@ export type Database = {
       }
       chests: {
         Row: {
+          asked: boolean
           came: number
           created_at: string
           daily: number
@@ -443,6 +444,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          asked?: boolean
           came?: number
           created_at?: string
           daily?: number
@@ -457,6 +459,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          asked?: boolean
           came?: number
           created_at?: string
           daily?: number
@@ -2433,6 +2436,7 @@ export type Database = {
       }
       solo_games: {
         Row: {
+          checked: boolean | null
           created_at: string
           design: NonNullable<Json>
           design_name: string
@@ -2448,6 +2452,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          checked?: boolean | null
           created_at?: string
           design: NonNullable<Json>
           design_name: string
@@ -2462,6 +2467,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          checked?: boolean | null
           created_at?: string
           design?: NonNullable<Json>
           design_name?: string
@@ -3131,10 +3137,15 @@ export type Database = {
         Args: { _key: string; _max: number; _seconds: number }
         Returns: boolean
       }
+      terms_now: {
+        Args: Record<PropertyKey, never>
+        Returns: Record<string, unknown>
+      }
       tidy_player_email: {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      works_here: { Args: { _user_id: string }; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"

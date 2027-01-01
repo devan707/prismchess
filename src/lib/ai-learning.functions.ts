@@ -12,36 +12,59 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Design, Move } from "@/game/types";
 
 /* ---------------- types shared with client ---------------- */
 
-const ResultEnum = z.enum(["ai_win", "ai_loss", "draw"]);
+type Result = "ai_win" | "ai_loss" | "draw";
 
-const MoveZ = z.object({
-  // Encoded "fromRC-toRC" or "drop@toRC"; from/to are r*100+c integers.
-  m: z.string().min(2).max(20),
-  // Piece id of the mover (or dropped piece). Short string.
-  p: z.string().min(1).max(8),
-  // Captured piece id, if any.
-  c: z.string().min(1).max(8).optional(),
-  // Whose move this was: 'w' or 'b'.
-  s: z.enum(["w", "b"]),
-});
-export type ReportedMove = z.infer<typeof MoveZ>;
+/** A move as it's kept: "fromRC-toRC" or "drop@toRC", with r*100+c for a square, and who moved and was taken. */
+interface ReportedMove { m: string; p: string; c?: string; s: "w" | "b" }
 
 const SubmitInput = z.object({
   variantId: z.string().min(1).max(200),
   difficulty: z.enum(["easy", "medium", "hard"]),
-  result: ResultEnum,
   aiColor: z.enum(["w", "b"]),
-  moves: z.array(MoveZ).max(400),
+  moves: z.array(z.object({}).passthrough()).min(1).max(400).refine((m) => JSON.stringify(m).length < 400_000),
 });
+
+/** What everybody learns from: games that are shared or ours, as they are on the server. Anything else is nobody else's business. */
+async function sharedDesign(variantId: string): Promise<Design | null> {
+  const [kind, id = ""] = variantId.split(/:(.*)/s);
+  if (kind === "builtin") {
+    const { BUILTIN_GAMES } = await import("@/game/library");
+    return BUILTIN_GAMES.find((g) => g.id === id)?.build() ?? null;
+  }
+  if (kind !== "published" || !z.string().uuid().safeParse(id).success) return null;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.from("published_games").select("design").eq("id", id).eq("is_hidden", false).maybeSingle();
+  return (data?.design as unknown as Design) ?? null;
+}
+
+/** How many games a day one player adds to what everybody's computer learns from one game. */
+const A_DAY = 5;
 
 export const submitGameReport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => SubmitInput.parse(input))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data: sent, context }) => {
     const { supabase, userId } = context;
+    const design = await sharedDesign(sent.variantId);
+    if (!design) return { ok: false };
+    const { withinLimit } = await import("@/lib/rate-limit.server");
+    if (!(await withinLimit(`learn:${sent.variantId}:${userId}`, A_DAY, 86_400))) return { ok: false };
+    // Played again by the rules, so who won isn't taken from the page.
+    const { replay } = await import("@/game/replay");
+    const { gameStatus, outcomeOf } = await import("@/game/rules");
+    const end = replay(design, sent.moves as unknown as Move[]);
+    const was = end && outcomeOf(gameStatus(end));
+    if (!was) return { ok: false };
+    const result: Result = was.result === "draw" ? "draw" : was.result === sent.aiColor ? "ai_win" : "ai_loss";
+    const at = (q: { r: number; c: number }) => q.r * 100 + q.c;
+    const moves = end.history.map((m): ReportedMove => ({
+      m: m.from ? `${at(m.from)}-${at(m.to)}` : `drop@${at(m.to)}`, p: m.piece.id, ...(m.captured ? { c: m.captured.id } : {}), s: m.piece.color,
+    }));
+    const data = { ...sent, result, moves };
 
     // 1) Insert raw row (RLS-scoped to user).
     const { error: insErr } = await supabase
@@ -53,7 +76,7 @@ export const submitGameReport = createServerFn({ method: "POST" })
         result: data.result,
         ai_color: data.aiColor,
         move_count: data.moves.length,
-        moves: data.moves,
+        moves: data.moves as never,
       });
     if (insErr) throw new Error(insErr.message);
 

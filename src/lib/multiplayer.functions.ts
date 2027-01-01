@@ -299,6 +299,8 @@ export const joinMatch = createServerFn({ method: "POST" })
     if (me?.suspended_until && new Date(me.suspended_until).getTime() > Date.now()) {
       throw new Error("Your account is paused.");
     }
+    const { data: host } = await supabaseAdmin.from("profiles").select("suspended_until").eq("id", match.host_id).maybeSingle();
+    if (host?.suspended_until && new Date(host.suspended_until).getTime() > Date.now()) throw new Error("This invite isn't available any more.");
     const { data: block } = await supabaseAdmin
       .from("blocks").select("blocker_id")
       .or(`and(blocker_id.eq.${match.host_id},blocked_id.eq.${context.userId}),and(blocker_id.eq.${context.userId},blocked_id.eq.${match.host_id})`)

@@ -63,6 +63,9 @@ export const castGame = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => WishIn.parse(i))
   .handler(async ({ data }): Promise<GameCast> => {
     const { id, ...rest } = data, wish = rest as unknown as GameWish & { fix?: { id: string; wish: string } }, { was, fix } = wish;
+    // Somebody is always signed in, if only as a guest. The page sees to that.
+    const { signedInUserId } = await import("@/lib/signed-in-user.server");
+    if (!(await signedInUserId())) return { ok: false };
     const { askWizard, keepMistake } = await import("@/lib/wizard-ask.server");
     const { pictures } = await import("@/lib/pictures.server");
     const res = await askWizard<GameMade>(rules(pictures()), async (ask, look, room) => {

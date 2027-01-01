@@ -46,7 +46,12 @@ async function passHolder(cookieHeader: string | null): Promise<string | null> {
 
 export async function isModerator(userId: string): Promise<boolean> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId);
+  const [{ data }, { data: me }] = await Promise.all([
+    supabaseAdmin.from("user_roles").select("role").eq("user_id", userId),
+    supabaseAdmin.from("profiles").select("suspended_until").eq("id", userId).maybeSingle(),
+  ]);
+  // The same as has_role in the database: no staff rights while suspended.
+  if (me?.suspended_until && Date.parse(me.suspended_until) > Date.now()) return false;
   return (data ?? []).some((r) => r.role === "admin" || r.role === "moderator");
 }
 

@@ -4,6 +4,7 @@ import { sameMove } from "@/game/ai/look-back";
 import { allLegalMoves } from "@/game/moves";
 import { applyMove, gameStatus, initialStateFromDesign, isOver } from "@/game/rules";
 import type { Design, Move } from "@/game/types";
+import { checkSoloGames } from "@/lib/solo-check.server";
 
 /** Fewer turns than this isn't a game, and nobody plays this many against the computer. */
 const LEAST = 6, MOST = 500;
@@ -50,6 +51,7 @@ export async function friendPresents(user: string): Promise<boolean> {
 
 /** They finished a game: one that the server watched, or one that plays again here without a fault. */
 export async function played(user: string): Promise<boolean> {
+  await checkSoloGames(user).catch((e) => console.warn("[solo] not checked:", (e as Error).message));
   const games = (await rpc<{ id: string; with_person: boolean; counts: boolean }[]>("finished_games", { _user: user })).filter((g) => g.counts);
   if (games.some((g) => g.with_person)) return true;
   if (!games.length) return false;

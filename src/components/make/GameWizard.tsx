@@ -16,7 +16,7 @@ import { PIECE_LIBRARY } from "@/game/pieces";
 import { dropOwn, isOwn, keepOwn } from "@/game/templates";
 import type { Design, PieceDef } from "@/game/types";
 import { castGame } from "@/lib/game-wizard.functions";
-import { getAccountUser } from "@/lib/guest";
+import { ensurePlayer, getAccountUser } from "@/lib/guest";
 import { dropDraft, openDrafts, roomFor, saveDraft } from "@/lib/make-draft";
 import { askLost, gameTried, rememberThen, setAskNow, setGameTried, takeThen } from "@/lib/piece-draft";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
@@ -78,6 +78,7 @@ export function useGameWizard() {
       let lost: number | null = null, room: number | undefined, took: number | undefined, answer: unknown = idea?.answer, say: string | undefined, missing: string | undefined, not: NotCast | undefined, mine = chest, ask: AskMade | undefined;
       const id = crypto.randomUUID();
       if (!idea) try {
+        if (visitor) await ensurePlayer();
         if (!visitor && !fix) setAskNow(id);
         const res = await cast({ data: { id, text, was: was && { ...was, design: bare(was.design) } as never, ...(past.length ? { past: past as never } : {}), ...(fix ? { fix: { id: fix.id, wish: fix.wish } } : {}) } });
         setAskNow(null);

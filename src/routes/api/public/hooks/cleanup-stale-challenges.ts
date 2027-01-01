@@ -1,13 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 
 /** Cron-invoked sweep: deletes open (unjoined) challenges whose
  *  `expires_at` has passed, and closes joined games that never started.
- *  No body, no auth — `/api/public/*` is open, but it only clears rows that
- *  are already out of time, which has no leak risk. */
+ *  Only our own clock may start it: it sends a secret that nobody else has. */
 export const Route = createFileRoute("/api/public/hooks/cleanup-stale-challenges")({
   server: {
     handlers: {
-      POST: async () => {
+      POST: async ({ request }) => {
+        const refused = await authenticateCronRequest(request);
+        if (refused) return refused;
         // The same clock gives picture checks that failed another go. It works on after the
         // answer, and a problem there never stops the sweep below.
         const { afterAnswer } = await import("@/lib/after-answer.server");
