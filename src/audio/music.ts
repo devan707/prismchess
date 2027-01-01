@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { audio, onTouch, resume } from "./context";
 import { makePlayer } from "./player";
 import { hasScore, onScoreChange } from "./focus";
+import { isChessMusicScreen } from "./music-screen";
 import { gainOf, musicByItself, musicChosen, onSoundPrefs, soundPrefs } from "./prefs";
 import { signatureTrack, type SignatureTrack } from "./signature";
 
@@ -48,7 +49,20 @@ let aim = -1;
 let ending: ReturnType<typeof setTimeout> | undefined;
 
 const wanted = () =>
-  games > 0 && !hasScore() && soundPrefs().music.on && !document.hidden && (!waiting || musicChosen());
+  games > 0 && isChessMusicScreen(window.location.pathname) && !hasScore() && soundPrefs().music.on && !document.hidden && (!waiting || musicChosen());
+
+function discard() {
+  clearTimeout(ending);
+  player?.dispose();
+  gain?.disconnect();
+  player = null;
+  gain = null;
+  soft = false;
+  aim = -1;
+}
+
+// Preview updates must not leave an obsolete player alive behind the new one.
+import.meta.hot?.dispose(() => { games = 0; discard(); });
 
 function start(): boolean {
   if (player) return true;
@@ -87,7 +101,7 @@ function update() {
     // It fades before it stops, when somebody leaves a game or switches it off.
     gain!.gain.setTargetAtTime(0, audio()!.currentTime, 0.12);
     aim = -1;
-    ending = setTimeout(() => { if (!wanted()) player!.check(); }, 500);
+    ending = setTimeout(() => { if (!wanted()) { if (!games) discard(); else player?.check(); } }, 500);
     return;
   }
   if (!start()) return;
@@ -111,6 +125,7 @@ export function useMusic(name: string, board: { rows: number; cols: number }, un
   const own = signatureTrack(name, board);
   useEffect(() => {
     if (!HAS_MUSIC) return;
+    if (!games) discard();
     games++;
     tracks = (own && signature.get(own)) || shared;
     waiting = !!own && begun !== own;

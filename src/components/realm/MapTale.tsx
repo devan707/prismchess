@@ -4,6 +4,7 @@ import { HAS_MUSIC } from "@/audio/music";
 import { claimScore } from "@/audio/focus";
 import { musicByItself, onSoundPrefs, SOUND_DEFAULTS, soundPrefs, useSoundPrefs } from "@/audio/prefs";
 import { tapeOf } from "@/audio/tape";
+import { storyMusicGain } from "@/audio/story-volume";
 import { SoundSettings } from "@/components/audio/SoundSettings";
 import { Volume2, VolumeX } from "@/components/icons";
 import { animationsOn } from "@/fx/prefs";
@@ -40,8 +41,7 @@ const effectGain = (loudness: number) => {
   return effects.on ? Math.min(1, loudness * (effects.volume / SOUND_DEFAULTS.effects.volume)) : 0;
 };
 const musicGain = () => {
-  const { effects, music } = soundPrefs();
-  return Math.min(1, 0.8 * Math.max(music.on ? music.volume / SOUND_DEFAULTS.music.volume : 0, effects.on ? effects.volume / SOUND_DEFAULTS.effects.volume : 0));
+  return storyMusicGain(soundPrefs());
 };
 
 /** The same sound settings as the rest of the game, on the intro and the yard. */
@@ -87,7 +87,7 @@ export default function MapTale({ id, first = false, onDone }: { id: string; fir
       return a;
     };
     const scored = id === "campfire";
-    const scoreGain = () => { const { music } = soundPrefs(); return music.on ? Math.min(1, 0.6 * music.volume / SOUND_DEFAULTS.music.volume) : 0; };
+    const scoreGain = () => storyMusicGain(soundPrefs(), 0.6);
     const song = scored ? tapeOf(campfireScore.url, scoreGain(), { loop: true, fadeIn: 1200 }) : tale.film && !still ? tapeOf(tape, musicGain()) : null;
     const look = () => { if (scored) { if (document.hidden) song?.pause(); else void song?.play(); } };
     if (scored) { void song?.play(); document.addEventListener("visibilitychange", look); }

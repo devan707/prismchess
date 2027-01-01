@@ -169,3 +169,25 @@ test("a call in one game doesn't keep the next game quiet", () => {
   player.check();
   expect(el.paused).toBe(false);
 });
+
+test("leaving a game discards its position and late callbacks cannot restart it", () => {
+  player.check();
+  el.run(37);
+  player.dispose();
+  expect([el.paused, el.currentTime]).toEqual([true, 0]);
+  const plays = el.plays;
+  player.check();
+  el.finish();
+  player.use(["next"]);
+  player.check();
+  expect(el.plays).toBe(plays);
+});
+
+test("another game starts from the beginning even with the same shared tracks", () => {
+  player.check();
+  el.run(37);
+  player.dispose();
+  const next = makePlayer({ tracks: ["one", "two"], element: el as never, wanted: () => on, now: () => clock });
+  next.check();
+  expect([el.src, el.currentTime, el.paused]).toEqual(["one", 0, false]);
+});

@@ -7,9 +7,9 @@ function hear(name, vol = .55, rate = 1) { const v = Math.min(1, vol * HOST.soun
 // ---- Music: one loop for each stage. Each file has a quarter second extra at both ends,
 // so the loop joins up without a gap.
 /** Loud enough for a phone's own speaker: about as loud as the castle. */
-const LOUD = [0, .66, .56, .52], loud = stage => Math.min(1, LOUD[stage] * HOST.sound.music), tapes = []; let room = null, playing = null;
+const LOUD = [0, .66, .56, .52], loud = stage => Math.min(1, LOUD[stage] * HOST.sound.music), tapes = []; let room = null, playing = null, filmTape = null;
 let disposed = false;
-function stopScore() { if (disposed) return; disposed = true; SOUND.open = false; SOUND.stage = 0; const old = playing; playing = null; try { old?.tape?.stop(); } catch {} void room?.close?.(); }
+function stopScore() { if (disposed) return; disposed = true; SOUND.open = false; SOUND.stage = 0; const old = playing; playing = null; filmTape?.pause(); try { old?.tape?.stop(); } catch {} void room?.close?.(); }
 addEventListener("pagehide", stopScore);
 addEventListener("quest-dispose", stopScore);
 /** Phones only allow sound after a tap, so nothing plays before the first one. */
@@ -58,8 +58,13 @@ let film = null; // the opening that's playing, so the app's sound switch reache
 const SHOTS = quest => quest.opening.shots.map(s => HOST.art["open-" + s.pic]);
 async function openingScene(quest) {
   const s = document.getElementById("scene"); if (still || !s.animate) return; s.className = "telling"; s.hidden = false;
-  const tape = new Audio(HOST.music[4]); film = () => { tape.volume = Math.min(1, .8 * Math.max(HOST.sound.music, HOST.sound.effects)); }; film();
-  await playFilm(s, quest.opening, quest.name, { art: HOST.art, tape }); film = null; s.innerHTML = "";
+  const back = SOUND.stage; music(0); // the opening owns the soundtrack, not two players at once
+  const tape = filmTape = new Audio(HOST.music[4]); let fading = false, gain = null, source = null;
+  if (room) { gain = room.createGain(); gain.gain.value = 0; source = room.createMediaElementSource(tape); source.connect(gain); gain.connect(room.destination);
+    tape.fade = ms => { fading = true; gain.gain.cancelScheduledValues(room.currentTime); gain.gain.setValueAtTime(gain.gain.value, room.currentTime); gain.gain.linearRampToValueAtTime(0, room.currentTime + ms / 1000); }; }
+  film = () => { tape.muted = HOST.sound.music <= 0; const v = Math.min(1, .8 * HOST.sound.music); if (gain) { if (!fading) gain.gain.setTargetAtTime(v, room.currentTime, .2); } else tape.volume = v; }; film();
+  try { await playFilm(s, quest.opening, quest.name, { art: HOST.art, tape }); }
+  finally { tape.pause(); source?.disconnect(); gain?.disconnect(); filmTape = null; film = null; s.innerHTML = ""; if (!disposed) music(back, true); }
 }
 /** Story cards over the board, see tales.js. */
 async function cardScene(cards) {

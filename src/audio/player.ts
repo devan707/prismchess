@@ -35,11 +35,13 @@ export function makePlayer({ tracks: first, element: el, wanted, now = Date.now 
   let place = 0;
   let movedAt = 0;
   let broken = false;
+  let disposed = false;
 
   el.loop = tracks.length === 1;
   el.src = tracks[track];
 
   function go() {
+    if (disposed) return;
     movedAt = now();
     // Before the first tap the browser says no. The next tap asks again.
     void Promise.resolve(el.play()).catch(() => {});
@@ -64,10 +66,11 @@ export function makePlayer({ tracks: first, element: el, wanted, now = Date.now 
     if (movedAt - startedAt > 2 * CUT_SHORT) wait = FIRST_WAIT;
   });
   el.addEventListener("ended", () => {
+    if (disposed) return;
     track = (track + 1) % tracks.length;
     place = 0;
     el.src = tracks[track];
-    if (wanted()) go();
+    if (!disposed && wanted()) go();
   });
   el.addEventListener("error", () => {
     broken = true;
@@ -82,8 +85,16 @@ export function makePlayer({ tracks: first, element: el, wanted, now = Date.now 
   });
 
   return {
+    /** A different screen gets a fresh player, never this one's paused position. */
+    dispose() {
+      disposed = true;
+      el.pause();
+      el.currentTime = 0;
+      track = place = notBefore = 0;
+    },
     /** Another game, another set of tracks. The same set goes on where it was. */
     use(next: string[]) {
+      if (disposed) return;
       if (next === tracks) return;
       tracks = next;
       track = place = notBefore = 0;
@@ -94,6 +105,7 @@ export function makePlayer({ tracks: first, element: el, wanted, now = Date.now 
     },
     /** Call it whenever something changed, and on every tap. */
     check() {
+      if (disposed) return el.pause();
       if (!wanted()) return el.pause();
       if (now() < notBefore) return;
       if (broken || (!el.paused && now() - movedAt > STUCK)) return reload();
