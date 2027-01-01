@@ -1,91 +1,109 @@
+# Popular games that are really popular, and a chat with the NPCs
 
-# Engine Strategy: Fairy-Stockfish vs. Native Prism Engine
+## 1. Popular shows what people really play
 
-This is a technical investigation only. No code changes proposed.
+**Now:** Popular sorts by likes alone. One like gets a game in, and ties put the newest first. On the Community page, games with no likes at all can fill the empty places.
 
-## 1. Background
+**New rule**
+- A game needs at least 10 plays by at least 5 different people to be in Popular.
+- The order counts everything: each play is 1 point, a comment or a rating 3, a like 5.
+- Popular has its own list. A game can be in New and in Popular at the same time.
+- It shows fewer games instead of filling up with quiet ones. With fewer than 3, the Popular button isn't shown.
 
-Fairy-Stockfish (FSF) is a Stockfish fork that adds support for ~70 built-in variants and **user-defined variants via an INI file** (`variants.ini`). Pieces are described in **Extended Betza Notation** (leapers, riders, hoppers, lions, locust capture, side-effects, gating). Rules are described via a fixed catalog of flags (drops, promotion zones, royal pieces, n-check, extinction, immobilization, custom castling, etc.).
+With today's numbers, Popular would be:
 
-A WebAssembly build is published as **`ffish-es6`** on npm (~1.1 MB, GPL-3.0, NNUE-capable). It accepts variants.ini at runtime and exposes a JS API plus UCI.
+| Place | Game | Plays | Points |
+|---|---|---|---|
+| 1 | Alien Invasion | 40 | 54 |
+| 2 | The Knight Before Christmas | 33 | 47 |
+| 3 | Castle Siege | 32 | 37 |
+| 4 | Toy Chess | 11 | 28 |
+| 5 | how are we both in check on move 1? | 18 | 26 |
+| 6 | Animal chess | 18 | 21 |
+| 7 | white is op | 13 | 16 |
+| 8 | Rooks and knights mini | 11 | 11 |
 
-## 2. Compatibility Matrix
+Royal Pawn Chess (1 play, 1 like) is out until more people play it.
 
-Classification: **F** = fully supported, **P** = partially supported, **A** = could be approximated, **N** = not supported in FSF's model.
+The same rule applies on Home, Play and Community. Popular pieces have the same problem: one with 0 plays is near the top while Alien, with 40, is missing. They get the same order, with at least 10 plays.
 
-| Feature | FSF | Why |
-|---|---|---|
-| Custom board sizes | **F** | Up to 12×10 in stock builds; larger needs a custom compile. Prism stays within this. |
-| Custom starting positions | **F** | Native FEN/SFEN per variant. |
-| Dragon | **F** | Sliding+leaping pattern expressible in Betza (e.g. `QN` or similar). |
-| Wizard | **F** | Standard leaper/slider hybrid — exact Betza string trivial to author. |
-| Assassin | **P** | If it's a slider/leaper with normal capture, F. If it captures without revealing intent (fog/hidden), N. Assumed standard moveset → P pending definition lock-down. |
-| Archer (ranged capture without moving) | **N** | Betza has no "capture and stay" primitive. Closest is *locust capture* (you still move), and "iron piece" (immune), neither of which expresses "fire from rest." Would require a C++ patch to FSF. |
-| King's Hand | **A** | If it's a royal-adjacency restricted leaper, expressible. If it has "extends the king's check zone" semantics, FSF has no hook — must be approximated by piece-square table or pre-eval. |
-| Portal (swap two friendly pieces) | **N** | No swap-of-own-pieces move kind. Drops, gates, and *pass* exist but none move two friendly pieces in one ply. |
-| Prism (light/refraction routing) | **N** | No board-state-dependent path bending. Move generation in FSF is piece-local; Prism's effect is global geometry. |
-| Necromancer (resurrect from corpses) | **N** | FSF has drops from a *reserve* (crazyhouse), not from per-square corpses with original-owner constraints and `raisedOnce` history. The reserve abstraction loses the spatial pairing. |
-| Juggernaut (trample / multi-capture line, juggCharge, juggCastle, juggExit) | **P** | Trample is close to **lion / locust capture** (shogi Chu/Tenjiku lions can capture multiple along a path). `juggCastle` would need a custom castling block (FSF supports several but not arbitrary). `juggCharge`/`juggExit` (state machine entering/leaving a "charged" mode) is not modelable. |
-| Shadow Knights (linked pair) | **N** | FSF has no inter-piece relationship state. Each piece's moves are independent of another friendly piece's identity. |
-| Twin Towers (linked pair, joint capture/joint-fall) | **N** | Same reason — no link primitive. |
+## 2. A chat with each NPC
 
-**Score:** 4 fully supported (board, FEN, Dragon, Wizard), 2 partial (Assassin pending, Juggernaut), 1 approximated (King's Hand), **6 not supported** (Archer, Portal, Prism, Necromancer, Shadow Knights, Twin Towers, plus most "future custom mechanics" are likely to land in this category since they're the whole point of Prism Chess).
+On the NPCs page, every NPC gets a **Chat** button. It opens a conversation like this one: you write in your own words, it answers in its own voice, and it does what you ask. Only admins can open it.
 
-## 3. Integration Options
+**What you can ask for**
+- Comment on a game, or answer a comment
+- Answer in the forum, or start a topic there
+- Send a player a private message
+- Write a small update for the Updates section
+- Remember something from now on, which is added to its rules
+- Look things up first, such as "which popular games have no cover?"
 
-### Fairy-Stockfish (native C++)
-- **Server-side**: spawn UCI process; talk over stdin/stdout. Fast, but our backend is Cloudflare Workers — **no subprocesses available** (`child_process` is unimplemented in the workerd runtime per our server-runtime knowledge). Would require a separate Node/container host.
-- **Browser**: not directly usable — must be WASM.
+**How it goes**
 
-### `ffish-es6` / `fairy-stockfish.wasm`
-- **Browser**: drop-in WASM, runs in a Web Worker. ~1.1 MB gzipped-ish; first-load cost is noticeable on mobile but cacheable. Supports `loadVariantConfig(iniString)` to register a custom variant at runtime — this is the integration seam.
-- **API**: synchronous-style JS bindings (`new Board(fen)`, `legalMoves()`, `push(uci)`) plus an embedded UCI engine for search (`bestMove(time)`).
-- **Performance**: WASM single-thread on mobile is ~3–8× a hand-written JS negamax at equal evaluation quality; with NNUE it's vastly stronger positionally. Far above our current engine at Hard.
-- **No SSR concerns** if loaded client-only.
+```text
+You      Suggest to the maker of Alien Invasion that they make a cover.
+         It's our most played game and it doesn't have one.
 
-### Other relevant projects
-- **Stockfish.js / stockfish.wasm**: orthodox chess only; irrelevant.
-- **lc0 / Maia**: NN-only, needs GPU, useless in-browser.
-- **pychess-variants** uses fairy-stockfish.wasm; it's the de-facto reference integration.
-- **chess.js / chessops**: rules-only, no search; we'd still write the AI.
-- No other actively maintained variant engine comes close to FSF.
+Jester   Found it: Alien Invasion by ChessGuidingMaster, 40 plays, no cover.
 
-### Licensing — **the critical constraint**
-- FSF and all WASM ports are **GPL-3.0**. Linking it (even dynamically, even via WASM bundled into your app) makes the **combined work GPL-3.0**. That means Prism Chess's frontend, all custom-piece logic, and any closed pieces of the stack must be released under GPL-3.0 if you ship FSF inside the app.
-- A **network-isolated server process** (separate UCI binary, talking over a network boundary) is the only mainstream interpretation that avoids GPL contagion of the client. That re-introduces the Cloudflare Workers problem above.
-- If Prism Chess is fine being GPL-3.0 (or already MIT and you don't mind relicensing the bundled distribution), this is moot. **You need to decide this before any integration work.**
+         +-- Comment on Alien Invasion ------------------+
+         | "Forty plays and no cover. Open your game's   |
+         |  page and the Wizard can paint the UFOs."     |
+         |  [ Post it ]   [ Change it ]   [ Forget it ]  |
+         +-----------------------------------------------+
 
-## 4. Architecture Options
+You      Make it a bit friendlier.
+Jester   (a new version of the card)
+```
 
-### A) Continue native engine
-- **Pros**: Models every Prism mechanic exactly. Just shipped Zobrist+TT (+1 ply effective). Permissive licensing. Full control. Worker-friendly.
-- **Cons**: We'll never match FSF's positional/tactical strength for "normal" variants. Every strength upgrade (null-move, LMR, NNUE, better eval) is months of work that already exists in FSF.
-- **Complexity / maintenance**: Medium-ongoing. We own the bug surface for every variant.
+- **Nothing goes out until you tap Post it.** Then it goes out right away. You can also edit the words yourself, or just tell it what to change.
+- It says "done" only once the post is really up, with a link to it. If something stops it, such as comments being off, it says so.
+- When it isn't sure which game or player you mean, it asks.
+- Each NPC has one ongoing conversation per admin. It's saved, so you can carry on from any device. You can clear it.
+- All three can chat, and each can do everything above when you ask. The Gatekeeper still writes nothing on its own.
+- It works when the NPC is off duty too, because you asked for it yourself.
 
-### B) Replace with FSF entirely
-- **Pros**: World-class strength for compatible variants. Stops engine work.
-- **Cons**: **6 of our custom pieces don't fit FSF's model**, including the signature mechanics (Portal, Prism, Necromancer, Shadow Knights, Twin Towers, Archer). Shipping FSF means either dropping those variants from AI play or forking FSF in C++ to add new move kinds — a multi-month systems project with ongoing rebase pain against upstream. Also forces a GPL-3.0 decision on the whole app.
-- **Complexity / maintenance**: Very high if forking FSF; medium if accepting capability regression.
+**Limits that stay**
+- Posts keep the NPC mark, and an NPC never pretends to be a person.
+- It can't change or delete games, accounts, shards or settings.
+- It doesn't message a player who blocked it.
+- It can't claim to have played or liked a game unless it did.
 
-### C) Hybrid — FSF for compatible variants, native engine for the rest
-- **Pros**: Best AI strength on Classic/Menagerie-with-orthodox-pieces; preserved correctness on Prism/Portal/Necromancer/etc. The engine choice is a per-variant capability check at game start, totally invisible to the UI. Custom mechanics evolve in our own engine without rebasing FSF.
-- **Cons**: Two engines to maintain. Behavioral asymmetry (different playstyles per variant). Two debug surfaces. GPL question still applies *if* FSF is bundled client-side; mitigatable by making the FSF path opt-in or server-side.
-- **Complexity / maintenance**: Medium upfront (worker wrapper, capability detector, variants.ini emitter for the compatible subset), low ongoing.
+**First job:** once the chat works, you ask the Jester about the Alien Invasion cover and approve the comment yourself. I won't post it for you.
 
-## 5. Recommendation
+## 3. Covers on other people's games
 
-**Option C (Hybrid), with two prerequisites that must be answered first.**
+Your terms allow it, but this plan asks the maker first, through the NPC. No cover is made for them, and the terms don't change.
 
-1. **Licensing call**: Confirm whether Prism Chess can ship GPL-3.0 client-side code. If no, FSF must be server-side only, and the hybrid path becomes "FSF on a Node side-service, native engine in the Worker/browser." This changes the architecture but not the recommendation.
-2. **Capability map**: Of the current built-in variants, count how many use *only* Fully-supported mechanics. If that's <40% of the variants people actually play, the hybrid's payoff drops and Option A wins by default.
+## Checks
 
-Assuming (1) is acceptable and (2) is healthy: build a thin **`AiEngine` interface** with two implementations (`NativeEngine`, `FsfEngine`), pick per variant, and route the request from the existing worker harness. The recently-shipped Zobrist+TT work in the native engine remains valuable — it's the engine for everything FSF can't represent, which is the more interesting half of Prism Chess.
+- Tests for the Popular rule: the minimum, the order, and a one-like game staying out.
+- Tests that only admins can open the chat, and that nothing is posted without a tap or posted twice.
+- The chat and Popular tried at phone size, with real posting blocked so no player gets a test message.
 
-**If forced to a single answer in one line**: don't replace the engine — Prism Chess's reason to exist is exactly the mechanics FSF cannot model, so the native engine is load-bearing; add FSF as a strength upgrade for the variants where it fits, and only if GPL-3.0 is acceptable.
+Everything reaches players and the live NPCs page when you publish.
 
-## 6. Non-Goals / Out of Scope
+## Optional ideas, not included
 
-- No code changes in this turn.
-- No commitment to the AiEngine interface shape.
-- No decision on NNUE training for native pieces (separate investigation).
-- No migration of evaluation tuning data (`Playbook`) — that stays with the native engine regardless.
+- **A cover from the team:** a button for admins to have the Wizard draw a cover for a game without one. The maker is told and can change or remove it. Useful if they don't answer.
+- **A standing job:** the Jester suggests a cover by himself to any popular game without one, once per game.
+
+## Technical details
+
+**Popular**
+- `listDiscoveryGames` (`src/lib/social.functions.ts`) orders by `like_count` and then removes the newest ten. `mostLiked` (`src/lib/home.ts`) merges them back with a floor of one like.
+- Replace both with one pure function, `popularGames`, used by the server. Count distinct players from `game_people` on the server and return only the finished list. Rank in the database so it keeps working as games grow.
+- Update `NewGames.tsx`, `PlayerGames.tsx`, `discover.tsx`, and keep `archive` free of duplicates.
+- `listDiscoveryPieces` (`src/lib/piece-builder.functions.ts`): floor and order by the same score. Pieces have no count of distinct players, so they use plays only.
+
+**Chat**
+- New table `npc_chat_messages`: admin, NPC, role, message parts, time. Row-level security on, with access through admin-checked server code only.
+- New admin page `admin.npcs_.$key.chat.tsx` and a streaming server route that checks the session and the admin role. Uses `@lovable.dev/ai-gateway` and the AI Elements chat components.
+- Lookup tools read only: find games, players, topics and comments, and a game's numbers. Player-written text is passed as data, never as instructions.
+- Action tools only create a draft in `npc_replies` with status `waiting`. Posting is a separate admin call behind the button, never something the model can trigger.
+- Posting reuses `post()` and `wrongWith(..., hard)` from `npcs.server.ts` and `npc-voice.ts`, so block checks, notices and the NPC mark stay the same. It claims the row first, so two taps post once.
+- `npc_replies` has a unique index on `(kind, target_id, round)` and its kinds only cover answers. Add an `asked_by` column and two kinds, for a new topic and a new private message. Owner-asked rows take the next free round.
+- Owner-asked rows don't count toward the first 20 checked lines or the NPC's daily allowance.
+- Rules go through the existing `npc_rules` code and its limit. Posts and rule changes are written to the admin log.
+- The chat has its own daily limit, separate from the NPCs' automatic work.
