@@ -761,10 +761,10 @@ function heroAt(s) {
   const p = shown().b[s]; return p && p <= 3 ? s : -1;
 }
 let haul = null, skipTap = false, ghost = null;
-function follow(e) { if (ghost) { ghost.style.left = `${e.clientX}px`; ghost.style.top = `${e.clientY}px`; } }
+function carry(e) { if (ghost) { ghost.style.left = `${e.clientX}px`; ghost.style.top = `${e.clientY}px`; } }
 function lift(e) {
   const pic = $("men").querySelector(`[data-p="${haul.from}"] img`); if (!pic) return;
-  ghost = pic.cloneNode(); ghost.className = "drag-ghost"; ghost.draggable = false; document.body.append(ghost); follow(e);
+  ghost = pic.cloneNode(); ghost.className = "drag-ghost"; ghost.draggable = false; document.body.append(ghost); carry(e);
   $("men").querySelector(`[data-p="${haul.from}"]`)?.classList.add("held-drag");
 }
 function dropGhost() { ghost?.remove(); ghost = null; $("men").querySelector(".held-drag")?.classList.remove("held-drag"); }
@@ -779,7 +779,7 @@ $("floor").addEventListener("pointermove", e => {
     haul.moved = true; skipTap = true; try { $("floor").setPointerCapture(e.pointerId); } catch {}
     if (!step && sel !== haul.from) tap(haul.from); lift(e);
   }
-  follow(e);
+  carry(e);
 });
 function endHaul(e) {
   if (!haul || (e && e.pointerId !== haul.id)) return; const h = haul; haul = null; dropGhost();
