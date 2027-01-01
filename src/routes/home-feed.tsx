@@ -180,7 +180,7 @@ function HomeFeed() {
   return (
     <MockShell>
       <p className="flex min-h-11 items-center justify-between gap-3 border-b text-xs text-muted-foreground">
-        Mock-up. Players can't see this.
+        Mock-up. Nothing links to this page.
         <Link to="/" className="inline-flex min-h-11 items-center gap-0.5 font-medium text-primary">See Home today <ChevronRight className="h-4 w-4" aria-hidden /></Link>
       </p>
       <div className="lg:grid lg:grid-cols-[12rem_minmax(0,36rem)_17rem] lg:justify-between lg:gap-x-6 lg:pt-4">
@@ -192,7 +192,7 @@ function HomeFeed() {
             </div>
             <nav aria-label="More places" className="border-t pt-3 text-sm">
               {([["Dark Prism", { to: "/realms/$id", params: { id: REALMS[0].id } }], ["Leaderboard", { to: "/leaderboard" }], ["Showcase", { to: "/forum", search: { section: "showcase" } }], ["All pieces", { to: "/pieces" }]] as const).map(([name, to]) => (
-                <Link key={name} {...(to as { to: "/" })} className="flex min-h-11 items-center rounded-md px-3 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{name}</Link>
+                <Link key={name} {...(to as unknown as { to: "/" })} className="flex min-h-11 items-center rounded-md px-3 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{name}</Link>
               ))}
             </nav>
           </div>
