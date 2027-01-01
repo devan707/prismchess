@@ -10,6 +10,7 @@
 - [x] New pieces you can move
 - [x] Side menu fits the new layout
 - [x] Full check on phone and computer
+- [x] Announcements can upload pictures and add a YouTube video; the first picture becomes the Home thumbnail
 - [ ] Devan: publish the site, then start Founding makers on the Numbers page and publish the drafts under Updates
 
 - [x] First cover per game free until January 15, including drawing and upload
