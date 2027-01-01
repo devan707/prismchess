@@ -3,8 +3,10 @@ import { BUILTIN_GAMES } from "@/game/library";
 import { STANDARD_ID } from "@/game/standard";
 import { SITE_ORIGIN } from "@/lib/share";
 import { sitemap } from "@/lib/sitemap";
+import { QUESTS } from "@/quests/quests";
+import { closedBy, REALMS } from "@/quests/realms";
 
-const PAGES = ["/", "/chess", "/lobby", "/create", "/pieces/new", "/make", "/discover", "/pieces", "/variants", "/forum", "/leaderboard", "/help", "/about"];
+const PAGES = ["/", "/chess", "/lobby", "/create", "/pieces/new", "/make", "/discover", "/pieces", "/variants", "/forum", "/leaderboard", "/help", "/about", "/house-rules", "/privacy", "/terms"];
 
 /** Every page a visitor can open, for search engines: ours, and what players shared with everyone. */
 export const Route = createFileRoute("/sitemap.xml")({
@@ -20,6 +22,9 @@ export const Route = createFileRoute("/sitemap.xml")({
         const entries = [
           ...PAGES.map((path) => ({ path })),
           ...BUILTIN_GAMES.filter((g) => g.id !== STANDARD_ID).map((g) => ({ path: `/v/${g.id}` })),
+          ...REALMS.map((r) => ({ path: `/realms/${r.id}` })),
+          // Later chapters require progress; send new visitors to a playable starting point.
+          ...QUESTS.filter((q) => !closedBy(q.id, [])).map((q) => ({ path: `/quests/${q.id}` })),
           // One list that fails leaves the others standing.
           ...(games.data ?? []).map((g) => ({ path: `/g/${g.slug}`, changed: g.updated_at })),
           ...(pieces.data ?? []).map((p) => ({ path: `/pieces/${p.slug}`, changed: p.updated_at })),
