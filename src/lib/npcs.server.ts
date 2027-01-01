@@ -13,6 +13,7 @@ import { closeMark, finishClosing, shouldReopenClose, type CloseRow } from "@/li
 import { ALREADY, alreadyAsk, alreadyDoes, alreadyLine, clarifyAsk, clarifyRules, DOES, ON_THE_LIST, PASSED_ON, AGAIN, againFor, ideasFor, NEW_LOOK, newLookAsk, notesOf, passed, promptFor, readAgain, readClarity, rulesFor, speak, staffNote, triedOf, withNote, wishWith, wrongInUpdate, wrongWith, type About, type Lesson, type NpcKind, type NpcPost, type NpcTalk, type Talk, type Think } from "@/lib/npc-voice";
 import { taughtTo, type Taught } from "@/lib/npc-book.server";
 import { FIRST_CHECKED, NPCS, npcById, npcOf, type Npc } from "@/lib/npcs";
+import { hasTitle } from "@/lib/npc-chat";
 import { withinLimit } from "@/lib/rate-limit.server";
 import { blankEmails } from "@/lib/support-words";
 
@@ -48,6 +49,8 @@ export interface NpcRow {
   note?: string | null; facts?: string | null;
   /** Set when this reply's own closing post starts. */
   close_started?: boolean;
+  /** Who had it written, in the chat. */
+  asked_by?: string | null;
 }
 /** The game can't do what they asked for yet. `list` is what they want, for whoever builds it. */
 interface ForTheList { list: string; unclear?: boolean; /** The staff haven't heard of it yet. */ news?: boolean; say?: string }
@@ -205,7 +208,9 @@ async function answerMessage(working: Npc[]): Promise<boolean> {
   const all = (said ?? []) as Msg[], last = new Map<string, Msg>();
   for (const m of all) last.set(m.thread_id, m);
   // Only where the player had the last word.
-  const open = [...last.values()].filter((m) => !npcById(m.sender_id)).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  // An admin is answered at once, in npc-chat.server.ts.
+  const { data: bosses } = await db.from("user_roles").select("user_id").eq("role", "admin");
+  const open = [...last.values()].filter((m) => !npcById(m.sender_id) && !bosses?.some((b) => b.user_id === m.sender_id)).sort((a, b) => a.created_at.localeCompare(b.created_at));
   if (!open.length) return false;
   const { data: seen } = await db.from("npc_replies").select("target_id").eq("kind", "message").in("target_id", open.map((m) => m.id));
   const next = open.find((m) => !seen?.some((s) => s.target_id === m.id));
@@ -423,7 +428,7 @@ async function ask(model: string, system: string, prompt: string, words: number,
 /** What this one said lately, what the staff made of it, and what the owner taught it. `but` is left out. */
 export async function memoryOf(npc: Npc, but?: string): Promise<{ past: string[]; lessons: Lesson[] } & Taught> {
   const said = () => db.from("npc_replies").select("id, draft, body, why, note, status, decided_by").eq("npc_id", npc.id).in("status", ["waiting", "ready", "posted", "dropped"])
-    .neq("draft", "").neq("kind", "update").order("created_at", { ascending: false });
+    .neq("draft", "").not("kind", "in", "(update,new_topic)").order("created_at", { ascending: false });
   // What the staff said about one stays, however long ago it was.
   const [{ data }, { data: told }] = await Promise.all([said().limit(60), said().or("why.like.Staff: %,note.not.is.null").limit(20)]);
   type Row = Pick<NpcRow, "id" | "draft" | "body" | "why" | "note" | "status" | "decided_by">;
@@ -438,15 +443,15 @@ export async function memoryOf(npc: Npc, but?: string): Promise<{ past: string[]
 
 /** How many the staff let through. */
 export async function checkedOf(npcId: string): Promise<number> {
-  const { count } = await db.from("npc_replies").select("id", { count: "exact", head: true }).eq("npc_id", npcId).not("decided_by", "is", null).neq("kind", "update").in("status", ["ready", "posted"]);
+  const { count } = await db.from("npc_replies").select("id", { count: "exact", head: true }).eq("npc_id", npcId).not("decided_by", "is", null).is("asked_by", null).neq("kind", "update").in("status", ["ready", "posted"]);
   return count ?? 0;
 }
 
 /** Finds one thing this NPC hasn't seen, and writes what it has to say. False when there's nothing. */
 export async function lookAround(npc: Npc): Promise<boolean> {
   const [{ count: waiting }, { count: today }] = await Promise.all([
-    db.from("npc_replies").select("id", { count: "exact", head: true }).eq("npc_id", npc.id).eq("status", "waiting"),
-    db.from("npc_replies").select("id", { count: "exact", head: true }).eq("npc_id", npc.id).in("status", ["waiting", "ready", "posted"]).gte("created_at", ago(DAY)),
+    db.from("npc_replies").select("id", { count: "exact", head: true }).eq("npc_id", npc.id).is("asked_by", null).eq("status", "waiting"),
+    db.from("npc_replies").select("id", { count: "exact", head: true }).eq("npc_id", npc.id).is("asked_by", null).in("status", ["waiting", "ready", "posted"]).gte("created_at", ago(DAY)),
   ]);
   if ((waiting ?? 0) >= MOST_WAITING || (today ?? 0) >= A_DAY[npc.key]) return false;
   for (const kind of DOES[npc.key]) {
@@ -678,7 +683,7 @@ async function postDue(working: Npc[]): Promise<boolean> {
   }
   const { data: mine } = await db.from("npc_replies").update({ status: "posted", posted_at: new Date().toISOString() }).eq("id", row.id).eq("status", "ready").select("id");
   if (!mine?.length) return true;
-  const bad = row.kind === "update" ? wrongInUpdate(row.title ?? "", row.body) : wrongWith(row.body, row.kind, [], true);
+  const bad = hasTitle(row.kind) ? wrongInUpdate(row.title ?? "", row.body) : wrongWith(row.body, row.kind as NpcTalk, [], true);
   const npc = npcById(row.npc_id)!;
   const gone = bad ?? (await post(row, npc).catch((e) => `It didn't go out: ${(e as Error).message}`));
   if (gone) {
@@ -704,12 +709,26 @@ async function post(row: NpcRow, npc: Npc): Promise<string | null> {
     must(await db.from("forum_topics").insert({ title: row.title, body, author_id: npc.id, category: "updates", update_kind: "update" }));
     return null;
   }
+  if (kind === "new_topic") {
+    must(await db.from("forum_topics").insert({ title: row.title, body, author_id: npc.id }));
+    return null;
+  }
   const blocked = async (player: string | null) => {
     if (!player) return false;
     const { data: block } = await db.from("blocks").select("blocker_id").eq("blocker_id", player).eq("blocked_id", npc.id).limit(1);
     return !!block?.length;
   };
   if (row.player_id && kind !== "request" && await blocked(row.player_id)) return "They blocked it.";
+  if (kind === "letter") {
+    const [user_a, user_b] = [npc.id, id].sort();
+    const look = () => db.from("dm_threads").select("id").eq("user_a", user_a).eq("user_b", user_b).maybeSingle();
+    const thread = (await look()).data ?? (await db.from("dm_threads").insert({ user_a, user_b }).select("id").maybeSingle()).data ?? (await look()).data;
+    if (!thread) return "They can't get a message.";
+    must(await db.from("dm_messages").insert({ thread_id: thread.id, sender_id: npc.id, body }));
+    const { bellAboutMessage } = await import("@/lib/player-message.server");
+    await bellAboutMessage(id, thread.id as string, npc.name).catch((e) => console.warn("[npcs] bell:", (e as Error).message));
+    return null;
+  }
   if (kind === "topic" || kind === "reply") {
     const { data: above } = kind === "reply" ? await db.from("forum_replies").select("id, topic_id, is_hidden").eq("id", id).maybeSingle() : { data: null };
     const topicId = kind === "topic" ? id : above?.is_hidden ? null : above?.topic_id;

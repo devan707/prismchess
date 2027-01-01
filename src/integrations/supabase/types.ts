@@ -1593,8 +1593,56 @@ export type Database = {
         }
         Relationships: []
       }
+      npc_chat_cards: {
+        Row: {
+          created_at: string
+          id: string
+          message_id: string
+          reply_id: string | null
+          rule_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          message_id: string
+          reply_id?: string | null
+          rule_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message_id?: string
+          reply_id?: string | null
+          rule_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "npc_chat_cards_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "dm_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "npc_chat_cards_reply_id_fkey"
+            columns: ["reply_id"]
+            isOneToOne: false
+            referencedRelation: "npc_replies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "npc_chat_cards_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "npc_rules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       npc_replies: {
         Row: {
+          asked_by: string | null
           asked_person_at: string | null
           body: string
           close_started: boolean
@@ -1621,6 +1669,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          asked_by?: string | null
           asked_person_at?: string | null
           body?: string
           close_started?: boolean
@@ -1646,6 +1695,7 @@ export type Database = {
           why?: string
         }
         Update: {
+          asked_by?: string | null
           asked_person_at?: string | null
           body?: string
           close_started?: boolean
@@ -3041,6 +3091,20 @@ export type Database = {
       }
       player_page: { Args: { _username: string }; Returns: Json }
       point_sources: { Args: { _user: string }; Returns: Json }
+      popular_games: {
+        Args: { _most?: number }
+        Returns: {
+          id: string
+          points: number
+        }[]
+      }
+      popular_pieces: {
+        Args: { _most?: number }
+        Returns: {
+          id: string
+          points: number
+        }[]
+      }
       public_forum_topic: { Args: { _id: string }; Returns: Json }
       public_forum_topics: {
         Args: { _category?: string; _limit?: number; _offset?: number }

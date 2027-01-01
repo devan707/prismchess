@@ -3,10 +3,9 @@ import { useState } from "react";
 import { GameCard, type SharedGame } from "@/components/social/GameCard";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { mostLiked } from "@/lib/home";
 import { Row, Section } from "./Section";
 
-/** Games players shared: the newest, and the most liked. */
+/** Games players shared: the newest, and the most popular. */
 export function PlayerGames({ newest, popular, pick }: {
   newest: SharedGame[] | null;
   popular: SharedGame[];
@@ -14,8 +13,7 @@ export function PlayerGames({ newest, popular, pick }: {
   pick?: boolean;
 }) {
   const [showing, setShowing] = useState<"new" | "popular">("new");
-  const liked = mostLiked(newest ?? [], popular);
-  const games = (showing === "new" ? newest ?? [] : liked).slice(0, 10);
+  const games = (showing === "new" ? newest ?? [] : popular).slice(0, 10);
   return (
     <Section title="Made by players" to="/discover" search={{ show: "games" }} more="See all">
       {!newest ? (
@@ -26,7 +24,7 @@ export function PlayerGames({ newest, popular, pick }: {
         </EmptyState>
       ) : (
         <>
-          {liked.length > 0 && (
+          {popular.length > 0 && (
             <div role="group" aria-label="Which games to show" className="flex gap-2">
               <button type="button" className="pick" aria-pressed={showing === "new"} onClick={() => setShowing("new")}>New</button>
               <button type="button" className="pick" aria-pressed={showing === "popular"} onClick={() => setShowing("popular")}>Popular</button>

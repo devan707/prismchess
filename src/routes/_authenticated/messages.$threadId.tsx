@@ -11,7 +11,8 @@ import { MessageText } from "@/components/social/MessageText";
 import { ReportDialog } from "@/components/social/ReportDialog";
 import { toast } from "sonner";
 import { NpcTag } from "@/components/social/NpcTag";
-import { npcById } from "@/lib/npcs";
+import { npcById, type NpcKey } from "@/lib/npcs";
+import { NpcChat } from "@/components/npcs/NpcChat";
 
 export const Route = createFileRoute("/_authenticated/messages/$threadId")({
   component: ThreadPage,
@@ -28,6 +29,7 @@ function ThreadPage() {
   const [meId, setMeId] = useState<string | null>(null);
   const [other, setOther] = useState<Other | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [chatWith, setChatWith] = useState<NpcKey | null>(null);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -39,6 +41,7 @@ function ThreadPage() {
   const load = async () => {
     const res = await fetchThread({ data: { threadId } });
     setOther(res.other ?? null);
+    setChatWith(res.chatWith);
     setMessages(res.messages as Message[]);
     markRead({ data: { threadId } }).catch(() => {});
   };
@@ -89,6 +92,7 @@ function ThreadPage() {
         ) : <div />}
         {other && <ReportDialog targetType="user" targetId={other.id} label="" size="icon" />}
       </div>
+      {chatWith ? <NpcChat key={threadId} npc={chatWith} whole /> : <>
       <div className="flex-1 overflow-y-auto p-4 space-y-2">
         {messages.length === 0 && (
           <p className="text-sm text-muted-foreground text-center py-8">{npcById(other?.id) ? `Ask ${npcById(other?.id)!.name} something. It's an NPC, so the answer can take a little while.` : "No messages yet. Say hello."}</p>
@@ -119,6 +123,7 @@ function ThreadPage() {
           <Send />
         </Button>
       </form>
+      </>}
     </div>
   );
 }

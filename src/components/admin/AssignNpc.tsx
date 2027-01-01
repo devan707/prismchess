@@ -1,6 +1,7 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
+import { TalkAbout } from "@/components/npcs/NpcChat";
 import { NpcTag } from "@/components/social/NpcTag";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -129,6 +130,7 @@ export function AssignNpc({ kind, id, onSent }: { kind: Kind; id: string; onSent
                   </ul>
                 </div>
               ) : null}
+              <TalkAbout npc="blacksmith" id={draft.id} onWords={setText} />
               <Button
                 type="button"
                 size="sm"

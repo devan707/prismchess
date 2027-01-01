@@ -102,9 +102,5 @@ export function toTryNext(playedIds: string[], playedNames: string[]): { game: G
   return { game: next ?? lead, isNew: !!next };
 }
 
-/** The most liked games, new ones included. Without a like there's nothing to rank. */
-export const mostLiked = <G extends { id: string; like_count: number }>(...lists: G[][]) =>
-  [...new Map(lists.flat().map((g) => [g.id, g])).values()].filter((g) => g.like_count > 0).sort((a, b) => b.like_count - a.like_count);
-
 /** Shared in the last two weeks. An older game leads the row without the word "New". */
 export const isFresh = (createdAt: string, now = Date.now()) => now - Date.parse(createdAt) < 14 * 24 * 60 * 60 * 1000;

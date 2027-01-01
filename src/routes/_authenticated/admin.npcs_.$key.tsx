@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
+import { NpcChat } from "@/components/npcs/NpcChat";
 import { Personality } from "@/components/npcs/Personality";
 import { Rules } from "@/components/npcs/Rules";
 import { whatWentWrong } from "@/components/npcs/words";
@@ -37,6 +38,7 @@ function Book({ npc }: { npc: Npc }) {
         <div className="min-w-0"><NpcTag /><p className="mt-1 text-sm text-muted-foreground">{npc.job}</p></div>
       </div>
       {wrong && <p role="alert" className="text-sm text-destructive">{wrong} <Button variant="outline" onClick={load}>Try again</Button></p>}
+      <NpcChat npc={npc.key} onChange={load} />
       <Personality npc={npc.key} saved={book.voice} original={book.original} onSaved={load} />
       <Rules npc={npc.key} rules={book.rules} onChange={load} />
     </div>

@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { inOrder } from "@/lib/popular";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { cleanDesignArt } from "@/lib/art-url";
 import type { Design } from "@/game/types";
@@ -256,7 +257,11 @@ export const getDmThread = createServerFn({ method: "POST" })
       // The newest ones, when there are very many.
       .order("created_at", { ascending: false })
       .limit(200);
-    return { thread, other, messages: (messages ?? []).reverse() };
+    // An admin talks with an NPC in another way: it answers at once and does what it's asked.
+    const { npcById } = await import("@/lib/npcs");
+    const npc = npcById(otherId)?.key ?? null;
+    const { data: boss } = npc ? await supabase.from("user_roles").select("role").eq("user_id", userId).eq("role", "admin").limit(1) : { data: null };
+    return { thread, other, messages: (messages ?? []).reverse(), chatWith: boss?.length ? npc : null };
   });
 
 export const sendDm = createServerFn({ method: "POST" })
@@ -564,7 +569,7 @@ export const unpublishGame = createServerFn({ method: "POST" })
 /**
  * Discovery feed for the home page:
  * - newest: 10 most recently published games
- * - popular: 10 most-liked games (excluding any already in newest)
+ * - popular: up to 10 that people really play, as the database ranks them (popular_games). New ones can be in it too
  * - archive: everything else, newest first, up to 100
  */
 export const listDiscoveryGames = createServerFn({ method: "GET" })
@@ -576,7 +581,8 @@ export const listDiscoveryGames = createServerFn({ method: "GET" })
     const cols = "id, slug, name, description, like_count, comment_count, play_count, rating_count, rating_sum, comments_off, created_at, author_id, design, cover_url";
     const [newestRes, popularRes, archiveRes, featuredRes] = await Promise.all([
       supa.from("published_games").select(cols).eq("is_hidden", false).order("created_at", { ascending: false }).limit(10),
-      supa.from("published_games").select(cols).eq("is_hidden", false).order("like_count", { ascending: false }).order("created_at", { ascending: false }).limit(10),
+      import("@/lib/popular.server").then((m) => m.popularIds("games")).then((ids) => supa.from("published_games").select(cols).eq("is_hidden", false).in("id", ids)
+        .then(({ data, error }) => ({ error, data: inOrder(data ?? [], ids) }))),
       supa.from("published_games").select(cols).eq("is_hidden", false).order("created_at", { ascending: false }).range(10, 109),
       supa.from("published_games").select(cols).eq("is_hidden", false).eq("is_featured", true).order("created_at", { ascending: false }).limit(20),
     ]);
@@ -585,11 +591,10 @@ export const listDiscoveryGames = createServerFn({ method: "GET" })
     if (archiveRes.error) throw new Error(archiveRes.error.message);
     if (featuredRes.error) throw new Error(featuredRes.error.message);
     const newest = newestRes.data ?? [];
-    const popularAll = popularRes.data ?? [];
+    const popular = popularRes.data;
     const archiveAll = archiveRes.data ?? [];
     const featuredPub = featuredRes.data ?? [];
     const newestIds = new Set(newest.map((g) => g.id));
-    const popular = popularAll.filter((g) => !newestIds.has(g.id)).slice(0, 10);
     const featuredIds = new Set([...newestIds, ...popular.map((g) => g.id)]);
     const archive = archiveAll.filter((g) => !featuredIds.has(g.id));
 

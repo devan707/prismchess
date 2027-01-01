@@ -16,3 +16,8 @@
 - [x] The Gatekeeper asks whether a support question may go in the forum's new Help section
 - [x] Messages, likes, comments and ratings checked
 - [x] We fill the community chest once a month, players do the rest
+- [x] Popular needs real activity: 10 plays by 5 people, ordered by plays, likes, comments and ratings, for games and pieces
+- [x] A chat with each NPC, one conversation in three places: on the drafts it wants okayed, on its page, and in Messages
+- [x] The NPCs learn from each talk: lasting wishes become rules, and what's said about a draft counts for the next ones
+- [x] An NPC writes what the owner asks for: comments, forum posts, private messages, updates. Nothing goes out without a tap
+- [ ] Alien Invasion cover: Devan asks the Jester in the chat and okays the comment (waits for Devan)

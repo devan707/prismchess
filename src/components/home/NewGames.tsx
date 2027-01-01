@@ -6,7 +6,7 @@ import type { SharedGame } from "@/components/social/GameCard";
 import { MakerLink } from "@/components/social/MakerLink";
 import { countsOf, SocialRow } from "@/components/social/SocialRow";
 import { Button } from "@/components/ui/button";
-import { isFresh, mostLiked } from "@/lib/home";
+import { isFresh } from "@/lib/home";
 import { startOf } from "@/lib/playable";
 import { gamePost } from "@/lib/post";
 import { Row } from "./Section";
@@ -21,8 +21,7 @@ const TALL = "h-[13.5rem]";
  *  Play page keep the full cards. */
 export function NewGames({ newest, popular }: { newest: SharedGame[] | null; popular: SharedGame[] }) {
   const [showing, setShowing] = useState<"new" | "popular">("new");
-  const liked = mostLiked(newest ?? [], popular);
-  const [lead, ...rest] = (showing === "new" ? newest ?? [] : liked).slice(0, 10);
+  const [lead, ...rest] = (showing === "new" ? newest ?? [] : popular).slice(0, 10);
   return (
     <section className="space-y-2" aria-labelledby="made-by-players">
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
@@ -31,7 +30,7 @@ export function NewGames({ newest, popular }: { newest: SharedGame[] | null; pop
             Made by players <ChevronRight className="h-4 w-4 text-primary" aria-hidden />
           </Link>
         </h2>
-        {liked.length > 0 && (
+        {popular.length > 0 && (
           <div role="group" aria-label="Which games to show" className="flex gap-1">
             <button type="button" className="pick px-2.5" aria-pressed={showing === "new"} onClick={() => setShowing("new")}>New</button>
             <button type="button" className="pick px-2.5" aria-pressed={showing === "popular"} onClick={() => setShowing("popular")}>Popular</button>

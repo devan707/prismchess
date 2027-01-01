@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { generateText } from "ai";
 import { z } from "zod";
+import { inOrder } from "@/lib/popular";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { cleanPieceArt } from "@/lib/art-url";
 import { movesInWords } from "@/game/explain";
@@ -354,15 +355,13 @@ export const listDiscoveryPieces = createServerFn({ method: "GET" })
     const [newest, popular, archive] = await Promise.all([
       sb.from("custom_pieces").select(PIECE_COLS).eq("visibility", "public").eq("is_hidden", false)
         .order("created_at", { ascending: false }).limit(10),
-      sb.from("custom_pieces").select(PIECE_COLS).eq("visibility", "public").eq("is_hidden", false)
-        .order("like_count", { ascending: false })
-        .order("created_at", { ascending: false }).limit(10),
+      import("@/lib/popular.server").then((m) => m.popularIds("pieces")).then((ids) => sb.from("custom_pieces").select(PIECE_COLS).eq("visibility", "public").eq("is_hidden", false).in("id", ids)
+        .then(({ data, error }) => ({ error, data: inOrder((data ?? []) as unknown as Row[], ids) }))),
       sb.from("custom_pieces").select(PIECE_COLS).eq("visibility", "public").eq("is_hidden", false)
         .order("created_at", { ascending: false }).range(10, 109),
     ]);
     const newestRows = (newest.data ?? []) as Row[];
-    const newestIds = new Set(newestRows.map((r) => r.id));
-    const popularRows = ((popular.data ?? []) as Row[]).filter((r) => !newestIds.has(r.id));
+    const popularRows = popular.data;
     // The popular ones already have their place above.
     const above = new Set(popularRows.map((r) => r.id));
     const older = ((archive.data ?? []) as Row[]).filter((r) => !above.has(r.id));

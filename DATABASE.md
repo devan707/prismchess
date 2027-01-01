@@ -167,6 +167,11 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 - Likes, `variant_plays` and `ratings` are readable by their owner only. Totals come from the counters
   and `variant_play_stats`, read on the server.
 
+- **Popular** is ranked by `popular_games()` and `popular_pieces()`, for the server only. The minimum and the points are there and nowhere else.
+- **Talking with an NPC**: an admin's private conversation with one (`dm_threads`, `dm_messages`) is a working chat
+  (`src/lib/npc-chat.server.ts`). `npc_chat_cards` ties a message to the draft it's about or the rule that came of it. What
+  an admin had written is an `npc_replies` row with `asked_by`, and goes out only from `decideNpc`.
+
 **Important RLS helpers (all SECURITY DEFINER):**
 - `has_role(uid, role)` — role check. False while that account is suspended.
 - These and the social gates below answer a signed-in player only about themselves. A function that needs to know

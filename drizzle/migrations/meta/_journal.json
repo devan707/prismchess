@@ -78,6 +78,13 @@
       "when": 1798774313753,
       "tag": "0010_closer_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798775379279,
+      "tag": "0011_popular_and_npc_chat",
+      "breakpoints": true
     }
   ]
 }

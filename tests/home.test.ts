@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { freshlyFeatured, goingOn, isFresh, mostLiked, peopleYouKnow, strongestFirst, toTryNext, type Match } from "../src/lib/home";
+import { freshlyFeatured, goingOn, isFresh, peopleYouKnow, strongestFirst, toTryNext, type Match } from "../src/lib/home";
 import { tabFor } from "../src/components/shell/BottomTabs";
 import { releaseLine } from "../src/lib/version";
 
@@ -65,11 +65,6 @@ test("Menagerie leads until it's been played, and leads again when everything ha
   expect(["menagerie-8", "mini-6", "classic-8"]).not.toContain(next.game.id);
   const all = ["mini-6", "knights-5", "menagerie-8", "grand-menagerie-12", "house-of-mirrors-8", "lone-king-8"].map((id) => `builtin:${id}`);
   expect(toTryNext(all, [])).toMatchObject({ game: { id: "menagerie-8" }, isNew: false });
-});
-
-test("popular counts new games too, and leaves out games nobody liked", () => {
-  const g = (id: string, like_count: number) => ({ id, like_count });
-  expect(mostLiked([g("a", 0), g("b", 2)], [g("c", 5), g("b", 2)]).map((x) => x.id)).toEqual(["c", "b"]);
 });
 
 test("only a game from the last two weeks is called new", () => {

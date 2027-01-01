@@ -4,11 +4,15 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { onlyAdmins } from "@/lib/admin-only";
 import { pageOf } from "@/lib/post";
 import { ideasOf, isPrivate, staffNote, withNote, wrongInUpdate, wrongWith, type NpcKind, type NpcPost, type Talk } from "@/lib/npc-voice";
+import { hasTitle } from "@/lib/npc-chat";
 import { FIRST_CHECKED, NPCS, npcById, npcOf, type NpcKey } from "@/lib/npcs";
 import type { NpcRow } from "@/lib/npcs.server";
 
 export interface NpcLine {
   id: string;
+  title: string | null;
+  /** You had it write this, so it goes out at once. */
+  yours: boolean;
   npc: NpcKey;
   kind: NpcPost;
   status: NpcRow["status"];
@@ -62,7 +66,7 @@ export const readNpcDesk = createServerFn({ method: "GET" })
     const gate = await gateLines();
     const list = await buildList();
     const line = (r: NpcRow): NpcLine => ({
-      id: r.id, npc: npcById(r.npc_id)!.key, kind: r.kind, status: r.status, body: r.body, draft: r.draft, liked: r.liked, why: staffNote(r.why) ? "" : r.why, note: staffNote(r.why), ideas: ideasOf(r.why), at: r.created_at,
+      id: r.id, title: r.title, yours: !!r.asked_by, npc: npcById(r.npc_id)!.key, kind: r.kind, status: r.status, body: r.body, draft: r.draft, liked: r.liked, why: staffNote(r.why) ? "" : r.why, note: staffNote(r.why), ideas: ideasOf(r.why), at: r.created_at,
       out: r.posted_at ?? r.post_after, asked: !!r.asked_person_at, options: r.options, picked: r.picked, about: about.get(r.id) ?? null,
     });
     return {
@@ -157,7 +161,8 @@ async function whatTheyAnswer(rows: NpcRow[]): Promise<Map<string, NpcLine["abou
     support: (id) => { const m = support.find((x) => x.id === id); return m ? { title: null, text: m.message, link: "/admin/reports?tab=support" } : null; },
   };
   return new Map(rows.map((r) => {
-    if (r.kind === "update") return [r.id, { title: r.title, text: "", link: null, by: null }];
+    if (r.kind === "letter") { const w = people?.find((p) => p.id === r.player_id); return [r.id, { title: null, text: "", link: w ? `/u/${w.username}` : null, by: w ? (w.display_name ?? w.username) : null }]; }
+    if (r.kind === "update" || r.kind === "new_topic") return [r.id, { title: r.title, text: "", link: null, by: null }];
     if (r.kind === "message") { const m = messages.find((x) => x.id === r.target_id), w = people?.find((p) => p.id === r.player_id); return [r.id, m ? { title: null, text: String(m.body).slice(0, 600), link: null, by: w ? (w.display_name ?? w.username) : null } : null]; }
     const it = say[r.kind](r.target_id), who = people?.find((p) => p.id === r.player_id);
     return [r.id, it && { ...it, text: it.text.slice(0, 600), by: who ? (who.display_name ?? who.username) : null }];
@@ -179,14 +184,19 @@ export const switchNpc = createServerFn({ method: "POST" })
 /** The staff let it out, maybe in other words, or throw it away. It goes out a little later, never two at once. */
 export const decideNpc = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), body: z.string().trim().max(1000), post: z.boolean(), note: z.string().trim().max(300).optional() }).parse(i))
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), body: z.string().trim().max(1000), title: z.string().trim().max(120).optional(), post: z.boolean(), note: z.string().trim().max(300).optional() }).parse(i))
   .handler(async ({ data, context }) => {
     await onlyAdmins(context);
     const { npcDb: db, nextTurn } = await import("@/lib/npcs.server");
-    const { data: row } = await db.from("npc_replies").select("kind, title, why").eq("id", data.id).maybeSingle();
+    const { data: row } = await db.from("npc_replies").select("*").eq("id", data.id).maybeSingle();
     if (!row) throw new Error("That one is gone.");
-    const wrong = data.post && (row.kind === "update" ? wrongInUpdate(row.title ?? "", data.body) : wrongWith(data.body, row.kind, [], true));
+    const wrong = data.post && (hasTitle(row.kind) ? wrongInUpdate(data.title ?? row.title ?? "", data.body) : wrongWith(data.body, row.kind as never, [], true));
     if (wrong) throw new Error(wrong);
+    if (data.post && row.asked_by) {
+      const link = await (await import("@/lib/npc-chat.server")).postAsked(row as NpcRow, data.body, hasTitle(row.kind) ? data.title ?? row.title : row.title, context.userId);
+      await context.supabase.rpc("log_admin_action", { _action: "npc.asked_post", _target_type: "npc_reply", _target_id: data.id, _details: { kind: row.kind } as never });
+      return { out: null, posted: true, link };
+    }
     const { data: done, error } = await db.from("npc_replies").update({
       // An answer in a conversation goes out at once. The others take turns.
       ...(data.post ? { status: "ready", body: data.body, post_after: row.kind === "message" ? new Date().toISOString() : await nextTurn() } : { status: "dropped" }),
@@ -194,30 +204,7 @@ export const decideNpc = createServerFn({ method: "POST" })
     }).eq("id", data.id).eq("status", "waiting").select("post_after");
     if (error) throw new Error("Couldn't save that. Try again.");
     if (!done?.length) throw new Error("Somebody decided that one already.");
-    return { out: (done[0].post_after as string | null) ?? null };
-  });
-
-/** The staff say what's wrong with one that waits, and get new lines to pick from at once. */
-export const retryNpc = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), note: z.string().trim().min(2, "Say what's wrong first.").max(300), from: z.string().trim().max(1000).optional() }).parse(i))
-  .handler(async ({ data, context }) => {
-    await onlyAdmins(context);
-    return { ideas: await (await import("@/lib/npcs.server")).sayAgain(data.id, data.note, data.from) };
-  });
-
-/** Something to remember about one that's decided already. It changes what comes next, not this one. */
-export const noteNpc = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), note: z.string().trim().min(2).max(300) }).parse(i))
-  .handler(async ({ data, context }) => {
-    await onlyAdmins(context);
-    const { npcDb: db } = await import("@/lib/npcs.server");
-    const { data: row } = await db.from("npc_replies").select("why").eq("id", data.id).neq("draft", "").maybeSingle();
-    if (!row) throw new Error("That one is gone.");
-    const { error } = await db.from("npc_replies").update({ why: withNote(row.why, data.note) }).eq("id", data.id);
-    if (error) throw new Error("Couldn't save that. Try again.");
-    return { ok: true };
+    return { out: (done[0].post_after as string | null) ?? null, posted: false, link: null as string | null };
   });
 
 /** Takes one back that hasn't gone out yet. */
@@ -249,7 +236,7 @@ export const readNpcAnswer = createServerFn({ method: "GET" })
     const { npcDb: db } = await import("@/lib/npcs.server");
     const { data: row } = await db.from("npc_replies").select("*").eq("id", data.id).eq("player_id", context.userId).eq("status", "posted").maybeSingle();
     const r = row as NpcRow | null;
-    if (!r || r.kind === "update" || !isPrivate(r.kind)) return null;
+    if (!r || r.kind === "update" || r.kind === "new_topic" || r.kind === "letter" || !isPrivate(r.kind)) return null;
     const request = r.kind === "request";
     const { data: asked } = await db.from(request ? "piece_ability_requests" : "support_messages").select(request ? "text:request_text" : "text:message").eq("id", r.target_id).maybeSingle();
     return { npc: npcById(r.npc_id)!.key, asked: (asked as unknown as { text: string } | null)?.text ?? "", body: r.body, at: r.posted_at!, person: !!r.asked_person_at, options: r.options, picked: r.picked };

@@ -78,12 +78,6 @@ export const deleteNpcRule = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** It writes a waiting line again. It never posts it. */
-export const tryNpcAgain = createServerFn({ method: "POST" })
-  .middleware([adminOnly])
-  .inputValidator((i: unknown) => z.object({ id, line: z.string().trim().min(1).max(1000), note: rule }).parse(i))
-  .handler(async ({ data }) => (await import("@/lib/npc-teach.server")).tryAgain(data.id, data.line, data.note));
-
 /** Three sample lines with what's in the fields now. */
 export const tryNpcOut = createServerFn({ method: "POST" })
   .middleware([adminOnly])

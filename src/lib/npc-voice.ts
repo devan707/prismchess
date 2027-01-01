@@ -286,7 +286,7 @@ export function wrongWith(say: string, kind: NpcTalk, past: string[] = [], hard 
 
 /** A small update one of them posts in the forum's Updates section. Somebody on the staff wrote it or
  *  read it first, so it's only held to what could hurt somebody. It may link to pages of the game. */
-export type NpcPost = NpcTalk | "update";
+export type NpcPost = NpcTalk | "update" | "new_topic" | "letter";
 const OWN_LINK = /https:\/\/(?:www\.)?prismchess\.app\/[\w\-./?=&%#]*/g;
 export function wrongInUpdate(title: string, body: string): string | null {
   if (title.trim().length < 3 || title.length > 120) return "The title is too short or too long.";
