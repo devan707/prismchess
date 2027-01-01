@@ -33,7 +33,7 @@ function lastStyle(): CoverStyle {
 const keepStyle = (style: CoverStyle) => { try { localStorage.setItem(LAST, style); } catch { /* private mode */ } };
 
 /** The Wizard draws a cover from the game's own pieces. The ones that are paid for stay on this device. */
-export function DrawnCover({ gameId, gameName, saving, onDone }: { gameId: string; gameName: string; saving: boolean; onDone: (art: EditedArt) => void }) {
+export function DrawnCover({ gameId, gameName, saving, onDone, freeFirst = false, onDrawn }: { gameId: string; gameName: string; saving: boolean; onDone: (art: EditedArt) => void; freeFirst?: boolean; onDrawn?: () => void }) {
   const draw = useServerFn(drawCover), lost = useServerFn(lostDrawing);
   const { chest, setChest } = useChest();
   const [text, setText] = useState("");
@@ -44,7 +44,7 @@ export function DrawnCover({ gameId, gameName, saving, onDone }: { gameId: strin
   /** They're saying what's wrong with the last one. */
   const [wrong, setWrong] = useState(false);
   const [source, setSource] = useState<HTMLCanvasElement | null>(null);
-  const keep = `cover:${gameId}`, none = !!chest && inChest(chest) < SHARDS.drawing;
+  const keep = `cover:${gameId}`, none = !freeFirst && !!chest && inChest(chest) < SHARDS.drawing;
   useEffect(() => { void loadDrawn(keep).then((all) => setMade((was) => withDrawn(was, all))); }, [keep]);
   useEffect(() => { void settleLost(lost, setChest).catch(() => {}); }, [lost, setChest]);
   const { redraw, pay, free } = usePaidDrawing({
@@ -56,7 +56,7 @@ export function DrawnCover({ gameId, gameName, saving, onDone }: { gameId: strin
     if (busy || none) return;
     keepStyle(style);
     const job = { is: "cover" as const, text: text.trim(), style };
-    void pay(job, (id) => draw({ data: { gameId, text: job.text, id, style } }));
+    void pay(job, (id) => draw({ data: { gameId, text: job.text, id, style } })).then(() => onDrawn?.());
   };
   const job = redraw?.job.is === "cover" ? redraw.job : undefined;
   /** The last one once more for free, with what was wrong. The one before stays. */
@@ -98,7 +98,7 @@ export function DrawnCover({ gameId, gameName, saving, onDone }: { gameId: strin
           ))}
         </div>
         <Button type="submit" variant={made.length ? "outline" : "secondary"} className="h-12 w-full text-[0.95rem] font-semibold" disabled={busy || none}>
-          <Sparkles /> {busy ? "Drawing…" : none ? SHORT : <>{made.length ? "Draw another" : "Draw it"} <Shards n={SHARDS.drawing} takes /></>}
+          <Sparkles /> {busy ? "Drawing…" : none ? SHORT : <>{made.length ? "Draw another" : "Draw it"} {freeFirst ? <span>Free first cover</span> : <Shards n={SHARDS.drawing} takes />}</>}
         </Button>
         <ShardsLeft chest={chest} none={none} />
       </form>

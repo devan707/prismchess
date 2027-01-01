@@ -99,6 +99,13 @@
       "when": 1798790136259,
       "tag": "0013_showcase",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798791550878,
+      "tag": "0014_first_covers_and_private_preparation",
+      "breakpoints": true
     }
   ]
 }

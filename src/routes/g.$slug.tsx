@@ -96,12 +96,12 @@ function SharedGamePage() {
 
   return (
     <AppShell title={game.name} back="/discover" width="cards">
-      {meId === game.author_id && !game.cover_url && <div className="mb-4"><CoverNudge gameId={game.id} /></div>}
+      {meId === game.author_id && !game.cover_url && <div className="mb-4"><CoverNudge gameId={game.id} firstCoverAt={game.first_cover_at ?? null} /></div>}
       <div className="space-y-6 beside-board">
         <Card className="contents-of p-4 lg:contents">
           {game.is_hidden && (
             <div className="mb-3">
-              {data.gate
+              {game.cover_draft ? <p className="rounded-md border bg-muted/40 p-3 text-sm">Only you and staff can see this game. Add a cover below, then publish it for everyone.</p> : data.gate
                 ? <GateNote gate={data.gate} kind="game" id={game.id} mine={meId === game.author_id} onShown={() => void fetchGame({ data: { slug } }).then(setData)} />
                 : <HiddenNote hidden />}
             </div>
@@ -229,7 +229,7 @@ function SharedGamePage() {
             className="-mx-2.5 -mb-3 mt-3 border-t pt-1 lg:mx-0 lg:mb-6 lg:border-b lg:pb-1" />
         </Card>
 
-        {meId === game.author_id && <CoverEditor gameId={game.id} gameName={game.name} />}
+        {meId === game.author_id && <CoverEditor gameId={game.id} gameName={game.name} onPublished={() => void fetchGame({ data: { slug } }).then(setData)} />}
         {meId === game.author_id && <OriginalLink gameId={game.id} url={game.original_url} onSaved={() => void fetchGame({ data: { slug } }).then(setData)} />}
 
         <CommentsSection post={post} />

@@ -12,7 +12,7 @@ import type { Chest } from "@/lib/shards";
 const FREE = "free:";
 
 /** A drawing was paid for and its pictures never came: the phone lost its connection, or the page was closed. */
-export async function settleLost(lost: (x: { data: { id: string; free?: boolean } }) => Promise<{ back: number; free?: boolean; chest: Chest | null }>, onChest: (chest: Chest) => void): Promise<boolean> {
+export async function settleLost(lost: (x: { data: { id: string; free?: boolean } }) => Promise<{ back: number; free?: boolean; freeCover?: boolean; chest: Chest | null }>, onChest: (chest: Chest) => void): Promise<boolean> {
   const now = drawingNow();
   if (!now) return false;
   const free = now.startsWith(FREE);
@@ -21,7 +21,8 @@ export async function settleLost(lost: (x: { data: { id: string; free?: boolean 
   if (res.chest) onChest(res.chest);
   if (res.back) toast.message("The drawing got lost on the way", { id: "lost-drawing", description: `Your ${res.back} shards are back in your chest.` });
   if (res.free) toast.message("The drawing got lost on the way", { id: "lost-drawing", description: "Your free redraw is still there." });
-  return res.back > 0 || !!res.free;
+  if (res.freeCover) toast.message("The drawing got lost on the way", { id: "lost-drawing", description: "Your free first cover is still available." });
+  return res.back > 0 || !!res.free || !!res.freeCover;
 }
 
 type Ask = (id: string) => ReturnType<typeof drawPiece>;

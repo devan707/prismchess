@@ -196,6 +196,28 @@ export const drawCover = createServerFn({ method: "POST" })
     const game = await gameForCover(data.gameId, context.userId, `${data.text} ${data.again?.wrong ?? ""}`);
     if (!game) return { ok: false, error: "You can only change your own pictures.", chest: null };
     const { drawCoverOf } = await import("@/lib/drawing.server");
+    if (!data.again) {
+      const { playerMay } = await import("@/lib/maker-ai.server");
+      if (!(await playerMay(context.userId, "drawing"))) return { ok: false, error: A_LOT, chest: null };
+      const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+      const { data: claimed, error } = await db.rpc("claim_first_cover", { _user: context.userId, _game: data.gameId, _drawing: data.id });
+      if (error) throw new Error(error.message);
+      if (claimed) {
+        try {
+          const { pictures, resting } = await drawAll((key) => [drawCoverOf(key, game, data.text, data.style)]);
+          if (pictures.length) {
+            // Keep the usual one free redraw, without taking any shards.
+            const { error: redrawError } = await db.from("paid_drawings").insert({ id: data.id, user_id: context.userId, daily: 0, extra: 0, redraw: true });
+            return { ok: true, pictures, ...(!redrawError ? { redraw: true } : {}), chest: null };
+          }
+          await db.from("first_cover_drawings").delete().eq("game_id", data.gameId).eq("drawing_id", data.id);
+          return { ok: false, error: resting ? "The Wizard has drawn all he can today. Your free cover is still available." : "The Wizard can't draw right now. Your free cover is still available.", chest: null };
+        } catch (e) {
+          await db.from("first_cover_drawings").delete().eq("game_id", data.gameId).eq("drawing_id", data.id);
+          throw e;
+        }
+      }
+    }
     return drawing(context.userId, data.id, data.again, (key) => [drawCoverOf(key, game, data.text, data.style, data.again?.wrong)]);
   });
 
@@ -204,7 +226,7 @@ export const drawCover = createServerFn({ method: "POST" })
 export const lostDrawing = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), free: z.boolean().optional() }).parse(i))
-  .handler(async ({ data, context }): Promise<{ back: number; free?: boolean; chest: Chest | null }> => {
+  .handler(async ({ data, context }): Promise<{ back: number; free?: boolean; freeCover?: boolean; chest: Chest | null }> => {
     if (context.claims.is_anonymous) return { back: 0, chest: null };
     const { giveOneBack, shards } = await import("@/lib/shards.server");
     const { withinLimit } = await import("@/lib/rate-limit.server");
@@ -212,6 +234,16 @@ export const lostDrawing = createServerFn({ method: "POST" })
     if (data.free) {
       await shards("return_free_redraw", { _user: context.userId, _id: data.id });
       return { back: 0, free: true, chest: null };
+    }
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: claimed } = await db.from("first_cover_drawings").select("game_id").eq("drawing_id", data.id).maybeSingle();
+    if (claimed) {
+      const { data: game } = await db.from("published_games").select("id").eq("id", claimed.game_id).eq("author_id", context.userId).is("first_cover_at", null).maybeSingle();
+      if (game) {
+        const { error } = await db.from("first_cover_drawings").delete().eq("game_id", game.id).eq("drawing_id", data.id);
+        if (error) throw new Error(error.message);
+        return { back: 0, freeCover: true, chest: null };
+      }
     }
     const { back, ...chest } = await giveOneBack(context.userId, data.id);
     return { back, chest };

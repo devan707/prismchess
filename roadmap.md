@@ -1,5 +1,12 @@
 # Roadmap
 
+- [x] First cover per game free until January 15, including drawing and upload
+- [x] New games stay private until their cover is approved and the maker publishes; clear About → Cover → Publish steps
+- [x] Explain the standard and free offer in the cover tools
+- [ ] Send the prepared cover invitations to 9 other makers (14 games), with a 10-day window and help offer; waits for the cover update to be published
+- [ ] January 11: review uncovered games and prepare covers for maker approval (waits for the 10-day window)
+- [x] Check cover pricing, privacy, and the publish flow — 76 tests passed; phone and desktop checked
+
 - [x] Headline "Create, play, and share your own chess games and pieces." on Home, sign-up, search, the loading screen and the share picture
 - [x] The "got an idea? test it here" pitch on Home and Create
 - [x] A cover step right after publishing, and a reminder on the game's page and in Create

@@ -29,13 +29,14 @@ const MAX_ZOOM = 8;
 const { finish } = findSet(DEFAULT_SET)!;
 
 /** Button that asks for a photo or drawing, then opens the editor on it. */
-export function ArtPickButton({ kind, onDone, label, takes, busy, variant = "outline", className = "" }: {
+export function ArtPickButton({ kind, onDone, label, takes, busy, free = false, variant = "outline", className = "" }: {
   kind: ArtKind;
   onDone: (art: EditedArt) => void | Promise<void>;
   label: string;
   /** Said after the shard it costs. */
   takes?: string;
   busy?: boolean;
+  free?: boolean;
   variant?: "outline" | "default";
   className?: string;
 }) {
@@ -54,7 +55,7 @@ export function ArtPickButton({ kind, onDone, label, takes, busy, variant = "out
   return (
     <>
       <Button type="button" variant={variant} className={`min-h-11 ${className}`} disabled={busy} onClick={() => input.current?.click()}>
-        <ImagePlus className="h-4 w-4 mr-2" /> {busy ? "Saving…" : <>{label} <span className="ml-1 text-xs font-normal text-muted-foreground"><Shards n={SHARDS.picture} takes />{takes && ` ${takes}`}</span></>}
+        <ImagePlus className="h-4 w-4 mr-2" /> {busy ? "Saving…" : <>{label} <span className="ml-1 text-xs font-normal text-muted-foreground">{free ? "Free" : <Shards n={SHARDS.picture} takes />}{takes && ` ${takes}`}</span></>}
       </Button>
       <input
         ref={input}

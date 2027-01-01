@@ -555,7 +555,7 @@ function Sandbox() {
       setDescription(desc);
       nowKept(name, desc);
       setSharing(false);
-      if (res.updated) toast.success("Updated for everyone.");
+      if (res.updated) toast.success(res.draft ? "Saved privately. Add a cover to publish." : "Updated for everyone.");
       openShare({ post: gamePost({ id: res.id, slug: res.slug, name }), name, path: `/g/${res.slug}`, fresh: true });
       // What was trained here goes along with a new game. For a game that's already out, the
       // maker decides that under Practice.

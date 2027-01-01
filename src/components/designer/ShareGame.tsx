@@ -69,7 +69,7 @@ export function ShareGame({ open, onOpenChange, name, about, onAbout, design, gu
         <DialogHeader>
           <DialogTitle className="font-display">{updating ? "Update" : "Share"} {name}</DialogTitle>
           <DialogDescription>
-            {updating ? "Everyone gets the new version." : "Everyone can find it in Community, play it and send it on."}
+            {updating ? "Public games get the new version. Private games still need a cover before publishing." : "Step 1 of 3: About. Next, add a cover. Only then can you publish it for everyone."}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
@@ -82,7 +82,7 @@ export function ShareGame({ open, onOpenChange, name, about, onAbout, design, gu
         }} canWrite={!!about.trim()} />
         {wish?.words && <ShowWish wish={wish.words} on={wish.on} onChange={wish.onChange} />}
         <Button onClick={onShare} disabled={busy || writing || !guide || !about.trim()}>
-          <Share2 /> {busy ? "One moment…" : updating ? "Update it for everyone" : "Share with everyone"}
+          <Share2 /> {busy ? "One moment…" : updating ? "Save changes and continue" : "Next: add a cover"}
         </Button>
       </DialogContent>
     </Dialog>

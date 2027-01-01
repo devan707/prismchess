@@ -18,7 +18,8 @@ const written = (v: Verdict) => ({ verdict: v.answer, verdict_kind: v.kind, verd
 
 /** A cover just became visible: show it, and delete the one it replaces. */
 export async function showCover(gameId: string, artId: string, path: string) {
-  await (await admin()).from("published_games").update({ cover_url: artUrlForPath(path) }).eq("id", gameId);
+  const { error } = await (await admin()).from("published_games").update({ cover_url: artUrlForPath(path) }).eq("id", gameId);
+  if (error) throw new Error(error.message);
   const { data: old } = await (await artTable()).select("id, path").eq("kind", "cover").eq("target_id", gameId)
     .eq("status", "approved").neq("id", artId);
   await purge(old ?? []);

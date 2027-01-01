@@ -27,6 +27,12 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 - `piece_likes`, `piece_ability_requests` — engagement / requests.
 - `published_games` — shareable variant designs. Has `design_json`,
   comment count, like count, slug.
+  New rows have `cover_required` and `cover_draft`: they stay `is_hidden` until
+  `publish_covered_game()` verifies ownership and an approved cover. Existing games
+  are grandfathered. `first_cover_at` survives removal so replacements are not first covers.
+- `first_cover_drawings` — server-only, one complimentary drawing per game during
+  January 1–14, 2027. `claim_first_cover()` locks the game before claiming; failed
+  or lost drawings can release the claim. First-cover upload checks are also free.
 - Showcase (`forum_topics.category = 'showcase'`): `stage`, `outside_url`, `missing_rule`,
   `test_question` and more, all checked by `check_showcase()`. `published_games.original_url`
   is where a game was first made. Both links go through `outside_link()`.

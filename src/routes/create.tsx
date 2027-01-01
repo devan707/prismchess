@@ -223,7 +223,7 @@ function Create() {
               {/* Published */}
               <div className="space-y-2">
                 <div className="flex items-end justify-between px-1">
-                  <h3 className="title-card">Shared with everyone</h3>
+                  <h3 className="title-card">Your games on Prism Chess</h3>
                 </div>
                 {signedIn === false ? (
                   <SignInPrompt msg="Sign in to see the games you've shared." />
@@ -238,6 +238,7 @@ function Create() {
                         <div className="flex-1 min-w-0">
                           <Link to="/g/$slug" params={{ slug: g.slug }} className="title-card block truncate hover:underline">{g.name}</Link>
                           <div className="mt-0.5 text-xs text-muted-foreground">{new Date(g.created_at).toLocaleDateString()}</div>
+                          {g.cover_draft && <p className="text-xs font-medium text-muted-foreground">Private — add a cover, then publish</p>}
                           {!g.cover_url && !g.cover_waiting && <Link to="/g/$slug" params={{ slug: g.slug }} hash="cover" className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary hover:underline"><ImagePlus className="h-3.5 w-3.5" aria-hidden /> Add a cover</Link>}
                         </div>
                         <Button variant="secondary" onClick={() => void playShared(g.slug)}><Play /> Play</Button>
@@ -247,10 +248,10 @@ function Create() {
                           onEdit={() => void editPublished(g.id)}
                           onDuplicate={() => void navigate({ to: "/sandbox", search: { duplicate: g.id } as never })}
                           invite={() => designOf(g.slug)}
-                          share={gamePost(g)}
+                          share={g.cover_draft ? undefined : gamePost(g)}
                           onDelete={() => void handleDeleteGame(g)}
                         />
-                      </div><SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} className={LIST_ROW} /></div>
+                      </div>{!g.cover_draft && <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} className={LIST_ROW} />}</div>
                     ))}
                   </Card>
                 )}

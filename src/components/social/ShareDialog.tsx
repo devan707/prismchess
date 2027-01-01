@@ -4,6 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { CoverEditor } from "@/components/art/CoverEditor";
 import { OriginalLink } from "@/components/designer/OriginalLink";
 import { getMyArt } from "@/lib/art.functions";
+import { coverOffer, publishCoveredGame } from "@/lib/cover-offer.functions";
+import { useQueryClient } from "@tanstack/react-query";
 import { SHOWCASE_CATEGORY } from "@/lib/updates";
 import { Download, Link as LinkIcon, MessagesSquare, Pencil, Plus, Share2 } from "@/components/icons";
 import { toast } from "sonner";
@@ -65,13 +67,21 @@ function Box({ name, path, post, fresh, onClose, ...given }: Sharing & { onClose
   const gameId = fresh && post?.kind === "game" ? post.id : null;
   const [step, setStep] = useState<"look" | "cover" | "share">(gameId ? "look" : "share");
   const [covered, setCovered] = useState(false);
+  const [privateGame, setPrivateGame] = useState(true);
+  const [publishing, setPublishing] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const queryClient = useQueryClient();
   const art = useServerFn(getMyArt);
+  const offer = useServerFn(coverOffer);
+  const publish = useServerFn(publishCoveredGame);
   useEffect(() => {
     if (!gameId) return;
     let alive = true;
-    art({ data: { kind: "cover", targetId: gameId } }).then((a) => { if (alive) setStep(a ? "share" : "cover"); }).catch(() => { if (alive) setStep("share"); });
+    Promise.all([art({ data: { kind: "cover", targetId: gameId } }), offer({ data: { gameId } })]).then(([a, deal]) => {
+      if (alive) { setPrivateGame(deal.draft); setStep(!deal.draft && a?.status === "approved" ? "share" : "cover"); }
+    }).catch(() => { if (alive) setLoadError(true); });
     return () => { alive = false; };
-  }, [art, gameId]);
+  }, [art, offer, gameId]);
 
   const copy = async () => {
     try {
@@ -104,14 +114,22 @@ function Box({ name, path, post, fresh, onClose, ...given }: Sharing & { onClose
   if (step !== "share") return (
     <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
       <DialogHeader>
-        <DialogTitle className="pr-6 font-display [overflow-wrap:anywhere]">{name} is live. Give it a cover</DialogTitle>
-        <DialogDescription>It's the first thing players see. This is how it looks now.</DialogDescription>
+        <DialogTitle className="pr-6 font-display [overflow-wrap:anywhere]">{privateGame ? `Give ${name} a cover before publishing` : `${name} is live. Give it a cover`}</DialogTitle>
+        <DialogDescription>{privateGame ? "Step 2 of 3: Cover. Your game is saved privately. After approval, publish it and tell people." : "It's the first thing players see. This is how it looks now."}</DialogDescription>
       </DialogHeader>
-      {step === "look" || !gameId ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">One moment…</p> : (
+      {step === "look" || !gameId ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">{loadError ? "Couldn't check your cover. Close this window and open your game from Create to continue." : "One moment…"}</p> : (
         <>
           <CoverEditor bare gameId={gameId} gameName={name} onCover={setCovered} />
           <OriginalLink gameId={gameId} />
-          <Button className="h-11 w-full" variant={covered ? "default" : "ghost"} onClick={() => setStep("share")}>{covered ? "Next: tell people" : "Skip for now"}</Button>
+          {privateGame ? <>
+            <Button className="min-h-11 w-full" disabled={!covered || publishing} onClick={async () => {
+              setPublishing(true);
+              try { await publish({ data: { gameId } }); await queryClient.invalidateQueries(); setPrivateGame(false); setStep("share"); toast.success("Your game is public. Time to tell people."); }
+              catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't publish it."); }
+              finally { setPublishing(false); }
+            }}>{publishing ? "Publishing…" : "Step 3: Publish and tell people"}</Button>
+            <Button className="min-h-11 w-full" variant="ghost" onClick={onClose}>Save privately and finish later</Button>
+          </> : <Button className="h-11 w-full" variant={covered ? "default" : "ghost"} onClick={() => setStep("share")}>{covered ? "Next: tell people" : "Skip for now"}</Button>}
         </>
       )}
     </DialogContent>

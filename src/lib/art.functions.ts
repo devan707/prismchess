@@ -7,6 +7,7 @@ import { artPathFromUrl, artUrlForPath, isBlackArt } from "@/lib/art-url";
 import { POST_PICTURE_SIZE } from "@/lib/post-media";
 import { playerNote, staffLine, wizardDraws, type Answer } from "@/lib/picture-verdict";
 import { helpNotNow, SHARDS } from "@/lib/shards";
+import { firstCoverFree } from "@/lib/cover-offer";
 
 /**
  * Players' own pictures: pieces, game covers, profile pictures, looks for a
@@ -133,7 +134,12 @@ export const uploadArt = createServerFn({ method: "POST" })
 
     // The check costs a shard. A chest that can't be reached never keeps anyone from saving.
     let back = async () => {};
-    if (!mod && !data.drawn) {
+    const { data: coverGame, error: coverError } = data.kind === "cover"
+      ? await db.from("published_games").select("first_cover_at").eq("id", targetId).maybeSingle()
+      : { data: null, error: null };
+    if (coverError) throw new Error(coverError.message);
+    const freeCover = data.kind === "cover" && !!coverGame && firstCoverFree(coverGame.first_cover_at);
+    if (!mod && !data.drawn && !freeCover) {
       const { giveBack, spend } = await import("@/lib/shards.server");
       const price = SHARDS.picture * imgs.length;
       const got = await spend(userId, price).catch(() => null);
@@ -256,7 +262,10 @@ export const removeArt = createServerFn({ method: "POST" })
       : (await db.from(data.kind === "piece" ? "custom_pieces" : "published_games").select("author_id").eq("id", data.targetId).maybeSingle()).data?.author_id;
     if (owner !== context.userId && !(await isModerator(context.userId))) throw new Error("You can only change your own pictures.");
     if (data.kind === "piece") await setPieceArt(data.targetId, null);
-    if (data.kind === "cover") await db.from("published_games").update({ cover_url: null }).eq("id", data.targetId);
+    if (data.kind === "cover") {
+      const { error } = await db.from("published_games").update({ cover_url: null }).eq("id", data.targetId);
+      if (error) throw new Error(error.message);
+    }
     if (data.kind === "avatar") await db.from("profiles").update({ avatar_url: null }).eq("id", data.targetId);
     await purge(mine);
     return { ok: true };
@@ -361,7 +370,9 @@ export const reviewArt = createServerFn({ method: "POST" })
       if (data.approve) {
         await showCover(row.target_id, row.id, row.path);
       } else if (artPathFromUrl(g?.cover_url ?? null)?.path === row.path) {
-        await db.from("published_games").update({ cover_url: null }).eq("id", row.target_id);
+        const { data: game } = await db.from("published_games").select("cover_required").eq("id", row.target_id).maybeSingle();
+        const { error: hideError } = await db.from("published_games").update({ cover_url: null, ...(game?.cover_required ? { is_hidden: true } : {}) }).eq("id", row.target_id);
+        if (hideError) throw new Error(hideError.message);
       }
     }
     if (row.kind === "post") await (await import("@/lib/art.server")).showPostPictures(row.target_id);

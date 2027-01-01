@@ -722,6 +722,33 @@ export type Database = {
         }
         Relationships: []
       }
+      first_cover_drawings: {
+        Row: {
+          created_at: string
+          drawing_id: string
+          game_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          drawing_id: string
+          game_id: string
+        }
+        Update: {
+          created_at?: string
+          drawing_id?: string
+          game_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "first_cover_drawings_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: true
+            referencedRelation: "published_games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       forum_likes: {
         Row: {
           created_at: string
@@ -2230,10 +2257,13 @@ export type Database = {
           author_id: string
           comment_count: number
           comments_off: boolean
+          cover_draft: boolean
+          cover_required: boolean
           cover_url: string | null
           created_at: string
           description: string
           design: NonNullable<Json>
+          first_cover_at: string | null
           id: string
           is_featured: boolean
           is_hidden: boolean
@@ -2255,10 +2285,13 @@ export type Database = {
           author_id: string
           comment_count?: number
           comments_off?: boolean
+          cover_draft?: boolean
+          cover_required?: boolean
           cover_url?: string | null
           created_at?: string
           description?: string
           design: NonNullable<Json>
+          first_cover_at?: string | null
           id?: string
           is_featured?: boolean
           is_hidden?: boolean
@@ -2279,10 +2312,13 @@ export type Database = {
           author_id?: string
           comment_count?: number
           comments_off?: boolean
+          cover_draft?: boolean
+          cover_required?: boolean
           cover_url?: string | null
           created_at?: string
           description?: string
           design?: NonNullable<Json>
+          first_cover_at?: string | null
           id?: string
           is_featured?: boolean
           is_hidden?: boolean
@@ -2933,6 +2969,10 @@ export type Database = {
         Returns: boolean
       }
       claim_badge: { Args: { _badge: string }; Returns: string }
+      claim_first_cover: {
+        Args: { _drawing: string; _game: string; _user: string }
+        Returns: boolean
+      }
       claim_play_notices: {
         Args: { _limit?: number }
         Returns: {
@@ -3190,6 +3230,10 @@ export type Database = {
       public_forum_topic: { Args: { _id: string }; Returns: Json }
       public_forum_topics: {
         Args: { _category?: string; _limit?: number; _offset?: number }
+        Returns: Json
+      }
+      publish_covered_game: {
+        Args: { _game: string; _user: string }
         Returns: Json
       }
       put_in_community_chest: {

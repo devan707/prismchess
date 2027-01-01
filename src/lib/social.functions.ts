@@ -462,7 +462,7 @@ export const publishGame = createServerFn({ method: "POST" })
     if (data.gameId) {
       const { data: target, error: tErr } = await supabase
         .from("published_games")
-        .select("id, slug, name, design, author_id")
+        .select("id, slug, name, design, author_id, cover_draft")
         .eq("id", data.gameId)
         .maybeSingle();
       if (tErr) throw new Error(tErr.message);
@@ -501,7 +501,7 @@ export const publishGame = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
       // It passed the gate just now, so one the Gatekeeper was holding shows again.
       if (isOwner) await (await import("./gatekeeper.server")).savedAfterHold("game", data.gameId, userId);
-      if (isOwner) await (await import("./piece-credits.server")).tellPieceMakers({ slug: updated.slug, name: data.name }, userId, data.design as unknown as Design);
+      if (isOwner && !target.cover_draft) await (await import("./piece-credits.server")).tellPieceMakers({ slug: updated.slug, name: data.name }, userId, data.design as unknown as Design);
       if (isAdminEdit) {
         await supabase.rpc("log_admin_action", {
           _action: "published_game.admin_edit",
@@ -510,7 +510,7 @@ export const publishGame = createServerFn({ method: "POST" })
           _details: { name: data.name } as never,
         });
       }
-      return { ...updated, updated: true as const };
+      return { ...updated, updated: true as const, draft: target.cover_draft };
     }
 
     // New publish — block duplicates by name OR by identical design among the caller's games.
@@ -548,8 +548,7 @@ export const publishGame = createServerFn({ method: "POST" })
         } as never)
         .select("id, slug").single();
       if (!error) {
-        await (await import("./piece-credits.server")).tellPieceMakers({ slug: inserted.slug, name: data.name }, userId, data.design as unknown as Design);
-        return { ...inserted, updated: false as const };
+        return { ...inserted, updated: false as const, draft: true };
       }
       if (error.code !== "23505") throw new Error(error.message);
     }
@@ -694,7 +693,7 @@ export const listMyPublishedGames = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("published_games")
-      .select("id, slug, name, description, like_count, comment_count, play_count, rating_count, rating_sum, comments_off, created_at, cover_url")
+      .select("id, slug, name, description, like_count, comment_count, play_count, rating_count, rating_sum, comments_off, created_at, cover_url, cover_draft")
       .eq("author_id", context.userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
