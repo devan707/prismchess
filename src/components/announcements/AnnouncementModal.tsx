@@ -54,7 +54,7 @@ export function AnnouncementModal({
           </DialogDescription>
         </DialogHeader>
         <div className="text-foreground/90">
-          <PostBody body={a.body} pictures={a.pictures} />
+          <PostBody body={a.body} pictures={a.pictures} showVideo />
         </div>
         <DialogFooter className="gap-2 sm:gap-2 flex-col-reverse sm:flex-row">
           <Button variant="ghost" onClick={onDismiss}>Dismiss</Button>

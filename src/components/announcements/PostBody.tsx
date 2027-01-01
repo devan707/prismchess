@@ -1,5 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { MessageText } from "@/components/social/MessageText";
+import { PostVideoPlayer } from "@/components/community/PostMedia";
+import { videoIn } from "@/lib/post-media";
 import { readPictures } from "@/lib/updates";
 
 /** Turns **bold** into bold, and web links into ones to tap where `links` says so. Everything else stays plain text. */
@@ -12,11 +14,12 @@ function inline(text: string, links: boolean): ReactNode {
 
 /** A post's text with paragraphs, "- " lists and bold, then its pictures.
  *  `links` is only for the team's own updates. What players post stays plain. */
-export function PostBody({ body, pictures, links = false }: { body: string; pictures?: unknown; links?: boolean }) {
+export function PostBody({ body, pictures, links = false, showVideo = false }: { body: string; pictures?: unknown; links?: boolean; showVideo?: boolean }) {
   const pics = readPictures(pictures);
+  const { video, words } = showVideo ? videoIn(body) : { video: null, words: body };
   return (
     <div className="space-y-3 text-sm leading-relaxed">
-      {body.trim().split(/\n{2,}/).map((block, i) => {
+      {words.trim().split(/\n{2,}/).map((block, i) => {
         const lines = block.split("\n");
         const start = lines.findIndex((l) => /^[-•] /.test(l));
         if (start >= 0 && lines.slice(start).every((l) => /^[-•] /.test(l))) {
@@ -31,6 +34,7 @@ export function PostBody({ body, pictures, links = false }: { body: string; pict
         }
         return <p key={i} className="whitespace-pre-wrap break-words">{inline(block, links)}</p>;
       })}
+      {video && <PostVideoPlayer video={video} />}
       {pics.length > 0 && (
         <div className={pics.length > 1 ? "grid gap-2 sm:grid-cols-2" : ""}>
           {pics.map((p) => (

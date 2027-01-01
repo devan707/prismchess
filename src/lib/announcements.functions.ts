@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
-import { MAX_PICTURES, PICTURE_SRC, UPDATES_CATEGORY, readPictures, updateLabel, type UpdatePicture } from "@/lib/updates";
+import { MAX_PICTURES, UPDATES_CATEGORY, readPictures, updateLabel, updatePictureSrc, type UpdatePicture } from "@/lib/updates";
 
 const KIND = z.enum([
   "welcome",
@@ -136,7 +136,7 @@ const upsertSchema = z.object({
   active: z.boolean().default(true),
   syncForumThread: z.boolean().default(true),
   pictures: z
-    .array(z.object({ src: z.string().regex(PICTURE_SRC, "Pictures must be files in /updates/."), alt: z.string().trim().min(1).max(160) }))
+    .array(z.object({ src: z.string().max(500).refine(updatePictureSrc, "Pictures must be uploaded here or files in /updates/."), alt: z.string().trim().min(1).max(160) }))
     .max(MAX_PICTURES)
     .default([]),
 });

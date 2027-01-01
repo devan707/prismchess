@@ -16,6 +16,9 @@ export const postPictures = (value: unknown): PostPicture[] =>
 export interface PostVideo { id: string; tall: boolean }
 const YOUTUBE = /https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[\w=&%.-]*&)?v=|(shorts)\/|live\/))([\w-]{11})(?![\w-])[^\s]*/;
 
+/** The first YouTube address, for an editor that keeps the video in its own field. */
+export const firstVideoLink = (body: string): string => YOUTUBE.exec(body)?.[0] ?? "";
+
 /** The first YouTube link in a post, and the words without it when it stands alone on a line. */
 export function videoIn(body: string): { video: PostVideo | null; words: string } {
   const m = YOUTUBE.exec(body);

@@ -1,3 +1,5 @@
+import { isOwnArtUrl } from "@/lib/art-url";
+
 /** The kinds of post the team makes in the forum's Updates section. */
 export const UPDATES_CATEGORY = "updates";
 /** The forum section about the realm. Players can start topics in it, see check_forum_post in the database. */
@@ -32,11 +34,13 @@ export interface UpdatePicture {
 
 export const MAX_PICTURES = 6;
 export const PICTURE_SRC = /^\/updates\/(?!.*\.\.)[A-Za-z0-9._/-]+\.(?:png|jpe?g|webp|gif)$/;
+/** Team pictures can be a file we shipped, or one uploaded through our own picture check. */
+export const updatePictureSrc = (src: string): boolean => PICTURE_SRC.test(src) || isOwnArtUrl(src);
 
 export function readPictures(value: unknown): UpdatePicture[] {
   if (!Array.isArray(value)) return [];
   return value.filter(
     (p): p is UpdatePicture =>
-      !!p && typeof p.src === "string" && PICTURE_SRC.test(p.src) && typeof p.alt === "string",
+      !!p && typeof p.src === "string" && updatePictureSrc(p.src) && typeof p.alt === "string",
   );
 }

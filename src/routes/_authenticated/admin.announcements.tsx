@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   listAllAnnouncementsAdmin,
@@ -29,12 +29,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { MAX_PICTURES, PICTURE_SRC, UPDATE_KINDS, readPictures, updateLabel, type UpdatePicture } from "@/lib/updates";
-import { ArrowLeft, Pin, Plus, Trash2, MessageSquare, Pencil } from "@/components/icons";
+import { MAX_PICTURES, UPDATE_KINDS, readPictures, updateLabel, updatePictureSrc, type UpdatePicture } from "@/lib/updates";
+import { ArrowLeft, ImagePlus, Pin, Plus, Trash2, MessageSquare, Pencil } from "@/components/icons";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/shell/AppShell";
 import { ask } from "@/components/ui/ask";
+import { OwnWork } from "@/components/art/OwnWork";
+import { PostVideoPlayer } from "@/components/community/PostMedia";
+import { uploadArt } from "@/lib/art.functions";
+import { wholePicture } from "@/lib/image-edit";
+import { firstVideoLink, POST_PICTURE_SIZE, videoIn } from "@/lib/post-media";
 export const Route = createFileRoute("/_authenticated/admin/announcements")({
   component: AnnouncementsAdmin,
 });
@@ -55,6 +60,7 @@ interface FormState {
   active: boolean;
   syncForumThread: boolean;
   pictures: UpdatePicture[];
+  video: string;
 }
 
 const emptyForm: FormState = {
@@ -67,6 +73,7 @@ const emptyForm: FormState = {
   active: false,
   syncForumThread: true,
   pictures: [],
+  video: "",
 };
 
 function AnnouncementsAdmin() {
@@ -76,11 +83,17 @@ function AnnouncementsAdmin() {
   const del = useServerFn(deleteAnnouncement);
   const setPin = useServerFn(togglePinned);
   const setActive = useServerFn(toggleActive);
+  const upload = useServerFn(uploadArt);
 
   const [rows, setRows] = useState<Row[] | null>(null);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [own, setOwn] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  const video = videoIn(form.video.trim()).video;
+  const badVideo = !!form.video.trim() && !video;
 
   const load = () =>
     list({})
@@ -92,12 +105,12 @@ function AnnouncementsAdmin() {
   const setPicture = (i: number, patch: Partial<UpdatePicture>) =>
     setForm({ ...form, pictures: form.pictures.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
 
-  const openNew = () => { setForm(emptyForm); setOpen(true); };
+  const openNew = () => { setForm(emptyForm); setOwn(false); setOpen(true); };
   const openEdit = (r: Row) => {
     setForm({
       id: r.id,
       title: r.title,
-      body: r.body,
+      body: videoIn(r.body).words,
       kind: (r.kind as FormState["kind"]) ?? "general",
       ctaLabel: r.cta_label ?? "",
       ctaHref: r.cta_href ?? "",
@@ -105,20 +118,46 @@ function AnnouncementsAdmin() {
       active: r.active,
       syncForumThread: r.to_forum,
       pictures: readPictures(r.pictures),
+      video: firstVideoLink(r.body),
     });
+    setOwn(false);
     setOpen(true);
+  };
+
+  const addPictures = async (files: File[]) => {
+    const room = MAX_PICTURES - form.pictures.length;
+    if (!room) return;
+    if (!own) { toast.error("First tick that you made the picture or may use it."); return; }
+    if (files.length > room) toast.message(`An announcement can have ${MAX_PICTURES} pictures.`);
+    setUploading(true);
+    try {
+      for (const f of files.slice(0, room)) {
+        const blob = await wholePicture(f, POST_PICTURE_SIZE);
+        const data = new FormData();
+        data.set("kind", "post");
+        data.set("own", "yes");
+        data.set("file", blob, "picture.jpg");
+        const result = await upload({ data });
+        setForm((current) => ({ ...current, pictures: [...current.pictures, { src: result.url, alt: "" }] }));
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "The picture didn't upload. Try again.");
+    } finally {
+      setUploading(false);
+    }
   };
 
   const save = async () => {
     if (form.title.trim().length < 3) { toast.error("Title is too short."); return; }
     if (form.body.trim().length < 1) { toast.error("Body is required."); return; }
-    const badPicture = form.pictures.find((p) => p.src.trim() && (!PICTURE_SRC.test(p.src.trim()) || !p.alt.trim()));
-    if (badPicture) { toast.error("Each picture needs a file address starting with /updates/ and a few words saying what it shows."); return; }
+    if (badVideo) { toast.error("That isn't a YouTube video. Copy the link from its page or its Share button."); return; }
+    const badPicture = form.pictures.find((p) => p.src.trim() && (!updatePictureSrc(p.src.trim()) || !p.alt.trim()));
+    if (badPicture) { toast.error("Each picture needs an uploaded picture or a file address, and a few words saying what it shows."); return; }
     setSaving(true);
     try {
       const payload = {
         title: form.title.trim(),
-        body: form.body.trim(),
+        body: [form.body.trim(), form.video.trim()].filter(Boolean).join("\n\n"),
         kind: form.kind,
         ctaLabel: form.ctaLabel.trim() || null,
         ctaHref: form.ctaHref.trim() || null,
@@ -248,20 +287,38 @@ function AnnouncementsAdmin() {
             </div>
             <div className="space-y-2">
               <Label>Pictures (optional)</Label>
+              <p className="text-xs text-muted-foreground">Upload up to six pictures, or use a file address. The first one becomes the Home feed thumbnail.</p>
+              <OwnWork checked={own} onChange={setOwn} many={form.pictures.length > 1} disabled={saving || uploading} />
+              <input ref={file} type="file" accept="image/*" multiple aria-label="Pictures for the announcement" className="hidden"
+                onChange={(e) => { void addPictures([...(e.target.files ?? [])]); e.target.value = ""; }} />
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant="outline" disabled={saving || uploading || form.pictures.length >= MAX_PICTURES} onClick={() => file.current?.click()}>
+                  <ImagePlus className="h-4 w-4 mr-1" /> {uploading ? "Uploading…" : "Upload pictures"}
+                </Button>
+                {form.pictures.length < MAX_PICTURES && (
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setForm({ ...form, pictures: [...form.pictures, { src: "", alt: "" }] })}>
+                    <Plus className="h-4 w-4 mr-1" /> Add by file address
+                  </Button>
+                )}
+              </div>
               {form.pictures.map((p, i) => (
-                <div key={i} className="flex gap-2">
-                  <Input aria-label={`Picture ${i + 1} file`} placeholder="/updates/1-2/crystal.webp" value={p.src} onChange={(e) => setPicture(i, { src: e.target.value })} />
-                  <Input aria-label={`Picture ${i + 1} description`} placeholder="What it shows" value={p.alt} maxLength={160} onChange={(e) => setPicture(i, { alt: e.target.value })} />
+                <div key={i} className="flex items-start gap-2 rounded-lg border p-2">
+                  {p.src && <img src={p.src} alt="" className="h-16 w-16 shrink-0 rounded-md border object-cover" />}
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Input aria-label={`Picture ${i + 1} file`} placeholder="Uploaded picture or /updates/…" value={p.src} onChange={(e) => setPicture(i, { src: e.target.value })} />
+                    <Input aria-label={`Picture ${i + 1} description`} placeholder="What it shows" value={p.alt} maxLength={160} onChange={(e) => setPicture(i, { alt: e.target.value })} />
+                  </div>
                   <Button type="button" size="icon" variant="ghost" aria-label={`Remove picture ${i + 1}`} onClick={() => setForm({ ...form, pictures: form.pictures.filter((_, j) => j !== i) })}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
               ))}
-              {form.pictures.length < MAX_PICTURES && (
-                <Button type="button" size="sm" variant="outline" onClick={() => setForm({ ...form, pictures: [...form.pictures, { src: "", alt: "" }] })}>
-                  <Plus className="h-4 w-4 mr-1" /> Add a picture
-                </Button>
-              )}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ann-video">YouTube video <span className="font-normal text-muted-foreground">(optional)</span></Label>
+              <Input id="ann-video" type="url" inputMode="url" maxLength={300} placeholder="A YouTube link" value={form.video} aria-invalid={badVideo} aria-describedby="ann-video-help" onChange={(e) => setForm({ ...form, video: e.target.value })} />
+              <p id="ann-video-help" className={`text-xs ${badVideo ? "text-destructive" : "text-muted-foreground"}`}>{badVideo ? "That isn't a YouTube video. Copy the link from its page or its Share button." : "A trailer or a bit of gameplay. It plays after someone taps it."}</p>
+              {video && <PostVideoPlayer key={video.id} video={video} />}
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
