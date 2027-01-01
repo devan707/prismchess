@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useCanGoBack, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { flipSound, musicByItself, musicChosen, onSoundPrefs, saveSound, SOUND_DEFAULTS, soundPrefs, type SoundPrefs } from "@/audio/prefs";
@@ -103,6 +103,23 @@ export function QuestPlay({ quest }: { quest: Quest }) {
   useEffect(() => { if (hash === "comments") openComments(post); }, [hash, post]);
   useBackCloses(sheet, () => { setSheet(false); tell({ close: true }); });
 
+  /** The level and its music fade before the next page comes. */
+  const here = useRef(true), leaving = useRef(false);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  const leave = (go: () => void) => {
+    if (leaving.current) return;
+    leaving.current = true;
+    tell({ sound: { effects: 0, music: 0 }, leaving: true });
+    setTimeout(() => {
+      if (!here.current) return;
+      go();
+      // Going back may lead to this same level. Then it opens again instead of staying dark.
+      setTimeout(() => { if (here.current) { leaving.current = false; setTries((n) => n + 1); } }, 1500);
+    }, frame.current ? 450 : 0);
+  };
+  const router = useRouter(), canGoBack = useCanGoBack();
+  const goBack = () => leave(() => (canGoBack ? router.history.back() : void navigate({ to: "/lobby" })));
+
   const user = useRef<string | null>(null);
   const showRecords = () => tell({ records: recordsOf(quest.id, user.current) });
 
@@ -177,12 +194,6 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       }
     }
 
-    /** The level and its music fade before the next page comes. */
-    const leave = (go: () => void) => {
-      tell({ sound: { effects: 0, music: 0 }, leaving: true });
-      setTimeout(() => { if (alive) go(); }, 450);
-    };
-
     const hear = (e: MessageEvent<Said>) => {
       if (!e.source || e.source !== frame.current?.contentWindow || e.data?.quest !== quest.id) return;
       const { open, begun, won, next, again, on, badge, flip, kept, level, share, like: heart, talk, rate } = e.data;
@@ -220,7 +231,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       {/* The quest brings its own name and buttons, so this holds only what's the app's. */}
       <header className="shrink-0 border-b border-foreground/10 bg-background pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-11 max-w-[640px] items-center justify-between pl-1 pr-1">
-          <BackArrow to="/lobby" />
+          <BackArrow onClick={goBack} />
           <h1 className="sr-only">{quest.name}</h1>
           <div data-social={postKey(post)} className="flex items-center">
             <HeartButton post={post} />

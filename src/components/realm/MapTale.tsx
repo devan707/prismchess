@@ -107,7 +107,7 @@ export default function MapTale({ id, first = false, onDone }: { id: string; fir
       if (!gone) await leave();
       if (!gone) done.current();
     })();
-    return () => { gone = true; hush(); box.querySelector<HTMLElement>(".st-skip")?.click(); song?.end(); musicByItself(false); box.innerHTML = ""; };
+    return () => { gone = true; hush(); box.querySelector<HTMLElement>(".st-skip")?.click(); song?.fade(300); setTimeout(() => song?.end(), 320); musicByItself(false); box.innerHTML = ""; };
   }, [id]);
   return createPortal(<><div ref={root} className={first ? "st-dark" : undefined} /><StorySound /></>, document.body);
 }

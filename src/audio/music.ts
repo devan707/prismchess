@@ -44,6 +44,7 @@ let begun: SignatureTrack | null = null;
 let soft = false;
 /** The loudness it was last sent to, so a tap doesn't cut a soft start short. */
 let aim = -1;
+let ending: ReturnType<typeof setTimeout> | undefined;
 
 const wanted = () =>
   games > 0 && soundPrefs().music.on && !document.hidden && (!waiting || musicChosen());
@@ -73,7 +74,15 @@ function loudness(over = 0.05) {
 }
 
 function update() {
-  if (!wanted()) return player?.check();
+  clearTimeout(ending);
+  if (!wanted()) {
+    if (!player || document.hidden) return player?.check();
+    // It fades before it stops, when somebody leaves a game or switches it off.
+    gain!.gain.setTargetAtTime(0, audio()!.currentTime, 0.12);
+    aim = -1;
+    ending = setTimeout(() => { if (!wanted()) player!.check(); }, 500);
+    return;
+  }
   if (!start()) return;
   player!.use(tracks);
   if (soft) {

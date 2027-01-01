@@ -16,7 +16,7 @@ header h1{font-size:21px;overflow:hidden;text-overflow:ellipsis}
 #foot{margin:8px 8px 0}
 #info{height:auto;min-height:98px;padding-block:6px;border:1.5px solid #eebb55b3;background:#141b1ed9;box-shadow:0 0 16px #eebb5526}
 #info.armed{padding-right:120px}
-#lesson,.night #lesson{height:auto;min-height:86px}
+#lesson,.night #lesson{height:auto;min-height:86px}#lesson p{white-space:normal;line-height:1.35}
 .lv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .lv .btn{margin:0}
 .lv [aria-pressed=true]{background:var(--ink);color:#14191b;border-color:var(--ink)}

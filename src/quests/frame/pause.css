@@ -9,3 +9,4 @@
 #pause{position:fixed;inset:0;z-index:100;background:#040708b3;display:flex;align-items:flex-end;justify-content:center}#pause [data-records]{margin-top:12px}
 #veil{position:fixed;inset:0;z-index:15;background:#07080f;opacity:0;pointer-events:none;transition:opacity .35s}#veil.on{opacity:1}.calm #veil{transition:none}
 .leaves{background:#07080f}.leaves body{opacity:0;transition:opacity .42s ease-in}
+#front.loads{animation:none!important;opacity:0}

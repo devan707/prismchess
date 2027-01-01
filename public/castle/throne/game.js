@@ -307,7 +307,7 @@ async function begin(l, st = 1, card) {
 
 // ---- the first screen and the card before each stage, as in the other levels
 function front(html, cls) {
-  const e = $("front"); e.innerHTML = html; e.className = cls; e.hidden = false; e.scrollTop = 0; if (cls !== "title") setTimeout(veil, 420, false);
+  const e = $("front"); e.innerHTML = html; e.className = cls; e.hidden = false; e.scrollTop = 0; if (cls !== "title") { e.classList.add("loads"); picturesOf(e).then(() => e.classList.remove("loads")); } if (cls !== "title") setTimeout(veil, 420, false);
   return new Promise(done => { e.onclick = x => { const b = x.target.closest("[data-go]"); if (!b) return; e.onclick = null; wake(); veil(cls === "title"); e.classList.add("bye"); setTimeout(() => { e.hidden = true; e.innerHTML = ""; done(b.dataset.go); }, calm ? 0 : 260); }; });
 }
 const title = () => front(`<img class="cast" src="img/${ST === 2 ? "c-s1" : "c-t1"}.webp" alt=""><h2>${ST === 2 ? "The Roof" : "The Throne Room"}</h2><p class="aim">${ST === 2 ? "Take the Dark Prism from the sorcerer." : "Bring back the light before the sun goes down."}</p><div class="picks">${Object.entries(LEVEL).map(([k, [n, t]], i) => `<button data-go="${k}"><span class="pic" style="opacity:${1 - i * .2}">${LIGHT("translate(50 50) scale(2.1)")}</span><span><b>${n}${WONDOTS(k)}</b>${t}</span></button>`).join("")}</div>`, "title");

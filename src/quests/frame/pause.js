@@ -44,5 +44,7 @@ addEventListener("keydown", e => { if (!document.getElementById("pause")) { if (
 // ---- From one scene to the next
 /** The dark that lies over the board while one scene goes and the next comes. */
 function veil(on) { let v = document.getElementById("veil"); if (!v) { v = document.createElement("div"); v.id = "veil"; document.body.append(v); void v.offsetWidth; } v.classList.toggle("on", !!on); }
+/** Waits until a page's paintings can be seen, so its words don't come before them. A slow connection keeps nobody in the dark for long. */
+function picturesOf(e) { return Promise.race([Promise.all([...e.querySelectorAll("img")].map(i => i.decode().catch(() => {}))), new Promise(r => setTimeout(r, 2500))]); }
 /** Somebody goes to the map or the next level: the picture and the music (see QuestPlay) go softly. */
 addEventListener("message", e => { if (e.source === parent && e.data?.leaving) document.documentElement.classList.add("leaves"); });
