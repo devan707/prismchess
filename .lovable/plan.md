@@ -101,17 +101,15 @@ Demos run on our own boards. We don't load other websites inside Prism Chess: ma
 
 ## Part 6. The 60 days, and what comes after
 
-**We never charge for posting.** Showcase is free during the special and after it. So we don't call it "free for 60 days", because that sounds like a bill is coming. We call it **Founding makers**: "For the first 60 days, your game goes straight into the Home feed with a picture or video."
+**We never charge for posting.** Showcase is free during the special and after it. "Free for 60 days" would sound like a bill is coming, so we call it **Founding makers**: "For the first 60 days, your game goes straight into the Home feed with a picture or video."
 
 | | During the 60 days | After |
 |---|---|---|
 | Posting in Showcase | Free | **Free, always** |
-| The Showcase filter on Home | Yes | Yes |
 | Likes, comments, ratings, link | Yes | Yes |
 | Posts made during the special | In All | **Keep their place in All** |
 | New outside posts in All | With a picture or video | With a demo, **or** 5 likes, **or** your pick |
 
-- Nobody loses anything they already have. Only new posts need a little more to reach All.
 - The posting form says all this from the first day.
 - **You start it** with a button on your admin page, so the 60 days don't run before you announce it. There you can also see the days left, extend by 30 days, or end it.
 
@@ -121,7 +119,7 @@ Demos run on our own boards. We don't load other websites inside Prism Chess: ma
 
 - A **New piece** post gets a small board with a few pieces to take. Tap the piece, then a square. The other side stands still.
 - **Start over** puts it back. No info window and no opening moves, just like the game boards now.
-- Several new pieces on one card stay as they are. Pieces that need a very big board keep today's picture.
+- Pieces that need a very big board keep today's picture.
 
 ## Part 8. Announcements
 
