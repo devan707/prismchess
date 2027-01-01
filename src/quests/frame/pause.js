@@ -1,4 +1,5 @@
-// What the pause menu has on every level, here and in the castle: the two sound switches, and the player's records.
+// What the menu has on every level, here and in the castle: the two sound switches, and the player's records.
+// The app's bar above the level has the Menu button, so it's there on every screen: the first one, the story, the board and the end.
 // It only needs HOST: sound, records, won and levels. The app flips the switches and keeps the records.
 
 const LEVEL_CALLED = { easy: "Easy", normal: "Medium", hard: "Hard", impossible: "Impossible" };
@@ -17,3 +18,25 @@ addEventListener("message", e => {
   if (sound) { Object.assign(HOST.sound, sound); for (const b of document.querySelectorAll("[data-flip]")) b.setAttribute("aria-checked", isLoud(b.dataset.flip)); }
   if (records) { HOST.records = records; const t = document.getElementById("marks-of"); if (t) t.innerHTML = recordTable(); }
 });
+
+// ---- The Menu button in the app's bar
+const closePause = () => { const p = document.getElementById("pause"); if (!p) return; p.remove(); parent.postMessage({ quest: HOST.quest, open: false }, window.origin); };
+/** On the board it's the level's own menu. Over the first screen, the story or the end there's no game to restart, so it's a shorter one. */
+function openPause() {
+  const over = document.getElementById("over"), sheetOn = over.querySelector(".sheet:not(.end)");
+  if (document.getElementById("pause")) return closePause();
+  if (sheetOn) { over.innerHTML = ""; parent.postMessage({ quest: HOST.quest, open: false }, window.origin); return; }
+  const covered = ["scene", "front", "talk", "lesson"].some(id => { const e = document.getElementById(id); return e && !e.hidden; });
+  if (!covered && !over.innerHTML) { document.getElementById("menu").click(); if (over.innerHTML) return; }
+  const p = document.createElement("div"); p.id = "pause";
+  p.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Menu"><div class="top"><h2>Menu</h2></div><button class="btn main" data-pause="close">Keep playing</button>${soundSwitches()}<div class="pair"><button class="btn" data-pause="records">Your records</button><button class="btn" data-pause="map">Back to the map</button></div><div data-records hidden></div></div>`;
+  p.addEventListener("click", e => {
+    const a = e.target === p ? "close" : e.target.closest("[data-pause]")?.dataset.pause;
+    if (a === "close") closePause(); if (a === "map") parent.postMessage({ quest: HOST.quest, on: true }, window.origin);
+    if (a === "records") { const t = p.querySelector("[data-records]"); t.hidden = !t.hidden; t.innerHTML = t.hidden ? "" : recordTable(); }
+  });
+  document.body.append(p); p.querySelector("button").focus({ preventScroll: true }); parent.postMessage({ quest: HOST.quest, open: true }, window.origin);
+}
+addEventListener("message", e => { if (e.source !== parent || !e.data) return; if (e.data.menu) openPause(); if (e.data.close) closePause(); });
+// The story goes on with a key. Not while the menu lies over it.
+addEventListener("keydown", e => { if (!document.getElementById("pause")) { if (e.key === "Escape" && document.querySelector("#over .sheet:not(.end)")) { e.stopPropagation(); openPause(); } return; } e.stopPropagation(); if (e.key === "Escape") closePause(); }, true);

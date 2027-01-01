@@ -21,7 +21,7 @@ function answer() {
   return new Promise(done => { const id = ++job, late = setTimeout(() => { worker = null; done(here()); }, 15000); worker.onmessage = e => { if (e.data.id !== id) return; clearTimeout(late); done(e.data.move); }; worker.onerror = () => { clearTimeout(late); worker = null; done(here()); }; worker.postMessage({ id, level, stage, list, how, seen: seen() }); });
 }
 /** The music, made by castle.py. Every file carries a quarter second extra at both ends, so a loop joins up without a gap. Seconds, how loud, and whether it goes round. */
-const TUNES = { throne: [68.571429, 0.51, 1], roof: [62.608696, 0.54, 1], hurry: [34.285714, 1.24, 1], spell: [33.103448, 1.32, 1], clash: [20, 1.16, 1], home: [58.181818, 1.24, 1], go: [38.4, 1.16, 1], memory: [53.333333, 1.24, 1], listens: [32, 1.24, 1], hand: [35.555556, 1.24, 1], fall: [9, 1.47, 0], dawn: [60.952381, 1.24, 1], day: [41.052632, 1.4, 0], storm: [74.166395, 0.4, 1, 26.91] };
+const TUNES = { throne: [68.571429, 0.76, 1], roof: [62.608696, 0.74, 1], hurry: [34.285714, 1.24, 1], spell: [33.103448, 1.32, 1], clash: [20, 1.16, 1], home: [58.181818, 1.24, 1], go: [38.4, 1.16, 1], memory: [53.333333, 1.24, 1], listens: [32, 1.24, 1], hand: [35.555556, 1.24, 1], fall: [9, 1.47, 0], dawn: [60.952381, 1.24, 1], day: [41.052632, 1.4, 0], storm: [74.166395, 0.5, 1, 26.91] };
 const files = {}, tapes = new Map(); let hall = null, wanted = null, playing = null;
 const reel = n => files[n] ??= fetch(`music/${n}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { delete files[n]; });
 /** Only the last few are kept unpacked, they're big. */
@@ -32,9 +32,9 @@ async function music(n, later = 0, fade = .45) {
   if (old) { playing = null; if (n && old.n === n) from = (old.from + hall.currentTime - old.at + later) % TUNES[n][0]; }
   const quiet = () => { if (!old) return; old.gain.gain.setTargetAtTime(0, hall.currentTime, fade); setTimeout(() => { try { old.src.stop(); } catch {} }, fade * 6000); };
   if (!n || !sound) return quiet(); const mine = playing = { n, from, at: 0, gain: hall.createGain(), src: hall.createBufferSource() }, buf = await tape(n); quiet(); if (playing !== mine) return; if (!buf) { playing = null; return; } // the next tap tries again
-  const [len, loud, round, again = 0] = TUNES[n]; mine.src.buffer = buf; if (round) { mine.src.loop = true; mine.src.loopStart = .25 + again; mine.src.loopEnd = len + .25; } mine.gain.gain.value = 0; mine.src.connect(mine.gain).connect(hall.destination); mine.at = hall.currentTime; mine.src.start(0, .25 + from); mine.loud = loud; mine.gain.gain.setTargetAtTime(loud * VOL.music, hall.currentTime, old ? .3 : .12);
+  const [len, loud, round, again = 0] = TUNES[n]; mine.src.buffer = buf; if (round) { mine.src.loop = true; mine.src.loopStart = .25 + again; mine.src.loopEnd = len + .25; } mine.gain.gain.value = 0; mine.src.connect(mine.gain).connect(hall.destination); mine.at = hall.currentTime; mine.src.start(0, .25 + from); mine.loud = loud; mine.gain.gain.setTargetAtTime(Math.min(1.5, loud * VOL.music), hall.currentTime, old ? .3 : .12);
 }
-onSound = () => { wake(); if (playing?.loud) playing.gain.gain.setTargetAtTime(playing.loud * VOL.music, hall.currentTime, .2); };
+onSound = () => { wake(); if (playing?.loud) playing.gain.gain.setTargetAtTime(Math.min(1.5, playing.loud * VOL.music), hall.currentTime, .2); };
 /** Browsers only allow sound after a tap. */
 function wake() { try { hall ??= new (window.AudioContext || window.webkitAudioContext)(); if (hall.state !== "running" && !document.hidden) hall.resume?.(); if (wanted && !playing) { const [n, l] = wanted; wanted = null; music(n, l); } } catch {} }
 const score = () => music(end === "lost" || end === "won" ? null : stage === 1 ? "throne" : G.gale && TUNES.storm ? "storm" : "roof", 0, .7);

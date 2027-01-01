@@ -19,7 +19,7 @@ const PAGES: Record<string, [folder: string, html: string]> = {
 };
 
 /** Goes up with every change to a file in public/castle, so nobody plays with an old one. */
-const VERSION = "9";
+const VERSION = "10";
 
 export function castlePage(host: QuestHost): string {
   const [folder, html] = PAGES[host.quest], { quest, save, sound, calm, won, levels, records } = host;

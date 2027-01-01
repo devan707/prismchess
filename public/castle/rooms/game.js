@@ -15,16 +15,16 @@ const save = () => { keepGame(pack(), list.length * 2, !!end); HOST.playing = le
 // ---- sound
 /** Seconds each loop lasts. Every file carries a quarter second extra at both ends, so it joins up without a gap. */
 /** How loud each one is, so all three sound about as loud as the throne room. */
-const LOUD = { "castle-room-1": .48, "castle-room-2": .4, "castle-room-3": .42 };
+const LOUD = { "castle-room-1": .7, "castle-room-2": .6, "castle-room-3": .62 };
 const TUNES = { "castle-room-1": 109.0909, "castle-room-2": 93.913, "castle-room-3": 113.6842 }, tapes = {}; let hall = null, wanted = null, playing = null;
 const tape = n => tapes[n] ??= fetch(`music/${n}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => hall.decodeAudioData(b)).catch(() => { delete tapes[n]; return null; });
 async function music(n) {
   if (wanted === n && (playing || !hall)) return; wanted = n; if (!hall) return; const old = playing; playing = null; if (old) { old.gain.gain.setTargetAtTime(0, hall.currentTime, .4); setTimeout(() => { try { old.src.stop(); } catch {} }, 2500); }
   if (!n || !sound) return; const mine = playing = { gain: hall.createGain(), src: hall.createBufferSource() }, buf = await tape(n); if (playing !== mine) return; if (!buf) { playing = null; return; } // the next tap tries again
-  mine.src.buffer = buf; mine.src.loop = true; mine.src.loopStart = .25; mine.src.loopEnd = TUNES[n] + .25; mine.gain.gain.value = 0; mine.src.connect(mine.gain).connect(hall.destination); mine.src.start(0, .25); mine.gain.gain.setTargetAtTime((mine.loud = LOUD[n]) * VOL.music, hall.currentTime, .5);
+  mine.src.buffer = buf; mine.src.loop = true; mine.src.loopStart = .25; mine.src.loopEnd = TUNES[n] + .25; mine.gain.gain.value = 0; mine.src.connect(mine.gain).connect(hall.destination); mine.src.start(0, .25); mine.gain.gain.setTargetAtTime(Math.min(1.5, (mine.loud = LOUD[n]) * VOL.music), hall.currentTime, .5);
 }
 function wake() { try { hall ??= new (window.AudioContext || window.webkitAudioContext)(); if (hall.state !== "running" && !document.hidden) hall.resume?.(); if (wanted && !playing) { const n = wanted; wanted = null; music(n); } } catch {} }
-onSound = () => { wake(); if (playing?.loud) playing.gain.gain.setTargetAtTime(playing.loud * VOL.music, hall.currentTime, .2); };
+onSound = () => { wake(); if (playing?.loud) playing.gain.gain.setTargetAtTime(Math.min(1.5, playing.loud * VOL.music), hall.currentTime, .2); };
 const score = () => music(end ? null : ["", "castle-room-1", "castle-room-2", "castle-room-3"][no]);
 document.addEventListener("visibilitychange", () => { if (hall) document.hidden ? hall.suspend?.() : wake(); }); addEventListener("pointerdown", wake, true); addEventListener("pointerup", wake, true); addEventListener("click", wake, true); addEventListener("keydown", wake, true);
 const noise = (n, v = .5, rate = 1) => { if (sound) { const a = new Audio(`sound/${n}.mp3`); a.preservesPitch = false; a.playbackRate = rate; a.volume = Math.min(1, v * VOL.effects); if (a.volume) a.play().catch(() => {}); } };

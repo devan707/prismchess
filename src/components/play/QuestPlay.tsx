@@ -1,9 +1,9 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { flipSound, musicByItself, onSoundPrefs, SOUND_DEFAULTS, soundPrefs, type SoundPrefs } from "@/audio/prefs";
+import { flipSound, musicByItself, musicChosen, onSoundPrefs, saveSound, SOUND_DEFAULTS, soundPrefs, type SoundPrefs } from "@/audio/prefs";
 import { SoundToggle } from "@/components/audio/SoundSettings";
-import { MessageSquare } from "@/components/icons";
+import { Menu, MessageSquare } from "@/components/icons";
 import { Shard } from "@/components/levels/Shards";
 import { BackArrow } from "@/components/shell/PageBar";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
@@ -68,6 +68,14 @@ function sound(): QuestSound {
   };
 }
 
+/** Music switched off once, in any game, stays off here too, while the speaker still shows sound. Said once on each device. */
+function sayMusicIsOff() {
+  const { effects, music } = soundPrefs(), key = "pc:questMusicOff";
+  if (!effects.on || music.on || !musicChosen()) return;
+  try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { return; }
+  toast.message("Music is switched off", { description: "You can change it in the menu too.", duration: 12000, action: { label: "Turn it on", onClick: () => saveSound("music", { on: true }) } });
+}
+
 /** A quest fills the screen below its bar. The quest itself is a page in a frame, see src/quests/frame. */
 export function QuestPlay({ quest }: { quest: Quest }) {
   const navigate = useNavigate();
@@ -128,6 +136,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
         chests: Object.fromEntries(levelsOf(quest.id).map((l) => [l, chestOf(quest.id, l).picture])),
       });
       if (alive) setPage(html);
+      if (alive) sayMusicIsOff();
       await syncRecords().catch(() => { /* they wait here */ });
       if (alive) showRecords();
     })().catch(() => { if (alive) setFailed(true); });
@@ -215,6 +224,10 @@ export function QuestPlay({ quest }: { quest: Quest }) {
             </Button>
             <ShareGameButton {...sharingOf(quest)} size="icon" variant="ghost" iconOnly />
             <SoundToggle />
+            {/* Here and not in the frame, so it's in the same place on every screen of every level. */}
+            <Button variant="ghost" className="h-11 gap-1.5 px-2 text-sm font-semibold" disabled={!page} aria-haspopup="dialog" onClick={() => { frame.current?.focus(); tell({ menu: true }); }}>
+              <Menu aria-hidden /> Menu
+            </Button>
           </div>
         </div>
       </header>

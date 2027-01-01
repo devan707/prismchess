@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] One Menu button on every screen of all nine levels: music and effects switches, records, restart, back to the map
+- [ ] Music loud enough to hear on a phone in every level (waits for Devan to listen on his phone)
+
 - [x] Restore the castle Warrior’s second step after an attack, including the Sword of Light
 
 - [x] Fix missing Courtyard music and check music across every Dark Prism level

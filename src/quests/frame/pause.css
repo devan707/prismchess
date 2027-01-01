@@ -5,3 +5,5 @@
 .flip[aria-checked=true] i{background:#5fae7c}.flip[aria-checked=true] i:after{translate:16px 0}.calm .flip i,.calm .flip i:after{transition:none}
 .marks-of{width:100%;border-collapse:collapse;margin:6px 0 12px;font-variant-numeric:tabular-nums}.marks-of th,.marks-of td{padding:11px 4px;text-align:right;font-size:15px;border-bottom:1px solid #ffffff1f}
 .marks-of th:first-child{text-align:left;padding-left:0}.marks-of thead th{font-size:12.5px;font-weight:500;color:#b9c0c3;vertical-align:bottom;line-height:1.2}.marks-of .won{color:#a9dfc0}.marks-of .none{color:#8d969a;font-size:13px}
+#menu{display:none} /* its place is the app's bar, see openPause in pause.js */
+#pause{position:fixed;inset:0;z-index:100;background:#040708b3;display:flex;align-items:flex-end;justify-content:center}#pause [data-records]{margin-top:12px}

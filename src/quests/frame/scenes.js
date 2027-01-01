@@ -6,12 +6,14 @@ function hear(name, vol = .55, rate = 1) { const v = Math.min(1, vol * HOST.soun
 
 // ---- Music: one loop for each stage. Each file has a quarter second extra at both ends,
 // so the loop joins up without a gap.
-const LOUD = [0, .18, .18, .2], loud = stage => Math.min(1, LOUD[stage] * HOST.sound.music), tapes = []; let room = null, playing = null;
+/** Loud enough for a phone's own speaker: about as loud as the castle. */
+const LOUD = [0, .66, .56, .52], loud = stage => Math.min(1, LOUD[stage] * HOST.sound.music), tapes = []; let room = null, playing = null;
 /** Phones only allow sound after a tap, so nothing plays before the first one. */
 function openSound() { SOUND.open = true; music(SOUND.stage, true); }
 // Keep retrying after a phone interrupts audio, or an earlier download failed.
 addEventListener("pointerdown", openSound, true);
-addEventListener("keydown", openSound, true);
+// On a phone it is lifting the finger that allows sound, not touching.
+for (const on of ["pointerup", "click", "keydown"]) addEventListener(on, openSound, true);
 async function music(stage, again) {
   if (stage === SOUND.stage && !again) return; SOUND.stage = stage; if (!SOUND.open) return;
   try {
