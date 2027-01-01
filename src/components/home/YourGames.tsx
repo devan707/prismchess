@@ -14,6 +14,8 @@ import type { RecentGame } from "@/lib/recent-games";
 import { gamesOff, loadGamesOff, madeGames, playedGames, saveGamesOff, withGame, type Made, type Played } from "@/lib/your-games";
 import type { MyGame } from "./MadeByYou";
 import { Row } from "./Section";
+import { useQuestProgress } from "@/quests/progress";
+import { playedRealms, type Realm } from "@/quests/realms";
 
 /** The covers of the shared games among these, by their id. */
 function useCovers(games: RecentGame[]) {
@@ -62,6 +64,9 @@ export function YourGames({ matches, recent, made, drafts, signedIn }: {
   const [picked, setPicked] = useState<Tab | null>(null);
   const [editing, setEditing] = useState(false);
   const own = usePrivateGames(signedIn);
+  const progress = useQuestProgress();
+  const realms = playedRealms(progress);
+  const realmsShown = realms.filter((r) => !off.includes(`realm:${r.id}`)), realmsHidden = realms.filter((r) => off.includes(`realm:${r.id}`));
   const played = playedGames(matches, recent, off), mine = madeGames(made, drafts, off);
   const ownShown = own.filter((g) => !off.includes(`own:${g.id}`)), ownHidden = own.filter((g) => off.includes(`own:${g.id}`));
   const coverOf = useCovers([...played.shown, ...(editing ? played.hidden : [])].flatMap((p) => (p.kind === "again" ? [p.game] : [])).slice(0, 12));
@@ -73,15 +78,16 @@ export function YourGames({ matches, recent, made, drafts, signedIn }: {
     return () => { alive = false; };
   }, [signedIn]);
 
-  const madeCount = mine.shown.length + ownShown.length, all = played.shown.length + played.hidden.length + mine.shown.length + mine.hidden.length + own.length;
+  const recentCount = played.shown.length + realmsShown.length;
+  const madeCount = mine.shown.length + ownShown.length, all = played.shown.length + played.hidden.length + mine.shown.length + mine.hidden.length + own.length + realms.length;
   if (all === 0) return null;
-  const tab = picked ?? (played.shown.length || !madeCount ? "recent" : "made");
+  const tab = picked ?? (recentCount || !madeCount ? "recent" : "made");
   const put = (key: string, show: boolean) => {
     const before = off, now = withGame(off, key, show);
     setOff(now);
     saveGamesOff(now).catch((e: Error) => { setOff(before); toast.error(e.message); });
   };
-  const count = tab === "recent" ? played.shown.length : madeCount;
+  const count = tab === "recent" ? recentCount : madeCount;
   const alone = count === 1 && !editing;
   const edit = (key: string, name: string, hidden = false, stays = false): Edit | undefined => (editing ? { name, hidden, stays, onPut: () => put(key, hidden) } : undefined);
 
@@ -116,6 +122,11 @@ export function YourGames({ matches, recent, made, drafts, signedIn }: {
       <Tile name={g.name} src={g.src} who="Only you can see this" alone={alone}><span className="text-sm font-semibold">Play</span></Tile>
     </Box>
   );
+  const realmTile = (r: Realm, hidden = false) => (
+    <Box key={r.id} alone={alone} edit={edit(`realm:${r.id}`, r.name, hidden)} link={{ to: "/realms/$id", params: { id: r.id } }} label={`Continue ${r.name}`}>
+      <Tile name={r.name} src={r.title} who="Your chess adventure" alone={alone}><span className="text-sm font-semibold">Continue the story</span></Tile>
+    </Box>
+  );
 
   const title = "title-section inline-flex min-h-11 items-center gap-0.5";
   return (
@@ -142,10 +153,10 @@ export function YourGames({ matches, recent, made, drafts, signedIn }: {
           <Button size="sm" className="min-h-11 shrink-0" onClick={() => setEditing(false)}>Done</Button>
         </div>
       )}
-      {count === 0 && !(editing && (tab === "recent" ? played.hidden.length : mine.hidden.length + ownHidden.length)) ? (
+      {count === 0 && !(editing && (tab === "recent" ? played.hidden.length + realmsHidden.length : mine.hidden.length + ownHidden.length)) ? (
         <div className="prism-panel flex items-center gap-3 rounded-xl border p-4">
           <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-            {tab === "recent" ? (played.hidden.length ? "You took everything off. Tap the pencil to put games back." : "Games you play show up here.")
+            {tab === "recent" ? (played.hidden.length + realmsHidden.length ? "You took everything off. Tap the pencil to put games back." : "Games you play show up here.")
               : mine.hidden.length + ownHidden.length ? "You took everything off. Tap the pencil to put games back." : "You haven't made a game yet."}
           </p>
           {tab === "recent" ? <Button asChild variant="outline"><Link to="/lobby">Play</Link></Button> : <Button asChild variant="outline"><Link to="/create">Make a game</Link></Button>}
@@ -153,7 +164,7 @@ export function YourGames({ matches, recent, made, drafts, signedIn }: {
       ) : (
         <Row key={tab} wide={alone ? undefined : "lg:grid-cols-6"}>
           {tab === "recent" ? (
-            <>{played.shown.map((p) => playedTile(p))}{editing && played.hidden.map((p) => playedTile(p, true))}</>
+            <>{played.shown.map((p) => playedTile(p))}{realmsShown.map((r) => realmTile(r))}{editing && <>{played.hidden.map((p) => playedTile(p, true))}{realmsHidden.map((r) => realmTile(r, true))}</>}</>
           ) : (
             <>
               {ownShown.map((g) => ownTile(g))}{mine.shown.map((g) => madeTile(g))}

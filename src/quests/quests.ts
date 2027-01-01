@@ -164,6 +164,14 @@ export const sharingOf = (q: Quest, won?: Level): Sharing => ({
 // ── The raid somebody is in, kept on this device by the quest's page ────────
 export const savedAt = (quest: string) => `pc:quest:${quest}`;
 
+/** A finished attempt still counts as having played, unlike merely opening a level. */
+export function hasPlayedQuest(quest: string): boolean {
+  try {
+    const save = JSON.parse(localStorage.getItem(savedAt(quest)) ?? "null");
+    return Array.isArray(save?.past) && save.past.length > 0;
+  } catch { return false; }
+}
+
 /** The level of a kept raid. Hard became Impossible when an easier Hard came, so a raid begun before
  *  that (nothing under `v`) goes on as Impossible: the same enemies and the same clock. The page does this too. */
 function levelSaved(quest: string, s: { level?: Level; v?: number }): Level | null {

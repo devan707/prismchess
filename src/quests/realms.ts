@@ -114,6 +114,10 @@ export const REALMS: Realm[] = [
 
 export const realmOf = (id: string): Realm | undefined => REALMS.find((r) => r.id === id);
 
+/** Recent stories include a running attempt or any win, even on another device. */
+export const playedRealms = (progress: { won: Record<string, readonly unknown[]>; begun: readonly string[]; played?: readonly string[] } | null): Realm[] =>
+  progress ? REALMS.filter((realm) => questsIn(realm).some((q) => progress.won[q.id]?.length || progress.begun.includes(q.id) || progress.played?.includes(q.id))) : [];
+
 /** The realm's quests in order. One that isn't in the game yet is left off the map. */
 export const questsIn = (realm: Pick<Realm, "story">): Quest[] => told(realm.story).flatMap((c) => ("quest" in c ? questOf(c.quest)! : []));
 /** The realm a quest belongs to, if any. */

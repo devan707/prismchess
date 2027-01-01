@@ -246,7 +246,7 @@ function keeps(e: Entry, show: Show): boolean {
   switch (show) {
     case "new": return (e.kind === "game" && e.game.tags.includes("New")) || (e.kind === "pieces" && isFresh(e.at));
     case "popular": return e.kind === "game" && e.game.tags.includes("Popular");
-    case "signature": return e.kind === "game" && e.game.tags.includes("Signature");
+    case "signature": return e.kind === "dark-prism" || (e.kind === "game" && e.game.tags.includes("Signature"));
     case "pieces": return e.kind === "pieces";
     case "showcase": return e.kind === "topic" && !!e.topic.showcase.stage;
     case "forum": return e.kind === "topic" && !e.topic.showcase.stage;

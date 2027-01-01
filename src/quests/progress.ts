@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { myBadges } from "./keep";
-import { badgesHere, bringOldRaid, levelsWon, QUESTS, underway, type Level } from "./quests";
+import { badgesHere, bringOldRaid, hasPlayedQuest, levelsWon, QUESTS, underway, type Level } from "./quests";
 import { syncSaves } from "./saves";
 import { waitingWins } from "./wins";
 
@@ -9,6 +9,8 @@ export interface QuestProgress {
   won: Record<string, Level[]>;
   /** The quests somebody is in the middle of. */
   begun: string[];
+  /** Attempts played, including ones that ended without a win. */
+  played: string[];
   /** False while a slow connection keeps the account waiting, so nothing gets called closed too soon. */
   sure: boolean;
 }
@@ -21,6 +23,7 @@ function here(badges: string[], sure: boolean): QuestProgress {
       return [q.id, [...new Set([...on, ...off])]];
     })),
     begun: QUESTS.filter((q) => underway(q.id)).map((q) => q.id),
+    played: QUESTS.filter((q) => hasPlayedQuest(q.id)).map((q) => q.id),
     sure,
   };
 }

@@ -56,6 +56,12 @@ export function SideMenu() {
             <Link to="/help" {...HERE}>Help and support</Link>
             <Link to="/more" {...HERE}>Settings and more</Link>
           </Group>
+          <Group name="Community">
+            <a href="https://www.reddit.com/r/prismchess/" target="_blank" rel="noopener noreferrer" className={ROW}>
+              <span>r/prismchess <span className="text-xs">↗</span><span className="sr-only"> (opens in a new tab)</span></span>
+            </a>
+            <p className="px-2 text-xs text-muted-foreground">Share your games and find testers on Reddit.</p>
+          </Group>
         </nav>
       </SheetContent>
     </Sheet>

@@ -31,7 +31,11 @@ export const Route = createFileRoute("/lobby")({
     links: canonical("/lobby"),
     meta: [
       { title: "Play · Prism Chess" },
-      { name: "description", content: "Pick a game: classic chess, Menagerie, Mini Chess or one that players made. Then play the computer, a friend or someone online." },
+      { name: "description", content: "Pick classic chess, player-made games or Dark Prism’s chess adventure. Play the computer, a friend or someone online." },
+      { property: "og:title", content: "Play · Prism Chess" },
+      { property: "og:description", content: "Find chess games and adventures, including Dark Prism." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: PlayPage,
@@ -105,6 +109,7 @@ function PlayPage() {
           </Section>
         </div>
         {!noGames && <PlayerGames newest={discovery?.newest ?? null} popular={discovery?.popular ?? []} pick />}
+        <Quests />
         <div id="signature" className="scroll-mt-16">
           <Section title="Signature games" more={all ? "Show fewer" : "See all"} onMore={() => setAll(!all)} moreOnPhone>
             {all ? (
@@ -123,8 +128,6 @@ function PlayPage() {
             </div>
           </Section>
         )}
-        {/* Its place isn't settled yet. It can go anywhere, this one line is all of it. */}
-        <Quests />
         <p className="px-1 text-sm text-muted-foreground">Tournaments are coming later.</p>
       </div>
     </AppShell>

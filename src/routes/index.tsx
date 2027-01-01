@@ -54,7 +54,8 @@ import { recentGames, type RecentGame } from "@/lib/recent-games";
 import { PAGE_DESCRIPTION, PAGE_TITLE, SLOGAN, SLOGAN_LINE } from "@/lib/slogan";
 import { listDiscoveryGames, listFriends, listMyPublishedGames } from "@/lib/social.functions";
 import { hasPlayedBefore } from "@/lib/tutorial-state";
-import { REALMS } from "@/quests/realms";
+import { playedRealms, REALMS } from "@/quests/realms";
+import { useQuestProgress } from "@/quests/progress";
 
 /** Home: a short welcome, or a player's own games, and under it one feed of everything. */
 export const Route = createFileRoute("/")({
@@ -101,6 +102,8 @@ interface Mine { matches: Match[]; friends: Friends; pieces: MyPiece[]; games: M
 const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 function Home() {
+  const questProgress = useQuestProgress();
+  const storyPlayed = playedRealms(questProgress).length > 0;
   const [here, setHere] = useState<Here>(NOTHING);
   const [mine, setMine] = useState<Mine | null>(null);
   const [account, setAccount] = useState<"unknown" | "none" | "guest" | "player">("unknown");
@@ -136,7 +139,7 @@ function Home() {
   // Don't tell someone to make a first piece while theirs are on the way.
   const known = account === "none" || mine !== null;
   // An account with nothing in it yet is a newcomer too, so the lessons come first there.
-  const newHere = known && matches.length + here.recent.length + here.saved.length + (mine?.pieces.length ?? 0) + (mine?.games.length ?? 0) === 0;
+  const newHere = known && !storyPlayed && matches.length + here.recent.length + here.saved.length + (mine?.pieces.length ?? 0) + (mine?.games.length ?? 0) === 0;
   // What the invitations in the feed go by. Null until it's known, so nobody is asked for what they already did.
   const did = useMemo((): Did | null => (!known ? null : {
     pieces: mine?.pieces.length ?? 0, games: (mine?.games.length ?? 0) + here.saved.length, lastPost: mine?.posting?.lastPost ?? null, showed: mine?.posting?.showed ?? false,
@@ -144,7 +147,7 @@ function Home() {
 
   return (
     <AppShell themeSwitch width="cards">
-      {here.back ? (
+      {here.back || storyPlayed ? (
         <div className="space-y-5">
           <h1 className="sr-only">Prism Chess</h1>
           {/* First until its steps are done or it's closed, whatever else has something to say. */}
@@ -181,7 +184,7 @@ function Home() {
           <Doors />
         </section>
       )}
-      <Feed player={account === "player"} people={known && here.back ? people : null} did={did} back={here.back} />
+      <Feed player={account === "player"} people={known && (here.back || storyPlayed) ? people : null} did={did} back={here.back || storyPlayed} />
     </AppShell>
   );
 }

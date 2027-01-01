@@ -10,7 +10,7 @@ export function Quests() {
   const alone = questsAlone();
   return (
     <>
-      {REALMS.map((r) => <RealmCard key={r.id} realm={r} heading="Chess Quests" />)}
+      {REALMS.map((r) => <RealmCard key={r.id} realm={r} heading={r.name} />)}
       {alone.length > 0 && (
         <Section title="More quests">
           <Row>

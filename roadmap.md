@@ -1,5 +1,11 @@
 # Roadmap
 
+## Community link and Dark Prism discovery
+- [x] Add r/prismchess to the side menu; checked on desktop and phone
+- [x] Include started Dark Prism in Your games
+- [x] Ensure Dark Prism is discoverable in Home feed and Play
+- [x] Check Dark Prism discovery and ongoing-game behavior — 30 tests pass; desktop and phone checked
+
 ## Mixed Home feed, outside games and the + button (the approved plan)
 - [x] Limits, one lasting post, ratings and the Founding makers switch
 - [x] The feed's rhythm of ten and the cards from us, with Not now
