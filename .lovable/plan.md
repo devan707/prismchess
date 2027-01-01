@@ -1,4 +1,4 @@
-# The place to create, play and share your own chess
+# The place to create, test, play and share your own chess
 
 **The goal:** anyone with a chess idea has a reason to bring it to Prism Chess, even when the game lives somewhere else.
 
@@ -17,9 +17,19 @@
 
 ## Part 1. The headline
 
-- **Home, sign-up and search results:** "Create, play, and share your own chess games and pieces."
-- **Loading screen and the site's share picture:** the shorter "Create, play, and share your own chess." The full line would be tiny on a phone.
+"Create, play, and share your own chess games and pieces." The same full line everywhere: Home, sign-up, search results, the loading screen and the site's share picture.
+
+- On the loading screen it stands on three lines, so it stays readable on a phone:
+
+```text
+  Create, play, and share
+      your own chess
+     games and pieces.
+```
+
 - The second line on Home stays: "Change the pieces, their moves and the board. Then play it with friends."
+- Under it, a small link for people who already have a game: "Already made a chess game? Show it to the community."
+- No banner on every page. Games and Dark Prism keep the whole screen.
 
 ## Part 2. Covers as a real step
 
@@ -60,15 +70,27 @@ Example for Reddit:
 
 The Showcase tab opens to all players. **Show your game** is a button there and in Community. It first asks where the game is:
 
-| | On Prism Chess | Somewhere else |
-|---|---|---|
-| What they add | Pick the game or piece | A link, and pictures or a YouTube video if they like |
-| Label | **Playable here** | **On another site** |
-| Main button | Play | "Open on itch.io", in a new tab |
-| Showcase | Yes | Yes |
-| Community feed | Yes | When it has something playable, see below |
+| | On Prism Chess | On another site | Rules or a prototype |
+|---|---|---|---|
+| What they add | Pick the game or piece | A link | The rules, in words or pictures |
+| Label | **Playable here** | **On another site** | **Still an idea** |
+| Main button | Play | "Open on itch.io", in a new tab | Read the rules |
+| Community feed | Yes | With something playable, see below | With something playable, see below |
 
-**How an outside game reaches the Community feed**
+Pictures and a YouTube video can go with all three.
+
+**One lasting page for each game**
+- The Showcase post is the game's home: what's different from chess, the rules, pictures, and everyone's comments.
+- The maker can keep improving it. An idea can get a link later, and then a version here, without losing its comments or likes.
+- If the version here plays differently, one line says how. If someone else built it, both makers are named.
+
+**Ask for testers**
+- A maker can tick **I'm looking for testers** and ask one question, such as "Is the new piece too strong?"
+- The question stands above the replies, so players know what to say.
+- Showcase can be filtered by **Playable here** and **Wants testers**.
+- Shared games on Prism Chess can ask too, through their Showcase post.
+
+**How a game from elsewhere, or an idea, reaches the Community feed**
 
 The maker adds one thing people can play here:
 - a version of the game, or
@@ -80,7 +102,7 @@ Only the maker sees this, under their own post: "Want this in the Community feed
 
 **Fair play**
 - The same game can be posted once every 7 days per player. A change in the link's ending doesn't get around it.
-- At most 2 outside games a day per player.
+- At most 2 outside games or ideas a day per player.
 - It must be your own game, or you say who made it.
 - Likes, replies, reports and blocking work as in the rest of the forum.
 - Home, New games, Popular and Game of the week stay for games on Prism Chess.
@@ -100,12 +122,24 @@ Only the maker sees this, under their own post: "Want this in the Community feed
 
 1. A new visitor reads the new headline.
 2. A maker publishes, adds a cover and copies a Reddit post without leaving the window.
-3. Someone posts a GitHub game in Showcase. It isn't in the Community feed.
-4. They add one piece. The post appears in the feed.
+3. Someone posts a GitHub game in Showcase and asks for testers. It isn't in the Community feed yet.
+4. They add one piece. The same post, with its comments, appears in the feed.
 
 I'll check each of these on phone and computer, and write an announcement as a draft for you to publish.
 
+## How we'll know it works
+
+The number to watch is how many makers get a first useful reply, and how many testers come back to try another game. The number of posts alone says little. I can look this up for you whenever you ask.
+
+## From the second opinion
+
+- **Taken:** ideas and prototypes are welcome, one lasting page per game, asking for testers, the invitation on Home, and the number to watch.
+- **Not taken:** keeping "Make your own chess." Your new line says more about what people can do here.
+- **Not now:** a separate kind of page for outside games. The Showcase post does that job, and can grow into one if makers use it.
+
 ## Optional ideas, not included
+
+- A weekly playtest: you pick one game from Wants testers, and everyone is invited to try it.
 
 - The first cover from the Wizard is free for every maker.
 - One bell notice to the 11 makers whose games have no cover.
@@ -115,16 +149,17 @@ I'll check each of these on phone and computer, and write an announcement as a d
 
 ## Technical details
 
-**Headline:** `src/lib/slogan.ts` gets the long and the short form. `PAGE_DESCRIPTION` is shortened to stay under 175 characters. Also `manifest.webmanifest`, `og-banner.jpg` (with a new version number), the drawn letters in `loading-tagline.ts`, and `tests/slogan.test.ts`.
+**Headline:** `src/lib/slogan.ts` gets the new line. `PAGE_DESCRIPTION` is shortened to stay under 175 characters. Also `manifest.webmanifest`, `og-banner.jpg` (with a new version number), the drawn letters in `loading-tagline.ts`, and `tests/slogan.test.ts`.
 
 **Publishing:** `sandbox.tsx`, `make.tsx` and `ShareMine.tsx` all end in one shared after-publish flow. It reuses `CoverEditor`, which needs the published game's id, and then `ShareDialog`.
 
 **Share kit:** a pure `src/lib/share-words.ts` builds text from the `Design`. `shareTargets` and the friend code stay, with `utm_source` added for each place.
 
 **Database, one additive migration:**
+- `forum_topics.stage` (`here`, `elsewhere` or `idea`), `forum_topics.test_question` and `forum_topics.adaptation_note`, all nullable
 - `forum_topics.outside_url`, `forum_topics.outside_key` (cleaned address for the 7-day rule) and `forum_topics.missing_rule`, all nullable
 - `published_games.original_url`, nullable
-- `check_forum_post` accepts a new `showcase` category, and keeps `outside_url` unchanged after posting
+- `check_forum_post` accepts a new `showcase` category. Only the author or staff can change the new fields, and a changed link is checked and counted like a new one
 - A trigger checks the address and both limits. Staff are exempt, as with today's limits.
 - `public_forum_topics` and `public_forum_topic` return the new fields, so signed-out readers see the same
 - No change to who can read or write
@@ -133,7 +168,7 @@ I'll check each of these on phone and computer, and write an announcement as a d
 
 **Adding a playable version:** a server function for the post's author sets `shared_game_id` or `shared_piece_id` on their own topic and refreshes `last_activity_at`. `check_shared` still verifies that it is public.
 
-**Feed rule:** leave out topics that have `outside_url`, no shared game or piece, and no `is_featured`. It applies in `feed.functions.ts` for newest and pinned posts. I'll check `latest.ts` and every other list of topics for the same rule.
+**Feed rule:** leave out Showcase topics with stage `elsewhere` or `idea`, no shared game or piece, and no `is_featured`. It applies in `feed.functions.ts` for newest and pinned posts. I'll check `latest.ts` and every other list of topics for the same rule.
 
 **Links:** address checks reuse `message-links.ts`, https only, with `noopener noreferrer nofollow ugc`.
 
