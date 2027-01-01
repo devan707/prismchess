@@ -286,4 +286,4 @@ export async function lookedOver<T extends { missing?: string }>(first: T, { sur
   return said.length ? { ...made, missing: said.join(", ").slice(0, 300) } : made;
 }
 /** One says what the other says. */
-export const alike = (a: string, b: string) => { const [x, y] = [a, b].map((s) => s.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, " ").trim()); return x.includes(y) || y.includes(x); };
+export const alike = (a: string, b: string) => { const [x, y] = [a, b].map((s) => s.normalize("NFC").toLowerCase().replace(/['’]/g, "").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim()); return !!x && !!y && (x.includes(y) || y.includes(x)); };

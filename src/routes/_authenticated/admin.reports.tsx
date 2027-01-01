@@ -12,6 +12,7 @@ import {
   adminResolveAbilityRequest,
 } from "@/lib/admin.functions";
 import { SupportTicket, type SupportMessage } from "@/components/admin/SupportTicket";
+import { MessageTranslation, ReplyTranslation } from "@/components/admin/MessageTranslation";
 import { AssignNpc } from "@/components/admin/AssignNpc";
 import { adminListSupportMessages } from "@/lib/support.functions";
 import { Button } from "@/components/ui/button";
@@ -145,7 +146,7 @@ function ReportsPage() {
                     {r.post.body}
                   </Link>
                 ) : null}
-                {r.reason ? <p className="mt-1 whitespace-pre-wrap">{r.reason}</p> : null}
+                {r.reason ? <><p dir="auto" className="mt-1 whitespace-pre-wrap">{r.reason}</p><MessageTranslation source={{ kind: "report", id: r.id }} original={r.reason} /></> : null}
                 {r.post?.hidden ? (
                   <div className="mt-2 flex gap-2">
                     <Button size="sm" onClick={() => decide(r, true)}>Put it back</Button>
@@ -245,7 +246,8 @@ function AbilityRow({ row, onResolve, onChange }: { row: AbilityReq; onResolve: 
         </div>
         <div className="text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString()}</div>
       </div>
-      <p className="whitespace-pre-wrap break-words">{row.request_text}</p>
+      <p dir="auto" className="whitespace-pre-wrap break-words">{row.request_text}</p>
+      <MessageTranslation source={{ kind: "request", id: row.id }} original={row.request_text} />
       {row.details && (
         <details>
           <summary className="flex min-h-11 cursor-pointer items-center text-xs underline underline-offset-4">What came with it</summary>
@@ -255,11 +257,13 @@ function AbilityRow({ row, onResolve, onChange }: { row: AbilityReq; onResolve: 
       {row.status === "pending" ? (
         <div className="space-y-2">
           <Textarea
+            dir="auto"
             placeholder="Reply to the player. They get a message, a bell notice and an email."
             value={note}
             onChange={(e) => setNote(e.target.value.slice(0, 1000))}
             rows={2}
           />
+          <ReplyTranslation source={{ kind: "request", id: row.id }} draft={note} onChange={setNote} />
           {row.admin_note ? (
             <p className="text-xs text-muted-foreground">Last reply: {row.admin_note}</p>
           ) : null}
