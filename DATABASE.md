@@ -75,12 +75,25 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
   to what's there, so devices add up. The numbers come from the player's device and prove nothing; chests don't depend on them.
   Both: only the owner reads them, guests keep theirs on the device, and they go with the account.
 
+### Shards
+
+- `community_chest` — one row. `community_shards()` fills it up to 10,000 on the first look in a new month, by California time
+  (`filled_for` is that month's first day). Players' gifts stay on top. `chests`, one per player, fill up from it 7 days after
+  a full one is first used. When it's low, `part_when_low()` splits it evenly until `next_fill()`. Server only.
+
+### Home
+
+- `your_games_off` — what a player took off "Your games", as keys such as `recent:builtin:…` or `game:…` (`src/lib/your-games.ts`).
+  Only the owner reads and writes it. Guests keep theirs on the device.
+
 ### Support & email
 
 - `support_messages` — sent from the form on `/help`, with or without an account. Admins only.
   Without an account, the sender's device gets a random key and only its hash is stored in
   `reply_key_hash`. The key opens the answer until `reply_until`: 90 days from the message, and at
-  least 30 from the answer. `forum_topic_id` is set when the sender also posted it in the forum.
+  least 30 from the answer. `forum_topic_id` is set when the sender also posted it in the forum. The Gatekeeper asks for
+  that after sending (`forum-ask.server.ts`), never about an account or copied work, and it goes in the Help section.
+  Whether one waits for the staff isn't stored: `support-inbox.ts` reads it from who wrote last.
 - `support_answers` — what staff wrote back. `via` is `account` (a private message and a bell notice)
   or `device` (shown on the device it was sent from; `seen_at` is when it was opened there). Admins only;
   devices read theirs through `readSupportAnswers()`, which checks the key.

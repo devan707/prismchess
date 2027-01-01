@@ -33,7 +33,7 @@ export const NPCS: readonly Npc[] = [
   {
     key: "gatekeeper", id: "24d0a648-92cf-473f-96c8-36ee5b5b3d95", username: "gatekeeper", name: "Gatekeeper",
     avatar: "piece:b:medieval-and-war/gatehouse",
-    job: "Checks what gets shared, and says what to fix when something can't go through.",
+    job: "Checks what gets shared, and says what to fix when something can't go through. Also asks if a question to us may go in the forum.",
     taste: "I like a piece that does one thing no other piece does.",
   },
 ];

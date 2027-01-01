@@ -116,6 +116,10 @@ function HelpPage() {
           <h2 id="contact" className="title-section mb-3">Contact support</h2>
           <div className="prism-panel rounded-xl border p-4 text-sm space-y-3 text-foreground/90">
             <p>Found a bug, have an idea, or need help with your account? Write to us here. You don't need an account.</p>
+            <p>
+              A question others may have too? Look in, or ask in, the{" "}
+              <Link to="/forum" search={{ section: "help" }} className="font-medium underline underline-offset-2">Help section of the forum</Link>. Questions there are answered first.
+            </p>
             <DeviceAnswerList />
             <SupportForm about={topic} />
             <p className="text-xs text-muted-foreground">

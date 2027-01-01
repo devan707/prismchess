@@ -31,7 +31,7 @@ test("the game and the database agree on what a chest holds and what comes into 
   expect(weekly).toContain(`SET size = GREATEST(size, ${SHARDS.chest}), daily = GREATEST(daily, size, ${SHARDS.chest})`);
   // The week, in the one place that has it.
   expect([...weekly.replace(/--.*$/gm, "").matchAll(/COALESCE\(NEW\.fills_at, now\(\) \+ interval '(\d+) days'\)/g)].map((m) => +m[1])).toEqual([SHARDS.days]);
-  expect(sql).toContain(`GREATEST(shards, ${SHARDS.monday})`);
+  expect(sql).toContain(`GREATEST(shards, ${SHARDS.community})`);
   // A free drawing from before is worth what a drawing took then. Nobody loses by the lower price.
   expect(sql).toContain("a.credits * 80");
   expect(SHARDS.drawing).toBeLessThanOrEqual(80);
@@ -46,8 +46,8 @@ test("the game and the database agree on what a chest holds and what comes into 
   // Nothing about what brings shards changed when the daily part did.
   const packs = (file: string) => { const from = file.lastIndexOf("  WITH packs AS ("); return file.slice(from, file.indexOf("  IF won > 0 THEN", from)); };
   expect(packs(share)).toBe(packs(free));
-  expect(share).toContain(`GREATEST(shards, ${SHARDS.monday})`);
-  expect(share).toContain(`enough_at <= ${SHARDS.monday}`);
+  expect(share).toContain(`GREATEST(shards, ${SHARDS.community})`);
+  expect(share).toContain(`enough_at <= ${SHARDS.community}`);
   // The weekly one has them too, with what 20261231130000_small_holes.sql changed: only who used shards gets the one for sharing.
   const shared = packs(share).replace("'wizard-share', 100 WHERE\n", "'wizard-share', 100 WHERE c.used > 0 AND (\n").replace("(g.made_with) AND NOT g.is_hidden)", "(g.made_with) AND NOT g.is_hidden))");
   expect(packs(weekly)).toBe(shared);
@@ -67,7 +67,7 @@ test("when a chest is full again is said without a clock, and only when there's 
   expect([168, 167.9, 60, 36, 35, 20, 2, 1, 0, -5].map(said)).toEqual(["in 7 days", "in 7 days", "in 3 days", "in 2 days", "in 35 hours", "in 20 hours", "in 2 hours", "within the hour", "within the hour", "within the hour"]);
   expect(notNow("empty", false, { fills_at: inDays(4) }, 12)).toBe("The Wizard takes 12 shards, and your chest fills up in 4 days");
   expect(notNow("empty", false, undefined, 12)).toBe("The Wizard takes 12 shards, and you don't have enough");
-  expect(notNow("empty", true, null, 12)).toBe("The community chest is empty until Monday");
+  expect(notNow("empty", true, null, 12)).toBe("The community chest is empty until players fill it, or we do on the 1st");
 });
 
 test("nothing the game says still goes by the day", () => {
@@ -99,11 +99,11 @@ test("a free week is two pieces with their drawings, or more, and a big game tak
   expect(big / SHARDS.chest).toBeGreaterThan(2);
 });
 
-test("on the busiest day the AI costs about what the community chest gets in a week", () => {
+test("on the busiest day the AI costs about what the community chest gets from us in a month", () => {
   // Real prices in cents: half a cent an ask at most, 1.7 a drawing. 800 shards are a dollar.
   expect(SHARDS.drawing / 8).toBeGreaterThan(1.7);
   const day = MAKER_LIMITS.wizard * 0.5 + MAKER_LIMITS.drawing * 1.7;
-  expect(day).toBeLessThanOrEqual((SHARDS.monday / 800) * 100);
+  expect(day).toBeLessThanOrEqual((SHARDS.community / 800) * 100);
 });
 
 test("in a month the AI can't cost more than about $90, whatever new accounts and raid packs bring", () => {

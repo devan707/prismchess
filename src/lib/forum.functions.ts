@@ -7,7 +7,7 @@ import { isReaction, readCounts, REACTIONS, type ReactionCode } from "@/lib/reac
 import { isNpc, NPCS } from "@/lib/npcs";
 import { MOST_POST_PICTURES } from "@/lib/post-media";
 import { withoutBlocked } from "@/lib/reply-tree";
-import { DARK_PRISM_CATEGORY, UPDATES_CATEGORY } from "@/lib/updates";
+import { PLAYER_SECTIONS, UPDATES_CATEGORY } from "@/lib/updates";
 import type { SharedCard } from "@/lib/shared-cards.server";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -274,7 +274,7 @@ export const createTopic = createServerFn({ method: "POST" })
         body: z.string().trim().max(8000),
         isFeatured: z.boolean().optional(),
         /** The section it goes in, when it isn't Discussions. */
-        section: z.literal(DARK_PRISM_CATEGORY).optional(),
+        section: z.enum(PLAYER_SECTIONS).optional(),
         sharedDesign: z.object({ design: z.unknown(), name: z.string().min(1).max(80) }).optional(),
         shared: Shared.optional(),
         /** A moment from one of their finished games. */

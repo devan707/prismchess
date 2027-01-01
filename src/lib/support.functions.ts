@@ -1,9 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Database } from "@/integrations/supabase/types";
 import { Body, Title } from "@/lib/forum.functions";
 import { MOST_DESIGN, aboutLines, type SupportAbout } from "@/lib/support-about";
-import { blankEmails, canGoPublic } from "@/lib/support-words";
+import { lastWords, type Said } from "@/lib/support-inbox";
+import { blankEmails, canGoPublic, type ForumAsk } from "@/lib/support-words";
+import { HELP_CATEGORY } from "@/lib/updates";
 
 export const SUPPORT_TOPICS = [
   { value: "bug", label: "Something is broken" },
@@ -105,7 +109,31 @@ export const sendSupportMessage = createServerFn({ method: "POST" })
     return { id: row.id, key };
   });
 
-/** Posts a message you sent as a forum topic too, by the forum's own rules and limits.
+/** Whether to ask if a message you just sent may go in the forum, and what would be posted. Null for one that's
+ *  better kept private. It never posts anything. */
+export const askAboutForum = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }): Promise<(ForumAsk & { /** The Gatekeeper is the one who asks. */ npc: boolean }) | null> => {
+    if (context.claims.is_anonymous) return null;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: ticket } = await supabaseAdmin
+      .from("support_messages").select("topic, message, forum_topic_id").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
+    if (!ticket || ticket.forum_topic_id || !canGoPublic(ticket.topic)) return null;
+    const { askTheGatekeeper, askWithoutHer } = await import("./forum-ask.server");
+    const plain = () => { const ask = askWithoutHer(ticket.topic, ticket.message); return ask && { ...ask, npc: false }; };
+    const [{ gateOnDuty }, { withinLimit }] = await Promise.all([import("./gatekeeper.server"), import("./rate-limit.server")]);
+    if (!(await gateOnDuty()) || !(await withinLimit(`support:ask:${context.userId}`, 10, 86_400))) return plain();
+    try {
+      const ask = await askTheGatekeeper(topicLabel(ticket.topic), ticket.message);
+      return ask && { ...ask, npc: true };
+    } catch (e) {
+      console.warn("[gatekeeper] forum question:", (e as Error).message);
+      return plain();
+    }
+  });
+
+/** Posts a message you sent as a topic in the forum's Help section too, by the forum's own rules and limits.
  *  Its own step, so a post that fails never takes the private message with it. */
 export const postSupportInForum = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -123,7 +151,7 @@ export const postSupportInForum = createServerFn({ method: "POST" })
 
     const { data: topic, error } = await context.supabase
       .from("forum_topics")
-      .insert({ title: blankEmails(data.title).slice(0, 140), body: blankEmails(data.body), author_id: context.userId })
+      .insert({ title: blankEmails(data.title).slice(0, 140), body: blankEmails(data.body), author_id: context.userId, category: HELP_CATEGORY })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
@@ -202,6 +230,42 @@ function reachOf(r: { user_id: string | null; reply_key_hash: string | null; rep
   return r.user_id ? "account" : "none";
 }
 
+interface Open { id: string; user_id: string | null; status: string; forum_topic: { id: string } | null; answers: { via: string }[] }
+
+/** What was said about the open messages outside of them: in the private conversation an answer went to, and in
+ *  the forum. Only for who can read the messages at all. */
+async function saidSince(ctx: { supabase: SupabaseClient<Database>; userId: string }, tickets: Open[]) {
+  const open = tickets.filter((t) => t.status === "open" && t.user_id);
+  const said = new Map<string, Said[]>(), threads = new Map<string, string>();
+  const add = (id: string, s: Said) => said.set(id, [...(said.get(id) ?? []), s]);
+  const posted = open.filter((t) => t.forum_topic), written = open.filter((t) => t.answers.some((a) => a.via === "account"));
+  if (posted.length) {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: staff }, { data: replies }] = await Promise.all([
+      supabaseAdmin.from("user_roles").select("user_id").in("role", ["admin", "moderator"]),
+      supabaseAdmin.from("forum_replies").select("topic_id, author_id, created_at").in("topic_id", posted.map((t) => t.forum_topic!.id)).eq("is_hidden", false).order("created_at", { ascending: false }).limit(1000),
+    ]);
+    const isStaff = new Set((staff ?? []).map((s) => s.user_id));
+    for (const t of posted) for (const r of replies ?? []) {
+      if (r.topic_id !== t.forum_topic!.id) continue;
+      if (r.author_id === t.user_id) add(t.id, { at: r.created_at, staff: false });
+      else if (isStaff.has(r.author_id)) add(t.id, { at: r.created_at, staff: true });
+    }
+  }
+  // Each conversation once, however many messages somebody sent.
+  const people = [...new Set(written.map((t) => t.user_id!))].filter((p) => p !== ctx.userId);
+  await Promise.all(people.map(async (player) => {
+    const [user_a, user_b] = ctx.userId < player ? [ctx.userId, player] : [player, ctx.userId];
+    const { data: thread } = await ctx.supabase.from("dm_threads").select("id").eq("user_a", user_a).eq("user_b", user_b).maybeSingle();
+    if (!thread) return;
+    threads.set(player, thread.id);
+    const { data: last } = await ctx.supabase.from("dm_messages").select("sender_id, created_at").eq("thread_id", thread.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    // Who wrote last is all it takes to know whose turn it is.
+    if (last) for (const t of written) if (t.user_id === player) add(t.id, { at: last.created_at, staff: last.sender_id === ctx.userId });
+  }));
+  return { said, threads };
+}
+
 // Only admins can read these rows, so a non-admin gets an empty list.
 export const adminListSupportMessages = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -221,8 +285,12 @@ export const adminListSupportMessages = createServerFn({ method: "GET" })
     const names = new Map((profs ?? []).map((p) => [p.id, p.username]));
     // Only for who can see the messages at all.
     const tagged = data?.length ? await (await import("./support-about.server")).withAbout().catch(() => new Set<string>()) : new Set<string>();
+    const since = data?.length ? await saidSince(context, data).catch(() => null) : null;
     return (data ?? []).map(({ reply_key_hash, ...r }) => ({
       ...r,
+      ...lastWords(r.answers.map((a) => a.created_at), since?.said.get(r.id) ?? []),
+      /** The private conversation the answer went to, when it's the reader's own. */
+      thread: (r.user_id && since?.threads.get(r.user_id)) ?? null,
       username: r.user_id ? (names.get(r.user_id) ?? null) : null,
       reach: reachOf({ ...r, reply_key_hash }),
       /** A game or a piece came with it. */

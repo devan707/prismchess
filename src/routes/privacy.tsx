@@ -177,7 +177,9 @@ function PrivacyPage() {
             about go to an AI service reached through Lovable. We don&rsquo;t send your name, your email or
             anything else about your account. You can always ask for a person instead. One of them, the
             Gatekeeper, checks shared pieces and games by fixed rules, with no AI service, and hides one
-            with a fault until its maker fixes it.
+            with a fault until its maker fixes it. When you write to support with an account, and it isn&rsquo;t about your account or
+            copied work, the same AI service reads your message for her, so she can ask whether it may go in the
+            forum too. Nothing is posted unless you say so, and you see it first.
           </li>
           <li>
             <strong>Payments:</strong> Stripe, only when you give to the community chest. We send it your

@@ -3,6 +3,13 @@ export const UPDATES_CATEGORY = "updates";
 /** The forum section about the realm. Players can start topics in it, see check_forum_post in the database. */
 export const DARK_PRISM_CATEGORY = "dark-prism";
 
+/** Where players ask questions that others may have too. They can start topics in it as well. */
+export const HELP_CATEGORY = "help";
+/** The sections a player can start a topic in, besides Discussions. */
+export const PLAYER_SECTIONS = [DARK_PRISM_CATEGORY, HELP_CATEGORY] as const;
+export type PlayerSection = (typeof PLAYER_SECTIONS)[number];
+export const playerSection = (s: unknown): PlayerSection | undefined => PLAYER_SECTIONS.find((x) => x === s);
+
 export const UPDATE_KINDS = [
   { value: "update", label: "What's new" },
   { value: "asked", label: "You asked, we made it" },

@@ -1,25 +1,25 @@
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { PostingAs } from "@/components/forum/parts";
+import { useEffect, useRef, useState } from "react";
+import { ForumQuestion } from "@/components/support/ForumQuestion";
 import { TagWork, tagsFor, type Tagged } from "@/components/support/TagWork";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { joinPath, useForumViewer } from "@/lib/forum-viewer";
 import { answerGoes, deviceCanKeep, keepSupportKey, saveSupportDraft, takeSupportDraft } from "@/lib/support-device";
-import { SUPPORT_TOPICS, postSupportInForum, sendSupportMessage } from "@/lib/support.functions";
-import { blankEmails, canGoPublic, errorText, titleFrom } from "@/lib/support-words";
+import { SUPPORT_TOPICS, sendSupportMessage } from "@/lib/support.functions";
+import { canGoPublic, errorText } from "@/lib/support-words";
 
 type Topic = (typeof SUPPORT_TOPICS)[number]["value"];
 interface Sent {
   id: string;
   /** Where an answer goes, in words. */
   answer: string;
-  post: { title: string; body: string } | null;
+  /** Worth asking if it may go in the forum too. */
+  ask: boolean;
 }
 
 /** Reaches a person. Works with or without an account. */
@@ -36,10 +36,6 @@ export function SupportForm({ about }: { about?: Topic }) {
   const [replyEmail, setReplyEmail] = useState("");
   const [tagged, setTagged] = useState<Tagged>({});
   const [website, setWebsite] = useState("");
-  const [wantsPost, setWantsPost] = useState(false);
-  // Null while they follow the message. Set once someone changes them by hand.
-  const [title, setTitle] = useState<string | null>(null);
-  const [post, setPost] = useState<string | null>(null);
   const [me, setMe] = useState<{ name: string } | null>(null);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
@@ -56,9 +52,6 @@ export function SupportForm({ about }: { about?: Topic }) {
     setMessage(left.message);
     setReplyEmail(left.replyEmail);
     setTagged(left.tagged ?? {});
-    setWantsPost(left.forum);
-    setTitle(left.title);
-    setPost(left.post);
     form.current?.scrollIntoView({ block: "start" });
   }, []);
 
@@ -75,17 +68,11 @@ export function SupportForm({ about }: { about?: Topic }) {
     });
   }, [viewer]);
 
-  const mayPost = canGoPublic(topic);
-  const posting = mayPost && wantsPost && viewer === "player";
-  const postTitle = title ?? titleFrom(message);
-  const postBody = post ?? blankEmails(message);
-  const postReady = postTitle.trim().length >= 3 && !!postBody.trim();
-
   const signIn = (words: string) => (
     <Link
       to={joinPath(viewer) as never}
       search={{ redirect: "/help" } as never}
-      onClick={() => saveSupportDraft({ topic, message, replyEmail, tagged, forum: wantsPost, title, post })}
+      onClick={() => saveSupportDraft({ topic, message, replyEmail, tagged })}
       className="font-medium underline underline-offset-2"
     >
       {words}
@@ -105,7 +92,7 @@ export function SupportForm({ about }: { about?: Topic }) {
       setSent({
         id,
         answer: answerGoes(hasAccount, here, mail),
-        post: posting ? { title: postTitle.trim(), body: postBody.trim() } : null,
+        ask: viewer === "player" && canGoPublic(topic),
       });
     } catch (err) {
       setError(errorText(err));
@@ -118,9 +105,6 @@ export function SupportForm({ about }: { about?: Topic }) {
     setSent(null);
     setMessage("");
     setTagged({});
-    setWantsPost(false);
-    setTitle(null);
-    setPost(null);
     openedAt.current = Date.now();
   };
 
@@ -129,7 +113,7 @@ export function SupportForm({ about }: { about?: Topic }) {
       <div ref={thanks} className="space-y-3" role="status">
         <p>Thanks, we got your message. A person reads every one.</p>
         {sent.answer && <p>{sent.answer}</p>}
-        {sent.post && <ForumPost id={sent.id} post={sent.post} />}
+        {sent.ask && <ForumQuestion key={sent.id} id={sent.id} me={me} />}
         <Button variant="outline" onClick={again}>Send another</Button>
       </div>
     );
@@ -170,35 +154,11 @@ export function SupportForm({ about }: { about?: Topic }) {
 
       {topic !== "account" && <TagWork value={tagged} onChange={setTagged} hasAccount={hasAccount} />}
 
-      {mayPost && (
-        <div className="space-y-3">
-          <label className="flex min-h-11 cursor-pointer items-center gap-2">
-            <Checkbox checked={wantsPost} onCheckedChange={(v) => setWantsPost(v === true)} />
-            Also post this in the forum
-          </label>
-          {wantsPost && viewer && viewer !== "player" && (
-            <p className="rounded-lg border border-primary/40 bg-primary/5 p-3">
-              {viewer === "setup"
-                ? <>Pick a player name before you post. {signIn("Finish my account")}.</>
-                : <>Posting needs a free account. {signIn("Sign in or join")}.</>}{" "}
-              Your message waits here. You can also send it now, just to us.
-            </p>
-          )}
-          {posting && (
-            <div className="space-y-3 rounded-lg border border-primary/40 bg-primary/5 p-3">
-              <p>This is what other players will see. Change it as you like.</p>
-              <div className="space-y-1.5">
-                <Label htmlFor="support-post-title">Title</Label>
-                <Input id="support-post-title" value={postTitle} onChange={(e) => setTitle(e.target.value)} required minLength={3} maxLength={140} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="support-post">Post</Label>
-                <Textarea id="support-post" value={postBody} onChange={(e) => setPost(e.target.value)} rows={4} required maxLength={3000} />
-              </div>
-              <PostingAs me={me} />
-            </div>
-          )}
-        </div>
+      {canGoPublic(topic) && viewer && viewer !== "player" && (
+        <p className="rounded-lg border border-primary/40 bg-primary/5 p-3">
+          Questions in the forum are answered first, and posting there needs a free account.{" "}
+          {signIn(viewer === "setup" ? "Finish my account" : "Sign in or join")}. Your message waits here. You can also send it now, just to us.
+        </p>
       )}
 
       {viewer && (
@@ -231,44 +191,9 @@ export function SupportForm({ about }: { about?: Topic }) {
         <input id="support-website" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
       </div>
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-      <Button type="submit" disabled={sending || (posting && !postReady)}>
-        {sending ? "Sending" : posting ? "Send and post" : "Send message"}
+      <Button type="submit" disabled={sending}>
+        {sending ? "Sending" : "Send message"}
       </Button>
     </form>
-  );
-}
-
-/** The forum post goes after the message, so a problem here never loses the message. */
-function ForumPost({ id, post }: { id: string; post: { title: string; body: string } }) {
-  const publish = useServerFn(postSupportInForum);
-  const [state, setState] = useState<{ topicId?: string; why?: string } | null>(null);
-  const begun = useRef(false);
-
-  const run = async () => {
-    setState(null);
-    try {
-      setState({ topicId: (await publish({ data: { id, ...post } })).topicId });
-    } catch (e) {
-      setState({ why: errorText(e) });
-    }
-  };
-  useEffect(() => {
-    if (begun.current) return;
-    begun.current = true;
-    void run();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  let line: ReactNode = "Posting it in the forum…";
-  if (state?.topicId) {
-    line = <>It's in the forum too. <Link to="/forum/$topicId" params={{ topicId: state.topicId }} className="font-medium underline underline-offset-2">See your post</Link></>;
-  } else if (state) {
-    line = <>It isn't in the forum yet. {state.why}</>;
-  }
-  return (
-    <div className="space-y-2">
-      <p>{line}</p>
-      {state?.why && <Button size="sm" className="min-h-11" onClick={() => void run()}>Try the forum again</Button>}
-    </div>
   );
 }

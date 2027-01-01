@@ -1,14 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { ChevronRight, Pencil, Plus, X } from "@/components/icons";
 import { GameCover } from "@/components/GameCover";
 import { menuPicture, pictureOf } from "@/components/menuPicture";
 import { Button } from "@/components/ui/button";
-import { goingOn, nameOf, opponentOf, type Match } from "@/lib/home";
+import type { SavedGame } from "@/game/library";
+import { nameOf, opponentOf, type Match } from "@/lib/home";
 import { startOf } from "@/lib/playable";
 import { coversOf } from "@/lib/post.functions";
 import { coverUrl, myPrivateGames, type PrivateGame } from "@/lib/private-games";
 import type { RecentGame } from "@/lib/recent-games";
-import { Row, Section } from "./Section";
+import { gamesOff, loadGamesOff, madeGames, playedGames, saveGamesOff, withGame, type Made, type Played } from "@/lib/your-games";
+import type { MyGame } from "./MadeByYou";
+import { Row } from "./Section";
 
 /** The covers of the shared games among these, by their id. */
 function useCovers(games: RecentGame[]) {
@@ -47,47 +52,144 @@ function usePrivateGames(signedIn: boolean) {
   return games;
 }
 
-/** Games in progress, your move first, then your private ones, then what you played on this device. */
-export function YourGames({ matches, recent, signedIn }: { matches: Match[]; recent: RecentGame[]; signedIn: boolean }) {
-  const going = goingOn(matches).slice(0, 8);
-  const again = recent.slice(0, 3);
-  const coverOf = useCovers(again);
+type Tab = "recent" | "made";
+
+/** What a player plays and what they made, with a pencil to take games off it. Taking one off hides it here only. */
+export function YourGames({ matches, recent, made, drafts, signedIn }: {
+  matches: Match[]; recent: RecentGame[]; /** The games they shared. */ made: MyGame[]; drafts: SavedGame[]; signedIn: boolean;
+}) {
+  const [off, setOff] = useState<string[]>(gamesOff);
+  const [picked, setPicked] = useState<Tab | null>(null);
+  const [editing, setEditing] = useState(false);
   const own = usePrivateGames(signedIn);
-  const count = going.length + own.length + again.length;
-  if (count === 0) return null;
-  const alone = count === 1;
-  return (
-    <Section title="Your games" to={signedIn ? "/multiplayer" : undefined}>
-      <Row wide={alone ? undefined : "lg:grid-cols-6"}>
-        {going.map(({ m, line, mine }) => (
-          <Link
-            key={m.id}
-            to="/multiplayer/$matchId"
-            params={{ matchId: m.id }}
-            className={`${TILE(alone)} ${mine ? "prism-edge" : ""} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
-          >
-            <Tile name={m.design_name} src={pictureOf(m.picture)} alone={alone} who={nameOf(opponentOf(m)) ? `vs ${nameOf(opponentOf(m))}` : m.status === "open" ? "Tap to send the link" : "vs a guest"}>
-              <span className="text-sm font-semibold">{line}</span>
-            </Tile>
-          </Link>
-        ))}
-        {own.map((g) => (
-          <Link
-            key={g.id}
-            to="/own/$id"
-            params={{ id: g.id }}
-            aria-label={`Play ${g.name}`}
-            className={`${TILE(alone)} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
-          >
-            <Tile name={g.name} src={g.src} who="Only you can see this" alone={alone}>
-              <span className="text-sm font-semibold">Play</span>
-            </Tile>
-          </Link>
-        ))}
-        {again.map((g) => <Again key={g.id} game={g} src={coverOf(g.id)} alone={alone} />)}
-      </Row>
-    </Section>
+  const played = playedGames(matches, recent, off), mine = madeGames(made, drafts, off);
+  const ownShown = own.filter((g) => !off.includes(`own:${g.id}`)), ownHidden = own.filter((g) => off.includes(`own:${g.id}`));
+  const coverOf = useCovers([...played.shown, ...(editing ? played.hidden : [])].flatMap((p) => (p.kind === "again" ? [p.game] : [])).slice(0, 12));
+  // What the account knows counts. Until then it's what this device remembers.
+  useEffect(() => {
+    if (!signedIn) return;
+    let alive = true;
+    loadGamesOff().then((list) => { if (alive && list) setOff(list); }).catch(() => { /* the device's list does */ });
+    return () => { alive = false; };
+  }, [signedIn]);
+
+  const madeCount = mine.shown.length + ownShown.length, all = played.shown.length + played.hidden.length + mine.shown.length + mine.hidden.length + own.length;
+  if (all === 0) return null;
+  const tab = picked ?? (played.shown.length || !madeCount ? "recent" : "made");
+  const put = (key: string, show: boolean) => {
+    const before = off, now = withGame(off, key, show);
+    setOff(now);
+    saveGamesOff(now).catch((e: Error) => { setOff(before); toast.error(e.message); });
+  };
+  const count = tab === "recent" ? played.shown.length : madeCount;
+  const alone = count === 1 && !editing;
+  const edit = (key: string, name: string, hidden = false, stays = false): Edit | undefined => (editing ? { name, hidden, stays, onPut: () => put(key, hidden) } : undefined);
+
+  const playedTile = (p: Played, hidden = false) => {
+    if (p.kind === "again") return <Again key={p.key} game={p.game} src={coverOf(p.game.id)} alone={alone} edit={edit(p.key, p.game.name, hidden)} />;
+    const { m, line, mine: myMove } = p.going, who = nameOf(opponentOf(m));
+    return (
+      <Box key={p.key} alone={alone} edge={myMove} edit={edit(p.key, m.design_name, hidden, myMove)} link={{ to: "/multiplayer/$matchId", params: { matchId: m.id } }}>
+        <Tile name={m.design_name} src={pictureOf(m.picture)} alone={alone} who={who ? `vs ${who}` : m.status === "open" ? "Tap to send the link" : "vs a guest"}>
+          <span className="text-sm font-semibold">{line}</span>
+        </Tile>
+      </Box>
+    );
+  };
+  const madeTile = (g: Made, hidden = false) => {
+    const shared = g.kind === "shared", { name } = g.game;
+    return (
+      <Box key={g.key} alone={alone} edit={edit(g.key, name, hidden)}>
+        <Tile name={name} src={shared ? g.game.cover_url ?? undefined : undefined} who={shared ? "Shared with everyone" : "Only on this device"} alone={alone}>
+          {!editing && (
+            <span className="flex max-w-56 gap-2">
+              <Button asChild size="sm" variant="secondary" className="min-h-11 flex-1"><Link {...startOf(shared ? `published:${g.game.slug}` : `saved:${g.game.id}`)} aria-label={`Play ${name}`}>Play</Link></Button>
+              {shared && <Button asChild size="sm" variant="outline" className="min-h-11 flex-1"><Link to="/g/$slug" params={{ slug: g.game.slug }} aria-label={`View ${name}`}>View</Link></Button>}
+            </span>
+          )}
+        </Tile>
+      </Box>
+    );
+  };
+  const ownTile = (g: (typeof own)[number], hidden = false) => (
+    <Box key={g.id} alone={alone} edit={edit(`own:${g.id}`, g.name, hidden)} link={{ to: "/own/$id", params: { id: g.id } }} label={`Play ${g.name}`}>
+      <Tile name={g.name} src={g.src} who="Only you can see this" alone={alone}><span className="text-sm font-semibold">Play</span></Tile>
+    </Box>
   );
+
+  const title = "title-section inline-flex min-h-11 items-center gap-0.5";
+  return (
+    <section className="space-y-2" aria-labelledby="your-games">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
+        <div className="flex items-center">
+          <h2 id="your-games" className="title-section">
+            {signedIn ? <Link to="/multiplayer" className={title}>Your games <ChevronRight className="h-4 w-4 text-primary" aria-hidden /></Link> : <span className={title}>Your games</span>}
+          </h2>
+          {!editing && (
+            <button type="button" aria-label="Edit your games" onClick={() => setEditing(true)} className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Pencil className="h-4 w-4" aria-hidden />
+            </button>
+          )}
+        </div>
+        <div role="group" aria-label="Which of your games to show" className="flex gap-1">
+          <button type="button" className="pick px-2.5" aria-pressed={tab === "recent"} onClick={() => setPicked("recent")}>Recent</button>
+          <button type="button" className="pick px-2.5" aria-pressed={tab === "made"} onClick={() => setPicked("made")}>Made by you</button>
+        </div>
+      </div>
+      {editing && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/40 bg-primary/5 py-1 pl-3 pr-1">
+          <p className="min-w-0 text-sm">Pick what shows here. Nothing gets deleted.</p>
+          <Button size="sm" className="min-h-11 shrink-0" onClick={() => setEditing(false)}>Done</Button>
+        </div>
+      )}
+      {count === 0 && !(editing && (tab === "recent" ? played.hidden.length : mine.hidden.length + ownHidden.length)) ? (
+        <div className="prism-panel flex items-center gap-3 rounded-xl border p-4">
+          <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+            {tab === "recent" ? (played.hidden.length ? "You took everything off. Tap the pencil to put games back." : "Games you play show up here.")
+              : mine.hidden.length + ownHidden.length ? "You took everything off. Tap the pencil to put games back." : "You haven't made a game yet."}
+          </p>
+          {tab === "recent" ? <Button asChild variant="outline"><Link to="/lobby">Play</Link></Button> : <Button asChild variant="outline"><Link to="/create">Make a game</Link></Button>}
+        </div>
+      ) : (
+        <Row key={tab} wide={alone ? undefined : "lg:grid-cols-6"}>
+          {tab === "recent" ? (
+            <>{played.shown.map((p) => playedTile(p))}{editing && played.hidden.map((p) => playedTile(p, true))}</>
+          ) : (
+            <>
+              {ownShown.map((g) => ownTile(g))}{mine.shown.map((g) => madeTile(g))}
+              {editing && <>{ownHidden.map((g) => ownTile(g, true))}{mine.hidden.map((g) => madeTile(g, true))}</>}
+            </>
+          )}
+        </Row>
+      )}
+    </section>
+  );
+}
+
+interface Edit { name: string; hidden: boolean; /** It waits on the player, so it can't go. */ stays: boolean; onPut: () => void }
+
+/** The card of one game. While editing it leads nowhere, and its button takes it off or puts it back. */
+function Box({ alone, edge, edit, link, label, children }: {
+  alone: boolean; edge?: boolean; edit?: Edit | undefined; link?: { to: string; params: Record<string, string> }; label?: string; children: ReactNode;
+}) {
+  const look = `${TILE(alone)} ${edge ? "prism-edge" : ""}`;
+  if (edit) {
+    return (
+      <div className={`${look} relative`}>
+        <div className={`flex flex-1 flex-col ${edit.hidden ? "opacity-45" : ""}`}>{children}</div>
+        {edit.stays ? <p className="px-3 pb-3 text-xs text-muted-foreground">Stays while it&rsquo;s your turn</p> : (
+          <div className="px-3 pb-3">
+            <Button size="sm" variant={edit.hidden ? "secondary" : "outline"} className="min-h-11 w-full" onClick={edit.onPut} aria-label={`${edit.hidden ? "Put back" : "Take off"} ${edit.name}`}>
+              {edit.hidden ? <><Plus aria-hidden /> Put back</> : <><X aria-hidden /> Take off</>}
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  }
+  return link
+    ? <Link to={link.to as never} params={link.params as never} aria-label={label} className={`${look} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}>{children}</Link>
+    : <div className={look}>{children}</div>;
 }
 
 const TILE = (alone: boolean) =>
@@ -105,14 +207,16 @@ function Tile({ name, src, who, alone, children }: { name: string; src?: string;
   );
 }
 
-function Again({ game, src, alone }: { game: RecentGame; src?: string; alone: boolean }) {
+function Again({ game, src, alone, edit }: { game: RecentGame; src?: string; alone: boolean; edit?: Edit | undefined }) {
   return (
-    <div className={TILE(alone)}>
+    <Box alone={alone} edit={edit}>
       <Tile name={game.name} src={src} who={game.both ? "Both sides here" : "vs the computer"} alone={alone}>
-        <Button asChild size="sm" variant="secondary" className="min-h-11 w-full max-w-48">
-          <Link {...startOf(game.id)} aria-label={`Play ${game.name} again`}>Play again</Link>
-        </Button>
+        {!edit && (
+          <Button asChild size="sm" variant="secondary" className="min-h-11 w-full max-w-48">
+            <Link {...startOf(game.id)} aria-label={`Play ${game.name} again`}>Play again</Link>
+          </Button>
+        )}
       </Tile>
-    </div>
+    </Box>
   );
 }
