@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ImagePlus } from "@/components/icons";
 import { toast } from "sonner";
+import { CoverName } from "@/components/GameCover";
 import { HouseRulesLink } from "@/components/HouseRulesLink";
 import { Shards } from "@/components/levels/Shards";
 import { OwnWork } from "@/components/art/OwnWork";
@@ -22,15 +23,17 @@ type ArtKind = Exclude<AnyKind, "look" | "post">;
 
 const SETUP: Record<ArtKind, { title: string; help: string; width: number; height: number; type: "image/png" | "image/jpeg" }> = {
   piece: { title: "Your piece", help: "Drag to move it, slide to resize it.", width: 300, height: 300, type: "image/png" },
-  cover: { title: "Your cover", help: "Drag to choose what shows.", width: 1200, height: 630, type: "image/jpeg" },
+  cover: { title: "Your cover", help: "Drag to choose what shows, and use Size to zoom in.", width: 1200, height: 630, type: "image/jpeg" },
   avatar: { title: "Your picture", help: "Drag to choose what shows.", width: 512, height: 512, type: "image/jpeg" },
 };
 const MAX_ZOOM = 8;
 const { finish } = findSet(DEFAULT_SET)!;
 
 /** Button that asks for a photo or drawing, then opens the editor on it. */
-export function ArtPickButton({ kind, onDone, label, takes, busy, free = false, variant = "outline", className = "" }: {
+export function ArtPickButton({ kind, name, onDone, label, takes, busy, free = false, variant = "outline", className = "" }: {
   kind: ArtKind;
+  /** The game's name, shown where it lands on a cover. */
+  name?: string;
   onDone: (art: EditedArt) => void | Promise<void>;
   label: string;
   /** Said after the shard it costs. */
@@ -68,6 +71,7 @@ export function ArtPickButton({ kind, onDone, label, takes, busy, free = false, 
       {source && (
         <ArtEditor
           kind={kind}
+          {...(name ? { name } : {})}
           source={source}
           onClose={() => setSource(null)}
           onDone={(art) => { setSource(null); void onDone(art); }}
@@ -77,8 +81,8 @@ export function ArtPickButton({ kind, onDone, label, takes, busy, free = false, 
   );
 }
 
-export function ArtEditor({ kind, source, black, onClose, onDone, drawn }: {
-  kind: ArtKind; source: HTMLCanvasElement; onClose: () => void; onDone: (art: EditedArt) => void;
+export function ArtEditor({ kind, name, source, black, onClose, onDone, drawn }: {
+  kind: ArtKind; name?: string; source: HTMLCanvasElement; onClose: () => void; onDone: (art: EditedArt) => void;
   /** The same figure for Black. It moves along with the White one. */
   black?: HTMLCanvasElement;
   /** The game drew it for them, so there is nothing to tick. */
@@ -188,31 +192,35 @@ export function ArtEditor({ kind, source, black, onClose, onDone, drawn }: {
       <DialogContent className="sm:max-w-md max-h-[92dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">{setup.title}</DialogTitle>
-          <DialogDescription>{setup.help}</DialogDescription>
+          <DialogDescription>{setup.help}{kind === "cover" && !drawn && " Keep faces near the middle, and leave your game's name out of the picture. We add it for you."}</DialogDescription>
         </DialogHeader>
 
-        <canvas
-          ref={frame}
-          width={kind === "cover" ? 1000 : 600}
-          height={kind === "cover" ? 525 : 600}
-          tabIndex={0}
-          role="img"
-          aria-label="Your picture in its frame. Use the arrow keys to move it."
-          className={`mx-auto w-full touch-none select-none cursor-move border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-            kind === "cover" ? "" : "max-w-64"} ${kind === "avatar" ? "rounded-full" : "rounded-md"}`}
-          style={isPiece ? {
-            background: "repeating-conic-gradient(var(--board-dark) 0 25%, var(--board-light) 0 50%) 0 0 / 100% 100%",
-          } : undefined}
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-          }}
-          onPointerMove={onMove}
-          onPointerUp={lift}
-          onPointerCancel={lift}
-          onWheel={(e) => setView((v) => hold({ ...v, zoom: v.zoom * (e.deltaY < 0 ? 1.08 : 0.93) }))}
-          onKeyDown={nudge}
-        />
+        <div className="@container relative">
+          <canvas
+            ref={frame}
+            width={kind === "cover" ? 1000 : 600}
+            height={kind === "cover" ? 525 : 600}
+            tabIndex={0}
+            role="img"
+            aria-label="Your picture in its frame. Use the arrow keys to move it."
+            className={`mx-auto w-full touch-none select-none cursor-move border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              kind === "cover" ? "" : "max-w-64"} ${kind === "avatar" ? "rounded-full" : "rounded-md"}`}
+            style={isPiece ? {
+              background: "repeating-conic-gradient(var(--board-dark) 0 25%, var(--board-light) 0 50%) 0 0 / 100% 100%",
+            } : undefined}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            }}
+            onPointerMove={onMove}
+            onPointerUp={lift}
+            onPointerCancel={lift}
+            onWheel={(e) => setView((v) => hold({ ...v, zoom: v.zoom * (e.deltaY < 0 ? 1.08 : 0.93) }))}
+            onKeyDown={nudge}
+          />
+          {/* Where the name lands on the card, so they can keep what matters clear of it. */}
+          {kind === "cover" && name && <div aria-hidden className="pointer-events-none"><CoverName name={name} className="rounded-b-md" /></div>}
+        </div>
 
         <Slider
           label="Size"

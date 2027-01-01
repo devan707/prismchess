@@ -103,7 +103,7 @@ export function DrawnCover({ gameId, gameName, saving, onDone, freeFirst = false
         <ShardsLeft chest={chest} none={none} />
       </form>
       {chest && none && <MoreShards chest={chest} className="max-w-md" />}
-      {source && <ArtEditor drawn kind="cover" source={source} onClose={() => setSource(null)} onDone={(art) => { setSource(null); onDone(art); }} />}
+      {source && <ArtEditor drawn kind="cover" name={gameName} source={source} onClose={() => setSource(null)} onDone={(art) => { setSource(null); onDone(art); }} />}
     </div>
   );
 }

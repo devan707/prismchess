@@ -94,10 +94,11 @@ export function CoverEditor({ gameId, gameName, bare, onCover, onPublished }: { 
         <p className="text-sm text-muted-foreground">Add a picture for the card and for when people share your game. The name goes on it by itself.</p>
         </>
       )}
+      <p className="text-sm text-muted-foreground">Best size: a wide picture, 1200 × 630. Any other shape works too: you choose which part shows. Leave your game's name out of the picture.</p>
       <ArtStatusNote status={cover?.status} why={cover?.why} again={cover?.again} wizard />
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" className="min-h-11" aria-expanded={drawing} onClick={() => setDrawing(!drawing)}><Sparkles /> Have the Wizard draw it</Button>
-        <ArtPickButton kind="cover" label="Use my own picture" free={deal.freeUpload} busy={busy} onDone={(art) => save(art)} />
+        <ArtPickButton kind="cover" name={gameName} label="Use my own picture" free={deal.freeUpload} busy={busy} onDone={(art) => save(art)} />
         {cover && (
           <Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={clear}><X className="h-4 w-4 mr-1" /> Remove</Button>
         )}

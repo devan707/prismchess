@@ -20,7 +20,7 @@ function hueOf(id: string): number {
  *  stays as it is there, and the name stands under it.
  *
  *  Give it its shape with a class, such as `aspect-[4/3]`. */
-export function GameCover({ name, id, src, as: Name = "h3", lines = 2, corner, className, position, art }: {
+export function GameCover({ name, id, src, as: Name = "h3", lines = 2, corner, className, position, art, bare }: {
   name: string;
   /** Picks the color of a cover with no picture. */
   id: string;
@@ -35,6 +35,8 @@ export function GameCover({ name, id, src, as: Name = "h3", lines = 2, corner, c
   position?: string;
   /** Something drawn in place of a picture. */
   art?: ReactNode;
+  /** The picture alone. Write the name next to it. */
+  bare?: boolean;
 }) {
   // Castle Siege is a shared game with a picture of ours.
   const ours = !src && /castle siege/i.test(name) ? menuPicture("castle-siege") : undefined;
@@ -56,19 +58,26 @@ export function GameCover({ name, id, src, as: Name = "h3", lines = 2, corner, c
       )}
       {art}
       {corner && <span className="absolute right-2 top-2 rounded bg-black/65 px-1.5 py-0.5 text-xs font-medium text-white light:bg-white/85 light:text-[#20212f]">{corner}</span>}
-      <span className="absolute inset-x-0 bottom-0 cover-shade px-[5cqw] pb-[4cqw] pt-[13cqw]">
-        <Name
-          className="cover-name w-full break-words"
-          style={{
-            fontSize: `min(${coverNameSize(name, lines)}cqw, 2.75rem)`,
-            // Under a picture a name takes as little of its height as it can.
-            "--under": `min(${coverNameSize(name, Math.min(lines, 2))}cqw, 2.75rem)`,
-            WebkitLineClamp: lines + 1,
-          } as CSSProperties}
-        >
-          {name}
-        </Name>
-      </span>
+      {!bare && <CoverName name={name} as={Name} lines={lines} />}
+    </span>
+  );
+}
+
+/** The name across the bottom of a cover. Its parent is the cover: `@container relative`. */
+export function CoverName({ name, as: Name = "span", lines = 2, className }: { name: string; as?: "h2" | "h3" | "span" | "p"; lines?: number; className?: string }) {
+  return (
+    <span className={cn("absolute inset-x-0 bottom-0 cover-shade px-[5cqw] pb-[4cqw] pt-[13cqw]", className)}>
+      <Name
+        className="cover-name w-full break-words"
+        style={{
+          fontSize: `min(${coverNameSize(name, lines)}cqw, 2.75rem)`,
+          // Under a picture a name takes as little of its height as it can.
+          "--under": `min(${coverNameSize(name, Math.min(lines, 2))}cqw, 2.75rem)`,
+          WebkitLineClamp: lines + 1,
+        } as CSSProperties}
+      >
+        {name}
+      </Name>
     </span>
   );
 }
