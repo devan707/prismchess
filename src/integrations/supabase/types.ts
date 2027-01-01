@@ -1603,6 +1603,7 @@ export type Database = {
           id: string
           kind: string
           liked: boolean
+          note: string | null
           npc_id: string
           options: Json | null
           picked: string | null
@@ -1628,6 +1629,7 @@ export type Database = {
           id?: string
           kind: string
           liked?: boolean
+          note?: string | null
           npc_id: string
           options?: Json | null
           picked?: string | null
@@ -1652,6 +1654,7 @@ export type Database = {
           id?: string
           kind?: string
           liked?: boolean
+          note?: string | null
           npc_id?: string
           options?: Json | null
           picked?: string | null
@@ -1673,6 +1676,59 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      npc_rules: {
+        Row: {
+          active: boolean
+          body: string
+          created_at: string
+          id: string
+          npc_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          body: string
+          created_at?: string
+          id?: string
+          npc_key: string
+        }
+        Update: {
+          active?: boolean
+          body?: string
+          created_at?: string
+          id?: string
+          npc_key?: string
+        }
+        Relationships: []
+      }
+      npc_voices: {
+        Row: {
+          cold: string
+          how: string
+          likes: string
+          lines: string
+          npc_key: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          cold?: string
+          how: string
+          likes?: string
+          lines?: string
+          npc_key: string
+          updated_at?: string
+        }
+        Update: {
+          cold?: string
+          how?: string
+          likes?: string
+          lines?: string
+          npc_key?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       npcs: {
         Row: {
@@ -1700,6 +1756,7 @@ export type Database = {
           extra: number
           fixes: number
           id: string
+          is_ask: boolean
           redraw: boolean
           redrawn_at: string | null
           thumb: boolean
@@ -1712,6 +1769,7 @@ export type Database = {
           extra: number
           fixes?: number
           id: string
+          is_ask?: boolean
           redraw?: boolean
           redrawn_at?: string | null
           thumb?: boolean
@@ -1723,6 +1781,7 @@ export type Database = {
           extra?: number
           fixes?: number
           id?: string
+          is_ask?: boolean
           redraw?: boolean
           redrawn_at?: string | null
           thumb?: boolean
@@ -1799,6 +1858,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "piece_ability_requests_list_same_as_fkey"
+            columns: ["list_same_as"]
+            isOneToOne: false
+            referencedRelation: "piece_ability_requests"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "piece_ability_requests_piece_id_fkey"
             columns: ["piece_id"]
@@ -2723,6 +2789,8 @@ export type Database = {
         }[]
       }
       feature_badge: { Args: { _badge: string }; Returns: string }
+      fill_chest: { Args: { _user: string }; Returns: number }
+      fill_due_chests: { Args: { _most?: number }; Returns: Json }
       finished_games: {
         Args: { _user: string }
         Returns: {
@@ -2742,6 +2810,7 @@ export type Database = {
         Returns: boolean
       }
       friend_played: { Args: { _user: string }; Returns: undefined }
+      full_by: { Args: { _user: string }; Returns: string }
       get_my_profile: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -2831,6 +2900,7 @@ export type Database = {
       my_ai_credits: { Args: { _user: string }; Returns: number }
       my_giving: { Args: { _live: boolean; _user: string }; Returns: Json }
       my_opponents: { Args: Record<PropertyKey, never>; Returns: string[] }
+      next_monday: { Args: Record<PropertyKey, never>; Returns: string }
       note_friend: { Args: { _code: string; _user: string }; Returns: boolean }
       notice_plays: {
         Args: { _kind: string; _link: string; _maker: string; _name: string }
@@ -2840,6 +2910,16 @@ export type Database = {
       open_chest: { Args: { _user: string }; Returns: Json }
       paid_shards: { Args: Record<PropertyKey, never>; Returns: number }
       part_when_low: { Args: Record<PropertyKey, never>; Returns: number }
+      pay_ask_shards: {
+        Args: {
+          _each?: number
+          _id: string
+          _most?: number
+          _shards: number
+          _user: string
+        }
+        Returns: Json
+      }
       pay_drawing_shards: {
         Args: { _id: string; _shards: number; _user: string }
         Returns: Json
@@ -2899,6 +2979,10 @@ export type Database = {
       set_profile_favorites: {
         Args: { _ids: string[]; _kinds: string[] }
         Returns: undefined
+      }
+      settle_ask_shards: {
+        Args: { _id: string; _price: number; _user: string }
+        Returns: Json
       }
       settle_gift: {
         Args: { _all: number; _back: number; _charge: string }
