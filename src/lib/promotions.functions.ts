@@ -9,11 +9,11 @@ import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
  *   1. admin promotes a piece/variant (existing flag functions).
  *   2. author gets a notification.
  *   3. admin is prompted to publish a forum announcement (AI-drafted).
- *      The announcement is filed in the "Featured Showcase" forum category.
+ *      The announcement is filed in the Showcase forum category.
  *      The author gets a second notification linking to that topic.
  */
 
-const FEATURED_CATEGORY = "featured-showcase";
+const FEATURED_CATEGORY = "showcase";
 
 const TargetSchema = z.object({
   targetType: z.enum(["piece", "variant"]),
@@ -254,7 +254,7 @@ export const publishPromotionAnnouncement = createServerFn({ method: "POST" })
         ? `"${target.name}" was just announced on the forum`
         : `"${target.name}" was just announced on the forum`,
       body:
-        "An admin posted a Featured Showcase announcement about your work. " +
+        "An admin posted a Showcase announcement about your work. " +
         "Tap to read it and join the discussion.",
       link,
       metadata: {

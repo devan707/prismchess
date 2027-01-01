@@ -27,6 +27,9 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 - `piece_likes`, `piece_ability_requests` — engagement / requests.
 - `published_games` — shareable variant designs. Has `design_json`,
   comment count, like count, slug.
+- Showcase (`forum_topics.category = 'showcase'`): `stage`, `outside_url`, `missing_rule`,
+  `test_question` and more, all checked by `check_showcase()`. `published_games.original_url`
+  is where a game was first made. Both links go through `outside_link()`.
 - `game_opponents` — the trained computer opponent that ships with a game.
   One row per game. Readable with the game, writable only by its author.
 - `game_likes`, `game_comments`, `variant_plays`, `variant_stats` (view) —

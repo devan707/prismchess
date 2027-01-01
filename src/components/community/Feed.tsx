@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import type { AdminAction } from "@/components/admin/AdminMenu";
 import { Avatar, errorText, Loading } from "@/components/forum/parts";
 import { HouseRulesLink } from "@/components/HouseRulesLink";
-import { ChevronRight, Gamepad2, Pin, Sparkles, Swords } from "@/components/icons";
+import { ChevronRight, Gamepad2, Pin, Share2, Sparkles, Swords } from "@/components/icons";
 import { useOpenChallenges } from "@/components/multiplayer/useOpenChallenges";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -169,6 +169,7 @@ function PostBox({ joinTo }: { joinTo?: string }) {
       <div className="mt-1 grid grid-cols-3">
         {ADD.map(([add, label, Icon]) => <Link key={add} to="/forum/new" search={{ add }} className="act"><Icon className="h-4 w-4" aria-hidden /> {label}</Link>)}
       </div>
+      <Link to="/forum/new" search={{ section: "showcase" }} className="act w-full justify-center border-t font-medium"><Share2 className="h-4 w-4" aria-hidden /> Show your game</Link>
     </div>
   );
 }

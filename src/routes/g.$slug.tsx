@@ -18,6 +18,9 @@ import { countsOf, SocialRow } from "@/components/social/SocialRow";
 import { gamePost } from "@/lib/post";
 import { AskedHim } from "@/components/pieces/maker/AskedHim";
 import { CoverEditor } from "@/components/art/CoverEditor";
+import { CoverNudge } from "@/components/art/CoverNudge";
+import { OriginalLink } from "@/components/designer/OriginalLink";
+import { outsideLink } from "@/lib/outside-link";
 import { ReportDialog } from "@/components/social/ReportDialog";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { adminGameOfTheWeek, adminSetPublishedGameFlags, adminDeletePublishedGame } from "@/lib/admin.functions";
@@ -93,6 +96,7 @@ function SharedGamePage() {
 
   return (
     <AppShell title={game.name} back="/discover" width="cards">
+      {meId === game.author_id && !game.cover_url && <div className="mb-4"><CoverNudge gameId={game.id} /></div>}
       <div className="space-y-6 beside-board">
         <Card className="contents-of p-4 lg:contents">
           {game.is_hidden && (
@@ -150,6 +154,9 @@ function SharedGamePage() {
           )}
           {(!game.cover_url || game.name.length > 40) && <h2 className="mb-1 title-card [overflow-wrap:anywhere]">{game.name}</h2>}
           <p className="text-sm whitespace-pre-wrap break-words">{game.description}</p>
+          {outsideLink(game.original_url) && (
+            <p className="mt-2 text-sm text-muted-foreground">First made on <a href={outsideLink(game.original_url)!.url} target="_blank" rel="noopener noreferrer nofollow ugc" className="inline-flex min-h-11 items-center underline underline-offset-2">{outsideLink(game.original_url)!.site}</a></p>
+          )}
           <AskedHim wish={(game as { wish?: string | null }).wish} makes="game" className="mt-3" />
 
           {game.design ? (
@@ -223,6 +230,7 @@ function SharedGamePage() {
         </Card>
 
         {meId === game.author_id && <CoverEditor gameId={game.id} gameName={game.name} />}
+        {meId === game.author_id && <OriginalLink gameId={game.id} url={game.original_url} onSaved={() => void fetchGame({ data: { slug } }).then(setData)} />}
 
         <CommentsSection post={post} />
       </div>

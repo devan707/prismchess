@@ -5,8 +5,10 @@ export const DARK_PRISM_CATEGORY = "dark-prism";
 
 /** Where players ask questions that others may have too. They can start topics in it as well. */
 export const HELP_CATEGORY = "help";
+/** Where anyone shows a chess game or piece they made, here or anywhere else. See src/lib/showcase.ts. */
+export const SHOWCASE_CATEGORY = "showcase";
 /** The sections a player can start a topic in, besides Discussions. */
-export const PLAYER_SECTIONS = [DARK_PRISM_CATEGORY, HELP_CATEGORY] as const;
+export const PLAYER_SECTIONS = [DARK_PRISM_CATEGORY, HELP_CATEGORY, SHOWCASE_CATEGORY] as const;
 export type PlayerSection = (typeof PLAYER_SECTIONS)[number];
 export const playerSection = (s: unknown): PlayerSection | undefined => PLAYER_SECTIONS.find((x) => x === s);
 

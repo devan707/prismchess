@@ -10,10 +10,11 @@ import { PIECE_LIBRARY } from "@/game/pieces";
 import type { PieceDef } from "@/game/types";
 import { loadSavedGames, deleteSavedGame, type SavedGame } from "@/game/library";
 import { listMyPublishedGames, unpublishGame } from "@/lib/social.functions";
+import { IDEA_LINE } from "@/lib/slogan";
 import { listMyPieces, deletePiece } from "@/lib/piece-builder.functions";
 import { getAccountUser } from "@/lib/guest";
 import { publishedDesign as designOf } from "@/lib/published-design";
-import { ChevronRight, Lock, Play, Users } from "@/components/icons";
+import { ChevronRight, ImagePlus, Lock, Play, Users } from "@/components/icons";
 import { RowMenu } from "@/components/social/RowMenu";
 import { LikedList } from "@/components/social/LikedList";
 import { countsOf, SocialRow } from "@/components/social/SocialRow";
@@ -155,7 +156,7 @@ function Create() {
   };
 
   return (
-    <AppShell title="Create" width="cards">
+    <AppShell title="Create" width="cards" intro={`Got an idea? ${IDEA_LINE}`}>
       <div className="space-y-6">
         <CreateChest />
         <MakeGame />
@@ -237,6 +238,7 @@ function Create() {
                         <div className="flex-1 min-w-0">
                           <Link to="/g/$slug" params={{ slug: g.slug }} className="title-card block truncate hover:underline">{g.name}</Link>
                           <div className="mt-0.5 text-xs text-muted-foreground">{new Date(g.created_at).toLocaleDateString()}</div>
+                          {!g.cover_url && !g.cover_waiting && <Link to="/g/$slug" params={{ slug: g.slug }} hash="cover" className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary hover:underline"><ImagePlus className="h-3.5 w-3.5" aria-hidden /> Add a cover</Link>}
                         </div>
                         <Button variant="secondary" onClick={() => void playShared(g.slug)}><Play /> Play</Button>
                         <RowMenu

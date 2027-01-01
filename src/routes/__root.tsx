@@ -97,8 +97,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: PAGE_TITLE },
       { name: "twitter:description", content: SLOGAN_LINE },
-      { property: "og:image", content: "https://www.prismchess.app/og-banner.jpg?v=4" },
-      { name: "twitter:image", content: "https://www.prismchess.app/og-banner.jpg?v=4" },
+      { property: "og:image", content: "https://www.prismchess.app/og-banner.jpg?v=5" },
+      { name: "twitter:image", content: "https://www.prismchess.app/og-banner.jpg?v=5" },
     ],
     links: [
       { rel: "icon", href: "/favicon.ico?v=3", type: "image/x-icon" },

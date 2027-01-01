@@ -27,6 +27,9 @@ import { postPictures, videoIn } from "@/lib/post-media";
 import { PostBody } from "@/components/announcements/PostBody";
 import { HiddenNote } from "@/components/HiddenNote";
 
+import { OutsideLink, ShowcaseChips, ShowcaseFacts, ShowcaseTools, TestQuestion } from "@/components/forum/Showcase";
+import { playableHere } from "@/lib/showcase";
+
 export const Route = createFileRoute("/forum/$topicId")({
   // As on the list: only the first page someone opens comes with its topic.
   loader: async ({ params }) => {
@@ -173,6 +176,7 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
   const { video, words } = videoIn(topic.body);
   const joinTo = canPost ? undefined : joinPath(viewer);
   const onBlocked = () => { forgetFeed(); void load(); };
+  const playable = playableHere(topic);
   const mine = !!me && me.id === topic.author_id;
 
   return (
@@ -191,6 +195,7 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
         </div>
         <div className="px-3 pt-3">
           <TopicLabels kind={topic.update_kind} featured={topic.is_featured} />
+          <ShowcaseChips stage={topic.stage} playable={playable} test_question={topic.test_question} />
           <h2 className="break-words font-display text-2xl font-bold leading-tight">{topic.title}</h2>
           {editing === topic.id
             ? <EditBox body={topic.body} onSave={async (t) => { await onEdit("topic", topic.id, t); }} onCancel={() => setEditing(null)} />
@@ -202,10 +207,14 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
               <WithPost topicId={topic.id} card={topic.shared} board={topic.board} own={topic.shared_design_name ?? (topic.shared_design ? "Custom game" : null)} joinTo={joinTo} />
             </div>
           )}
+          {topic.stage && <div className="mt-4 space-y-3 empty:hidden"><OutsideLink url={topic.outside_url} playable={playable} /><ShowcaseFacts t={topic} /></div>}
           <HiddenNote hidden={topic.is_hidden} />
         </div>
         <PostFoot post={topic} title={topic.title} replies={replies.length} onTap={(code) => void onTap("topic", topic, code)} joinTo={joinTo} here />
       </article>
+
+      {canPost && mine && topic.stage && <ShowcaseTools id={topic.id} t={topic} playable={playable} featured={topic.is_featured} onDone={() => { forgetFeed(); return load(); }} />}
+      <TestQuestion question={topic.test_question} />
 
       <section id="replies" className="scroll-mt-20 space-y-2">
         <h2 className="title-section">

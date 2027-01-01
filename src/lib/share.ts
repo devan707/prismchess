@@ -1,7 +1,7 @@
 /** Everything about how a page looks and travels when someone shares it. */
 
 export const SITE_ORIGIN = "https://www.prismchess.app";
-export const DEFAULT_SHARE_IMAGE = `${SITE_ORIGIN}/og-banner.jpg?v=4`;
+export const DEFAULT_SHARE_IMAGE = `${SITE_ORIGIN}/og-banner.jpg?v=5`;
 
 /** The one address search engines should know a page by. */
 export const canonical = (path: string) => [{ rel: "canonical", href: `${SITE_ORIGIN}${path}` }];
@@ -37,12 +37,15 @@ export type ShareTarget = { label: string; href: string };
 
 /** Ready-made share pages of the big networks. */
 export function shareTargets(url: string, text: string): ShareTarget[] {
-  const u = encodeURIComponent(url);
+  const u = (place: string) => encodeURIComponent(sharedOn(url, place));
   const t = encodeURIComponent(text);
   return [
-    { label: "WhatsApp", href: `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}` },
-    { label: "Facebook", href: `https://www.facebook.com/sharer/sharer.php?u=${u}` },
-    { label: "X", href: `https://twitter.com/intent/tweet?text=${t}&url=${u}` },
-    { label: "Reddit", href: `https://www.reddit.com/submit?title=${t}&url=${u}` },
+    { label: "WhatsApp", href: `https://wa.me/?text=${encodeURIComponent(`${text} ${sharedOn(url, "whatsapp")}`)}` },
+    { label: "Facebook", href: `https://www.facebook.com/sharer/sharer.php?u=${u("facebook")}` },
+    { label: "X", href: `https://twitter.com/intent/tweet?text=${t}&url=${u("x")}` },
+    { label: "Reddit", href: `https://www.reddit.com/submit?title=${t}&url=${u("reddit")}` },
   ];
 }
+
+/** Says which place a link was shared in, so we can tell what brings players here. */
+export const sharedOn = (url: string, place: string) => `${url}${url.includes("?") ? "&" : "?"}utm_source=${place}&utm_medium=share`;

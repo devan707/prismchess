@@ -50,9 +50,9 @@ export const Route = createFileRoute("/")({
       { property: "og:description", content: SLOGAN_LINE },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:image", content: "https://www.prismchess.app/og-banner.jpg?v=4" },
+      { property: "og:image", content: "https://www.prismchess.app/og-banner.jpg?v=5" },
       { property: "og:url", content: "https://www.prismchess.app/" },
-      { name: "twitter:image", content: "https://www.prismchess.app/og-banner.jpg?v=4" },
+      { name: "twitter:image", content: "https://www.prismchess.app/og-banner.jpg?v=5" },
     ],
     links: [{ rel: "canonical", href: "https://www.prismchess.app/" }],
   }),
@@ -174,8 +174,11 @@ function Home() {
           {/* On a computer the words and the first steps stand beside the moving board. */}
           <div className="space-y-2.5 lg:grid lg:grid-cols-[5fr_7fr] lg:gap-x-8 lg:gap-y-5 lg:space-y-0">
             <div className="space-y-1 px-1 text-center lg:space-y-3 lg:text-left">
-              <h1 className="font-display text-2xl font-bold leading-tight text-balance sm:text-4xl lg:text-5xl">{SLOGAN}</h1>
+              <h1 className="font-display text-2xl font-bold leading-tight text-balance sm:text-4xl">{SLOGAN}</h1>
               <p className="text-sm text-muted-foreground text-balance sm:text-base lg:text-lg">{SLOGAN_LINE}</p>
+              <p className="text-sm">
+                <Link to="/forum" search={{ section: "showcase" }} className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-4 hover:text-foreground">Already made a chess game? Show it to the community.</Link>
+              </p>
             </div>
             <PlayButton />
             <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:self-center"><HeroClip /></div>

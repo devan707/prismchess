@@ -8,6 +8,7 @@ import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AdminMenu } from "@/components/admin/AdminMenu";
 import { AppShell } from "@/components/shell/AppShell";
 import { Avatar, errorText, LikeButton, Loading, TopicLabels } from "@/components/forum/parts";
+import { ShowcaseChips } from "@/components/forum/Showcase";
 import { NameBadges } from "@/components/badges/BadgePicture";
 import { LevelTag } from "@/components/levels/LevelTag";
 import { HouseRulesLink } from "@/components/HouseRulesLink";
@@ -15,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronRight, MessageSquare, Pin, Plus } from "@/components/icons";
 import { toast } from "sonner";
-import { DARK_PRISM_CATEGORY, HELP_CATEGORY, playerSection, UPDATES_CATEGORY } from "@/lib/updates";
+import { DARK_PRISM_CATEGORY, HELP_CATEGORY, playerSection, SHOWCASE_CATEGORY, UPDATES_CATEGORY } from "@/lib/updates";
 import { joinPath, useForumViewer } from "@/lib/forum-viewer";
 import { when } from "@/lib/when";
 
@@ -24,8 +25,9 @@ const SECTIONS = [
   { value: HELP_CATEGORY, label: "Help" },
   { value: DARK_PRISM_CATEGORY, label: "Dark Prism" },
   { value: UPDATES_CATEGORY, label: "Updates" },
-  { value: "featured-showcase", label: "Showcase" },
+  { value: SHOWCASE_CATEGORY, label: "Showcase" },
 ] as const;
+const ONLY = [{ only: undefined, label: "All" }, { only: "here", label: "Playable here" }, { only: "test", label: "Wants testers" }] as const;
 type Section = (typeof SECTIONS)[number]["value"];
 
 const EMPTY: Record<Section, { title: string; line: string }> = {
@@ -33,19 +35,22 @@ const EMPTY: Record<Section, { title: string; line: string }> = {
   [DARK_PRISM_CATEGORY]: { title: "No topics yet", line: "Talk about the quests, or what you would build with a quest maker." },
   [HELP_CATEGORY]: { title: "No questions yet", line: "Ask how something works, or say what's broken. Questions here are answered first." },
   [UPDATES_CATEGORY]: { title: "No updates yet", line: "News about the game shows up here." },
-  "featured-showcase": { title: "Nothing here yet", line: "Games and pieces we pick to feature show up here." },
+  [SHOWCASE_CATEGORY]: { title: "Nothing here yet", line: "Show a chess game or piece you made, here or anywhere else. An idea you want tested is welcome too." },
 };
 
 export const Route = createFileRoute("/forum/")({
-  validateSearch: (s: Record<string, unknown>): { section?: Section } => {
-    const section = SECTIONS.find((x) => x.value === s.section && x.value !== "all")?.value;
-    return section ? { section } : {};
+  validateSearch: (s: Record<string, unknown>): { section?: Section; only?: "here" | "test" } => {
+    // Showcase had another address before players could post in it.
+    const asked = s.section === "featured-showcase" ? SHOWCASE_CATEGORY : s.section;
+    const section = SECTIONS.find((x) => x.value === asked && x.value !== "all")?.value;
+    const only = section === SHOWCASE_CATEGORY ? ONLY.find((o) => o.only === s.only)?.only : undefined;
+    return { ...(section && { section }), ...(only && { only }) };
   },
-  loaderDeps: ({ search }) => ({ section: search.section }),
+  loaderDeps: ({ search }) => ({ category: listOf(search.section, search.only) }),
   // The first page someone opens comes with its topics, so search engines and slow
   // phones get them. After that the page asks for itself, as a player or a visitor.
   loader: async ({ deps }) =>
-    import.meta.env.SSR ? await readTopics({ data: { category: deps.section } }).catch(() => null) : null,
+    import.meta.env.SSR ? await readTopics({ data: { category: deps.category } }).catch(() => null) : null,
   head: () => ({
     links: canonical("/forum"),
     meta: [
@@ -56,17 +61,21 @@ export const Route = createFileRoute("/forum/")({
   component: ForumPage,
 });
 
+/** What the list asks for: a section, or a part of Showcase. */
+const listOf = (section?: string, only?: string) => (section === SHOWCASE_CATEGORY && only ? `${section}-${only}` : section);
+
 type Topic = ForumTopicList["topics"][number];
 
 function ForumPage() {
-  const section: Section = Route.useSearch().section ?? "all";
+  const { section = "all", only } = Route.useSearch();
+  const showcase = section === SHOWCASE_CATEGORY;
   return (
     <AppShell
       title="Forum"
       back="/discover"
       width="cards"
       intro="Talk strategy, share games and ask questions."
-      actions={<Button asChild><Link to="/forum/new" search={playerSection(section) ? { section: playerSection(section) } : {}}><Plus className="mr-1 h-4 w-4" /> New post</Link></Button>}
+      actions={<Button asChild><Link to="/forum/new" search={playerSection(section) ? { section: playerSection(section) } : {}}><Plus className="mr-1 h-4 w-4" /> {showcase ? "Show your game" : "New post"}</Link></Button>}
     >
       <nav aria-label="Forum sections" className="mb-5 grid grid-cols-3 gap-2 sm:grid-cols-5 lg:max-w-3xl">
         {SECTIONS.map(({ value, label }) => (
@@ -82,13 +91,23 @@ function ForumPage() {
           </Link>
         ))}
       </nav>
-      <TopicList key={section} section={section} first={Route.useLoaderData()} />
+      {showcase && (
+        <div className="mb-5 space-y-3">
+          <p className="max-w-2xl text-sm text-muted-foreground">Chess games and pieces people made, on Prism Chess or anywhere else, and ideas that want testing. Try one and tell its maker what you think.</p>
+          <nav aria-label="Filter Showcase" className="grid grid-cols-3 gap-2 lg:max-w-xl">
+            {ONLY.map((o) => (
+              <Link key={o.label} to="/forum" search={{ section: SHOWCASE_CATEGORY, ...(o.only && { only: o.only }) }} activeOptions={{ exact: true, includeSearch: true }} aria-current={only === o.only ? "page" : undefined} className="pick">{o.label}</Link>
+            ))}
+          </nav>
+        </div>
+      )}
+      <TopicList key={listOf(section, only)} section={section} only={only} first={Route.useLoaderData()} />
       <p className="mt-6 px-1 text-xs text-muted-foreground"><HouseRulesLink /></p>
     </AppShell>
   );
 }
 
-function TopicList({ section, first }: { section: Section; first: ForumTopicList | null }) {
+function TopicList({ section, only, first }: { section: Section; only?: "here" | "test"; first: ForumTopicList | null }) {
   const viewer = useForumViewer();
   const fetchAsPlayer = useServerFn(listTopics);
   const fetchAsVisitor = useServerFn(readTopics);
@@ -107,7 +126,7 @@ function TopicList({ section, first }: { section: Section; first: ForumTopicList
     setFailed(null);
     try {
       const fetchTopics = viewer === "player" ? fetchAsPlayer : fetchAsVisitor;
-      const res = await fetchTopics({ data: { page: next, category: section === "all" ? undefined : section } });
+      const res = await fetchTopics({ data: { page: next, category: section === "all" ? undefined : listOf(section, only) } });
       page.current = next;
       setMore(res.more);
       // A topic can move between pages while someone reads, so never list one twice.
@@ -120,7 +139,7 @@ function TopicList({ section, first }: { section: Section; first: ForumTopicList
     } finally {
       setBusy(false);
     }
-  }, [fetchAsPlayer, fetchAsVisitor, section, viewer]);
+  }, [fetchAsPlayer, fetchAsVisitor, section, only, viewer]);
   // A visitor already has the first page when it came with the site.
   const ready = !!first && viewer !== "player";
   useEffect(() => { if (viewer && !ready) void load(0); }, [viewer, ready, load]);
@@ -144,7 +163,7 @@ function TopicList({ section, first }: { section: Section; first: ForumTopicList
       </EmptyState>
     ) : <Loading />;
   }
-  if (!topics.length) return <EmptyState art={section === "all" ? "messages" : "nothing"} {...EMPTY[section]} />;
+  if (!topics.length) return <EmptyState art={section === "all" ? "messages" : "nothing"} {...(only ? { title: "None right now", line: "Look under All, or show yours." } : EMPTY[section])} />;
 
   const pinned = topics.filter((t) => t.is_pinned);
   const rest = topics.filter((t) => !t.is_pinned);
@@ -192,6 +211,7 @@ function TopicList({ section, first }: { section: Section; first: ForumTopicList
                 <Avatar author={t.author} className="h-9 w-9 text-sm" />
                 <div className="min-w-0 flex-1">
                   <TopicLabels kind={t.update_kind} announcement={t.is_announcement} featured={t.is_featured} game={t.shared_design_name} />
+                  <ShowcaseChips stage={t.stage} playable={t.playable} test_question={t.test_question} />
                   <h3 className="title-card line-clamp-2 break-words">{t.title}</h3>
                   <p className="mt-1 line-clamp-2 break-words text-sm text-muted-foreground">{t.preview}</p>
                 </div>

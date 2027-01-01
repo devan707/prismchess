@@ -26,7 +26,7 @@ interface Props {
 
 /**
  * After an admin promotes a piece/variant to signature, this dialog asks the
- * admin to review an AI-drafted forum announcement (Featured Showcase). They
+ * admin to review an AI-drafted forum announcement (Showcase). They
  * can publish as-is, edit, or skip — the author is already being notified.
  */
 export function PromoteAnnouncementDialog({ target, onClose, onPublished }: Props) {
@@ -72,7 +72,7 @@ export function PromoteAnnouncementDialog({ target, onClose, onPublished }: Prop
       const res = await publish({
         data: { targetType: target.type, targetId: target.id, title: title.trim(), body: body.trim() },
       });
-      toast.success("Announcement posted to Featured Showcase");
+      toast.success("Announcement posted to Showcase");
       onPublished?.(res.topicId);
       onClose();
     } catch (e) {
@@ -91,7 +91,7 @@ export function PromoteAnnouncementDialog({ target, onClose, onPublished }: Prop
             Announce the new signature {target.type}
           </DialogTitle>
           <DialogDescription>
-            The creator already got a notification. Post a Featured Showcase forum
+            The creator already got a notification. Post a Showcase forum
             topic so the community sees it too. Edit the AI draft or skip.
           </DialogDescription>
         </DialogHeader>

@@ -13,7 +13,7 @@ import { getMyArt, removeArt, uploadArt, type ArtStatus } from "@/lib/art.functi
 export const COVER_SPOT = "cover";
 
 /** Lets the maker of a game give it a cover. */
-export function CoverEditor({ gameId, gameName }: { gameId: string; gameName: string }) {
+export function CoverEditor({ gameId, gameName, bare, onCover }: { gameId: string; gameName: string; /** Inside a window that has a heading already. */ bare?: boolean; onCover?: (has: boolean) => void }) {
   const load = useServerFn(getMyArt);
   const upload = useServerFn(uploadArt);
   const remove = useServerFn(removeArt);
@@ -26,14 +26,17 @@ export function CoverEditor({ gameId, gameName }: { gameId: string; gameName: st
   const here = useRef<HTMLElement>(null);
   // Right after sharing the game, "Add a cover" brings them here.
   useEffect(() => {
-    if (window.location.hash !== `#${COVER_SPOT}`) return;
+    if (bare || window.location.hash !== `#${COVER_SPOT}`) return;
     setDrawing(true);
     here.current?.scrollIntoView({ block: "start" });
-  }, []);
+  }, [bare]);
 
   useEffect(() => {
     load({ data: { kind: "cover", targetId: gameId } }).then(setCover).catch(() => {});
   }, [load, gameId]);
+
+  const has = !!cover;
+  useEffect(() => { onCover?.(has); }, [has, onCover]);
 
   const save = async ({ blob }: EditedArt, drawn = false) => {
     setBusy(true);
@@ -69,12 +72,15 @@ export function CoverEditor({ gameId, gameName }: { gameId: string; gameName: st
   };
 
   return (
-    <section id={COVER_SPOT} ref={here} className="prism-panel scroll-mt-20 rounded-xl border p-4 space-y-3">
-      <h2 className="title-section">Your cover</h2>
+    <section id={bare ? undefined : COVER_SPOT} ref={here} className={bare ? "space-y-3" : "prism-panel scroll-mt-20 rounded-xl border p-4 space-y-3"}>
+      {!bare && <h2 className="title-section">Your cover</h2>}
       {cover ? (
 <GameCover name={gameName} id={`pub:${gameId}`} src={cover.url} className="aspect-[1200/630] w-full max-w-md rounded-md border" />
       ) : (
+        <>
+        {bare && <GameCover name={gameName} id={`pub:${gameId}`} className="aspect-[1200/630] w-full rounded-md border" />}
         <p className="text-sm text-muted-foreground">Add a picture for the card and for when people share your game. The name goes on it by itself.</p>
+        </>
       )}
       <ArtStatusNote status={cover?.status} why={cover?.why} again={cover?.again} wizard />
       <div className="flex flex-wrap gap-2">

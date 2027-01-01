@@ -873,6 +873,7 @@ export type Database = {
       }
       forum_topics: {
         Row: {
+          adaptation_note: string | null
           author_id: string
           body: string
           category: string | null
@@ -886,6 +887,10 @@ export type Database = {
           is_showcase: boolean
           last_activity_at: string
           like_count: number
+          made_by: string | null
+          missing_rule: string | null
+          outside_key: string | null
+          outside_url: string | null
           pictures: NonNullable<Json>
           reaction_counts: NonNullable<Json>
           reply_count: number
@@ -895,12 +900,15 @@ export type Database = {
           shared_game_id: string | null
           shared_piece_id: string | null
           shared_position: Json | null
+          stage: string | null
+          test_question: string | null
           title: string
           update_kind: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          adaptation_note?: string | null
           author_id: string
           body: string
           category?: string | null
@@ -914,6 +922,10 @@ export type Database = {
           is_showcase?: boolean
           last_activity_at?: string
           like_count?: number
+          made_by?: string | null
+          missing_rule?: string | null
+          outside_key?: string | null
+          outside_url?: string | null
           pictures?: NonNullable<Json>
           reaction_counts?: NonNullable<Json>
           reply_count?: number
@@ -923,11 +935,14 @@ export type Database = {
           shared_game_id?: string | null
           shared_piece_id?: string | null
           shared_position?: Json | null
+          stage?: string | null
+          test_question?: string | null
           title: string
           update_kind?: string | null
           updated_at?: string
         }
         Update: {
+          adaptation_note?: string | null
           author_id?: string
           body?: string
           category?: string | null
@@ -941,6 +956,10 @@ export type Database = {
           is_showcase?: boolean
           last_activity_at?: string
           like_count?: number
+          made_by?: string | null
+          missing_rule?: string | null
+          outside_key?: string | null
+          outside_url?: string | null
           pictures?: NonNullable<Json>
           reaction_counts?: NonNullable<Json>
           reply_count?: number
@@ -950,6 +969,8 @@ export type Database = {
           shared_game_id?: string | null
           shared_piece_id?: string | null
           shared_position?: Json | null
+          stage?: string | null
+          test_question?: string | null
           title?: string
           update_kind?: string | null
           updated_at?: string
@@ -2219,6 +2240,7 @@ export type Database = {
           like_count: number
           made_with: string[]
           name: string
+          original_url: string | null
           play_count: number
           rating_count: number
           rating_sum: number
@@ -2243,6 +2265,7 @@ export type Database = {
           like_count?: number
           made_with?: string[]
           name: string
+          original_url?: string | null
           play_count?: number
           rating_count?: number
           rating_sum?: number
@@ -2266,6 +2289,7 @@ export type Database = {
           like_count?: number
           made_with?: string[]
           name?: string
+          original_url?: string | null
           play_count?: number
           rating_count?: number
           rating_sum?: number
@@ -3123,6 +3147,7 @@ export type Database = {
       offer_redraw: { Args: { _id: string; _user: string }; Returns: boolean }
       on_boards: { Args: { _staff?: boolean }; Returns: string[] }
       open_chest: { Args: { _user: string }; Returns: Json }
+      outside_link: { Args: { _url: string }; Returns: string }
       paid_shards: { Args: Record<PropertyKey, never>; Returns: number }
       part_when_low: { Args: Record<PropertyKey, never>; Returns: number }
       pay_ask_shards: {

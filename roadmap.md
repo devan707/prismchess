@@ -1,5 +1,13 @@
 # Roadmap
 
+- [x] Headline "Create, play, and share your own chess games and pieces." on Home, sign-up, search, the loading screen and the share picture
+- [x] The "got an idea? test it here" pitch on Home and Create
+- [x] A cover step right after publishing, and a reminder on the game's page and in Create
+- [x] Ready-made posts for Reddit, Discord and X, and links that say where they were shared
+- [x] Showcase for everyone: games here, on other sites, and ideas, with testers, limits and the Community feed rule
+- [x] Credit for a game first made on another site
+- [ ] Announce Showcase: the post is written as a draft (waits for Devan to publish the app)
+
 - [x] Campfire slides have their own warm, uneasy music with smooth fades and separate music controls
 - [x] Check music ownership across games and stories; shared music yields to Dark Prism and outgoing levels close their audio
 - [x] Check switching all nine levels on the map, track identity and restart position

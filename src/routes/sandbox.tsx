@@ -60,6 +60,8 @@ import { MyChest } from "@/components/pieces/maker/Chest";
 import { usePaid } from "@/components/pieces/maker/Paid";
 import { SHARDS } from "@/lib/shards";
 import { suggestGameDescription } from "@/lib/tutorial.functions";
+import { gamePost } from "@/lib/post";
+import { openShare } from "@/lib/social-store";
 import { getMyPublishedGame, getPublishedGame } from "@/lib/social.functions";
 import { PieceLibraryPanel } from "@/components/pieces/PieceLibraryPanel";
 import { BoardBeside } from "@/components/looks/BoardBeside";
@@ -553,12 +555,8 @@ function Sandbox() {
       setDescription(desc);
       nowKept(name, desc);
       setSharing(false);
-      const url = `${window.location.origin}/g/${res.slug}`;
-      try { await navigator.clipboard.writeText(url); } catch {}
       if (res.updated) toast.success("Updated for everyone.");
-      else toast.success("Shared. The link is copied.", {
-        duration: 10_000, action: { label: "Add a cover", onClick: () => void navigate({ to: "/g/$slug", params: { slug: res.slug }, hash: "cover" }) },
-      });
+      openShare({ post: gamePost({ id: res.id, slug: res.slug, name }), name, path: `/g/${res.slug}`, fresh: true });
       // What was trained here goes along with a new game. For a game that's already out, the
       // maker decides that under Practice.
       const trained = res.updated ? null : officialFrom(loadTraining(draftId(design), design));

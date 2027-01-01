@@ -698,7 +698,22 @@ export const listMyPublishedGames = createServerFn({ method: "GET" })
       .eq("author_id", context.userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
-    return data ?? [];
+    // One we're still looking at counts as a cover for its maker.
+    const { data: art } = await context.supabase.from("art_uploads").select("target_id").eq("owner_id", context.userId).eq("kind", "cover").eq("status", "pending");
+    const waiting = new Set((art ?? []).map((a) => a.target_id));
+    return (data ?? []).map((g) => ({ ...g, cover_waiting: waiting.has(g.id) }));
+  });
+
+/** Where a game was first made, when that was somewhere else. Empty takes the link away. */
+export const setOriginal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ gameId: UuidSchema, url: z.string().trim().max(500) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { data: done, error } = await context.supabase.from("published_games").update({ original_url: data.url || null })
+      .eq("id", data.gameId).eq("author_id", context.userId).select("original_url");
+    if (error) throw new Error(error.message);
+    if (!done?.[0]) throw new Error("You can only change a game you shared.");
+    return { url: done[0].original_url };
   });
 
 /** Owner or admin/mod fetch of a single published game (used by the sandbox edit flow). */

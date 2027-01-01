@@ -2,6 +2,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { AdminMenu, type AdminAction } from "@/components/admin/AdminMenu";
 import { PostBody } from "@/components/announcements/PostBody";
 import { Byline, TopicLabels } from "@/components/forum/parts";
+import { OutsideLink, ShowcaseChips } from "@/components/forum/Showcase";
 import { MessageSquare, Share2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import type { TopicItem } from "@/lib/feed.functions";
@@ -77,6 +78,7 @@ export function PostCard({ post: p, onTap, joinTo, onBlocked, staff, isStaff }: 
       </div>
       <div className="px-3 pt-2">
         <TopicLabels kind={null} featured={p.featured} />
+        <ShowcaseChips stage={p.showcase.stage} playable={!!p.shared || !!p.own_board} test_question={p.showcase.test_question} />
         <h3 className="title-card break-words text-base"><Link {...open} className="hover:underline">{p.title}</Link></h3>
         {words && <div className="mt-1 break-words text-foreground/85"><PostBody body={p.cut ? `${words.replace(/\s+\S*$/, "")}…` : words} /></div>}
         {p.cut && <Link {...open} className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-2">Read the rest</Link>}
@@ -84,6 +86,12 @@ export function PostCard({ post: p, onTap, joinTo, onBlocked, staff, isStaff }: 
       {video && <div className="mt-3 px-3"><PostVideoPlayer video={video} /></div>}
       {p.pictures.length > 0 && <div className="mt-3 px-3"><PostPictures pictures={p.pictures} /></div>}
       {(p.board || p.shared || p.own_board) && <div className="mt-3 px-3"><WithPost topicId={p.id} card={p.shared} board={p.board} own={p.own_board} joinTo={joinTo} /></div>}
+      {p.showcase.stage && (
+        <div className="mt-3 space-y-2 px-3 empty:hidden">
+          {p.showcase.outside_url && <OutsideLink url={p.showcase.outside_url} playable={!!p.shared} />}
+          {p.showcase.test_question && <p className="break-words text-sm"><span className="text-muted-foreground">The maker asks: </span>{p.showcase.test_question}</p>}
+        </div>
+      )}
       {back && <Link {...open} hash="replies" className="mx-3 mt-1 inline-flex min-h-11 items-center text-xs text-muted-foreground hover:text-foreground">New reply {when(p.answered_at!)}</Link>}
       <PostFoot post={p} title={p.title} replies={p.replies} onTap={onTap} joinTo={joinTo} />
     </article>

@@ -5,7 +5,11 @@
  *
  *  The second line only promises what players can change today. "The rules" can go in
  *  once whole-game rule switches exist. */
-export const SLOGAN = "Make your own chess.";
+export const SLOGAN = "Create, play, and share your own chess games and pieces.";
 export const SLOGAN_LINE = "Change the pieces, their moves and the board. Then play it with friends.";
-export const PAGE_TITLE = "Prism Chess: make your own chess";
-export const PAGE_DESCRIPTION = `${SLOGAN} ${SLOGAN_LINE} Start from standard chess or a blank board, and play the computer too.`;
+export const PAGE_TITLE = "Prism Chess: create, play and share your own chess";
+export const PAGE_DESCRIPTION = `${SLOGAN} Test your idea on friends, other players or the computer. Free, in your browser.`;
+
+/** For someone with an idea and no game yet. Used wherever we invite them to try it here. */
+export const IDEA_TITLE = "Got an idea for a chess piece or game?";
+export const IDEA_LINE = "Build it in minutes, play it against the computer or friends, and see if people like it.";

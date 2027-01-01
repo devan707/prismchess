@@ -1,6 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
-import { Download, Link as LinkIcon, MessagesSquare, Plus, Share2 } from "@/components/icons";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { CoverEditor } from "@/components/art/CoverEditor";
+import { OriginalLink } from "@/components/designer/OriginalLink";
+import { getMyArt } from "@/lib/art.functions";
+import { SHOWCASE_CATEGORY } from "@/lib/updates";
+import { Download, Link as LinkIcon, MessagesSquare, Pencil, Plus, Share2 } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,6 +20,8 @@ import { StayInTouchLine } from "@/components/prompts/StayInTouch";
 import { useStayInTouch } from "@/components/prompts/useStayInTouch";
 import { PostInTopic } from "@/components/social/PostInTopic";
 import { canAct, type Sharing } from "@/lib/social-store";
+
+const ShareWords = lazy(() => import("@/components/social/ShareWords"));
 
 function usualImage(path: string): string | undefined {
   if (path === "/chess") return shareImagePath("v", STANDARD_ID);
@@ -53,6 +60,18 @@ function Box({ name, path, post, fresh, onClose, ...given }: Sharing & { onClose
   const url = withCode(`${origin}${path}`, code);
   const [inTopic, setInTopic] = useState(false);
   const navigate = useNavigate();
+  const [words, setWords] = useState(false);
+  // Right after it went out, a game without a cover gets one first. It's live already, so closing this loses nothing.
+  const gameId = fresh && post?.kind === "game" ? post.id : null;
+  const [step, setStep] = useState<"look" | "cover" | "share">(gameId ? "look" : "share");
+  const [covered, setCovered] = useState(false);
+  const art = useServerFn(getMyArt);
+  useEffect(() => {
+    if (!gameId) return;
+    let alive = true;
+    art({ data: { kind: "cover", targetId: gameId } }).then((a) => { if (alive) setStep(a ? "share" : "cover"); }).catch(() => { if (alive) setStep("share"); });
+    return () => { alive = false; };
+  }, [art, gameId]);
 
   const copy = async () => {
     try {
@@ -78,12 +97,27 @@ function Box({ name, path, post, fresh, onClose, ...given }: Sharing & { onClose
     if (where === "topic") return setInTopic(true);
     try { localStorage.setItem("forum:pendingShare", JSON.stringify({ post, name })); } catch { /* storage full */ }
     onClose();
-    void navigate({ to: "/forum/new" });
+    void navigate({ to: "/forum/new", search: post.kind === "builtin" ? {} : { section: SHOWCASE_CATEGORY } });
   };
 
   if (inTopic && post) return <DialogContent className="flex max-h-[min(40rem,calc(100dvh-2rem))] flex-col sm:max-w-md"><PostInTopic post={post} name={name} onBack={() => setInTopic(false)} onClose={onClose} /></DialogContent>;
+  if (step !== "share") return (
+    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
+      <DialogHeader>
+        <DialogTitle className="pr-6 font-display [overflow-wrap:anywhere]">{name} is live. Give it a cover</DialogTitle>
+        <DialogDescription>It's the first thing players see. This is how it looks now.</DialogDescription>
+      </DialogHeader>
+      {step === "look" || !gameId ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">One moment…</p> : (
+        <>
+          <CoverEditor bare gameId={gameId} gameName={name} onCover={setCovered} />
+          <OriginalLink gameId={gameId} />
+          <Button className="h-11 w-full" variant={covered ? "default" : "ghost"} onClick={() => setStep("share")}>{covered ? "Next: tell people" : "Skip for now"}</Button>
+        </>
+      )}
+    </DialogContent>
+  );
   return (
-    <DialogContent className="sm:max-w-md">
+    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
       <DialogHeader>
         <DialogTitle className="pr-6 font-display [overflow-wrap:anywhere]">Share {name}</DialogTitle>
         <DialogDescription>{code ? FRIEND_LINE : "Anyone with the link can open it. No account needed."}</DialogDescription>
@@ -114,6 +148,13 @@ function Box({ name, path, post, fresh, onClose, ...given }: Sharing & { onClose
           </Button>
         )}
       </div>
+      {post && post.kind !== "builtin" && (
+        <section aria-label="Ready-made post" className="space-y-2 border-t pt-3">
+          {words
+            ? <Suspense fallback={<p role="status" className="py-4 text-center text-sm text-muted-foreground">Writing it…</p>}><ShareWords post={post} url={url} /></Suspense>
+            : <Button variant="secondary" className="h-11 w-full" onClick={() => setWords(true)}><Pencil /> Write a post for me</Button>}
+        </section>
+      )}
       {post && (
         <section aria-label="In the forum" className="space-y-2 border-t pt-3">
           <h3 className="text-sm font-medium">In the forum</h3>

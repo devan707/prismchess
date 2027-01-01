@@ -40,7 +40,7 @@ html{background:#0c1113;color-scheme:dark}html.light{background:#fbf9f3;color-sc
 #pc-loading picture img{object-fit:cover;object-position:50% 50%}
 #pc-loading .pc-title{position:absolute;left:50%;top:12%;width:min(80%,38vh);transform:translate(-50%,-50%)}
 #pc-loading .pc-title :is(picture,img){position:static;height:auto;object-fit:contain}
-#pc-loading .pc-line{position:absolute;top:106%;right:.6%;width:50%;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-start;column-gap:2.2%;fill:#e2e8f0;filter:drop-shadow(0 1px 3px #000)}
+#pc-loading .pc-line{position:absolute;top:106%;right:.6%;width:66%;display:flex;flex-direction:column;align-items:flex-end;fill:#e2e8f0;filter:drop-shadow(0 1px 3px #000)}
 #pc-loading .pc-line svg{display:block;min-width:0;height:auto}
 #pc-loading .pc-soft img{filter:blur(14px);transform:scale(1.1)}
 #pc-loading .pc-soft,#pc-loading .pc-bar{animation:pc-in .3s ease-out both}
@@ -50,7 +50,7 @@ html[data-pc-again] #pc-loading :is(.pc-art,.pc-title){transition-delay:.4s}
 html[data-pc-art] #pc-loading .pc-art,html[data-pc-title] #pc-loading .pc-title{opacity:1}
 #pc-loading .pc-bar{position:absolute;left:50%;top:92.5%;width:70%;aspect-ratio:16/1;transform:translateX(-50%);background:url(${barTrack}) center/100% 100% no-repeat}
 #pc-loading .pc-fill{position:absolute;inset:0;background:url(${barFill}) left center/100% 100% no-repeat;clip-path:inset(0 92% 0 0);animation:pc-fill 7s cubic-bezier(.12,.72,.24,1) forwards}
-@media (min-aspect-ratio:1/1){#pc-loading .pc-title{top:10.5%;width:min(56%,100vh)}#pc-loading .pc-line{top:118%;width:48%;flex-wrap:nowrap}#pc-loading .pc-bar{top:93.8%;width:min(36%,64vh)}}
+@media (min-aspect-ratio:1/1){#pc-loading .pc-title{top:10.5%;width:min(56%,100vh)}#pc-loading .pc-line{top:112%;width:44%}#pc-loading .pc-bar{top:93.8%;width:min(36%,64vh)}}
 @keyframes pc-in{from{opacity:0}}
 @keyframes pc-fill{to{clip-path:inset(0 7% 0 0)}}
 @keyframes pc-giveup{to{opacity:0;visibility:hidden}}

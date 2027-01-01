@@ -9,6 +9,7 @@ import { postPictures, type PostPicture } from "@/lib/post-media";
 import type { PublicProfile } from "@/lib/public-profiles.server";
 import { isReaction, readCounts, type Reacted, type ReactionCode } from "@/lib/reactions";
 import type { SharedCard } from "@/lib/shared-cards.server";
+import { inFeed, type ShowcaseBits } from "@/lib/showcase";
 import { UPDATES_CATEGORY } from "@/lib/updates";
 
 /** How many each list is asked for, and how many cards one page shows. */
@@ -37,6 +38,8 @@ export interface TopicItem extends Reacted {
   own: boolean;
   author_id: string | null;
   author: ForumAuthor | null;
+  /** What a Showcase post has besides its words. */
+  showcase: ShowcaseBits;
   /** Ones that passed the check. */
   pictures: PostPicture[];
   shared: SharedCard | null;
@@ -85,7 +88,7 @@ export const readFeed = createServerFn({ method: "POST" })
     const me = await playerHere();
     const older = <Q extends { lt: (c: string, v: string) => Q }>(q: Q, column: string) => (data.before ? q.lt(column, data.before) : q);
 
-    const TOPIC = "id, title, body, author_id, created_at, edited_at, last_activity_at, is_featured, reply_count, like_count, reaction_counts, pictures, shared_design_name, shared_game_id, shared_piece_id, shared_builtin_id, board:shared_position->meta";
+    const TOPIC = "id, title, body, author_id, created_at, edited_at, last_activity_at, is_featured, reply_count, like_count, reaction_counts, pictures, shared_design_name, shared_game_id, shared_piece_id, shared_builtin_id, stage, outside_url, made_by, missing_rule, test_question, adaptation_note, board:shared_position->meta";
     const GAME = "id, slug, name, description, like_count, comment_count, play_count, rating_count, rating_sum, comments_off, created_at, author_id, cover_url, rows:design->rows, cols:design->cols, wish" as "id, slug, name, description, like_count, comment_count, play_count, rating_count, rating_sum, comments_off, created_at, author_id, cover_url, rows:design->rows, cols:design->cols";
     const [topics, games, pieces, comments, gifts, blocks, pinned, featured] = await Promise.all([
       older(db.from("forum_topics").select(TOPIC).eq("is_hidden", false).eq("is_pinned", false)
@@ -100,7 +103,7 @@ export const readFeed = createServerFn({ method: "POST" })
       older(db.from("gifts" as never).select("id, user_id, shards, weekly, given_at").eq("live", true).eq("show_name", true).eq("returned", 0).not("user_id", "is", null), "given_at")
         .order("given_at", { ascending: false }).limit(MOST) as unknown as PromiseLike<{ data: GiftRow[] | null; error: unknown }>,
       me ? db.from("blocks").select("blocked_id").eq("blocker_id", me.id) : { data: [] },
-      data.before ? { data: null } : db.from("forum_topics").select("id, title").eq("is_pinned", true).eq("is_hidden", false)
+      data.before ? { data: null } : db.from("forum_topics").select("id, title, stage, is_featured, shared_game_id, shared_piece_id, shared_builtin_id, shared_design_name").eq("is_pinned", true).eq("is_hidden", false)
         .or(`category.is.null,category.neq.${UPDATES_CATEGORY}`).order("last_activity_at", { ascending: false }).limit(5),
       data.before ? { data: null } : db.from("published_games").select(GAME).eq("is_hidden", false).eq("is_featured", true).order("created_at", { ascending: true }).limit(20),
     ]);
@@ -167,7 +170,7 @@ export const readFeed = createServerFn({ method: "POST" })
       if (blocked.has(r.x.author_id ?? "")) return [];
       if (r.kind === "topic") {
         const t = r.x;
-        if (gone.has(t.id)) return [];
+        if (gone.has(t.id) || !inFeed(t)) return [];
         const body = clean(t.body);
         return [{
           kind: "topic", at: r.at, id: t.id, title: clean(t.title), body: body.slice(0, WORDS), cut: body.length > WORDS,
@@ -176,6 +179,7 @@ export const readFeed = createServerFn({ method: "POST" })
           reactions: readCounts(t.reaction_counts),
           mine: (mine.data ?? []).flatMap((m: { topic_id: string | null; code: string }) => (m.topic_id === t.id && isReaction(m.code) ? [m.code as ReactionCode] : [])),
           own: t.author_id === me?.id, author_id: me ? t.author_id : null, author: by(t.author_id),
+          showcase: { stage: t.stage, outside_url: t.outside_url, made_by: t.made_by && clean(t.made_by), missing_rule: t.missing_rule && clean(t.missing_rule), test_question: t.test_question && clean(t.test_question), adaptation_note: t.adaptation_note && clean(t.adaptation_note) },
           pictures: postPictures(t.pictures), shared: cardOf(t), board: t.board as unknown as BoardMeta | null, own_board: t.shared_design_name && clean(t.shared_design_name),
         }];
       }

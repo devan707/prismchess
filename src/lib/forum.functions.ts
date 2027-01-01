@@ -7,7 +7,9 @@ import { isReaction, readCounts, REACTIONS, type ReactionCode } from "@/lib/reac
 import { isNpc, NPCS } from "@/lib/npcs";
 import { MOST_POST_PICTURES } from "@/lib/post-media";
 import { withoutBlocked } from "@/lib/reply-tree";
-import { PLAYER_SECTIONS, UPDATES_CATEGORY } from "@/lib/updates";
+import { outsideLink } from "@/lib/outside-link";
+import { playableHere } from "@/lib/showcase";
+import { PLAYER_SECTIONS, SHOWCASE_CATEGORY, UPDATES_CATEGORY } from "@/lib/updates";
 import type { SharedCard } from "@/lib/shared-cards.server";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -101,12 +103,14 @@ export const listTopics = createServerFn({ method: "GET" })
     const from = (data.page ?? 0) * TOPICS_PER_PAGE;
     let q = context.supabase
       .from("forum_topics")
-      .select("id, title, body, author_id, reply_count, like_count, last_activity_at, created_at, is_featured, is_pinned, is_announcement, category, update_kind, shared_design, shared_design_name, shared_piece_id, shared_builtin_id, board:shared_position->meta, shared_game:published_games!forum_topics_shared_game_id_fkey(name, is_hidden)")
+      .select("id, title, body, author_id, reply_count, like_count, last_activity_at, created_at, is_featured, is_pinned, is_announcement, category, stage, outside_url, made_by, missing_rule, test_question, adaptation_note, shared_game_id, update_kind, shared_design, shared_design_name, shared_piece_id, shared_builtin_id, board:shared_position->meta, shared_game:published_games!forum_topics_shared_game_id_fkey(name, is_hidden)")
       .order("is_pinned", { ascending: false })
       .order("last_activity_at", { ascending: false })
       .order("id")
       .range(from, from + TOPICS_PER_PAGE);
-    if (data.category) q = q.eq("category", data.category);
+    if (data.category === "showcase-here") q = q.eq("category", SHOWCASE_CATEGORY).or("shared_game_id.not.is.null,shared_piece_id.not.is.null,shared_builtin_id.not.is.null,shared_design_name.not.is.null");
+    else if (data.category === "showcase-test") q = q.eq("category", SHOWCASE_CATEGORY).not("test_question", "is", null);
+    else if (data.category) q = q.eq("category", data.category);
     // News has its own section, so it never buries what players start.
     else q = q.or(`category.is.null,category.neq.${UPDATES_CATEGORY}`);
     const { data: rows, error } = await q;
@@ -130,6 +134,7 @@ export const listTopics = createServerFn({ method: "GET" })
         ...t,
         shared_design_name: t.shared_design_name ?? (shared_game && !shared_game.is_hidden ? shared_game.name : ours(t.shared_builtin_id)) ?? (board as unknown as BoardMeta | null)?.name ?? null,
         preview: preview(body),
+        playable: playableHere(t),
         author: authors[t.author_id] ?? null,
         liked_by_me: liked.has(t.id),
       })),
@@ -142,7 +147,7 @@ export const getTopic = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: topic, error } = await context.supabase
       .from("forum_topics")
-      .select("id, title, body, author_id, reply_count, like_count, created_at, edited_at, is_hidden, is_featured, is_pinned, category, update_kind, pictures, shared_design, shared_design_name, shared_piece_id, shared_game_id, shared_builtin_id, is_showcase, reaction_counts, board:shared_position->meta")
+      .select("id, title, body, author_id, reply_count, like_count, created_at, edited_at, is_hidden, is_featured, is_pinned, category, stage, outside_url, made_by, missing_rule, test_question, adaptation_note, update_kind, pictures, shared_design, shared_design_name, shared_piece_id, shared_game_id, shared_builtin_id, is_showcase, reaction_counts, board:shared_position->meta")
       .eq("id", data.topicId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -265,6 +270,28 @@ export const readTopic = createServerFn({ method: "GET" })
     };
   });
 
+const Words = (n: number) => z.string().trim().max(n).nullable().optional();
+const Link = z.string().trim().max(500).nullable().optional().refine((u) => !u || !!outsideLink(u), "That link doesn't look right. Copy it from the address bar. It should start with https://");
+/** What a Showcase post can have besides its words. */
+const Showcase = z.object({ outsideUrl: Link, madeBy: Words(80), missingRule: Words(140), testQuestion: Words(200), adaptationNote: Words(300) });
+const showcaseColumns = (s: z.infer<typeof Showcase>) => Object.fromEntries(
+  Object.entries({ outside_url: s.outsideUrl, made_by: s.madeBy, missing_rule: s.missingRule, test_question: s.testQuestion, adaptation_note: s.adaptationNote })
+    .flatMap(([k, v]) => (v === undefined ? [] : [[k, v || null]])),
+) as { outside_url?: string | null };
+
+/** The author adds to their own Showcase post: a link, a version or a piece to play here, a question for testers. */
+export const updateShowcase = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => Showcase.extend({ id: Id, shared: Shared.optional() }).parse(input))
+  .handler(async ({ data: { id, shared, ...bits }, context }) => {
+    const { data: done, error } = await context.supabase.from("forum_topics")
+      .update({ ...showcaseColumns(bits), ...sharedColumn(shared) })
+      .eq("id", id).eq("author_id", context.userId).eq("category", SHOWCASE_CATEGORY).select("id");
+    if (error) throw new Error(error.message);
+    if (!done?.length) throw new Error("You can only change your own posts.");
+    return { ok: true };
+  });
+
 export const createTopic = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
@@ -277,6 +304,8 @@ export const createTopic = createServerFn({ method: "POST" })
         section: z.enum(PLAYER_SECTIONS).optional(),
         sharedDesign: z.object({ design: z.unknown(), name: z.string().min(1).max(80) }).optional(),
         shared: Shared.optional(),
+        /** Only in Showcase. */
+        showcase: Showcase.extend({ stage: z.enum(["here", "elsewhere", "idea"]) }).optional(),
         /** A moment from one of their finished games. */
         board: z.object({ source: z.enum(["solo", "multiplayer"]), id: Id, move: z.number().int().min(0).max(MOST_MOVES), puzzle: z.boolean() }).optional(),
         /** Pictures they just sent, in this order. */
@@ -301,6 +330,7 @@ export const createTopic = createServerFn({ method: "POST" })
         shared_design: (data.sharedDesign?.design ?? null) as Json,
         shared_design_name: data.sharedDesign?.name ?? null,
         ...sharedColumn(data.shared),
+        ...(data.section === SHOWCASE_CATEGORY && data.showcase ? { stage: data.showcase.stage, ...showcaseColumns(data.showcase) } : {}),
         is_showcase: data.shared?.kind === "piece",
       })
       .select("id")

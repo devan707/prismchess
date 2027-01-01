@@ -31,7 +31,8 @@ import { wholePicture } from "@/lib/image-edit";
 import { MOST_POST_PICTURES, POST_PICTURE_SIZE, videoIn } from "@/lib/post-media";
 import { findPlayable } from "@/lib/playable";
 import type { Post } from "@/lib/post";
-import { DARK_PRISM_CATEGORY, playerSection, type PlayerSection } from "@/lib/updates";
+import { emptyShowcase, OutsideField, showcaseInput, ShowcaseMore, showcaseProblem, StagePicker } from "@/components/forum/Showcase";
+import { DARK_PRISM_CATEGORY, playerSection, SHOWCASE_CATEGORY, type PlayerSection } from "@/lib/updates";
 import type { SharedCard } from "@/lib/shared-cards.server";
 
 type Kind = "board" | "game" | "piece";
@@ -83,6 +84,10 @@ function NewTopicPage() {
   const [busy, setBusy] = useState(false);
   const [me, setMe] = useState<{ name: string } | null>(null);
   const added = !!share || !!board;
+  const showing = section === SHOWCASE_CATEGORY;
+  const [show, setShow] = useState(() => emptyShowcase());
+  const missing = showing ? showcaseProblem(show, added) : null;
+  const here = showing && show.stage === "here";
   const upload = useServerFn(uploadArt);
   const file = useRef<HTMLInputElement>(null);
   const [pics, setPics] = useState<Pic[]>([]);
@@ -164,6 +169,7 @@ function NewTopicPage() {
           body: body.trim(),
           isFeatured: featured,
           section,
+          showcase: showing ? showcaseInput(show) : undefined,
           pictures: sent.length ? sent.map((p) => p.id) : undefined,
           sharedDesign: share?.design ? { design: share.design, name: share.name } : undefined,
           shared: share?.post ? ({ kind: share.post.kind, id: share.post.id } as never) : undefined,
@@ -184,18 +190,20 @@ function NewTopicPage() {
   };
 
   return (
-    <AppShell title="New post" back="/discover" width="narrow">
+    <AppShell title={showing ? "Show your game" : "New post"} back={showing ? "/forum" : "/discover"} width="narrow">
       <form onSubmit={submit} className="space-y-4">
         <FirstPost writing />
-        {section && <p className="px-1 text-sm text-muted-foreground">This goes in the {section === DARK_PRISM_CATEGORY ? "Dark Prism" : "Help"} section.</p>}
+        {section && !showing && <p className="px-1 text-sm text-muted-foreground">This goes in the {section === DARK_PRISM_CATEGORY ? "Dark Prism" : "Help"} section.</p>}
+        {showing && <StagePicker value={show.stage} onChange={(stage) => setShow({ ...show, stage })} />}
+        {showing && show.stage === "elsewhere" && <OutsideField value={show.url} onChange={(url) => setShow({ ...show, url })} />}
         <div className="space-y-1.5">
-          <Label htmlFor="title">Title</Label>
+          <Label htmlFor="title">{showing ? "Its name" : "Title"}</Label>
           <Input id="title" required minLength={3} maxLength={140} value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="body">What do you want to say?{(added || pics.length > 0) && <span className="font-normal text-muted-foreground"> (optional)</span>}</Label>
+          <Label htmlFor="body">{showing ? "What's different from normal chess?" : "What do you want to say?"}{(added || pics.length > 0) && <span className="font-normal text-muted-foreground"> (optional)</span>}</Label>
           <Textarea id="body" required={!added && !pics.length} maxLength={8000} rows={5} value={body} onChange={(e) => setBody(e.target.value)} />
-          <p className="px-1 text-xs text-muted-foreground">For a video, paste its YouTube link here.</p>
+          <p className="px-1 text-xs text-muted-foreground">{showing && show.stage !== "here" ? "The rules help people try it. " : ""}For a video, paste its YouTube link here.</p>
         </div>
         {video && <PostVideoPlayer key={video.id} video={video} />}
         {pics.length > 0 && (
@@ -226,15 +234,17 @@ function NewTopicPage() {
             </>
           ) : (
             <>
-              <p id="add" className="px-1 text-sm font-medium">Add something to it</p>
+              <p id="add" className="px-1 text-sm font-medium">{here ? "Pick the game or piece" : showing ? "Add a piece or a version people can play here" : "Add something to it"}</p>
               <div role="group" aria-labelledby="add" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <button type="button" className="pick" disabled={busy || pics.length >= MOST_POST_PICTURES} onClick={() => file.current?.click()}><ImagePlus className="h-4 w-4" aria-hidden /> Picture</button>
-                {KINDS.map(({ kind, label, Icon }) => <button key={kind} type="button" className="pick" onClick={() => setPicking(kind)}><Icon className="h-4 w-4" aria-hidden /> {label}</button>)}
+                {KINDS.filter((k) => !showing || k.kind !== "board").map(({ kind, label, Icon }) => <button key={kind} type="button" className="pick" onClick={() => setPicking(kind)}><Icon className="h-4 w-4" aria-hidden /> {label}</button>)}
               </div>
-              <p className="px-1 text-xs text-muted-foreground">Up to four pictures, 1 shard each. Or a board from a game you played, a whole game, or a piece you made, which people can play right in your post.</p>
+              {showing && !here && <p className="px-1 text-xs text-muted-foreground">It's optional. With one, your post is in the Community feed too. You can add it later.</p>}
+              <p className="px-1 text-xs text-muted-foreground">{showing ? "Up to four pictures, 1 shard each." : <>Up to four pictures, 1 shard each. Or a board from a game you played, a whole game, or a piece you made, which people can play right in your post.</>}</p>
             </>
           )}
         </div>
+        {showing && <ShowcaseMore d={show} onChange={(patch) => setShow({ ...show, ...patch })} />}
         {isModOrAdmin && (
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <Checkbox checked={featured} onCheckedChange={(v) => setFeatured(v === true)} />
@@ -242,7 +252,8 @@ function NewTopicPage() {
           </label>
         )}
         <PostingAs me={me} />
-        <Button type="submit" className="w-full" disabled={busy || title.trim().length < 3 || !(body.trim() || added || pics.length) || (pics.length > 0 && !own)}>
+        {missing && <p className="px-1 text-sm text-muted-foreground">{missing}</p>}
+        <Button type="submit" className="w-full" disabled={busy || title.trim().length < 3 || !(body.trim() || added || pics.length) || (pics.length > 0 && !own) || !!missing}>
           {busy ? "Posting…" : "Post"}
         </Button>
       </form>
