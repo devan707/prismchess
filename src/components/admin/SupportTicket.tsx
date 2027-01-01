@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { adminAnswerSupport, adminSetSupportStatus, topicLabel, type adminListSupportMessages } from "@/lib/support.functions";
 import { placeOf } from "@/lib/support-inbox";
 import { AssignNpc } from "@/components/admin/AssignNpc";
+import { MessageTranslation, ReplyTranslation } from "@/components/admin/MessageTranslation";
 
 const SupportAbout = lazy(() => import("@/components/admin/SupportAbout").then((m) => ({ default: m.SupportAbout })));
 
@@ -61,7 +62,8 @@ export function SupportTicket({ message: m, onChange }: { message: SupportMessag
         <span className="font-medium">{topicLabel(m.topic)}</span>
         <span className="text-xs text-muted-foreground">{new Date(m.created_at).toLocaleString()}</span>
       </div>
-      <p className="whitespace-pre-wrap break-words">{m.message}</p>
+      <p dir="auto" className="whitespace-pre-wrap break-words">{m.message}</p>
+      <MessageTranslation source={{ kind: "support", id: m.id }} original={m.message} />
       {m.tagged && <Suspense fallback={null}><SupportAbout id={m.id} /></Suspense>}
       <p className="text-xs text-muted-foreground">
         {m.username ? <Link to="/u/$username" params={{ username: m.username }} className="underline">@{m.username}</Link> : "Not signed in"}
@@ -110,7 +112,8 @@ export function SupportTicket({ message: m, onChange }: { message: SupportMessag
             void run(() => answer({ data: { id: m.id, body: text } }), "Answer sent");
           }}
         >
-          <Textarea autoFocus aria-label="Your answer" rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
+          <Textarea autoFocus dir="auto" aria-label="Your answer" rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
+          <ReplyTranslation source={{ kind: "support", id: m.id }} draft={text} onChange={setText} disabled={busy} />
           <div className="flex flex-wrap gap-2">
             <Button type="submit" size="sm" className="min-h-11" disabled={busy || !text.trim()}>{busy ? "Sending…" : "Send answer"}</Button>
             <Button type="button" size="sm" variant="ghost" className="min-h-11" onClick={() => setText(null)}>Cancel</Button>
