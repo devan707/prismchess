@@ -23,15 +23,19 @@ const BREATH = 650;
 /** Which game this is, for the number of plays on its card. */
 export interface CountsAs { gameId?: string | null; builtinId?: string | null }
 
+/** Where a board that comes and goes leaves its game, so it goes on from there. Null is the start. */
+export interface Keep { state: GameState | null; put: (state: GameState | null) => void }
+
 /** A board inside a post, with the game's own rules. Whoever's turn it is, is who the reader
- *  plays, against the easy computer. In a puzzle, one move has to end it. */
-export function LiveBoard({ design, moves = NO_MOVES, puzzle, countsAs }: { design: Design; moves?: Move[]; puzzle?: boolean; countsAs?: CountsAs }) {
+ *  plays, against the easy computer. In a puzzle, one move has to end it. With `countsAs` null
+ *  nothing is counted as a play. */
+export function LiveBoard({ design, moves = NO_MOVES, puzzle, countsAs, keep }: { design: Design; moves?: Move[]; puzzle?: boolean; countsAs?: CountsAs | null; keep?: Keep }) {
   const start = useMemo(() => boardAt(design, moves), [design, moves]);
   const broken = <p className="rounded-md border p-4 text-sm text-muted-foreground">This board can't be shown.</p>;
   if (!start) return broken;
   return (
     <Guard instead={broken}>
-      <VariantLooks art={design.art}><Playing start={start} design={design} puzzle={puzzle} countsAs={countsAs} /></VariantLooks>
+      <VariantLooks art={design.art}><Playing start={start} design={design} puzzle={puzzle} countsAs={countsAs} keep={keep} /></VariantLooks>
     </Guard>
   );
 }
@@ -52,8 +56,8 @@ function ending(status: GameStatus, me: Color, puzzle?: boolean): string {
   return `${status.kind === "checkmate" ? "Checkmate. " : status.kind === "won" ? `${wonHow(status.how)} ` : ""}${won ? "You won." : "The computer won."}`;
 }
 
-function Playing({ start, design, puzzle, countsAs }: { start: GameState; design: Design; puzzle?: boolean; countsAs?: CountsAs }) {
-  const [state, setState] = useState(start);
+function Playing({ start, design, puzzle, countsAs, keep }: { start: GameState; design: Design; puzzle?: boolean; countsAs?: CountsAs | null; keep?: Keep }) {
+  const [state, setState] = useState(keep?.state ?? start);
   const [adding, setAdding] = useState<PieceId | null>(null);
   const [promoting, setPromoting] = useState<Choice | null>(null);
   const me = start.turn;
@@ -62,6 +66,9 @@ function Playing({ start, design, puzzle, countsAs }: { start: GameState; design
   const moved = state !== start;
   const missed = !!puzzle && !over && moved && state.turn !== me;
   const mine = !over && !missed && state.turn === me;
+
+  const put = keep?.put;
+  useEffect(() => { put?.(state === start ? null : state); }, [put, state, start]);
 
   // The computer's answer.
   useEffect(() => {
@@ -84,7 +91,7 @@ function Playing({ start, design, puzzle, countsAs }: { start: GameState; design
     setState(applyMove(state, m));
     setAdding(null);
     setPromoting(null);
-    if (counted.current || puzzle) return;
+    if (counted.current || puzzle || countsAs === null) return;
     counted.current = true;
     const pieceDefIds = [...new Set(design.placements.map((p) => p.pieceId))].filter((id) => /^u:[a-z0-9]{1,20}$/.test(id)).slice(0, 40);
     if (pieceDefIds.length || countsAs?.gameId || countsAs?.builtinId) {

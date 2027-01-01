@@ -1,0 +1,99 @@
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Link } from "@tanstack/react-router";
+import { LiveBoard } from "@/components/community/LiveBoard";
+import { GameCover } from "@/components/GameCover";
+import { Play } from "@/components/icons";
+import { MakerLink } from "@/components/social/MakerLink";
+import { SocialRow } from "@/components/social/SocialRow";
+import { Button } from "@/components/ui/button";
+import type { Design, GameState } from "@/game/types";
+import type { FeedGameCard } from "@/lib/home-feed";
+import { findPlayable, startOf } from "@/lib/playable";
+import { pageOf } from "@/lib/post";
+import { cn } from "@/lib/utils";
+
+/** As long as the fade below, so the board is still there while its cover comes back. */
+const FADE = 500;
+
+/** Games somebody started here, for as long as the app stays open. */
+const games = new Map<string, GameState>();
+
+/** A game in the feed: its cover, and under it the board, both in one place that keeps its height.
+ *  The cover fades while `open`. */
+export const TryCard = memo(function TryCard({ game: g, open, put, onTry, onClose }: {
+  game: FeedGameCard;
+  open: boolean;
+  put: (id: string, el: Element | null) => void;
+  onTry: (id: string) => void;
+  onClose: (id: string) => void;
+}) {
+  const [design, setDesign] = useState<Design | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [there, setThere] = useState(false);
+  const [started, setStarted] = useState(() => games.has(g.id));
+  const stage = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { put(g.id, stage.current); return () => put(g.id, null); }, [g.id, put]);
+  useEffect(() => {
+    if (!open || design) return;
+    let alive = true;
+    setFailed(false);
+    findPlayable(g.id).then((x) => { if (!alive) return; if (x) setDesign(x.design); else setFailed(true); }).catch(() => { if (alive) setFailed(true); });
+    return () => { alive = false; };
+  }, [open, design, g.id]);
+  useEffect(() => {
+    if (open) { setThere(true); return; }
+    const t = setTimeout(() => setThere(false), FADE);
+    return () => clearTimeout(t);
+  }, [open]);
+  const keep = useCallback((s: GameState | null) => { if (s) games.set(g.id, s); else games.delete(g.id); setStarted(!!s); }, [g.id]);
+
+  const shown = open && !!design;
+  const spares = !!design && Object.values(design.reserves?.w ?? {}).some((n) => n > 0);
+  // No taller than most of the screen, so a whole board fits between the bars.
+  const size = (less = "0px"): CSSProperties => ({ width: `calc(min(100%, 58svh * ${g.cols / g.rows}) - ${less})`, marginInline: "auto" });
+  const page = { to: pageOf(g.post) } as { to: "/" };
+  return (
+    <article data-open={shown || undefined} aria-label={g.post.name} className="prism-panel rounded-xl border">
+      <div className="flex items-start justify-between gap-2 px-3 pt-3">
+        <div className="min-w-0">
+          <h3 className="title-card truncate text-base"><Link {...page} className="hover:underline">{g.post.name}</Link></h3>
+          {g.author ? <MakerLink maker={g.author} className="-my-1" /> : <p className="text-xs text-muted-foreground">By Prism Chess</p>}
+        </div>
+        <p className="flex shrink-0 flex-wrap justify-end gap-1 pt-0.5">
+          {g.tags.map((t) => <span key={t} className="rounded border border-foreground/15 px-1.5 py-0.5 text-[11px] font-medium text-foreground/80">{t}</span>)}
+        </p>
+      </div>
+      <div ref={stage} className="mt-2 grid px-3 *:col-start-1 *:row-start-1">
+        {/* Holds the board's room, whether it's there or not. */}
+        <div aria-hidden style={{ ...size(), aspectRatio: `${g.cols} / ${g.rows}`, marginBottom: "3.25rem" }} />
+        <div inert={!shown} className="min-w-0">
+          {there && design && (
+            <div style={size(spares ? `${4 * g.cols / g.rows}rem` : undefined)}>
+              <LiveBoard design={design} countsAs={null} keep={{ state: games.get(g.id) ?? null, put: keep }} />
+            </div>
+          )}
+        </div>
+        <div inert={shown} className={cn("z-10 -mx-3 flex flex-col bg-card transition-opacity duration-500 motion-reduce:transition-none", shown && "pointer-events-none opacity-0")}>
+          <button type="button" tabIndex={-1} aria-hidden onClick={() => onTry(g.id)} className="block w-full cursor-pointer">
+            <GameCover as="span" id={g.author ? `pub:${g.post.id}` : g.post.id} name={g.post.name} src={g.cover} bare className="aspect-[1200/630]" />
+          </button>
+          <div className="flex flex-1 flex-col justify-center gap-3 px-3 py-3">
+            {g.description && <p className="line-clamp-3 break-words text-sm text-foreground/85">{g.description}</p>}
+            <div className="flex items-center gap-3">
+              <Button variant="secondary" aria-label={`Try ${g.post.name} here`} onClick={() => onTry(g.id)}><Play /> {started ? "Go on" : "Try it"}</Button>
+              <p role="status" className="text-xs text-muted-foreground">
+                {failed ? "Couldn't load this board." : open && !design ? "Setting up the board" : started ? "Your moves are still there" : `${g.rows}×${g.cols} board`}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="flex items-center gap-2 px-3 pb-1 pt-2">
+        <Button asChild className="flex-1"><Link {...startOf(g.id)} aria-label={`Play the full game of ${g.post.name}`}>Play the full game</Link></Button>
+        <Button variant="outline" className={shown ? "" : "invisible"} onClick={() => onClose(g.id)}>Show cover</Button>
+      </div>
+      <SocialRow post={g.post} given={g.counts} off={g.off} image={g.cover} />
+    </article>
+  );
+});

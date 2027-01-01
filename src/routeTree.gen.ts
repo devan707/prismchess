@@ -19,6 +19,7 @@ import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as EmailRouteImport } from './routes/email'
 import { Route as GiveRouteImport } from './routes/give'
 import { Route as HelpRouteImport } from './routes/help'
+import { Route as HomeFeedRouteImport } from './routes/home-feed'
 import { Route as HouseRulesRouteImport } from './routes/house-rules'
 import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as LearnRouteImport } from './routes/learn'
@@ -129,6 +130,11 @@ const GiveRoute = GiveRouteImport.update({
 const HelpRoute = HelpRouteImport.update({
   id: '/help',
   path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HomeFeedRoute = HomeFeedRouteImport.update({
+  id: '/home-feed',
+  path: '/home-feed',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HouseRulesRoute = HouseRulesRouteImport.update({
@@ -463,6 +469,7 @@ export interface FileRoutesByFullPath {
   '/email': typeof EmailRoute
   '/give': typeof GiveRoute
   '/help': typeof HelpRoute
+  '/home-feed': typeof HomeFeedRoute
   '/house-rules': typeof HouseRulesRoute
   '/leaderboard': typeof LeaderboardRoute
   '/learn': typeof LearnRoute
@@ -536,6 +543,7 @@ export interface FileRoutesByTo {
   '/email': typeof EmailRoute
   '/give': typeof GiveRoute
   '/help': typeof HelpRoute
+  '/home-feed': typeof HomeFeedRoute
   '/house-rules': typeof HouseRulesRoute
   '/leaderboard': typeof LeaderboardRoute
   '/learn': typeof LearnRoute
@@ -609,6 +617,7 @@ export interface FileRoutesById {
   '/email': typeof EmailRoute
   '/give': typeof GiveRoute
   '/help': typeof HelpRoute
+  '/home-feed': typeof HomeFeedRoute
   '/house-rules': typeof HouseRulesRoute
   '/leaderboard': typeof LeaderboardRoute
   '/learn': typeof LearnRoute
@@ -684,6 +693,7 @@ export interface FileRouteTypes {
     | '/email'
     | '/give'
     | '/help'
+    | '/home-feed'
     | '/house-rules'
     | '/leaderboard'
     | '/learn'
@@ -757,6 +767,7 @@ export interface FileRouteTypes {
     | '/email'
     | '/give'
     | '/help'
+    | '/home-feed'
     | '/house-rules'
     | '/leaderboard'
     | '/learn'
@@ -829,6 +840,7 @@ export interface FileRouteTypes {
     | '/email'
     | '/give'
     | '/help'
+    | '/home-feed'
     | '/house-rules'
     | '/leaderboard'
     | '/learn'
@@ -904,6 +916,7 @@ export interface RootRouteChildren {
   EmailRoute: typeof EmailRoute
   GiveRoute: typeof GiveRoute
   HelpRoute: typeof HelpRoute
+  HomeFeedRoute: typeof HomeFeedRoute
   HouseRulesRoute: typeof HouseRulesRoute
   LeaderboardRoute: typeof LeaderboardRoute
   LearnRoute: typeof LearnRoute
@@ -1009,6 +1022,13 @@ declare module '@tanstack/react-router' {
       path: '/help'
       fullPath: '/help'
       preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/home-feed': {
+      id: '/home-feed'
+      path: '/home-feed'
+      fullPath: '/home-feed'
+      preLoaderRoute: typeof HomeFeedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/house-rules': {
@@ -1549,6 +1569,7 @@ const rootRouteChildren: RootRouteChildren = {
   EmailRoute: EmailRoute,
   GiveRoute: GiveRoute,
   HelpRoute: HelpRoute,
+  HomeFeedRoute: HomeFeedRoute,
   HouseRulesRoute: HouseRulesRoute,
   LeaderboardRoute: LeaderboardRoute,
   LearnRoute: LearnRoute,
