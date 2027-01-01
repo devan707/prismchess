@@ -360,11 +360,12 @@ async function learn(s) {
 
 // ---- the story: one line at a time, a tap for each
 const CAST = { hero: ["Warrior", "who-hero", HERO], princess: ["Princess", "who-princess", GIRL], wizard: ["Wizard", "who-wizard", WIZ], queen: ["The queen", "who-queen-dark", QUEEN], uncle: ["The sorcerer", "who-uncle", UNCLE], king: ["The king", "who-king", KING], hawk: ["", "", HAWK], raven: ["", "", RAVEN] };
+const portraitUrl = name => HOST.portraits?.[name] || `img/${name}.webp`;
 /** Told in paintings, like the campfire. The board is only for playing.
  *  cam: where the camera starts and ends, as x, y and zoom (0 to 1 across the painting). ms: how long it travels. tune: the music from here on. fx: what floats in the air. auto: goes on by itself. */
 const OPENING = [
   { pic: "c-t1", tune: "spell", fx: "ash", cam: [.5, .55, 1.02, .5, .56, 1.45], ms: 9000, who: "king", say: "My queen." },
-  { pic: "c-o3", tune: "spell", fx: "violet", cam: [.5, .5, 1.02, .5, .24, 1.5], ms: 13000, who: "queen", alone: true, say: "You should have come home before dark." },
+  { pic: "c-o3", tune: "spell", fx: "violet", cam: [.5, .5, 1.02, .5, .24, 1.5], ms: 13000, who: "queen", say: "You should have come home before dark." },
   { pic: "c-o5", tune: "clash", fx: "gold", flash: true, cam: [.5, .42, 1.45, .5, .5, 1.02], ms: 8000, who: "wizard", say: "The light can hold her too." },
 ];
 /** Between the stages: the king and queen are themselves, the king tells what happened to his brother, and why only two go up. */
@@ -419,7 +420,7 @@ function paint({ pic, past, cam, ms = 10000, fx, flash: hit }) {
 }
 /** Shows a slideshow over the board. The game underneath waits as it is. */
 async function slides(beats) {
-  for (const b of beats) { if (b.pic) new Image().src = `img/${b.pic}.webp`; if (b.who && !b.alone) new Image().src = `img/${b.face || CAST[b.who][1]}.webp`; if (b.tune) reel(b.tune); }
+  for (const b of beats) { if (b.pic) new Image().src = `img/${b.pic}.webp`; if (b.who && !b.alone) new Image().src = portraitUrl(b.face || CAST[b.who][1]); if (b.tune) reel(b.tune); }
   const e = $("scene"), was = [end, busy]; end = "scene"; busy = true; e.className = ""; e.innerHTML = `<div class="shots"></div><div class="motes">${Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 61.8) % 100}%;animation-delay:${-(i * 1.7) % 11}s;animation-duration:${8 + i * 5 % 7}s;scale:${.5 + i * 3 % 5 / 4}"></i>`).join("")}</div>`; e.hidden = false; await tell(beats);
   e.hidden = true; e.innerHTML = ""; $("title").textContent = HERE(); [end, busy] = was;
 }
@@ -429,7 +430,7 @@ function upstairs(p) { const d = men[p], here = G; d.style.transitionDuration = 
 function tell(beats) {
   return new Promise(done => {
     let at = -1, since = 0, clock = 0; const talk = $("talk"), all = $("all");
-    const panel = i => { const b = beats[i], [name, face] = CAST[b.who] || []; talk.innerHTML = `${name ? `${b.alone ? "" : `<img src="img/${b.face || face}.webp" alt="">`}<div${b.alone ? ' class="alone"' : ""}><b>${name}</b><p></p></div>` : `<div class="tells${b.end ? " fin" : ""}"><p></p></div>`}<button aria-label="${i === beats.length - 1 ? "Start" : "Next"}"><svg viewBox="0 0 24 24"><path d="M8 5l8 7-8 7"/></svg></button>`; talk.querySelector("p").textContent = b.say || ""; };
+    const panel = i => { const b = beats[i], [name, face] = CAST[b.who] || []; talk.innerHTML = `${name ? `${b.alone ? "" : `<img src="${portraitUrl(b.face || face)}" alt="">`}<div${b.alone ? ' class="alone"' : ""}><b>${name}</b><p></p></div>` : `<div class="tells${b.end ? " fin" : ""}"><p></p></div>`}<button aria-label="${i === beats.length - 1 ? "Start" : "Next"}"><svg viewBox="0 0 24 24"><path d="M8 5l8 7-8 7"/></svg></button>`; talk.querySelector("p").textContent = b.say || ""; };
     const size = () => { if (talk.hidden) return; talk.style.height = ""; let h = 0; beats.forEach((b, i) => { panel(i); h = Math.max(h, talk.offsetHeight); }); if (h) talk.style.height = Math.min(h, Math.max(146, all.clientHeight - 230)) + "px"; panel(Math.max(at, 0)); };
     const next = () => {
       clearTimeout(clock); if (++at >= beats.length) return over(); since = Date.now(); const b = beats[at], p = CAST[b.who]?.[2]; paint(b); if (b.part || b.hush) music(null, 0, .9); else if (b.tune) music(b.tune, b.later); if (b.auto) clock = setTimeout(next, b.auto);

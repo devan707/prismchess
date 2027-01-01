@@ -1,5 +1,6 @@
 import { FONTS } from "@/lib/fonts";
 import type { QuestHost } from "@/quests/frame/page";
+import { QUEEN_PORTRAITS } from "@/quests/queen-portraits";
 import pause from "@/quests/frame/pause.js?raw";
 import pauseStyle from "@/quests/frame/pause.css?raw";
 import frameStyle from "@/quests/frame/frame.css?raw";
@@ -18,7 +19,7 @@ const PAGES: Record<string, [folder: string, html: string]> = {
 };
 
 /** Goes up with every change to a file in public/castle, so nobody plays with an old one. */
-const VERSION = "8";
+const VERSION = "9";
 
 export function castlePage(host: QuestHost): string {
   const [folder, html] = PAGES[host.quest], { quest, save, sound, calm, won, levels, records } = host;
@@ -27,6 +28,6 @@ export function castlePage(host: QuestHost): string {
     .replace("$FONTS", () => `<link rel="stylesheet" href="${FONTS}" media="print" onload="this.media='all'"><style>${pauseStyle}</style>`)
     .replace("</head>", () => `<style>${frameStyle}</style></head>`)
     .replace("$PAUSE", () => pause)
-    .replace("$HOST", () => JSON.stringify({ quest, save, sound, calm, won, levels, records }).replace(/</g, "\\u003c"))
+    .replace("$HOST", () => JSON.stringify({ quest, save, sound, calm, won, levels, records, portraits: QUEEN_PORTRAITS }).replace(/</g, "\\u003c"))
     .replaceAll("$V", VERSION);
 }

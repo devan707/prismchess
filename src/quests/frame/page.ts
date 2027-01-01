@@ -13,13 +13,14 @@ import tales from "./tales.js?raw";
 import words from "./words.js?raw";
 import { FONTS } from "@/lib/fonts";
 import type { QuestRecord } from "@/quests/records";
+import { QUEEN_PORTRAITS } from "@/quests/queen-portraits";
 
 // The quest's own page, put together for a frame. It stays a page of its own because it brings
 // its own look, rules and computer player, and none of that should touch the rest of the app.
 
 const byName = (files: Record<string, string>) =>
   Object.fromEntries(Object.entries(files).map(([path, url]) => [path.replace(/^.*\/|\.\w+$/g, ""), url]));
-const art = byName(import.meta.glob<string>("./img/*.webp", { eager: true, query: "?url&no-inline", import: "default" }));
+const art = { ...byName(import.meta.glob<string>("./img/*.webp", { eager: true, query: "?url&no-inline", import: "default" })), ...QUEEN_PORTRAITS };
 const music = byName(import.meta.glob<string>("./music/*.mp3", { eager: true, query: "?url&no-inline", import: "default" }));
 /** In the story the Archer is the princess, with a piece of her own. */
 const PRINCESS = Object.fromEntries(Object.entries({ arc: "princess", "big-arc": "big-princess", uarc: "uprincess" }).flatMap(([k, own]) => (art[own] ? [[k, art[own]]] : [])));

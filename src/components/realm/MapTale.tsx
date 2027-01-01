@@ -9,6 +9,7 @@ import { animationsOn } from "@/fx/prefs";
 import { useBackCloses } from "@/hooks/useBackCloses";
 import { filmAsCards, playFilm, tellTale } from "@/quests/frame/tale.js";
 import { rememberSeen } from "@/quests/realms";
+import { QUEEN_PORTRAITS } from "@/quests/queen-portraits";
 import { TALES, type MapTale as Tale } from "@/quests/frame/tales.js";
 import { playYard } from "@/quests/frame/yard.js";
 import tape from "@/quests/frame/music/beginning.mp3?url&no-inline";
@@ -27,10 +28,10 @@ import "@/quests/frame/yard.css";
 
 const SOUNDS: Record<string, string> = { memory, birds, clash, "clash-soft": clashSoft, dusk, "hit-arrow": hitArrow, "hit-stone": hitStone, "launch-arrow": launchArrow, move, "step-stone": stepStone };
 
-const art = Object.fromEntries(
+const art = { ...Object.fromEntries(
   Object.entries(import.meta.glob<string>("../../quests/frame/img/{open-*,face-*,tale-*,big-king,big-brother,big-hawk,big-princess,big-war-sword,who-*}.webp", { eager: true, query: "?url&no-inline", import: "default" }))
     .map(([path, url]) => [path.replace(/^.*\/|\.\w+$/g, ""), url]),
-);
+), ...QUEEN_PORTRAITS };
 
 const effectGain = (loudness: number) => {
   const { effects } = soundPrefs();
