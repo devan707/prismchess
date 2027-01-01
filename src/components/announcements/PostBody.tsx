@@ -3,6 +3,8 @@ import { MessageText } from "@/components/social/MessageText";
 import { PostVideoPlayer } from "@/components/community/PostMedia";
 import { videoIn } from "@/lib/post-media";
 import { readPictures } from "@/lib/updates";
+import { LooksStripLater } from "@/components/looks/LooksStripLater";
+import { looksIn } from "@/looks/strip";
 
 /** Turns **bold** into bold, and web links into ones to tap where `links` says so. Everything else stays plain text. */
 function inline(text: string, links: boolean): ReactNode {
@@ -20,6 +22,9 @@ export function PostBody({ body, pictures, links = false, showVideo = false }: {
   return (
     <div className="space-y-3 text-sm leading-relaxed">
       {words.trim().split(/\n{2,}/).map((block, i) => {
+        // Only the team's own updates can have one.
+        const { groups, words: rest } = links || showVideo ? looksIn(block) : { groups: [], words: block };
+        if (groups.length && !rest) return <LooksStripLater key={i} groups={groups} />;
         const lines = block.split("\n");
         const start = lines.findIndex((l) => /^[-•] /.test(l));
         if (start >= 0 && lines.slice(start).every((l) => /^[-•] /.test(l))) {

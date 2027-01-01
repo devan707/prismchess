@@ -6,6 +6,16 @@ export const STYLES = [
   { id: "carved", name: "Carved" },
   { id: "pixel", name: "Pixel" },
   { id: "crystal", name: "Crystal" },
+  { id: "wood", name: "Wood" },
+  { id: "stone", name: "Stone" },
+  { id: "gold", name: "Gold" },
+  { id: "ice", name: "Ice" },
+  { id: "clay", name: "Clay" },
+  { id: "glass", name: "Glass" },
+  { id: "paper", name: "Paper" },
+  { id: "neon", name: "Neon" },
+  { id: "steampunk", name: "Steam" },
+  { id: "ink", name: "Ink" },
 ] as const;
 export type StyleId = (typeof STYLES)[number]["id"];
 
@@ -24,7 +34,14 @@ export type HueId = (typeof HUES)[number]["id"];
 
 /** `own`: the colors it has by itself. `sides`: a White piece, and the same figure in Black. */
 export type ColorsId = "own" | "sides" | HueId;
-export type DrawingLook = { colors: ColorsId; style: StyleId };
+/** `words`: a style in the player's own words, in place of `style`. `saved`: one of their saved styles, which wins over both. */
+export type DrawingLook = { colors: ColorsId; style: StyleId; words?: string; saved?: string };
+/** As many as show before "More styles". */
+export const FIRST_STYLES = 5;
+export const MOST_SAVED = 12;
+export const STYLE_WORDS = 120;
+/** A style somebody saved, as their page gets it. */
+export type SavedStyle = { id: string; name: string; thumb: string; look: DrawingLook };
 export const FIRST_LOOK: DrawingLook = { colors: "own", style: "cartoon" };
 
 /** What he asks when he can't tell what a piece looks like, and answers to tap. */

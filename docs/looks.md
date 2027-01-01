@@ -217,3 +217,9 @@ Making and publishing sets is not built.
 ## Tests
 
 `bun test tests` covers the lookup order, the fallbacks and older data.
+
+## Styles for the Wizard's drawings
+
+The styles are in `src/lib/drawing-looks.ts`, their words in `drawing.server.ts`, and a sample of each in
+`src/assets/wizard/styles`. A player can also use their own words, or save the style of a drawing
+(`drawing_styles`). A saved style keeps that drawing and sends it along each time, so only sealed drawings of his can be one.

@@ -749,6 +749,37 @@ export type Database = {
         }
         Relationships: []
       }
+      drawing_styles: {
+        Row: {
+          created_at: string
+          id: string
+          look: NonNullable<Json>
+          name: string
+          sample: string
+          thumb: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          look?: NonNullable<Json>
+          name: string
+          sample: string
+          thumb: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          look?: NonNullable<Json>
+          name?: string
+          sample?: string
+          thumb?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       email_subscribers: {
         Row: {
           confirmed_at: string | null

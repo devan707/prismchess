@@ -4,9 +4,10 @@
 - [x] Notices for the staff go to the desk; the bell is only about Devan's own games, pieces and posts
 - [x] Feed boards are set up before the cover fades; the loading screen gets the feed and its pictures ready
 - [x] The Wizard draws in the library's style, in White and Black; nothing like it was on GitHub, where all pull requests are merged
-- [ ] Double the library (162 new looks): Vehicles, Monsters, Dragons and myths, Magic, Dinosaurs, Space and robots, Toys, Heroes. Waits for Devan's yes to the cost
-- [ ] Announcement with a strip of the new looks to swipe through, as a draft. Comes after the looks
-- [ ] Find what the upset player's piece maker problem was. Waits for Devan to say who it was
+- [x] Double the library (162 new looks): Vehicles, Monsters, Dragons and myths, Magic, Dinosaurs, Space and robots, Toys, Heroes. Devan said yes to all 162
+- [x] Announcement with a strip of the new looks to swipe through, as a draft. Comes after the looks
+- [x] More style buttons for the Wizard, a style in the player's own words, and saving a drawing's style for other pieces
+- [x] The Wizard: asking for changes keeps the library style, and a player can give him a reference picture
 
 ## Easier player messages
 - [x] Start or reopen a conversation from Messages with a friend picker and search

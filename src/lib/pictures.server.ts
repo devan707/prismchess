@@ -7,7 +7,7 @@ let all: string | undefined;
 export function pictures(): string {
   if (all === undefined) {
     const names = Object.values(LIBRARY).map((l) => l.name).concat(MATCHABLE_PIECES.flatMap((id) => PIECE_LIBRARY[id]?.name ?? []));
-    all = names.filter((n) => !names.some((o) => o !== n && n.startsWith(`${o} `))).join(", ");
+    all = [...new Set(names)].filter((n) => !names.some((o) => o !== n && n.startsWith(`${o} `))).join(", ");
   }
   return all;
 }

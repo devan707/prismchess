@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import cartoonUrl from "@/assets/wizard/styles/cartoon.webp";
-import carvedUrl from "@/assets/wizard/styles/carved.webp";
-import crystalUrl from "@/assets/wizard/styles/crystal.webp";
-import libraryUrl from "@/assets/wizard/styles/library.webp";
-import pixelUrl from "@/assets/wizard/styles/pixel.webp";
 import cardUrl from "@/assets/wizard/card.webp";
 import faceUrl from "@/assets/wizard/face.webp";
 import { ArtEditor, type EditedArt } from "@/components/art/ArtEditor";
@@ -14,10 +9,12 @@ import { MoreShards } from "@/components/levels/MoreShards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { beforeDrawing, changeDrawing, drawBlack, drawPiece } from "@/lib/chest.functions";
-import { drawnAs, drawnChoices, FIRST_LOOK, HUES, sealOf, STYLES, type DrawAsk, type DrawingLook, type StyleId } from "@/lib/drawing-looks";
+import { drawnAs, drawnChoices, FIRST_LOOK, sealOf, styleOf, type DrawAsk, type DrawingLook } from "@/lib/drawing-looks";
 import { contentBox, drawView, openDrawing, standView } from "@/lib/image-edit";
 import { inChest, SHARDS, type Chest } from "@/lib/shards";
 import { Shards } from "@/components/levels/Shards";
+import { KeepStyle, StylePicker } from "./Styles";
+import { LikeThis } from "./LikeThis";
 import { NotWhatIMeant } from "./NotWhatIMeant";
 import { SHORT, ShardsLeft } from "./ShardsLeft";
 import { usePaidDrawing } from "./usePaidDrawing";
@@ -41,47 +38,8 @@ function Cut({ url, black }: { url: string; black?: boolean }) {
   return src ? <img src={src} alt="" className="max-h-full max-w-full object-contain" /> : null;
 }
 
-/** One of a few, with one picked already. */
-function Pick({ on, onPick, children, className = "" }: { on: boolean; onPick: () => void; children: ReactNode; className?: string }) {
-  return <button type="button" aria-pressed={on} onClick={onPick} className={`pick whitespace-nowrap px-1.5 ${className}`}>{children}</button>;
-}
-
-/** The same dragon in each style, so it's picked by eye. */
-const SAMPLE: Record<StyleId, string> = { cartoon: cartoonUrl, library: libraryUrl, carved: carvedUrl, pixel: pixelUrl, crystal: crystalUrl };
-
-/** What a player may choose before he draws. The library's pieces are White and Black, so that comes with it. Nobody has to: the first of each is picked. */
-function Looks({ look, onChange }: { look: DrawingLook; onChange: (look: DrawingLook) => void }) {
-  const hue = HUES.find((h) => h.id === look.colors);
-  return (
-    <>
-      <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Style">
-        {STYLES.map((x) => (
-          <Pick key={x.id} on={look.style === x.id} onPick={() => onChange(x.id === "library" && look.colors === "own" ? { style: x.id, colors: "sides" } : { ...look, style: x.id })} className="flex-col gap-1 p-1 text-xs sm:text-[13px]">
-            <span className="flex w-full items-center justify-center rounded-sm bg-piece-tile p-1"><img src={SAMPLE[x.id]} alt="" width={96} height={96} className="aspect-square w-full max-w-20 object-contain" /></span>
-            {x.name}
-          </Pick>
-        ))}
-      </div>
-      <div className="space-y-1.5" role="group" aria-label="Colors">
-        <div className="grid grid-cols-3 gap-1.5">
-          <Pick on={look.colors === "own"} onPick={() => onChange({ ...look, colors: "own" })} className="text-[13px]">Its own colors</Pick>
-          <Pick on={!!hue} onPick={() => hue || onChange({ ...look, colors: "blue" })} className="text-[13px]">One color</Pick>
-          <Pick on={look.colors === "sides"} onPick={() => onChange({ ...look, colors: "sides" })} className="text-[13px]">White + Black</Pick>
-        </div>
-        {hue && (
-          <div className="flex justify-between" role="group" aria-label="Which color">
-            {HUES.map((h) => (
-              <button key={h.id} type="button" aria-label={h.id} aria-pressed={h === hue} onClick={() => onChange({ ...look, colors: h.id })}
-                className="grid h-11 min-w-0 flex-1 cursor-pointer place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <span className={`block h-7 w-7 rounded-full ${h === hue ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : ""}`} style={{ background: h.hex }} />
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    </>
-  );
-}
+/** When the picture says it all. */
+const LIKE_IT = "Like the picture I sent";
 
 /** The first thing on "Pick a look": say what it looks like, get two pictures, and take one into the editor. */
 export function Drawing({ words, about, fresh, made, onMade, piece, busy, onBusy, chest, onChest, onDone, onAccount }: {
@@ -111,6 +69,8 @@ export function Drawing({ words, about, fresh, made, onMade, piece, busy, onBusy
   /** The one they tapped. With a Black one it goes by that, because a White one can have two of those. */
   const [mine, setMine] = useState<string | null>(null);
   const [wish, setWish] = useState("");
+  /** Pictures they show him: one for a new drawing, and one for what should change. */
+  const [like, setLike] = useState<string | null>(null), [wishLike, setWishLike] = useState<string | null>(null);
   /** What he asks when he can't tell what it looks like. */
   const [question, setQuestion] = useState<DrawAsk | null>(null);
   const [thinking, setThinking] = useState(false);
@@ -133,7 +93,8 @@ export function Drawing({ words, about, fresh, made, onMade, piece, busy, onBusy
   /** `sure`: he asked already, or they'd rather he just draws. */
   const go = async (words: string, sure = false) => {
     if (wait || none || words.length < 2) return;
-    if (!sure) {
+    // A picture says what it is better than an answer would.
+    if (!sure && !like) {
       setThinking(true);
       const ask = await before({ data: { text: words, piece: thePiece() } }).catch(() => null);
       setThinking(false);
@@ -141,7 +102,7 @@ export function Drawing({ words, about, fresh, made, onMade, piece, busy, onBusy
     }
     toTop();
     const job = { is: "piece" as const, text: words, look, piece: thePiece() };
-    if (await pay(job, (id) => draw({ data: { text: words, id, ...look, piece: job.piece } }))) { setMine(null); setQuestion(null); setAgain(false); toTop(); }
+    if (await pay(job, (id) => draw({ data: { text: words, id, ...look, piece: job.piece, ...(like ? { like } : {}) } }))) { setMine(null); setQuestion(null); setAgain(false); toTop(); }
   };
   /** Their answer says what it is, and whatever they had said about it stays. */
   const answer = (a: string) => {
@@ -166,9 +127,9 @@ export function Drawing({ words, about, fresh, made, onMade, piece, busy, onBusy
   /** The same one with something different about it. It's picked right away, and the one before stays. */
   const goChange = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy || none || !picked || wish.trim().length < 2) return;
-    const text = wish.trim();
-    const got = await pay({ is: "change", text, of: sealOf(picked.url) ?? "" }, (id) => change({ data: { picture: picked.url, text, id } }), [picked.url, ...(picked.black ? [picked.black] : [])]);
+    const text = wish.trim() || (wishLike ? LIKE_IT : "");
+    if (busy || none || !picked || text.length < 2) return;
+    const got = await pay({ is: "change", text, of: sealOf(picked.url) ?? "" }, (id) => change({ data: { picture: picked.url, text, id, ...(wishLike ? { like: wishLike } : {}) } }), [picked.url, ...(picked.black ? [picked.black] : [])]);
     if (got) { setMine(got[0]); setWish(""); toTop(); }
   };
   /** The last one once more for free, made from the same picture as before. Without that picture he can't. */
@@ -178,10 +139,10 @@ export function Drawing({ words, about, fresh, made, onMade, piece, busy, onBusy
     if (busy || !job || !redraw) return;
     const more = { id: redraw.id, again: { id: redraw.id, wrong: what } };
     toTop();
-    const got = job.is === "piece" ? await free(() => draw({ data: { text: job.text, ...job.look, piece: job.piece, ...more } }))
+    const got = job.is === "piece" ? await free(() => draw({ data: { text: job.text, ...job.look, piece: job.piece, ...more, ...(like ? { like } : {}) } }))
       : !from ? null
       : job.is === "black" ? await free(() => black({ data: { white: from, ...more } }), [from])
-      : job.is === "change" ? await free(() => change({ data: { picture: from, text: job.text, ...more } }), [from])
+      : job.is === "change" ? await free(() => change({ data: { picture: from, text: job.text, ...more, ...(wishLike ? { like: wishLike } : {}) } }), [from])
       : null;
     if (got) { setMine(job.is === "piece" ? null : got[0]); setWrong(false); toTop(); }
   };
@@ -227,13 +188,15 @@ export function Drawing({ words, about, fresh, made, onMade, piece, busy, onBusy
           )}
           <form onSubmit={(e) => void goChange(e)} className="space-y-2 pt-1">
             <label htmlFor="change-drawing" className="block text-sm font-medium">Almost right? Say what to change.</label>
-            <Input id="change-drawing" value={wish} onChange={(e) => setWish(e.target.value)} maxLength={200} autoComplete="off" placeholder="Give it a red cape" className="h-12 text-base md:text-base" />
-            <Button type="submit" variant="outline" className="h-12 w-full text-[0.95rem] font-semibold" disabled={none || wish.trim().length < 2}>
+            <Input id="change-drawing" value={wish} onChange={(e) => setWish(e.target.value)} maxLength={200} autoComplete="off" placeholder={styleOf(picked.url) ? "Give it a cape and bigger horns" : "Give it a red cape"} className="h-12 text-base md:text-base" />
+            <LikeThis value={wishLike} onChange={setWishLike} />
+            <Button type="submit" variant="outline" className="h-12 w-full text-[0.95rem] font-semibold" disabled={none || (!wishLike && wish.trim().length < 2)}>
               <Sparkles /> {none ? SHORT : <>Change it <Shards n={SHARDS.drawing} takes /></>}
             </Button>
           </form>
         </div>
       )}
+      {picked && !busy && !saying && !look.saved && <KeepStyle key={picked.url.slice(-60)} picture={picked.url} colors={look.colors} onKept={(s) => setLook(s)} />}
       {choices.length > 0 && !again && (
         <div className={busy ? "hidden" : "flex flex-wrap justify-center gap-x-6"}>
           {canAgain && <NotWhatIMeant key={redraw?.id} open={wrong} onOpen={setWrong} onAgain={(what) => void goAgain(what)} placeholder="It's missing its wings" />}
@@ -241,10 +204,11 @@ export function Drawing({ words, about, fresh, made, onMade, piece, busy, onBusy
         </div>
       )}
       {(!choices.length || again) && !busy && (
-        <form onSubmit={(e) => { e.preventDefault(); void go(text.trim(), !!question); }} className="space-y-3">
+        <form onSubmit={(e) => { e.preventDefault(); void go(text.trim() || (like ? LIKE_IT : ""), !!question); }} className="space-y-3">
           <div className="space-y-1.5">
             <label htmlFor="what-to-draw" className="block text-sm font-medium">What should it look like?</label>
             <Input id="what-to-draw" value={text} onChange={(e) => setText(e.target.value)} maxLength={200} autoComplete="off" placeholder="A dragon made of glass" className="h-12 text-base md:text-base" />
+            <LikeThis value={like} onChange={setLike} />
           </div>
           {question ? (
             <div className="space-y-2" role="group" aria-label={question.q}>
@@ -257,8 +221,8 @@ export function Drawing({ words, about, fresh, made, onMade, piece, busy, onBusy
               </div>
               <p className="text-center text-sm text-muted-foreground">Tap one, or say it in the box. It takes {SHARDS.drawing} shards.</p>
             </div>
-          ) : <Looks look={look} onChange={setLook} />}
-          <Button type="submit" variant={question ? "outline" : "default"} className="h-[3.25rem] w-full text-base font-bold" disabled={wait || none || text.trim().length < 2}>
+          ) : <StylePicker look={look} onChange={setLook} />}
+          <Button type="submit" variant={question ? "outline" : "default"} className="h-[3.25rem] w-full text-base font-bold" disabled={wait || none || (!like && text.trim().length < 2)}>
             <Sparkles /> {thinking ? "Thinking…" : none ? SHORT : question ? "Just draw it" : <>Draw it <Shards n={SHARDS.drawing} takes /></>}
           </Button>
         </form>

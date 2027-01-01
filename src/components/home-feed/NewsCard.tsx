@@ -7,6 +7,8 @@ import type { NewsItem } from "@/lib/announcements.functions";
 import { videoIn } from "@/lib/post-media";
 import { readPictures } from "@/lib/updates";
 import { when } from "@/lib/when";
+import { LooksStripLater } from "@/components/looks/LooksStripLater";
+import { looksIn } from "@/looks/strip";
 
 const SEEN_KEY = "pc:newsSeen";
 /** The newest news they opened or closed, the same as on a newcomer's Home. */
@@ -17,7 +19,7 @@ const markSeen = (id: string) => { try { localStorage.setItem(SEEN_KEY, id); } c
 export function NewsCard({ news, newest, onDone }: { news: NewsItem; newest: boolean; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const done = () => { if (newest) { markSeen(news.id); onDone(); } };
-  const { video, words } = videoIn(news.body);
+  const { groups, words: said } = looksIn(news.body), { video, words } = videoIn(said);
   const start = words.replaceAll("**", "").replace(/^\s*[-*] +/gm, "").replace(/\s+/g, " ").trim();
   const picture = readPictures(news.pictures)[0];
   return (
@@ -28,7 +30,7 @@ export function NewsCard({ news, newest, onDone }: { news: NewsItem; newest: boo
       </div>
       <h3 className="title-card mt-1 break-words text-base">{news.title}</h3>
       {start && <p className="mt-1 line-clamp-3 break-words text-sm text-foreground/85">{start}</p>}
-      {picture ? (
+      {groups.length > 0 ? <div className="mt-3"><LooksStripLater groups={groups} /></div> : picture ? (
         <button type="button" onClick={() => setOpen(true)} aria-label={`Read ${news.title}`} className="mt-3 block w-full overflow-hidden rounded-lg border bg-muted">
           <img src={picture.src} alt={picture.alt} loading="lazy" width={1200} height={675} className="aspect-video w-full object-cover" />
         </button>

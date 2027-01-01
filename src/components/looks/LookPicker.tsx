@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import type { PieceDef } from "@/game/types";
 import { LIBRARY, MATCHABLE_PIECES } from "@/looks/catalog";
+import { groupName } from "@/looks/strip";
 import type { PieceLook } from "@/looks/types";
 
 export interface LookPickerProps {
@@ -47,7 +48,7 @@ export const CHOICES: Choice[] = [
   ...LOOKS.map((l) => ({
     key: `library:${l.id}`,
     name: l.name,
-    group: l.group.charAt(0).toUpperCase() + l.group.slice(1).replace(/-/g, " "),
+    group: groupName(l.group),
     look: { from: "library", id: l.id } as PieceLook,
   })),
 ];
@@ -70,7 +71,7 @@ export function LookPicker({ value, onChange, flat }: LookPickerProps) {
   const [group, setGroup] = useState(GROUPS[0]);
   const q = query.trim().toLowerCase();
   const shown = useMemo(
-    () => CHOICES.filter((c) => (q ? c.name.toLowerCase().includes(q) : c.group === group)),
+    () => CHOICES.filter((c) => (q ? c.name.toLowerCase().includes(q) || (c.group !== SETS_GROUP && c.group.toLowerCase().includes(q)) : c.group === group)),
     [q, group],
   );
   const current = keyOf(value);

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-import { COLORS_IDS, COVER_STYLE_IDS, drawnAs, FIRST_LOOK, sealOf, STYLE_IDS, styleOf, type DrawAsk } from "@/lib/drawing-looks";
+import { COLORS_IDS, COVER_STYLE_IDS, drawnAs, FIRST_LOOK, sealOf, MOST_SAVED, STYLE_IDS, STYLE_WORDS, styleOf, type DrawAsk, type DrawingLook, type SavedStyle } from "@/lib/drawing-looks";
 import { SHARDS, type Chest } from "@/lib/shards";
 
 const NOT_NOW = "The Wizard can't draw right now. Your shards are back in your chest.";
@@ -106,6 +106,20 @@ async function paidDrawing(user: string, id: string, draw: Draw): Promise<Drawn>
   }
 }
 
+/** A picture the player shows him. The page makes it small first. */
+const Like = z.string().max(700_000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/).optional();
+const LOOKS_A_DAY = 40;
+/** The same check as for a picture of their own, before anybody pays. What's wrong with it, or null. */
+async function wrongWith(user: string, like: string | undefined): Promise<string | null> {
+  if (!like) return null;
+  const { withinLimit } = await import("@/lib/rate-limit.server");
+  if (!(await withinLimit(`maker:like:${user}`, LOOKS_A_DAY, 86_400))) return A_LOT;
+  const { checkPicture } = await import("@/lib/picture-check.server");
+  const { answer } = await checkPicture(Uint8Array.from(atob(like.slice(like.indexOf(",") + 1)), (c) => c.charCodeAt(0)), "image/jpeg");
+  return answer === "fine" ? null : answer === "failed" ? "The Wizard can't look at pictures right now. Say it in words, or try again in a moment. Nothing was paid."
+    : "The Wizard can't use that picture. Try a different one. Nothing was paid.";
+}
+
 const PieceIn = z.object({ name: z.string().trim().max(60).optional(), wish: z.string().trim().max(400).optional() });
 const ASKS_A_DAY = 60;
 
@@ -136,6 +150,44 @@ export const beforeDrawing = createServerFn({ method: "POST" })
 
 const drawing = (user: string, id: string, again: Again, draw: Draw) => again ? freeDrawing(user, again.id, draw) : paidDrawing(user, id, draw);
 
+const service = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("drawing_styles");
+
+/** The styles this player saved, newest first. */
+export const savedStyles = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<SavedStyle[]> => {
+    if (context.claims.is_anonymous) return [];
+    const { data, error } = await (await service()).select("id, name, thumb, look").eq("user_id", context.userId).order("created_at", { ascending: false }).limit(MOST_SAVED);
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((s) => ({ id: s.id, name: s.name, thumb: s.thumb, look: { ...FIRST_LOOK, ...(s.look as Partial<DrawingLook>), saved: s.id } }));
+  });
+/** Keeps the style of one of his drawings. The drawing itself is kept with it, because he goes by that. */
+export const saveStyle = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({
+    name: z.string().trim().min(1).max(30), picture: z.string().max(4_000_000), thumb: z.string().max(60_000).regex(/^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/),
+    colors: z.enum(COLORS_IDS),
+  }).parse(i))
+  .handler(async ({ data, context }): Promise<{ id: string } | { error: string }> => {
+    if (context.claims.is_anonymous) return { error: ACCOUNT };
+    const { isSealed } = await import("@/lib/drawing.server");
+    if (!(await isSealed(data.picture))) return { error: NOT_HIS };
+    const { count } = await (await service()).select("id", { count: "exact", head: true }).eq("user_id", context.userId);
+    if ((count ?? 0) >= MOST_SAVED) return { error: `You can keep ${MOST_SAVED} styles. Delete one first.` };
+    const style = styleOf(data.picture);
+    const { data: row, error } = await (await service()).insert({ user_id: context.userId, name: data.name, sample: data.picture, thumb: data.thumb, look: { colors: data.colors, ...(style ? { style } : {}) } }).select("id").single();
+    if (error) throw new Error(error.message);
+    return { id: row.id };
+  });
+export const deleteStyle = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { error } = await (await service()).delete().eq("id", data.id).eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 /** Two pictures to pick from. Nothing is kept here: the one they pick goes through the same editor
  *  and the same check as a picture of their own. `id` is the page's own number for this drawing. */
 export const drawPiece = createServerFn({ method: "POST" })
@@ -144,14 +196,23 @@ export const drawPiece = createServerFn({ method: "POST" })
     text: z.string().trim().min(2).max(200), id: z.string().uuid(),
     // A page opened before there was something to choose doesn't send these.
     colors: z.enum(COLORS_IDS).default(FIRST_LOOK.colors), style: z.enum(STYLE_IDS).default(FIRST_LOOK.style),
-    piece: PieceIn.optional(), again: Again,
+    words: z.string().trim().min(2).max(STYLE_WORDS).optional(), saved: z.string().uuid().optional(),
+    piece: PieceIn.optional(), again: Again, like: Like,
   }).parse(i))
-  .handler(async ({ data: { text, id, piece, again, ...look }, context }): Promise<Drawn> => {
+  .handler(async ({ data: { text, id, piece, again, like, ...look }, context }): Promise<Drawn> => {
     if (context.claims.is_anonymous) return { ok: false, error: ACCOUNT, chest: null };
+    let sample: string | undefined;
+    if (look.saved) {
+      const { data: kept } = await (await service()).select("sample").eq("id", look.saved).eq("user_id", context.userId).maybeSingle();
+      if (!kept) return { ok: false, error: "That style is gone. Pick another one.", chest: null };
+      sample = kept.sample;
+    }
+    const not = await wrongWith(context.userId, like);
+    if (not) return { ok: false, error: not, chest: null };
     const { drawOne, sealed } = await import("@/lib/drawing.server");
     const one = async (key: string, take: number) => {
-      const url = await drawOne(key, text, take, look, piece, again?.wrong);
-      return url && sealed(url, look.colors === "sides" ? { is: "white", ...(look.style === "library" ? { style: "library" } : {}) } : {});
+      const url = await drawOne(key, text, take, look, piece, again?.wrong, like, sample);
+      return url && sealed(url, look.colors === "sides" ? { is: "white", ...(look.style === "library" && !look.words ? { style: "library" } : {}) } : {});
     };
     return drawing(context.userId, id, again, (key) => [one(key, 0), one(key, 1)]);
   });
@@ -172,13 +233,15 @@ export const drawBlack = createServerFn({ method: "POST" })
 /** One of his pictures with something different about it, in the player's words. The one before stays too. */
 export const changeDrawing = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ picture: z.string().max(4_000_000), text: z.string().trim().min(2).max(200), id: z.string().uuid(), again: Again }).parse(i))
+  .inputValidator((i: unknown) => z.object({ picture: z.string().max(4_000_000), text: z.string().trim().min(2).max(200), id: z.string().uuid(), again: Again, like: Like }).parse(i))
   .handler(async ({ data, context }): Promise<Drawn> => {
     if (context.claims.is_anonymous) return { ok: false, error: ACCOUNT, chest: null };
     const { drawChanged, isSealed, sealed } = await import("@/lib/drawing.server");
     if (!(await isSealed(data.picture))) return { ok: false, error: NOT_HIS, chest: null };
+    const not = await wrongWith(context.userId, data.like);
+    if (not) return { ok: false, error: not, chest: null };
     const style = styleOf(data.picture), marks = drawnAs(data.picture) === "white" ? { is: "white", ...(style ? { style } : {}) } : undefined;
-    return drawing(context.userId, data.id, data.again, (key) => [drawChanged(key, data.picture, data.text, data.again?.wrong).then((url) => url && sealed(url, marks))]);
+    return drawing(context.userId, data.id, data.again, (key) => [drawChanged(key, data.picture, data.text, data.again?.wrong, data.like).then((url) => url && sealed(url, marks))]);
   });
 
 /** A cover for the player's own shared game, with the game's own pieces on it. Saving it goes the same
