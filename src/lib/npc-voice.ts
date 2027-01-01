@@ -68,7 +68,7 @@ export const HOUSE_FACTS = [
   "After a game, Review the game goes through it move by move.",
   "Invite a friend, on a game, makes a link. The friend opens it and plays, also without an account, as a guest.",
   "Play lists all games to start, against the computer, a friend or somebody online.",
-  "Shared games, shared pieces and the forum are under Community. The maker can turn comments off on a game or piece.",
+  "Home is a feed of shared games, pieces and posts, and most games can be tried right in it. The forum has its own tab. All games, all pieces and settings are in the menu at the top left. The maker can turn comments off on a game or piece.",
   "Create also lists the games and pieces they shared. The menu beside one has Edit, Share and Delete. A deleted one is gone for good.",
   "For a new board or chess set, open Looks and tap Request a skin.",
   "The Gatekeeper, another NPC, checks what gets shared. A piece that moves exactly like a normal chess piece, or a game that can't be played, is hidden until its maker fixes it. Its page says what to change. After they save the change it shows again right away, and Check again on that page asks for another look.",

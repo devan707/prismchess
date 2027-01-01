@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
 let room = true;
-mock.module("../src/lib/rate-limit.server", () => ({ limitFor: async () => 300, withinLimit: async () => room }));
+mock.module("../src/lib/rate-limit.server", () => ({ limitFor: async () => 300, withinLimit: async () => room, withinVisitorLimit: async () => room }));
 import { checkPicture } from "../src/lib/picture-check.server";
 import { KINDS, nextTry, playerNote, readAnswer, RULES, staffLine, wizardDraws } from "../src/lib/picture-verdict";
 

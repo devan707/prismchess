@@ -264,7 +264,7 @@
 }
 
 /* Titles. One size each, on every screen. The top bar carries a page's own name,
-   so title-page is only for the five tabs. */
+   so title-page is only for the tabs. */
 @utility title-page {
   @apply px-1 font-display text-2xl font-bold leading-tight text-balance;
 }

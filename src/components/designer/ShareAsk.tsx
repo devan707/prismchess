@@ -90,7 +90,7 @@ export function useShareToo(game: MyGame | null, open: boolean) {
       <Checkbox checked={ticked} onCheckedChange={(v) => setTicked(v === true)} className="mt-0.5" />
       <span>
         <span className="font-medium">Share this game too, so anyone can play it</span>
-        <span className="mt-0.5 block text-xs text-muted-foreground">It goes in Community, with a guide we write for you. Your challenge goes up either way.</span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">It goes in the feed on Home, with a guide we write for you. Your challenge goes up either way.</span>
       </span>
     </label>
   ) : null;

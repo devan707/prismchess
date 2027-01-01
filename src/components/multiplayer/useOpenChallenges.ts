@@ -48,8 +48,9 @@ export function useJoin() {
 const PLAYER_EVERY = 8_000;
 const VISITOR_EVERY = 30_000;
 
-/** The public lobby, kept up to date while the page is showing. Null while it loads. */
-export function useOpenChallenges() {
+/** The public lobby, kept up to date while the page is showing. Null while it loads. With `live`
+ *  off it only looks when the page comes into view, for a page that people leave open. */
+export function useOpenChallenges(live = true) {
   const list = useServerFn(listOpenChallenges);
   const peek = useServerFn(peekOpenChallenges);
   const cancelGame = useServerFn(cancelChallenge);
@@ -84,10 +85,10 @@ export function useOpenChallenges() {
     if (player === null) return;
     const look = () => { if (!document.hidden) void refresh(); };
     look();
-    const t = setInterval(look, player ? PLAYER_EVERY : VISITOR_EVERY);
+    const t = live ? setInterval(look, player ? PLAYER_EVERY : VISITOR_EVERY) : undefined;
     document.addEventListener("visibilitychange", look);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", look); };
-  }, [player, refresh]);
+  }, [player, refresh, live]);
 
   /** True when they're on their way to the board, or to sign in. */
   const join = async (c: Challenge): Promise<boolean> => {

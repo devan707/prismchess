@@ -1,21 +1,22 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Home, Swords, Hammer, Users, Menu } from "@/components/icons";
+import { Home, Swords, Hammer, MessageSquare } from "@/components/icons";
 
 const TABS = [
   { to: "/" as const, label: "Home", icon: Home },
   { to: "/lobby" as const, label: "Play", icon: Swords },
   { to: "/create" as const, label: "Create", icon: Hammer },
-  { to: "/discover" as const, label: "Community", icon: Users },
-  { to: "/more" as const, label: "More", icon: Menu },
+  { to: "/forum" as const, label: "Forum", icon: MessageSquare },
 ];
 
-type Tab = (typeof TABS)[number]["to"];
+/** More has no tab of its own. It's in the side menu. */
+type Tab = (typeof TABS)[number]["to"] | "/more";
 
 /** Which tab a page belongs to, so the tabs always show where you are. The first match wins. */
 const INSIDE: [RegExp, Tab][] = [
   [/^\/(lobby|start|chess|variants|multiplayer|v)(\/|$)/, "/lobby"],
   [/^\/(create|make|sandbox)(\/|$)|^\/pieces\/(new|[^/]+\/edit)$/, "/create"],
-  [/^\/(discover|pieces|g|forum)(\/|$)/, "/discover"],
+  [/^\/forum(\/|$)/, "/forum"],
+  [/^\/(discover|pieces|g)(\/|$)/, "/"],
   [/^\/(more|friends|messages|history|profile|u|help|about|terms|house-rules|privacy|email|badges?|points|admin|answers)(\/|$)/, "/more"],
 ];
 
@@ -27,7 +28,7 @@ export function tabFor(pathname: string): Tab | null {
 
 const useTab = () => useRouterState({ select: (s) => tabFor(s.location.pathname) });
 
-/** The same five in the top bar, on a computer. BottomTabs hides there. */
+/** The same four in the top bar, on a computer. BottomTabs hides there. */
 export function TopTabs() {
   const current = useTab();
   return (
@@ -57,7 +58,7 @@ export function BottomTabs() {
   const current = useTab();
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-foreground/10 bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
-      <div className="mx-auto grid max-w-3xl grid-cols-5">
+      <div className="mx-auto grid max-w-3xl grid-cols-4">
         {TABS.map(({ to, label, icon: Icon }) => {
           const on = current === to;
           return (

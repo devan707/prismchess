@@ -72,11 +72,10 @@ function ForumPage() {
   return (
     <AppShell
       title="Forum"
-      back="/discover"
       width="cards"
       intro="Talk strategy, share games and ask questions."
-      actions={<Button asChild><Link to="/forum/new" search={playerSection(section) ? { section: playerSection(section) } : {}}><Plus className="mr-1 h-4 w-4" /> {showcase ? "Show your game" : "New post"}</Link></Button>}
     >
+      <Button asChild className="mb-4 w-full sm:w-auto"><Link to="/forum/new" search={playerSection(section) ? { section: playerSection(section) } : {}}><Plus className="mr-1 h-4 w-4" /> {showcase ? "Show your game" : "New post"}</Link></Button>
       <nav aria-label="Forum sections" className="mb-5 grid grid-cols-3 gap-2 sm:grid-cols-5 lg:max-w-3xl">
         {SECTIONS.map(({ value, label }) => (
           <Link

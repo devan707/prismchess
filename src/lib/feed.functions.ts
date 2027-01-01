@@ -77,9 +77,10 @@ export interface FeedPage {
 }
 
 /** Everything new in one list: posts, games, pieces, and what people said about them. For
- *  everyone; a player's own leaves out whoever they blocked. */
+ *  everyone; a player's own leaves out whoever they blocked. With `outside`, the first page also
+ *  has the games from other sites that the team featured, however old their posts are. */
 export const readFeed = createServerFn({ method: "POST" })
-  .inputValidator((i: unknown) => z.object({ before: z.string().datetime({ offset: true }).nullable().optional() }).parse(i ?? {}))
+  .inputValidator((i: unknown) => z.object({ before: z.string().datetime({ offset: true }).nullable().optional(), outside: z.boolean().optional() }).parse(i ?? {}))
   .handler(async ({ data }): Promise<FeedPage> => {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { publicProfiles } = await import("@/lib/public-profiles.server");
@@ -90,7 +91,7 @@ export const readFeed = createServerFn({ method: "POST" })
 
     const TOPIC = "id, title, body, author_id, created_at, edited_at, last_activity_at, is_featured, reply_count, like_count, reaction_counts, pictures, shared_design_name, shared_game_id, shared_piece_id, shared_builtin_id, stage, outside_url, made_by, missing_rule, test_question, adaptation_note, board:shared_position->meta";
     const GAME = "id, slug, name, description, like_count, comment_count, play_count, rating_count, rating_sum, comments_off, created_at, author_id, cover_url, rows:design->rows, cols:design->cols, wish" as "id, slug, name, description, like_count, comment_count, play_count, rating_count, rating_sum, comments_off, created_at, author_id, cover_url, rows:design->rows, cols:design->cols";
-    const [topics, games, pieces, comments, gifts, blocks, pinned, featured] = await Promise.all([
+    const [topics, games, pieces, comments, gifts, blocks, pinned, featured, outside] = await Promise.all([
       older(db.from("forum_topics").select(TOPIC).eq("is_hidden", false).eq("is_pinned", false)
         // News has its own section and its place on Home, so it never buries what players post.
         .or(`category.is.null,category.neq.${UPDATES_CATEGORY}`), "last_activity_at").order("last_activity_at", { ascending: false }).limit(MOST),
@@ -106,6 +107,7 @@ export const readFeed = createServerFn({ method: "POST" })
       data.before ? { data: null } : db.from("forum_topics").select("id, title, stage, is_featured, shared_game_id, shared_piece_id, shared_builtin_id, shared_design_name").eq("is_pinned", true).eq("is_hidden", false)
         .or(`category.is.null,category.neq.${UPDATES_CATEGORY}`).order("last_activity_at", { ascending: false }).limit(5),
       data.before ? { data: null } : db.from("published_games").select(GAME).eq("is_hidden", false).eq("is_featured", true).order("created_at", { ascending: true }).limit(20),
+      data.outside && !data.before ? db.from("forum_topics").select(TOPIC).eq("is_hidden", false).eq("is_featured", true).eq("stage", "elsewhere").order("last_activity_at", { ascending: false }).limit(6) : { data: null },
     ]);
     for (const r of [topics, games, pieces, comments]) if (r.error) throw new Error("Couldn't load the feed.");
 
@@ -116,7 +118,7 @@ export const readFeed = createServerFn({ method: "POST" })
       | { kind: "piece"; at: string; x: NonNullable<typeof pieces.data>[number] }
       | { kind: "comment"; at: string; x: NonNullable<typeof comments.data>[number] }
       | { kind: "gift"; at: string; x: GiftRow & { author_id: string } };
-    const { items: raw, next } = mergePage<Raw>([
+    const { items: newest, next } = mergePage<Raw>([
       (topics.data ?? []).map((x) => ({ kind: "topic", at: x.last_activity_at, x })),
       (games.data ?? []).map((x) => ({ kind: "game", at: x.created_at, x })),
       (pieces.data ?? []).map((x) => ({ kind: "piece", at: x.created_at, x })),
@@ -124,6 +126,8 @@ export const readFeed = createServerFn({ method: "POST" })
       // The feed works without them, also before the database has the table.
       (gifts.data ?? []).map((x) => ({ kind: "gift", at: x.given_at, x: { ...x, author_id: x.user_id } })),
     ], MOST, PAGE * 2);
+    const has = new Set(newest.map((r) => r.x.id));
+    const raw: Raw[] = [...newest, ...(outside.data ?? []).filter((x) => !has.has(x.id)).map((x): Raw => ({ kind: "topic", at: x.last_activity_at, x }))];
     const of = <K extends Raw["kind"]>(kind: K) => raw.flatMap((r) => (r.kind === kind ? [r.x as Extract<Raw, { kind: K }>["x"]] : []));
 
     const blocked = new Set((blocks.data ?? []).map((b) => b.blocked_id));

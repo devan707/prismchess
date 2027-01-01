@@ -190,7 +190,7 @@ function NewTopicPage() {
   };
 
   return (
-    <AppShell title={showing ? "Show your game" : "New post"} back={showing ? "/forum" : "/discover"} width="narrow">
+    <AppShell title={showing ? "Show your game" : "New post"} back="/forum" width="narrow">
       <form onSubmit={submit} className="space-y-4">
         <FirstPost writing />
         {section && !showing && <p className="px-1 text-sm text-muted-foreground">This goes in the {section === DARK_PRISM_CATEGORY ? "Dark Prism" : "Help"} section.</p>}
@@ -239,7 +239,7 @@ function NewTopicPage() {
                 <button type="button" className="pick" disabled={busy || pics.length >= MOST_POST_PICTURES} onClick={() => file.current?.click()}><ImagePlus className="h-4 w-4" aria-hidden /> Picture</button>
                 {KINDS.filter((k) => !showing || k.kind !== "board").map(({ kind, label, Icon }) => <button key={kind} type="button" className="pick" onClick={() => setPicking(kind)}><Icon className="h-4 w-4" aria-hidden /> {label}</button>)}
               </div>
-              {showing && !here && <p className="px-1 text-xs text-muted-foreground">It's optional. With one, your post is in the Community feed too. You can add it later.</p>}
+              {showing && !here && <p className="px-1 text-xs text-muted-foreground">It's optional. With one, your post is in the feed on Home too. You can add it later.</p>}
               <p className="px-1 text-xs text-muted-foreground">{showing ? "Up to four pictures, 1 shard each." : <>Up to four pictures, 1 shard each. Or a board from a game you played, a whole game, or a piece you made, which people can play right in your post.</>}</p>
             </>
           )}

@@ -1,47 +1,58 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { AdminAction } from "@/components/admin/AdminMenu";
 import { WhatsNewCard } from "@/components/announcements/WhatsNewCard";
-import { GameCover } from "@/components/GameCover";
+import { NewPieces, OpenChallenge } from "@/components/community/AutoCards";
+import { changeTopic } from "@/components/community/feed-store";
+import { useOnSight } from "@/components/community/OnSight";
+import { PostCard } from "@/components/community/PostCard";
+import { useReacting } from "@/components/community/Reactions";
+import { TryCard } from "@/components/home-feed/TryCard";
+import { useCentered } from "@/components/home-feed/useCentered";
 import { AddToHomeScreenCard } from "@/components/home/AddToHomeScreen";
 import { ChestCard } from "@/components/home/ChestCard";
 import { ComeBack } from "@/components/home/ComeBack";
 import { Doors } from "@/components/home/Doors";
 import { GetStarted } from "@/components/home/GetStarted";
 import { HeroClip } from "@/components/home/HeroClip";
-import { Latest } from "@/components/home/Latest";
-import { MadeByYou, type MyGame, type MyPiece } from "@/components/home/MadeByYou";
+import type { MyGame, MyPiece } from "@/components/home/MadeByYou";
 import { People } from "@/components/home/People";
-import { NewGames } from "@/components/home/NewGames";
-import { Row, Section } from "@/components/home/Section";
-import { YourGames } from "@/components/home/YourGames";
-import { Play } from "@/components/icons";
 import { WizardCard } from "@/components/home/WizardCard";
+import { YourGames } from "@/components/home/YourGames";
+import { ChevronRight, Hammer, Play, Search, X } from "@/components/icons";
 import { menuPicture } from "@/components/menuPicture";
-import { ChallengeButton } from "@/components/multiplayer/ChallengeButton";
-import { InviteButton } from "@/components/multiplayer/InviteButton";
+import { RealmCard } from "@/components/realm/RealmCard";
+import { useOpenChallenges } from "@/components/multiplayer/useOpenChallenges";
 import { AppShell } from "@/components/shell/AppShell";
 import { ComingSoon3D } from "@/components/shell/ComingSoon3D";
+import type { SharedGame } from "@/components/social/GameCard";
+import { countsOf } from "@/components/social/SocialRow";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { GameTile } from "@/components/play/GameTile";
-import { countsOf, SocialRow } from "@/components/social/SocialRow";
-import { builtinPost, gamePost, pageOf } from "@/lib/post";
-import { BUILTIN_GAMES, loadSavedGames, type GameType, type SavedGame } from "@/game/library";
-import { STANDARD_ID } from "@/game/standard";
+import { Input } from "@/components/ui/input";
+import { BUILTIN_GAMES, loadSavedGames, type SavedGame } from "@/game/library";
+import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { adminSetTopicFlags } from "@/lib/admin.functions";
+import { readFeed, type FeedItem, type TopicItem } from "@/lib/feed.functions";
+import { noteSeen, readSeen } from "@/lib/feed-seen";
+import { joinPath, useForumViewer } from "@/lib/forum-viewer";
 import { myProgress, type Progress } from "@/lib/get-started";
-import { RealmCard } from "@/components/realm/RealmCard";
-import { REALMS } from "@/quests/realms";
-import { peopleYouKnow, toTryNext, type Match } from "@/lib/home";
+import { peopleYouKnow, strongestFirst, type Match } from "@/lib/home";
+import { grow, pick, SHOWS, tagsOf, takeTurns, type Entry, type FeedGameCard, type Seen, type Show, type Slot } from "@/lib/home-feed";
 import { listMyMatches } from "@/lib/multiplayer.functions";
 import { listMyPieces } from "@/lib/piece-builder.functions";
-import { startOf } from "@/lib/playable";
-import { publishedDesign } from "@/lib/published-design";
-import { PAGE_DESCRIPTION, PAGE_TITLE, SLOGAN, SLOGAN_LINE } from "@/lib/slogan";
+import { builtinPost, gamePost } from "@/lib/post";
 import { recentGames, type RecentGame } from "@/lib/recent-games";
+import { PAGE_DESCRIPTION, PAGE_TITLE, SLOGAN, SLOGAN_LINE } from "@/lib/slogan";
 import { listDiscoveryGames, listFriends, listMyPublishedGames } from "@/lib/social.functions";
-import { gamesOpened, hasPlayedBefore } from "@/lib/tutorial-state";
+import { hasPlayedBefore } from "@/lib/tutorial-state";
+import { REALMS } from "@/quests/realms";
 
+/** Home: a short welcome, or a player's own games, and under it one feed of everything. */
 export const Route = createFileRoute("/")({
+  validateSearch: (s: Record<string, unknown>): { show?: Show; q?: string } => {
+    const show = SHOWS.find((x) => x === s["show"]), q = typeof s["q"] === "string" ? s["q"].slice(0, 80) : "";
+    return { ...(show && { show }), ...(q && { q }) };
+  },
   head: () => ({
     meta: [
       { title: PAGE_TITLE },
@@ -63,14 +74,14 @@ type Discovery = Awaited<ReturnType<typeof listDiscoveryGames>>;
 type Friends = Awaited<ReturnType<typeof listFriends>>;
 
 /** What this device knows before anything loads. */
-interface Here { back: boolean; signedIn: boolean; saved: SavedGame[]; recent: RecentGame[]; opened: string[] }
-const NOTHING: Here = { back: false, signedIn: false, saved: [], recent: [], opened: [] };
+interface Here { back: boolean; signedIn: boolean; saved: SavedGame[]; recent: RecentGame[] }
+const NOTHING: Here = { back: false, signedIn: false, saved: [], recent: [] };
 
 function lookHere(): Here {
   const saved = loadSavedGames();
   let signedIn = false;
   try { signedIn = Object.keys(localStorage).some((k) => /^sb-.+-auth-token/.test(k)); } catch { /* private mode */ }
-  return { back: signedIn || saved.length > 0 || hasPlayedBefore(), signedIn, saved, recent: recentGames(), opened: gamesOpened() };
+  return { back: signedIn || saved.length > 0 || hasPlayedBefore(), signedIn, saved, recent: recentGames() };
 }
 
 /** What an account adds. Null while it loads, and for someone without one. */
@@ -82,8 +93,6 @@ const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffe
 
 function Home() {
   const [here, setHere] = useState<Here>(NOTHING);
-  const [discovery, setDiscovery] = useState<Discovery | null>(null);
-  const [noGames, setNoGames] = useState(false);
   const [mine, setMine] = useState<Mine | null>(null);
   const [account, setAccount] = useState<"unknown" | "none" | "guest" | "player">("unknown");
   const [stepsShown, setStepsShown] = useState(false);
@@ -91,7 +100,6 @@ function Home() {
 
   useEffect(() => {
     let alive = true;
-    listDiscoveryGames().then((d) => { if (alive) setDiscovery(d); }).catch(() => { if (alive) setNoGames(true); });
     (async () => {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data } = await supabase.auth.getSession();
@@ -115,37 +123,21 @@ function Home() {
 
   const matches = useMemo(() => mine?.matches ?? [], [mine]);
   const people = useMemo(() => peopleYouKnow(matches, mine?.friends ?? []), [matches, mine]);
-  const next = useMemo(
-    () => toTryNext([...here.recent.map((g) => g.id), ...here.opened], matches.map((m) => m.design_name)),
-    [here, matches],
-  );
   // Don't tell someone to make a first piece while theirs are on the way.
   const known = account === "none" || mine !== null;
-
-  // An account with nothing in it yet is a newcomer too, so the lessons come first there. They ask
-  // for a first piece, so the empty "Made by you" doesn't have to.
+  // An account with nothing in it yet is a newcomer too, so the lessons come first there.
   const newHere = known && matches.length + here.recent.length + here.saved.length + (mine?.pieces.length ?? 0) + (mine?.games.length ?? 0) === 0;
-
-  // The community leads; Dark Prism follows the games players shared.
-  const week = discovery?.week ?? null;
-  const weekly = week && <FeaturedShared game={week} week />;
-  const story = <RealmCard realm={REALMS[0]} heading="The full game is here" />;
-  const signature = <SignatureGames shared={discovery?.featured ?? []} />;
-  // Near the top on purpose: sharing a game puts it where everyone lands.
-  const players = !noGames && <NewGames newest={discovery?.newest ?? null} popular={discovery?.popular ?? []} />;
-  // Under what players made, which it helps pay for.
-  const chest = <ChestCard player={account === "player"} />;
-  const soon = <ComingSoon3D signedIn={account === "player"} />;
+  const wizardAbove = !here.back || (newHere && !stepsShown);
 
   return (
-    <AppShell showPlayCta themeSwitch width="cards">
+    <AppShell themeSwitch width="cards">
       {here.back ? (
-        <div className="space-y-6">
+        <div className="space-y-5">
           <h1 className="sr-only">Prism Chess</h1>
           {/* First until its steps are done or it's closed, whatever else has something to say. */}
           <GetStarted progress={mine?.progress ?? null} loading={!known} signedIn={here.signedIn} onShow={setStepsShown} />
-          {/* Without news there is nothing in here on a phone, so it shouldn't leave a gap either. */}
-          <div className="max-lg:has-[>:only-child]:hidden lg:flex lg:gap-3 lg:[&>:first-child:not(:last-child)]:flex-1">
+          {/* Without news there is nothing in here on a phone, so it shouldn't leave a gap either. The news is at the top right. */}
+          <div className="max-lg:has-[>:only-child]:hidden lg:flex lg:flex-row-reverse lg:gap-3 lg:[&>:first-child:not(:last-child)]:flex-1">
             <WhatsNewCard />
             <PlayButton className="w-80 only:mx-auto only:w-[28rem]" />
           </div>
@@ -155,47 +147,32 @@ function Home() {
             : <YourGames matches={matches} recent={here.recent} made={mine?.games ?? []} drafts={here.saved} signedIn={account === "player"} />}
           {/* Get started has making a piece in it already. */}
           {newHere && !stepsShown && <WizardCard />}
-          {weekly}
-          {players}
-          {story}
-          {chest}
-          <Latest />
           {/* One of these at a time. src/lib/prompt-turn.ts has the order. */}
           <ComeBack player={account === "unknown" ? null : account === "player"} />
           <AddToHomeScreenCard />
-          {known && <People people={people} />}
-          {known && !newHere && <MadeByYou pieces={mine?.pieces ?? []} games={mine?.games ?? []} drafts={here.saved} />}
-          <Featured title={next.isNew ? "Try something new" : "Featured game"} game={next.game} />
-          {signature}
-          {soon}
         </div>
       ) : (
-        <div className="space-y-6">
-          {/* On a computer the words and the first steps stand beside the moving board. */}
-          <div className="space-y-2.5 lg:grid lg:grid-cols-[5fr_7fr] lg:gap-x-8 lg:gap-y-5 lg:space-y-0">
-            <div className="space-y-1 px-1 text-center lg:space-y-3 lg:text-left">
+        <section aria-label="Welcome to Prism Chess" className="space-y-4">
+          <div className="space-y-4 lg:grid lg:grid-cols-[5fr_7fr] lg:items-center lg:gap-8 lg:space-y-0">
+            <div className="space-y-2 text-center lg:text-left">
               <h1 className="font-display text-2xl font-bold leading-tight text-balance sm:text-4xl">{SLOGAN}</h1>
-              <p className="text-sm text-muted-foreground text-balance sm:text-base lg:text-lg">{SLOGAN_LINE}</p>
-              <p className="text-sm">
-                <Link to="/forum" search={{ section: "showcase" }} className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-4 hover:text-foreground">Already made a chess game? Show it to the community.</Link>
-              </p>
+              <p className="text-sm text-muted-foreground text-balance sm:text-base">{SLOGAN_LINE}</p>
+              <Link to="/forum" search={{ section: "showcase" }} className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">Already made a chess game? Show it to the community.</Link>
+              <div className="flex justify-center gap-2 lg:justify-start">
+                <Button asChild><Link to="/create"><Hammer /> Create</Link></Button>
+                <Button asChild variant="secondary"><Link to="/lobby"><Play /> Play</Link></Button>
+              </div>
             </div>
-            <PlayButton />
-            <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:self-center"><HeroClip /></div>
-            <div className="empty:hidden"><WizardCard /></div>
-            <div className="lg:col-span-2 lg:row-start-4"><Doors /></div>
+            <WelcomeClip />
           </div>
-          {weekly}
-          {players}
-          {story}
-          {chest}
-          <WhatsNewCard />
-          <Featured title="Featured game" game={next.game} />
-          <Latest />
-          {signature}
-          {soon}
-        </div>
+          <div className="grid gap-4 lg:grid-cols-[5fr_7fr] lg:gap-8 lg:has-[>:only-child]:grid-cols-1">
+            <WizardCard />
+            <WhatsNewCard />
+          </div>
+          <Doors />
+        </section>
       )}
+      <Feed player={account === "player"} people={known && here.back ? people : null} wizard={!wizardAbove} />
     </AppShell>
   );
 }
@@ -210,79 +187,246 @@ function PlayButton({ className = "" }: { className?: string }) {
   );
 }
 
-/** A game with a card of its own. On a computer the picture is on the left and the rest beside it. */
-const FEATURED = "p-4 lg:grid lg:grid-cols-[26rem_minmax(0,1fr)] lg:grid-rows-[1fr_auto_1fr] lg:gap-x-6";
-
-function Featured({ title, game }: { title: string; game: GameType }) {
+/** The welcome clip moves by itself, so it can be stopped. */
+function WelcomeClip() {
+  const [paused, setPaused] = useState(false);
   return (
-    <Section title={title}>
-      <Card className={FEATURED}>
-        <div className="gap-4 sm:flex sm:items-center lg:contents">
-          <GameCover
-            name={game.name}
-            id={game.id}
-            src={menuPicture(game.id)}
-            position="object-bottom"
-            className="mb-3 aspect-[3/2] w-full rounded-md sm:mb-0 sm:w-80 lg:row-span-3 lg:w-full"
-          />
-          <p className="min-w-0 flex-1 text-sm text-muted-foreground lg:self-end lg:text-base">{game.description}</p>
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:flex lg:mt-4">
-          <Button asChild variant="secondary" className="col-span-2 sm:flex-1"><Link {...startOf(`builtin:${game.id}`)}><Play /> Play</Link></Button>
-          <Button asChild variant="outline"><Link to="/v/$id" params={{ id: game.id }}>View</Link></Button>
-          <InviteButton key={game.id} name={game.name} design={() => Promise.resolve(game.build())} size="default" />
-        </div>
-        <SocialRow post={builtinPost(game)} className="-mx-2 -mb-3 mt-1 lg:self-start" />
-      </Card>
-    </Section>
+    <div>
+      <HeroClip paused={paused} />
+      <button type="button" onClick={() => setPaused(!paused)} className="inline-flex min-h-11 items-center text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{paused ? "Play the preview" : "Pause the preview"}</button>
+    </div>
   );
 }
 
-/** The same card for a game that lives among the shared ones, such as a holiday special or the one
- *  everybody plays this `week`. */
-function FeaturedShared({ game: g, week = false }: { game: Discovery["featured"][number]; week?: boolean }) {
-  const by = g.author?.display_name ?? g.author?.username;
-  return (
-    <Section title={week ? "Game of the week" : "Featured game"}>
-      <Card className={FEATURED}>
-        <div className="gap-4 sm:flex sm:items-center lg:contents">
-          <GameCover name={g.name} id={`pub:${g.id}`} src={g.cover_url} className="mb-3 aspect-[3/2] w-full rounded-md sm:mb-0 sm:w-80 lg:row-span-3 lg:w-full" />
-          <div className="min-w-0 flex-1 text-sm lg:self-end lg:text-base">
-            {week && by && <p className="font-semibold">{g.name}, by {by}</p>}
-            <p className="line-clamp-4 text-muted-foreground">{g.description}</p>
+// ── The feed ────────────────────────────────────────────────────────────────
+const FILTERS: [Show | undefined, string][] = [[undefined, "All"], ["new", "New"], ["popular", "Popular"], ["signature", "Signature"], ["pieces", "Pieces"], ["forum", "Forum"]];
+const EMPTY: Record<Show, string> = {
+  new: "Nothing new in the last two weeks.",
+  popular: "Nothing is popular enough yet. A game gets here with real plays, likes and comments.",
+  signature: "No signature games here.",
+  pieces: "No new pieces in the feed.",
+  forum: "No posts yet.",
+};
+
+const ours: FeedGameCard[] = strongestFirst(BUILTIN_GAMES).map((g) => ({
+  id: `builtin:${g.id}`, post: builtinPost(g), description: g.description, cover: menuPicture(g.id), rows: g.rows, cols: g.cols, author: null, created_at: null, tags: ["Signature"],
+}));
+
+/** Every game there is, each once. The order is only for the filters and the search. */
+function gamesFrom(d: Discovery | null): FeedGameCard[] {
+  if (!d) return ours;
+  const lists = { week: d.week?.id ?? null, popular: d.popular.map((g) => g.id), featured: d.featured.map((g) => g.id) };
+  const card = (g: SharedGame): FeedGameCard => ({
+    id: `published:${g.slug}`, post: gamePost(g), description: g.description, cover: g.cover_url ?? undefined, rows: g.rows ?? 8, cols: g.cols ?? 8,
+    author: g.author, counts: countsOf(g), off: g.comments_off, created_at: g.created_at, tags: tagsOf(g, lists),
+  });
+  return takeTurns([...(d.week ? [card(d.week)] : []), ...d.popular.map(card), ...d.newest.map(card), ...d.featured.map(card), ...ours, ...d.archive.map(card)]);
+}
+
+/** Games have their own cards here, and what was said about them is on those. */
+const others = (items: FeedItem[]) => items.flatMap((x): Entry[] =>
+  x.kind === "topic" ? [{ kind: "topic", id: x.id, topic: x }] : x.kind === "pieces" ? [{ kind: "pieces", id: x.id, at: x.at, pieces: x.pieces }] : []);
+
+/** How many cards come at a time. */
+const STEP = 10;
+
+/** What the feed has loaded, and the cards in the order they came. */
+interface Loaded { games: Discovery | null; posts: FeedItem[]; next: string | null; slots: Slot[]; seed: number; seen: Seen; failed: boolean }
+/** Kept while somebody looks at a game or a post, so going back finds the feed where they left it. */
+let kept: { viewer: string; at: number; feed: Loaded } | null = null;
+const KEPT_FOR = 15 * 60_000;
+
+const poolOf = (f: Pick<Loaded, "games" | "posts">, extra: Entry[]): Entry[] =>
+  [...gamesFrom(f.games).map((game): Entry => ({ kind: "game", id: game.id, game })), ...others(f.posts), { kind: "dark-prism", id: "dark-prism" }, { kind: "chest", id: "chest" }, { kind: "soon-3d", id: "soon-3d" }, ...extra];
+const leadOf = (d: Discovery | null) => { const g = d?.week ?? d?.featured[0]; return g ? `published:${g.slug}` : null; };
+
+/** Games, pieces, posts and our own cards in one list that doesn't end. src/lib/home-feed.ts has the order. */
+function Feed({ player, people, wizard }: { player: boolean; people: ReturnType<typeof peopleYouKnow> | null; wizard: boolean }) {
+  const { show, q = "" } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const viewer = useForumViewer();
+  const [feed, setFeed] = useState<Loaded | null>(() => (kept && Date.now() - kept.at < KEPT_FOR ? kept.feed : null));
+  const now = useRef(feed);
+  now.current = feed;
+  const busy = useRef(false);
+  const top = useRef<HTMLDivElement>(null);
+  const extra = useMemo((): Entry[] => [...(people ? [{ kind: "people" as const, id: "people" }] : []), ...(wizard ? [{ kind: "wizard" as const, id: "wizard" }] : [])], [people, wizard]);
+  const extras = useRef(extra);
+  extras.current = extra;
+
+  const load = useCallback(async () => {
+    const [g, f] = await Promise.allSettled([listDiscoveryGames(), readFeed({ data: { outside: true } })]);
+    const got = {
+      games: g.status === "fulfilled" ? g.value : null, posts: f.status === "fulfilled" ? f.value.items : [], next: f.status === "fulfilled" ? f.value.next : null,
+      seed: Math.floor(Math.random() * 2 ** 31), seen: readSeen(), failed: g.status === "rejected" || f.status === "rejected",
+    };
+    setFeed({ ...got, slots: grow([], poolOf(got, extras.current), STEP, { ...got, lead: leadOf(got.games) }) });
+  }, []);
+  // A player's own feed leaves out whoever they blocked, so one kept for somebody else doesn't count.
+  useEffect(() => { if (!now.current) void load(); }, [load]);
+  useEffect(() => {
+    if (!viewer) return;
+    if (kept && kept.viewer !== viewer) { kept = null; void load(); }
+  }, [viewer, load]);
+  useEffect(() => { if (viewer && feed) kept = { viewer, at: Date.now(), feed }; }, [viewer, feed]);
+
+  const all = !show && !q.trim();
+  const more = async () => {
+    const f = now.current;
+    if (!f || busy.current) return;
+    busy.current = true;
+    try {
+      let { posts, next } = f;
+      const placed = new Set(f.slots.map((s) => s.id));
+      // Older posts come before anything comes again.
+      if (next && (!all || poolOf(f, extra).filter((e) => !placed.has(e.id)).length < STEP)) {
+        const page = await readFeed({ data: { before: next } }).catch(() => null);
+        if (page) {
+          const has = new Set(posts.map((x) => x.id));
+          posts = [...posts, ...page.items.filter((x) => !has.has(x.id))];
+          next = page.next;
+        } else if (!all) next = null;
+      }
+      setFeed((was) => was && { ...was, posts, next, slots: all ? grow(was.slots, poolOf({ games: was.games, posts }, extra), STEP, { seen: was.seen, seed: was.seed, repeat: true }) : was.slots });
+    } finally { busy.current = false; }
+  };
+
+  const pool = useMemo(() => (feed ? poolOf(feed, extra) : []), [feed, extra]);
+  const list = useMemo((): { key: string; entry: Entry; again: boolean }[] => {
+    if (!all) return pick(pool, show, q).map((entry) => ({ key: entry.id, entry, again: false }));
+    const byId = new Map(pool.map((e) => [e.id, e]));
+    return (feed?.slots ?? []).flatMap((s) => { const entry = byId.get(s.id); return entry ? [{ key: s.key, entry, again: s.again }] : []; });
+  }, [all, feed, pool, show, q]);
+  const { open, put, tryIt, close } = useCentered(list);
+  const firstAgain = list.find((x) => x.again)?.key;
+  const lead = leadOf(feed?.games ?? null);
+  const goesOn = all ? list.length > 0 : !!feed?.next && show !== "popular" && show !== "signature";
+
+  const onTap = useReacting((id, to) => setFeed((f) => f && { ...f, posts: changeTopic(f.posts, id, to) }));
+  const { isModOrAdmin } = useIsAdmin();
+  const staff = (t: TopicItem): AdminAction[] => [
+    { label: t.featured ? "Unfeature" : "Feature", onClick: async () => { await adminSetTopicFlags({ data: { topicId: t.id, isFeatured: !t.featured } }); setFeed((f) => f && { ...f, posts: f.posts.map((x) => (x.id === t.id && x.kind === "topic" ? { ...x, featured: !t.featured } : x)) }); } },
+  ];
+
+  // Somebody waiting for an opponent comes right after the first card.
+  const lobby = useOpenChallenges(false);
+  const waiting = all ? (lobby.open ?? []).filter((c) => !c.mine).slice(0, 2) : [];
+
+  const go = (to: { show?: Show; q?: string }, start = true) => {
+    void navigate({ to: ".", search: { ...(to.show && { show: to.show }), ...(to.q && { q: to.q }) }, replace: true, resetScroll: false });
+    const el = top.current;
+    if (start && el && el.getBoundingClientRect().top < 0) el.scrollIntoView();
+  };
+  const filter = (look: string) => FILTERS.map(([id, name]) => (
+    <button key={name} type="button" aria-pressed={show === id} onClick={() => go({ show: id, q })} className={`${look} cursor-pointer text-muted-foreground hover:text-foreground aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:underline aria-pressed:underline-offset-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}>{name}</button>
+  ));
+  const search = (focus = false) => (
+    <label className="relative block">
+      <span className="sr-only">Search the feed</span>
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+      <Input autoFocus={focus} type="search" value={q} placeholder="Search the feed" onChange={(e) => go({ show, q: e.target.value }, false)} className="h-11 pl-9 pr-11 [&::-webkit-search-cancel-button]:hidden" />
+      {q && <button type="button" aria-label="Clear the search" onClick={() => go({ show })} className="absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>}
+    </label>
+  );
+
+  const card = (key: string, e: Entry) => {
+    switch (e.kind) {
+      case "game": return <TryCard game={e.game} at={key} open={open === key} put={put} onTry={tryIt} onClose={close} />;
+      case "topic": {
+        const board = e.topic.board ?? e.topic.own_board;
+        // A board that's always there would make two, so this one stays on the post's own page.
+        return (
+          <div>
+            <PostCard post={{ ...e.topic, board: null, own_board: null }} onTap={(code) => void onTap("topic", e.topic, code)} joinTo={viewer === "player" ? undefined : joinPath(viewer)} onBlocked={() => void load()} isStaff={isModOrAdmin} staff={staff(e.topic)} />
+            {board && <Link to="/forum/$topicId" params={{ topicId: e.topic.id }} className="inline-flex min-h-11 items-center px-3 text-sm font-medium text-primary">See the board in this post <ChevronRight className="h-4 w-4" aria-hidden /></Link>}
           </div>
+        );
+      }
+      case "pieces": return <NewPieces item={{ kind: "pieces", id: e.id, at: e.at, pieces: e.pieces }} />;
+      // Its two columns are for a full page. In the feed it stays one.
+      case "dark-prism": return <div className="lg:[&_.overflow-hidden.p-0]:block!"><RealmCard realm={REALMS[0]} heading="Dark Prism" /></div>;
+      case "chest": return <ChestCard player={player} />;
+      case "wizard": return <WizardCard />;
+      case "people": return <People people={people ?? []} />;
+      case "soon-3d": return <ComingSoon3D signedIn={player} />;
+    }
+  };
+
+  return (
+    <div className="mt-6 border-t pt-4 lg:grid lg:grid-cols-[12rem_minmax(0,40rem)] lg:justify-center lg:gap-x-10 lg:pt-6">
+      <aside className="hidden lg:block">
+        <div className="sticky top-20 space-y-4">
+          {search()}
+          <div role="group" aria-label="What to show" className="space-y-0.5">{filter("flex min-h-11 w-full items-center text-sm")}</div>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:flex lg:mt-4">
-          <Button asChild variant="secondary" className="col-span-2 sm:flex-1"><Link {...startOf(`published:${g.slug}`)}><Play /> Play</Link></Button>
-          <Button asChild variant="outline"><Link to="/g/$slug" params={{ slug: g.slug }}>View</Link></Button>
-          {week
-            ? <ChallengeButton game={{ kind: "game", id: g.id }} from={`/g/${g.slug}`} variant="outline" />
-            : <InviteButton name={g.name} design={() => publishedDesign(g.slug)} size="default" />}
+      </aside>
+      <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+        <div ref={top} id="feed" className="scroll-mt-16" />
+        <h2 className="sr-only">Feed</h2>
+        <div className="sticky top-[var(--bar)] z-20 -mx-3 border-b bg-background/95 px-3 py-1 backdrop-blur-xl sm:-mx-4 sm:px-4 lg:hidden">
+          <Strip search={search(true)} filter={filter("min-h-11 shrink-0 px-1.5 text-xs")} searching={!!q} />
         </div>
-        <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} image={g.cover_url ?? undefined} className="-mx-2 -mb-3 mt-1 lg:self-start" />
-      </Card>
-    </Section>
+        <div aria-label="Feed" role="feed" aria-busy={!feed} className="space-y-4 pt-3 lg:pt-0">
+          {feed?.failed && <div role="alert" className="prism-panel flex items-center justify-between gap-3 rounded-xl border p-4 text-sm">Some of the feed couldn't be loaded.<Button variant="outline" onClick={() => void load()}>Try again</Button></div>}
+          {all && (
+            <Link to="/forum/new" className="flex min-h-11 items-center rounded-md border border-input bg-background/50 px-3 text-sm text-muted-foreground transition hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Ask, or show something you made</Link>
+          )}
+          {!feed ? (
+            <div role="status" aria-label="Loading the feed" className="prism-panel h-[32rem] animate-pulse rounded-xl border motion-reduce:animate-none" />
+          ) : list.length ? list.map((x, i) => (
+            <Fragment key={x.key}>
+            <Sight id={x.entry.id}>
+              {x.key === firstAgain && <p className="pb-4 pt-2 text-center text-sm text-muted-foreground">You've seen everything new. Here are some worth another go.</p>}
+              {/* A game of the week says so on its own card. */}
+              {all && x.key === lead && !feed.games?.week && <h3 className="mb-2 text-xs font-semibold text-muted-foreground">Featured game</h3>}
+              {card(x.key, x.entry)}
+            </Sight>
+            {i === 0 && waiting.map((c) => <OpenChallenge key={c.id} challenge={c} busy={lobby.busy !== null} onJoin={() => void lobby.join(c)} />)}
+            </Fragment>
+          )) : !goesOn && (
+            <div className="prism-panel space-y-3 rounded-xl border p-6 text-center">
+              <p className="text-sm text-muted-foreground">{q ? `Nothing found for "${q}".` : show ? EMPTY[show] : "Nothing here yet."}</p>
+              <Button variant="outline" onClick={() => go({})}>Show everything</Button>
+            </div>
+          )}
+          {feed && goesOn && <More key={`${show ?? ""}:${list.length}:${feed.posts.length}`} load={() => void more()} />}
+          {show === "forum" && <Button asChild variant="outline" className="w-full"><Link to="/forum">Open the Forum</Link></Button>}
+          {show === "pieces" && <Button asChild variant="outline" className="w-full"><Link to="/pieces">See all pieces</Link></Button>}
+        </div>
+      </div>
+    </div>
   );
 }
 
-/** The built-in games, after the shared ones we picked. */
-function SignatureGames({ shared }: { shared: Discovery["featured"] }) {
-  const tile = "w-44 shrink-0 snap-start sm:w-52";
+/** Remembers on this device that half of it was on the screen, so the next visit starts with something else. */
+function Sight({ id, children }: { id: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const eye = new IntersectionObserver(([e]) => { if (e?.isIntersecting) { eye.disconnect(); noteSeen(id); } }, { threshold: 0.5 });
+    eye.observe(el);
+    return () => eye.disconnect();
+  }, [id]);
+  return <div ref={ref}>{children}</div>;
+}
+
+/** The filters on a phone, with the search behind a button. */
+function Strip({ search, filter, searching }: { search: React.ReactNode; filter: React.ReactNode; searching: boolean }) {
+  const [on, setOn] = useState(searching);
+  useEffect(() => { if (searching) setOn(true); }, [searching]);
   return (
-    <Section title="Signature games" to="/lobby">
-      <Row wide="lg:grid-cols-5">
-        {shared.map((g) => (
-          <div key={g.id} className={tile}>
-            <GameTile id={`published:${g.slug}`} page={`/g/${g.slug}`} name={g.name} picture={g.cover_url} line={g.description}
-              post={gamePost(g)} given={countsOf(g)} off={g.comments_off} />
-          </div>
-        ))}
-        {BUILTIN_GAMES.map((g) => (
-          <div key={g.id} className={tile}>
-            <GameTile id={`builtin:${g.id}`} page={pageOf(builtinPost(g))} name={g.name} picture={menuPicture(g.id)} line={g.description} post={builtinPost(g)} />
-          </div>
-        ))}
-      </Row>
-    </Section>
+    <>
+      <div className="flex items-center gap-1">
+        <div role="group" aria-label="What to show" className="flex min-w-0 flex-1 justify-between overflow-x-auto [scrollbar-width:none]">{filter}</div>
+        <button type="button" aria-label="Search" aria-expanded={on} onClick={() => setOn(!on)} className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Search className="h-5 w-5" /></button>
+      </div>
+      {on && <div className="pb-1 pt-1.5">{search}</div>}
+    </>
   );
+}
+
+function More({ load }: { load: () => void }) {
+  const ref = useOnSight<HTMLDivElement>(load);
+  return <div ref={ref} role="status" aria-label="Loading more" className="prism-panel h-24 animate-pulse rounded-xl border motion-reduce:animate-none" />;
 }

@@ -140,7 +140,7 @@ export function ShowcaseTools({ id, t, playable, featured, onDone }: { id: strin
       return true;
     } catch (e) { toast.error(errorText(e)); return false; } finally { setBusy(false); }
   };
-  const add = (kind: "game" | "piece", what: string) => send({ shared: { kind, id: what } }, "Added. Your post is in the Community feed now.");
+  const add = (kind: "game" | "piece", what: string) => send({ shared: { kind, id: what } }, "Added. Your post is in the feed on Home now.");
   const pickGame = async (g: GamePick) => {
     setPicking(null);
     const game = await findPlayable(g.id).catch(() => null);
@@ -158,7 +158,7 @@ export function ShowcaseTools({ id, t, playable, featured, onDone }: { id: strin
     <section aria-label="Your post" className="prism-panel space-y-3 rounded-xl border p-3">
       {elsewhere && !playable && (
         <div className="space-y-2">
-          <p className="text-sm">{featured ? "People could try it right here." : "Want this in the Community feed?"} Build a version, or just one piece of it, and add it here.</p>
+          <p className="text-sm">{featured ? "People could try it right here." : "Want this in the feed on Home?"} Build a version, or just one piece of it, and add it here.</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" className="min-h-11" disabled={busy} onClick={() => setPicking("game")}><Swords /> Add a game</Button>
             <Button variant="secondary" className="min-h-11" disabled={busy} onClick={() => setPicking("piece")}><Sparkles /> Add a piece</Button>

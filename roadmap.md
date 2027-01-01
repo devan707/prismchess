@@ -72,3 +72,13 @@
 - [x] Plain category filters without Forum, and a side drawer for navigation
 - [x] Check desktop and phone, drawer, filters and playable cards; keep current Home unchanged
 - [x] Announcements above the feed, top-right on desktop; selected featured game first in All
+
+## The feed becomes Home
+
+- [x] Endless feed with an order that favours new, popular and featured, and what someone hasn't seen
+- [x] Forum in the filters, four tabs, side menu, a faint "Try a move right here" on boards
+- [x] Featured games from other sites in the feed
+- [x] Extras: a post box and people waiting to play in the feed, and going back finds the feed where it was
+- [ ] Accept the draft and publish (waits for Devan's yes), then post "New year, new look"
+- [ ] Forum laid out like a standard forum: sections with topic counts and the latest reply (offered, not started)
+- [ ] Later: sponsored spots, always labelled "Sponsored"

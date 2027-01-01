@@ -54,7 +54,7 @@ interface PageBarProps {
 /** On a computer: the logo or the page's name, the menu in the middle, and the buttons. */
 export const SITE_BAR = "lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:px-4";
 
-/** The bar at the top of every page that isn't one of the five tabs. */
+/** The bar at the top of every page that isn't one of the four tabs. */
 export function PageBar({ title, note, back, onBack, children, width = "max-w-3xl", site, named }: PageBarProps) {
   // On a phone, a long name takes two smaller lines instead of being cut off.
   const long = typeof title === "string" && title.length > 22;

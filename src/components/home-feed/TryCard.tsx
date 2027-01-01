@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } fr
 import { Link } from "@tanstack/react-router";
 import { LiveBoard } from "@/components/community/LiveBoard";
 import { GameCover } from "@/components/GameCover";
-import { Play } from "@/components/icons";
+import { Play, Sparkles } from "@/components/icons";
 import { MakerLink } from "@/components/social/MakerLink";
 import { SocialRow } from "@/components/social/SocialRow";
 import { Button } from "@/components/ui/button";
@@ -20,8 +20,10 @@ const games = new Map<string, GameState>();
 
 /** A game in the feed: its cover, and under it the board, both in one place that keeps its height.
  *  The cover fades while `open`. */
-export const TryCard = memo(function TryCard({ game: g, open, put, onTry, onClose }: {
+export const TryCard = memo(function TryCard({ game: g, at, open, put, onTry, onClose }: {
   game: FeedGameCard;
+  /** Its place in the feed. The same game can come again further down. */
+  at: string;
   open: boolean;
   put: (id: string, el: Element | null) => void;
   onTry: (id: string) => void;
@@ -31,9 +33,11 @@ export const TryCard = memo(function TryCard({ game: g, open, put, onTry, onClos
   const [failed, setFailed] = useState(false);
   const [there, setThere] = useState(false);
   const [started, setStarted] = useState(() => games.has(g.id));
+  /** They touched the board, so they know it is a real one. */
+  const [touched, setTouched] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { put(g.id, stage.current); return () => put(g.id, null); }, [g.id, put]);
+  useEffect(() => { put(at, stage.current); return () => put(at, null); }, [at, put]);
   useEffect(() => {
     if (!open || design) return;
     let alive = true;
@@ -69,19 +73,23 @@ export const TryCard = memo(function TryCard({ game: g, open, put, onTry, onClos
         <div aria-hidden style={{ ...size(), aspectRatio: `${g.cols} / ${g.rows}`, marginBottom: "3.25rem" }} />
         <div inert={!shown} className="min-w-0">
           {there && design && (
-            <div style={size(spares ? `${4 * g.cols / g.rows}rem` : undefined)}>
+            <div className="relative" onPointerDownCapture={() => setTouched(true)} style={size(spares ? `${4 * g.cols / g.rows}rem` : undefined)}>
               <LiveBoard design={design} countsAs={null} keep={{ state: games.get(g.id) ?? null, put: keep }} />
+              {/* The line under the board says it too, so this is only for the eye. Taps go through it. */}
+              <div aria-hidden style={{ aspectRatio: `${g.cols} / ${g.rows}` }} className={cn("pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-center transition-opacity duration-500 motion-reduce:transition-none", (!shown || started || touched) && "opacity-0")}>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-foreground/15 bg-background/70 px-3 py-1.5 text-xs font-medium text-foreground/90 backdrop-blur-sm"><Sparkles className="h-3.5 w-3.5" /> Try a move right here</span>
+              </div>
             </div>
           )}
         </div>
         <div inert={shown} className={cn("z-10 -mx-3 flex flex-col bg-card transition-opacity duration-500 motion-reduce:transition-none", shown && "pointer-events-none opacity-0")}>
-          <button type="button" tabIndex={-1} aria-hidden onClick={() => onTry(g.id)} className="block w-full cursor-pointer">
+          <button type="button" tabIndex={-1} aria-hidden onClick={() => onTry(at)} className="block w-full cursor-pointer">
             <GameCover as="span" id={g.author ? `pub:${g.post.id}` : g.post.id} name={g.post.name} src={g.cover} bare className="aspect-[1200/630]" />
           </button>
           <div className="flex flex-1 flex-col justify-center gap-3 px-3 py-3">
             {g.description && <p className="line-clamp-3 break-words text-sm text-foreground/85">{g.description}</p>}
             <div className="flex items-center gap-3">
-              <Button variant="secondary" aria-label={`Try ${g.post.name} here`} onClick={() => onTry(g.id)}><Play /> {started ? "Go on" : "Try it"}</Button>
+              <Button variant="secondary" aria-label={`Try ${g.post.name} here`} onClick={() => onTry(at)}><Play /> {started ? "Go on" : "Try it"}</Button>
               <p role="status" className="text-xs text-muted-foreground">
                 {failed ? "Couldn't load this board." : open && !design ? "Setting up the board" : started ? "Your moves are still there" : `${g.rows}×${g.cols} board`}
               </p>
@@ -91,7 +99,7 @@ export const TryCard = memo(function TryCard({ game: g, open, put, onTry, onClos
       </div>
       <div className="flex items-center gap-2 px-3 pb-1 pt-2">
         <Button asChild className="flex-1"><Link {...startOf(g.id)} aria-label={`Play the full game of ${g.post.name}`}>Play the full game</Link></Button>
-        <Button variant="outline" className={shown ? "" : "invisible"} onClick={() => onClose(g.id)}>Show cover</Button>
+        <Button variant="outline" className={shown ? "" : "invisible"} onClick={() => onClose(at)}>Show cover</Button>
       </div>
       <SocialRow post={g.post} given={g.counts} off={g.off} image={g.cover} />
     </article>

@@ -42,3 +42,7 @@ INSERT INTO public.forum_topics (id,author_id,title,body,category,shared_piece_i
 INSERT INTO public.forum_replies (topic_id,author_id,body,created_at) VALUES ('14000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002','A rook that could jump once. Nobody wanted to play me again.',now()-interval '1 day');
 
 INSERT INTO public.announcements (id,title,body,kind,pinned,active,published_at,created_by) VALUES ('16000000-0000-4000-8000-000000000001','An example announcement','This is where news about Prism Chess shows up.','update',false,true,now()-interval '1 day','00000000-0000-4000-8000-000000000001');
+
+-- A game from another site that the team featured.
+INSERT INTO public.forum_topics (id,author_id,title,body,category,stage,outside_url,made_by,is_featured,created_at,last_activity_at) VALUES
+('14000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000002','Hex Garden, chess on a honeycomb','An example of a game from another site. Three bishops each, and no corners to hide in.','showcase','elsewhere','https://example.com/hex-garden','Viktor Halvorsen',true,now()-interval '40 days',now()-interval '40 days');

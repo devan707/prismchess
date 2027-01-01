@@ -5,7 +5,6 @@ import wordmarkUrl from "@/assets/wordmark.webp";
 import wordmarkLightUrl from "@/assets/wordmark-light.svg";
 import { AccountPrompts } from "@/components/AccountPrompts";
 import { AdminBadge } from "@/components/admin/AdminBadge";
-import { Play } from "@/components/icons";
 import { LetterAfterFirstGame } from "@/components/intro/Intro";
 import { NotificationsBell } from "@/components/notifications/NotificationsBell";
 import { DeviceAnswerCard } from "@/components/support/DeviceAnswers";
@@ -13,6 +12,7 @@ import { UserMenu } from "@/components/UserMenu";
 import { cn } from "@/lib/utils";
 import { BottomTabs, TopTabs } from "./BottomTabs";
 import { BackArrow, BAR, PageBar, SITE_BAR } from "./PageBar";
+import { SideMenu } from "./SideMenu";
 import { ThemeSwitch } from "./ThemeChoice";
 
 /** `cards` is for pages of cards and games: a column on a phone, and wide on a computer.
@@ -49,8 +49,6 @@ interface AppShellProps {
   /** Something that only this tab page needs in its top bar, such as the chest on Create. */
   tools?: ReactNode;
   width?: keyof typeof WIDTHS;
-  /** The large Play button above the tabs. A computer has no tabs, so Home shows it in the page there. */
-  showPlayCta?: boolean;
   /** The dark and light switch in the top bar. Home has it; the full choice is on More and the profile. */
   themeSwitch?: boolean;
   /** Asks a player to finish their account or about news. Only on the tab pages,
@@ -60,21 +58,21 @@ interface AppShellProps {
 }
 
 /** The frame around every screen except a running game: a bar at the top, the
- *  page, and the five tabs. */
-export function AppShell({ children, title, back, intro, actions, tools, width = "normal", showPlayCta = false, themeSwitch = false, prompts = !back, className }: AppShellProps) {
+ *  page, and the four tabs. */
+export function AppShell({ children, title, back, intro, actions, tools, width = "normal", themeSwitch = false, prompts = !back, className }: AppShellProps) {
   const max = WIDTHS[width];
   // The editors fill the screen, so their name stays in the bar.
   const named = !!back && !!title && width !== "full";
   return (
     <div className="min-h-dvh text-foreground [--bar:calc(3.5rem+env(safe-area-inset-top))]">
       {back ? (
-        <PageBar title={title} back={back} width={BAR_WIDTHS[width]} site={{ logo: <Logo />, menu: <TopTabs /> }} named={named}>
+        <PageBar title={title} back={back} width={BAR_WIDTHS[width]} site={{ logo: <div className="flex min-w-0 items-center gap-1"><SideMenu /><Logo /></div>, menu: <TopTabs /> }} named={named}>
           {actions ?? <><NotificationsBell /><AdminBadge /><UserMenu /></>}
         </PageBar>
       ) : (
         <header className={BAR}>
           <div className={`mx-auto flex h-14 items-center justify-between gap-2 px-3 ${BAR_WIDTHS[width]} ${SITE_BAR}`}>
-            <Logo tight={!!tools} />
+            <div className="flex min-w-0 flex-1 items-center gap-1"><SideMenu /><Logo tight={!!tools} /></div>
             <TopTabs />
             <div className="flex shrink-0 items-center gap-1 sm:gap-2 lg:justify-self-end">
               {tools}
@@ -91,8 +89,7 @@ export function AppShell({ children, title, back, intro, actions, tools, width =
         className={cn(
           "mx-auto px-3 pt-4 sm:px-4",
           max,
-          showPlayCta ? "pb-[calc(9rem+env(safe-area-inset-bottom))]" : "pb-[calc(5.5rem+env(safe-area-inset-bottom))]",
-          "lg:pb-16",
+          "pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-16",
           className,
         )}
       >
@@ -109,17 +106,6 @@ export function AppShell({ children, title, back, intro, actions, tools, width =
         {intro && <p className="mb-4 px-1 text-sm text-muted-foreground">{intro}</p>}
         {children}
       </main>
-
-      {showPlayCta && (
-        <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 lg:hidden">
-          <div className="mx-auto max-w-3xl sm:px-4">
-            <Link to="/lobby" className="prism-main flex h-14 items-center justify-center gap-2 sm:rounded-sm max-sm:light:[box-shadow:inset_0_1.5px_var(--prism-ink),inset_0_-1.5px_var(--prism-ink)]!">
-              <Play className="h-6 w-6" />
-              <span className="font-display text-base font-bold uppercase tracking-[0.22em]">Play</span>
-            </Link>
-          </div>
-        </div>
-      )}
 
       <BottomTabs />
     </div>

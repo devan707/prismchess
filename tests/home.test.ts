@@ -78,7 +78,8 @@ test("the release line has the number and the date", () => {
 });
 
 test("Community is the tab for games, pieces and the forum", () => {
-  for (const page of ["/discover", "/pieces", "/pieces/a-piece", "/g/a-game", "/forum", "/forum/new", "/forum/123"]) expect(tabFor(page)).toBe("/discover");
+  for (const page of ["/discover", "/pieces", "/pieces/a-piece", "/g/a-game"]) expect(tabFor(page)).toBe("/");
+  for (const page of ["/forum", "/forum/new", "/forum/123"]) expect(tabFor(page)).toBe("/forum");
   expect(tabFor("/pieces/new")).toBe("/create");
   expect(tabFor("/friends")).toBe("/more");
 });
