@@ -5,16 +5,16 @@
 function oneByOne(list, s, to, where) {
   const out = new Map();
   for (let d = 0; d < 8; d++) {
-    const a = to(s, d); if (a < 0) continue; const next = new Map(), hit = list.find(m => m.hit >= 0 && m.d === d && (m.to === s || m.to === a) && where(m) === a);
+    const a = to(s, d); if (a < 0) continue; const next = new Map(), hit = list.find(m => m.hit >= 0 && m.d === d && (m.to === s || m.to === a) && where(m) === a), mid = hit?.to === s ? s : a;
     for (let e = 0; e < 8; e++) {
-      const t = to(a, e); if (t < 0) continue; const far = to(t, e);
+      const t = to(mid, e); if (t < 0) continue; const far = to(t, e);
       for (const m of list) {
         if (m.d !== e) continue; const w = m.hit < 0 ? -1 : where(m);
         if (hit) { if (m.hit === hit.hit && m.to === t && w === a) next.set(t, m); } // somebody fell there, so the second step is only a step
         else if (w < 0) { if (m.to === t) next.set(t, m); } else if (t !== s && (w === t && (m.to === t || m.to === a && next.get(w)?.to !== t) || w === far && m.to === t)) next.set(w, m); // where he can take somebody and stand there, he does
       }
     }
-    const stay = hit ?? list.find(m => m.hit < 0 && m.to === a && m.d === d) ?? null; if (stay || next.size) out.set(a, { mid: a, d, stay, next, hit: !!hit });
+    const stay = hit ?? list.find(m => m.hit < 0 && m.to === a && m.d === d) ?? null; if (stay || next.size) out.set(a, { mid, d, stay, next, hit: !!hit });
   }
   return out;
 }

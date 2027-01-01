@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Restore the castle Warrior’s second step after an attack, including the Sword of Light
+
 - [x] Fix missing Courtyard music and check music across every Dark Prism level
 - [x] Make the game frame and shared controls consistent across Dark Prism levels
 

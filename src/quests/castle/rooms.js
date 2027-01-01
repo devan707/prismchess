@@ -60,7 +60,7 @@ function rooms() {
   // A move: p who, to where he ends up, hit whom he strikes (-1 nobody, 99 the king), k 0 move, 1 burst, 2 shot, 3 wait, d which way.
   // all: also strikes his shield would stop, to find out who threatens a doorkeeper
   function moves(g, all) {
-    const out = [], occ = new Int8Array(R.N).fill(-1); for (let i = 0; i < SLOTS; i++) if (what(g, i) && (what(g, i) === KEEPER || !down(g, i))) occ[place(g, i)] = 10 + i; for (let i = 0; i < 4; i++) occ[g[i]] = i;
+    const out = [], second = [], occ = new Int8Array(R.N).fill(-1); for (let i = 0; i < SLOTS; i++) if (what(g, i) && (what(g, i) === KEEPER || !down(g, i))) occ[place(g, i)] = 10 + i; for (let i = 0; i < 4; i++) occ[g[i]] = i;
     const add = (p, to, q, k, d) => { if (R.gateAt[to] < 0) out.push({ p, to, hit: q < 0 ? -1 : q === 3 ? KING : q - 10, k, d }); };
     for (let p = 0; p < 4; p++) {
       const s = g[p]; if (p === 3 && (g[DARK] || g[KNEE])) continue; const bars = R.gates.map(q => !up(g, q.i, p)), shut = t => R.gateAt[t] >= 0 && bars[R.gateAt[t]], go = (t, d) => { const u = R.near[t][d]; return u < 0 || shut(u) ? -1 : u; };
@@ -69,7 +69,11 @@ function rooms() {
       const land = t => { if (t < 0) return 0; const q = occ[t]; if (q < 0 || q === p) return 1; if (q < 4) return q === 3 && g[DARK] && !g[KNEE] ? 3 : 0; if (what(g, q - 10) !== KEEPER) return kept(q - 10) && !all ? 0 : 2; return down(g, q - 10) ? 0 : all || !shielded(g, q - 10, s) ? 3 : 0; };
       const hits = (t, x) => x > 1 ? occ[t] : -1;
       if (p === 0 || p === 3) for (let d = 0; d < 8; d++) {
-        const a = go(s, d), x = land(a); if (!x) continue; add(p, x === 3 ? s : a, hits(a, x), 0, d); if (x > 1) continue;
+        const a = go(s, d), x = land(a); if (!x) continue; add(p, x === 3 ? s : a, hits(a, x), 0, d); if (x > 1) {
+          // Keep old move numbers intact: new attack-then-step turns go at the end.
+          if (p === 0) { const mid = x === 3 ? s : a; for (let e = 0; e < 8; e++) { const t = go(mid, e); if (t < 0 || t === a && x === 3 || R.gateAt[t] >= 0 || land(t) !== 1) continue; second.push({ p, to: t, hit: hits(a, x) === 3 ? KING : hits(a, x) - 10, k: 0, d: e }); } }
+          continue;
+        }
         for (let e = 0; e < 8; e++) { const t = go(a, e); if (t < 0) continue; if (t === s) { if (p === 0) add(p, s, -1, 0, e); continue; } const y = land(t); if (!y) continue; add(p, y === 3 ? a : t, hits(t, y), 0, e); if (p === 0 && y === 1) { const u = go(t, e); if (u >= 0 && u !== s && occ[u] >= 0) { const z = land(u); if (z > 1) add(p, t, occ[u], 0, e); } } }
       }
       else if (p === 1) for (let d = 0; d < 8; d++) {
@@ -81,7 +85,7 @@ function rooms() {
         for (let d = 0; d < 8; d += 2) { const a = go(s, d), x = land(a); if (x) add(p, x === 3 ? s : a, hits(a, x), 0, d); } }
     }
     if (!all) { if (bursts(g).length) out.push({ p: 2, to: g[2], hit: -1, k: 1, d: 0 }); out.push({ p: 0, to: g[0], hit: -1, k: 3, d: g[FACE] }); }
-    return out;
+    return out.concat(second);
   }
   /** Whom the Wizard's burst would put on one knee now: everybody he can see within 4 squares, except on the Dark Prism's floor. */
   function bursts(g) { const z = g[2], out = []; if (g[REST]) return out; const sees = s => R.gap(z, s) <= 4 && (L.tall ? R.see : R.burst)[z][s] && !purple(z, s); for (let i = 0; i < SLOTS; i++) if (what(g, i) && what(g, i) !== KEEPER && !down(g, i) && !stun(g, i) && sees(place(g, i))) out.push(i); if (g[DARK] && !g[KNEE] && sees(g[3])) out.push(KING); return out; }

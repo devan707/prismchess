@@ -67,7 +67,7 @@ const count = d => d.querySelector("b");
 function draw() {
   $("title").textContent = PLACE[no]; $("level").textContent = LEVEL_CALLED[OUT(level)]; floor(G); const risk = !busy && !end ? C.danger(G) : [], aim = !busy && !end && sel === WIZ ? C.bursts(G) : [];
   men.forEach((d, p) => { Object.assign(d.style, at(G[p])); const dark = p === KING && G[C.DARK], n = p === KING ? G[C.KNEE] || G[C.WOKE] : 0; d.className = `man ${G[C.KEY] === p + 1 ? "keyed " : ""}${dark ? "his dark" : p === KING ? "held" : "yours"}${p === KING && G[C.KNEE] ? " knee" : n ? " count" : ""}${sel === p ? " sel" : ""}${risk.includes(p) ? " risk" : ""}${end === "lost" && G[C.WHO] === p ? " taken" : ""}${p === KING && aim.includes(C.KING) ? " aim" : ""}`; count(d).textContent = n || ""; });
-  if (half) { Object.assign(men[HERO].style, at(half.mid)); men[HERO].classList.remove("risk"); } men[HERO].querySelector(".arc").style.rotate = turned(men[HERO], half ? half.d : G[C.FACE]) + "deg";
+  if (half) { Object.assign(men[HERO].style, at(half.mid)); men[HERO].classList.remove("risk"); if (half.hit && half.stay.hit !== C.KING) { const foe = foes[half.stay.hit]; if (C.what(G, half.stay.hit) === C.HOUND) foe.style.opacity = 0; else foe.classList.add("fell"); } } men[HERO].querySelector(".arc").style.rotate = turned(men[HERO], half ? half.d : G[C.FACE]) + "deg";
   const scared = no === 2 && !G[C.OVER] ? balks(G) : []; foes.forEach((d, i) => { const w = C.what(G, i); if (!w) { d.style.opacity = 0; return; } if (d.kind !== w) { d.kind = w; d.innerHTML = FACES[w] + "<b></b>"; d.style.transition = "none"; Object.assign(d.style, at(C.place(G, i))); void d.offsetWidth; d.style.transition = ""; } const s = C.place(G, i), down = C.down(G, i), z = C.stun(G, i), a = C.armed(G, i) === 1; if (d.style.opacity === "0") { d.style.transition = "none"; Object.assign(d.style, at(s)); void d.offsetWidth; d.style.transition = ""; }
     Object.assign(d.style, at(s)); d.style.opacity = 1; d.className = `man his k${w}${down ? " fell" : ""}${z ? " knee" : ""}${a && !z ? " armed" : ""}${scared.includes(i) ? " shy" : ""}${sel === 10 + i ? " sel" : ""}${aim.includes(i) ? " aim" : ""}`; count(d).textContent = down > 90 || down && w === C.SOLDIER && C.on(G, s) >= 0 ? "" : down || z || ""; const arc = d.querySelector(".arc"); if (arc) arc.style.rotate = turned(d, C.facing(G, i)) + "deg"; });
   stones.forEach(([s, e]) => e.classList.toggle("on", C.on(G, s) >= 0 && C.on(G, s) < 4)); gates.forEach((e, i) => e.classList.toggle("up", C.up(G, i)));
@@ -155,14 +155,14 @@ function choose(q) {
     if (!targets.has(t) || targets.get(t).v < v) targets.set(t, { m, v, bad, turns, far: q === HERO });
   }
   // The Warrior takes his steps one at a time: the squares beside him are only the first. Further away he goes in one tap.
-  if (q === HERO) for (const [t, x] of oneByOne(C.moves(G).filter(m => m.p === HERO && !m.k), G[HERO], beside, struckAt)) { const all = [x.stay, ...x.next.values()].filter(Boolean).map(ends); targets.set(t, { m: x.stay ?? [...x.next.values()][0], bad: (x.hit ? all.slice(0, 1) : all).every(e => e.bad), turns: all.every(e => e.turns), ...(!x.hit && x.next.size && { near: x }) }); }
+  if (q === HERO) for (const [t, x] of oneByOne(C.moves(G).filter(m => m.p === HERO && !m.k), G[HERO], beside, struckAt)) { const all = [x.stay, ...x.next.values()].filter(Boolean).map(ends); targets.set(t, { m: x.stay ?? [...x.next.values()][0], bad: all.every(e => e.bad), turns: all.every(e => e.turns), ...(x.next.size && { near: x }) }); }
   draw();
 }
 const beside = (s, d) => C.R.near[s][d], struckAt = m => m.hit === C.KING ? G[KING] : C.place(G, m.hit);
 /** How a move would end: with somebody taken, or with the king gone to the dark. */
 const ends = m => { const z = C.play(C.copy(G), m); return { bad: z[C.OVER] < 0, turns: !G[C.DARK] && !!z[C.DARK] && !z[C.OVER] }; };
 /** He's on the first square. Where now? */
-function firstStep(x) { half = x; refused = -1; targets = new Map([...x.next].map(([t, m]) => [t, { m, ...ends(m) }])); draw(); }
+function firstStep(x) { half = x; refused = -1; if (x.hit) blow(noise, "hero", x.stay.hit === C.KING ? "king" : ON[C.what(G, x.stay.hit)]); targets = new Map([...x.next].map(([t, m]) => [t, { m, ...ends(m) }])); draw(); }
 const owners = () => G[C.DARK];
 /** What happened, in words. */
 const TELL = {
@@ -174,8 +174,8 @@ const TELL = {
 function glint() { const a = men[HERO].querySelector(".arc"); a.classList.remove("struck"); void a.getBoundingClientRect(); a.classList.add("struck"); }
 const BY = ["hero", "princess", "wizard", "king"], ON = { [C.HOUND]: "hound", [C.MASTER]: "man", [C.KEEPER]: "keeper", [C.SOLDIER]: "soldier", [C.GUARD]: "hound" };
 async function go(m) {
-  const g0 = G, was = G, H = C.copy(G), told = []; let mid = null, cut = 0; C.play(H, m, told, z => { mid = z; cut = told.length; }); if (!list.length) APP({ begun: true }); list.push(m); save(); busy = true; sel = -1; half = null; targets = new Map(); trail = []; news = ""; refused = -1; const run = G = mid ?? H; if (!mid) cut = told.length;
-  const from = was[m.p], hitAt = m.hit === C.KING ? was[KING] : m.hit >= 0 ? C.place(was, m.hit) : -1; if (m.k === 2) beam(m.to, hitAt); if (m.hit === C.KING && m.k === 2) noise("light-rise"); else if (m.hit >= 0) blow(noise, m.k === 2 ? "shot" : BY[m.p], m.hit === C.KING ? "king" : ON[C.what(was, m.hit)]); if (m.k === 1) { noise("light-rise"); flash(); }
+  const struck = !!half?.hit, g0 = G, was = G, H = C.copy(G), told = []; let mid = null, cut = 0; C.play(H, m, told, z => { mid = z; cut = told.length; }); if (!list.length) APP({ begun: true }); list.push(m); save(); busy = true; sel = -1; half = null; targets = new Map(); trail = []; news = ""; refused = -1; const run = G = mid ?? H; if (!mid) cut = told.length;
+  const from = was[m.p], hitAt = m.hit === C.KING ? was[KING] : m.hit >= 0 ? C.place(was, m.hit) : -1; if (m.k === 2) beam(m.to, hitAt); if (m.hit === C.KING && m.k === 2) noise("light-rise"); else if (m.hit >= 0 && !struck) blow(noise, m.k === 2 ? "shot" : BY[m.p], m.hit === C.KING ? "king" : ON[C.what(was, m.hit)]); if (m.k === 1) { noise("light-rise"); flash(); }
   const upWas = C.R.gates.map((_, i) => C.up(was, i)), moved = C.R.gates.some((_, i) => C.up(G, i) !== upWas[i]); if (moved) setTimeout(() => noise("gate", .2), 120);
   $("toast")?.classList.remove("on"); draw(); const mine = told.slice(0, cut).map(t => TELL[t[0]]?.(t)).filter(Boolean).join(" "); say(mine || (G[C.OVER] > 0 ? "" : "…")); if (G[C.OVER] > 0) return won(m);
   await wait(m.k === 1 ? 800 : no === 1 && !G[C.DARK] ? 260 : 520); if (G !== run) return; const rest = told.slice(cut), first = rest.find(t => t[0] === "whistle"), open = rest.some(t => t[0] === "rush"); if (open) { noise("gate", .4); setTimeout(() => noise("hound-bark", .5), 200); setTimeout(() => noise("hound-growl", .4), 520); } for (const t of rest) if (t[0] === "bolt") { bolt(C.R.slits[t[1]], H[t[2]]); await wait(170); if (G !== run) return; if (!t[3]) noise("arrow-hit"); else { if (!heard.includes("arrow")) { heard.push("arrow"); save(); noise("shield-block", .4); } glint(); } } if (first) { const again = H[C.CALLS] > 1; noise("jailer-whistle", again ? .05 : .2); await wait(again ? 150 : 500); if (G !== run) return; } // once to be heard, then only from far off

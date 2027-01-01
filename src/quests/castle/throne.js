@@ -63,7 +63,7 @@ function castle() {
   const beside = s => s >= 0 && STAGE === 1 && gap(s, STAND) === 1;
   // A move: p who, to where he ends up, hit whom he takes or strikes (-1 nobody), d which way, k 0 move, 1 burst, 2 shot.
   function moves(g, caps) {
-    const out = [], me = g.turn ? -1 : 1, w = []; for (let p = 0; p < P; p++) w.push(g.pos[p] < 0 ? 0 : owner(g, p));
+    const out = [], second = [], me = g.turn ? -1 : 1, w = []; for (let p = 0; p < P; p++) w.push(g.pos[p] < 0 ? 0 : owner(g, p));
     // 0 no, 1 empty, 2 he takes it and stands there, 3 he strikes somebody who only goes down on a knee, and stays in front of him
     const wild = L.storm && g.has; let shot = false; const land = (t, d, p) => { if (t < 0) return 0; const q = g.at[t]; if (q < 0 || q === p) return 1; if (w[q] !== -me) return 0; if (wild && q === 5) return p < 2 && leans(g) && off(t, d) ? 3 : 0; if (q === 5 && L.combo) return p === 0 && g.stun[5] || p === 1 && !g.stun[5] && !g.imm && shot ? 3 : 0; if (q === 5 && g.imm) return 0; if (g.sat & 1 << q) return 0; if (q > 5) return 2; if (q < 3) return guarded(g, t, d) ? 0 : 2; return g.stun[q] ? 0 : 3; };
     const add = (p, to, hit, k, d) => { if (!caps || hit >= 0) out.push({ p, to, hit, k, d }); };
@@ -77,7 +77,10 @@ function castle() {
       if (p > 5) { for (const t of fly[s]) { const q = g.at[t]; if (q < 0) add(p, t, -1, 0, 0); else if (q > 5 && q < 8 && w[q] === -me) add(p, t, q, 0, 0); } continue; }
       if (slowed(g, p)) { for (let d = 0; d < 8; d++) { if ((p === 2 && !L.step || p === 5) && !(d & 1)) continue; const a = near[s][d]; if (a < 0 || p === 5 && gap(a, STAND) > limit(s)) continue; const x = land(a, d, p); if (x) add(p, x === 3 ? s : a, x > 1 ? g.at[a] : -1, 0, d); } continue; }
       if (p === 0 || p === 3) for (let d = 0; d < 8; d++) { // two steps; taking or striking somebody on the first one leaves only an empty square, or the way back, for the second
-        const a = near[s][d], x = land(a, d, p); if (!x) continue; if (x === 3) { add(p, s, g.at[a], 0, d); continue; }
+        const a = near[s][d], x = land(a, d, p); if (!x) continue; if (x === 3) { add(p, s, g.at[a], 0, d);
+          if (p === 0) for (let e = 0; e < 8; e++) { const t = near[s][e]; if (t >= 0 && land(t, e, p) === 1) second.push({ p, to: t, hit: g.at[a], k: 0, d: e, strike: d }); }
+          continue;
+        }
         const h = x === 2 ? g.at[a] : -1; add(p, a, h, 0, d);
         for (let e = 0; e < 8; e++) { const t = near[a][e]; if (t < 0) continue; if (t === s) { if (p === 0 || h >= 0) add(p, s, h, 0, e); continue; } const y = land(t, e, p); if (L.sword && p === 0 && h < 0 && y === 1 && t !== s) { const u = near[t][e]; if (u >= 0 && u !== s && g.at[u] >= 0 && land(u, e, p) > 1) add(p, t, g.at[u], 0, e); } if (!y || h >= 0 && y > 1) continue; if (y === 3) add(p, a, g.at[t], 0, e); else add(p, t, h >= 0 ? h : y === 2 ? g.at[t] : -1, 0, e); }
       }
@@ -98,7 +101,7 @@ function castle() {
     if (me > 0 && !caps && bursts(g).length) out.push({ p: 2, to: g.pos[2], hit: -1, k: 1, d: 0 });
     // The king has two steps, but if he starts in front of the Warrior's shield he can't walk round it and strike in the same turn, as with the doorkeepers.
     if (L.held && me < 0 && g.pos[0] >= 0 && g.pos[3] >= 0) for (let d = 0; d < 8; d++) if (near[g.pos[3]][d] === g.pos[0] && guarded(g, g.pos[0], d)) for (let i = out.length; i--;) if (out[i].p === 3 && out[i].hit === 0) out.splice(i, 1);
-    return out;
+    return out.concat(second);
   }
   /** The Assassin creeps 1 square, but strikes from 3 steps away, the same way as in Dungeon Raid. The Necromancer steps 1 square diagonally. */
   function lone(g, p, s, land, add, caps) {
@@ -122,8 +125,8 @@ function castle() {
     if (his && (!m || m.p === 5 || L.kstun) && !g.stun[5]) g.imm = 0; // with kstun he lies there for one turn of theirs and one of yours, then gets up
     if (m && (m.hit === 6 || !his && m.p === 6 && m.k === 6)) g.has = m.hit === 6 ? 0 : 1; if (m && m.k === 7) { g.stun[m.d] = m.d === 5 ? 2 : 1; if (m.d === 5) g.imm = 1; g.at[g.pos[m.p]] = -1; g.pos[m.p] = -1; flyHome(g, m.p); g.stun[m.p] = 2; } else if (m && m.k === 1) { for (const q of bursts(g)) g.stun[q] = 2; g.rest = 11; }
     else if (m && m.k !== 5) {
-      const f = g.pos[m.p], q = m.hit; let bird = -1;
-      if (q === 5 && L.storm && g.has) { g.down = 1; } else if (q === 5) { if (STAGE === 2 && m.p === 0 && !g.seal && (!L.pin || pinned(g)) && (!L.snatch || g.has) && (L.face !== 1 || L.snatch || g.stun[5])) { const a = L.edge ? near[g.pos[5]][m.d] : -1; if (!L.edge || (L.edge === 1 ? rim(g.pos[5]) : off(g.pos[5], m.d))) g.down = 1; else { let n = 0; for (let t; n < (L.shove || 1) && (t = near[g.pos[5]][m.d]) >= 0 && g.at[t] < 0; n++) { g.at[g.pos[5]] = -1; g.pos[5] = t; g.at[t] = 5; } g.stun[5] = n ? L.kstun || 0 : 1; if (L.kstun) g.imm = 1; } } else if (L.kick) { let n = 0; const back = [0, 1, 7, 2, 6].map(x => (m.d + x) % 8).find(x => near[g.pos[5]][x] >= 0 && g.at[near[g.pos[5]][x]] < 0) ?? m.d; for (let a; n < L.kick && (a = near[g.pos[5]][back]) >= 0 && g.at[a] < 0; n++) { g.at[g.pos[5]] = -1; g.pos[5] = a; g.at[a] = 5; } g.stun[5] = n ? L.kstun || 0 : Math.max(1, L.kstun || 0); if (g.stun[5]) g.imm = 1; } else { if (STAGE === 2 && m.k === 2) g.seal = 0; g.stun[5] = L.combo || 2; g.imm = 1; } } else if ((q === 3 || q === 4) && !his && (L.turns && m.k === 2 || L.blade && m.p === 0)) { if (q === 3) g.lit3 = (L.turns || L.blade) + 1; else g.lit4 = (L.turns || L.blade) + 1; } else if (q === 3 || q === 4) g.stun[q] = his ? 3 : 2; else if (q >= 0) { if (L.bones && q > 7 && q < 11) { g.low[q - 8] = L.bones; g.bed[q - 8] = g.pos[q]; g.arm[q - 8] = 0; } g.at[g.pos[q]] = -1; g.pos[q] = -1; if (q === 6 || q === 7) bird = q; }
+      const f = g.pos[m.p], q = m.hit, strike = m.strike ?? m.d; let bird = -1;
+      if (q === 5 && L.storm && g.has) { g.down = 1; } else if (q === 5) { if (STAGE === 2 && m.p === 0 && !g.seal && (!L.pin || pinned(g)) && (!L.snatch || g.has) && (L.face !== 1 || L.snatch || g.stun[5])) { const a = L.edge ? near[g.pos[5]][strike] : -1; if (!L.edge || (L.edge === 1 ? rim(g.pos[5]) : off(g.pos[5], strike))) g.down = 1; else { let n = 0; for (let t; n < (L.shove || 1) && (t = near[g.pos[5]][strike]) >= 0 && g.at[t] < 0; n++) { g.at[g.pos[5]] = -1; g.pos[5] = t; g.at[t] = 5; } g.stun[5] = n ? L.kstun || 0 : 1; if (L.kstun) g.imm = 1; } } else if (L.kick) { let n = 0; const back = [0, 1, 7, 2, 6].map(x => (strike + x) % 8).find(x => near[g.pos[5]][x] >= 0 && g.at[near[g.pos[5]][x]] < 0) ?? strike; for (let a; n < L.kick && (a = near[g.pos[5]][back]) >= 0 && g.at[a] < 0; n++) { g.at[g.pos[5]] = -1; g.pos[5] = a; g.at[a] = 5; } g.stun[5] = n ? L.kstun || 0 : Math.max(1, L.kstun || 0); if (g.stun[5]) g.imm = 1; } else { if (STAGE === 2 && m.k === 2) g.seal = 0; g.stun[5] = L.combo || 2; g.imm = 1; } } else if ((q === 3 || q === 4) && !his && (L.turns && m.k === 2 || L.blade && m.p === 0)) { if (q === 3) g.lit3 = (L.turns || L.blade) + 1; else g.lit4 = (L.turns || L.blade) + 1; } else if (q === 3 || q === 4) g.stun[q] = his ? 3 : 2; else if (q >= 0) { if (L.bones && q > 7 && q < 11) { g.low[q - 8] = L.bones; g.bed[q - 8] = g.pos[q]; g.arm[q - 8] = 0; } g.at[g.pos[q]] = -1; g.pos[q] = -1; if (q === 6 || q === 7) bird = q; }
       if (m.to !== f) { g.at[f] = -1; g.at[m.to] = m.p; g.pos[m.p] = m.to; } if (L.storm && m.p === 6 && g.has && !his) { if (!open[g.pos[6]]) { if (!g.air) g.air = L.hover ?? 3; } else if (g.air) { g.air = 0; g.worn = L.worn ?? 2; } } if (L.storm && m.k === 6) { g.gale = 1; g.stun[5] = Math.max(g.stun[5], 1); for (let q = 8; q < 11; q++) if (g.pos[q] >= 0) { g.at[g.pos[q]] = -1; g.pos[q] = -1; g.stun[q] = 0; } g.up = 0; } if (m.p === 0) g.face = m.d; if (bird > 0 && !(bird === 7 && L.daze > 50)) { flyHome(g, bird); if (bird === 7 && L.daze) { g.stun[7] = L.daze + (L.tire || 0) * g.hits; g.hits++; } } // daze: how long a struck raven is out, over 50 for good
     }
     if (!L.bones) for (let q = 8; q < 11; q++) if (g.pos[q] >= 0 && floor(g, g.pos[q]) > 0) { g.at[g.pos[q]] = -1; g.pos[q] = -1; g.stun[q] = 0; } // gold floor burns a shadow away
