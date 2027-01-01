@@ -3,7 +3,7 @@
 - [x] First cover per game free until January 15, including drawing and upload
 - [x] New games stay private until their cover is approved and the maker publishes; clear About → Cover → Publish steps
 - [x] Explain the standard and free offer in the cover tools
-- [ ] Send the prepared cover invitations to 9 other makers (14 games), with a 10-day window and help offer; waits for the cover update to be published
+- [x] Published the cover update and sent one private invitation from Random Reason to each of 9 other makers (14 games); verified all 9 messages, January 11 deadline, free first covers through January 14
 - [ ] January 11: review uncovered games and prepare covers for maker approval (waits for the 10-day window)
 - [x] Check cover pricing, privacy, and the publish flow — 76 tests passed; phone and desktop checked
 
@@ -13,7 +13,7 @@
 - [x] Ready-made posts for Reddit, Discord and X, and links that say where they were shared
 - [x] Showcase for everyone: games here, on other sites, and ideas, with testers, limits and the Community feed rule
 - [x] Credit for a game first made on another site
-- [ ] Announce Showcase: the post is written as a draft (waits for Devan to publish the app)
+- [ ] Announce Showcase: the app is published; the announcement draft waits for Devan's approval to post
 
 - [x] Campfire slides have their own warm, uneasy music with smooth fades and separate music controls
 - [x] Check music ownership across games and stories; shared music yields to Dark Prism and outgoing levels close their audio
@@ -60,7 +60,7 @@
 - [ ] Alien Invasion cover: Devan asks the Jester in the chat and okays the comment (waits for Devan)
 - [x] Leaderboards: points, makers (also on Create), and Dark Prism (also on its map), each showing itself once it's big enough
 - [x] Online now and total players, private on the Numbers page until they're high enough
-- [ ] Announce the leaderboard: the post is written as a draft (waits for Devan to publish the app)
+- [ ] Announce the leaderboard: the app is published; the announcement draft waits for Devan's approval to post
 
 ## Build list (not ready to build yet)
 

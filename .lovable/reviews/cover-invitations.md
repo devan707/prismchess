@@ -1,4 +1,6 @@
-# Cover invitations — ready to send after the cover update is live
+# Cover invitations — sent January 1, 2027
+
+The cover update was published and verified on www.prismchess.app before delivery. Sent from Random Reason between 08:32 and 08:34 UTC: exactly one private message to each of the nine makers below, covering 14 games. All nine saved messages were verified with both deadlines included. No message was sent to Devan's own account. Follow up on January 11; no automatic follow-up is scheduled.
 
 Send from Devan's signed-in Prism Chess account. One message per maker; recheck uncovered games and existing cover messages immediately before sending. Do not send before the free-cover controls are live. Existing games stay public during the grace window. No sample covers have been generated.
 
@@ -17,7 +19,7 @@ Want help? Reply here and we'll help you make one. If there's still no cover aft
 
 New games will need a cover before they can be published. Your existing games stay available while you add theirs.
 
-## Recipients (recheck before sending)
+## Recipients (delivery verified)
 
 | Maker | Player ID | Games |
 |---|---|---|
