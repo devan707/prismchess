@@ -14,8 +14,9 @@ function rooms() {
   // An arrow slit in the wall beside square `at`, shooting in direction d.
   const SLITS = [null, [{ at: [4, 5], d: 6 }], [], []];
   // late: how many turns the late gate stays up. keeps: it stays up for good once somebody has the key. over: whoever loses starts at the first room.
-  // every: he whistles every so many turns. most: hounds at once. rush: how many kennels open when his gate goes up. down: how many turns a doorkeeper stays down. soldiers: how many. bones: how long they stay down.
-  const LEVELS = { easy: { name: "easy", keeps: true, late: 5, every: 6, most: 2, rush: 1, kneel: 3, rest: 6, down: 7, soldiers: 2, bones: 7 }, medium: { name: "medium", late: 3, every: 3, most: 4, rush: 3, down: 5, soldiers: 3, bones: 6 }, hard: { name: "hard", late: 2, every: 2, most: 5, rush: 4, rest: 14, down: 3, soldiers: 5, bones: 4 } };
+  // tall: barrels stop the burst, as they did until January 1. Only for wins from before, see castle/check.ts.
+  // every: he whistles every so many turns. most: hounds at once. rush: how many kennels open when his gate goes up. yard: what is different in the courtyard only. kneel: how long the burst keeps them down. down: how many turns a doorkeeper stays down. soldiers: how many. bones: how long they stay down.
+  const LEVELS = { easy: { name: "easy", keeps: true, late: 5, every: 6, most: 2, rush: 1, kneel: 3, rest: 6, down: 7, soldiers: 2, bones: 7 }, medium: { name: "medium", late: 3, every: 5, most: 3, rush: 2, yard: { kneel: 3 }, down: 5, soldiers: 3, bones: 6 }, hard: { name: "hard", late: 2, every: 4, most: 4, rush: 2, rest: 14, down: 3, soldiers: 5, bones: 4 } };
   const DR = [-1, -1, 0, 1, 1, 1, 0, -1], DC = [0, 1, 1, 1, 0, -1, -1, -1], LIGHT = 2, SLOTS = 8;
   const NOBODY = 0, HOUND = 1, MASTER = 2, KEEPER = 3, SOLDIER = 4, GUARD = 5, SLIT = 6, KING = 99;
   const FACE = 4, DARK = 5, FRESH = 6, KNEE = 7, WOKE = 8, REST = 9, TURN = 10, OVER = 11, WHO = 12, BY = 13, WHISTLE = 14, CALLS = 15, E = 19, SIZE = 6, RUSHED = 16, KEY = 17, LATE = 18; // KEY: 1 + who has it, LATE: turns the late gate is still up. An enemy: what, square, armed (2 just came in), facing, down, stunned
@@ -28,12 +29,13 @@ function rooms() {
     // the only way through a gate is straight across it. Light spreads round corners and through bars.
     for (let s = 0; s < N; s++) { near.push(new Int16Array(8).fill(-1)); spread.push(new Int16Array(8).fill(-1)); if (open[s]) for (let d = 0; d < 8; d++) { const t = step(s, d); spread[s][d] = t; if (t >= 0 && !(d & 1 && (gateAt[s] >= 0 || gateAt[t] >= 0))) near[s][d] = t; } }
     const walk = net => { const out = []; for (let s = 0; s < N; s++) { const D = new Uint8Array(N).fill(99); out.push(D); if (!open[s]) continue; D[s] = 0; const q = [s]; for (const a of q) for (const t of net[a]) if (t >= 0 && D[t] === 99) { D[t] = D[a] + 1; q.push(t); } } return out; };
-    const see = []; for (let s = 0; s < N; s++) { const V = new Uint8Array(N); see.push(V); if (open[s]) for (const t of cells) { const dr = row(t) - row(s), dc = col(t) - col(s); let clear = 1; for (let i = 1; i < 40 && clear; i++) { const y = row(s) + dr * i / 40, x = col(s) + dc * i / 40, a = Math.round(y), b = Math.round(x); if (Math.abs(y - a) <= .46 && Math.abs(x - b) <= .46 && !open[a * W + b]) clear = 0; } V[t] = clear; } }
+    // see: a straight look, which anything but floor stops. burst: the same for the Wizard's burst, which goes over the barrels, the cart and the well of the courtyard. Only real walls stop it.
+    const low = s => no === 2 && row(s) > 3 && row(s) < H - 1 && col(s) > 0 && col(s) < W - 1, look = free => { const see = []; for (let s = 0; s < N; s++) { const V = new Uint8Array(N); see.push(V); if (open[s]) for (const t of cells) { const dr = row(t) - row(s), dc = col(t) - col(s); let clear = 1; for (let i = 1; i < 40 && clear; i++) { const y = row(s) + dr * i / 40, x = col(s) + dc * i / 40, a = Math.round(y), b = Math.round(x); if (Math.abs(y - a) <= .46 && Math.abs(x - b) <= .46 && !free(a * W + b)) clear = 0; } V[t] = clear; } } return see; }, see = look(s => open[s]), burst = look(s => open[s] || low(s));
     const den = no === 2 ? cells.filter(s => row(s) < 3) : [], hall = no === 1 ? cells.filter(s => row(s) === 1) : [];
-    return { no, map, H, W, N, open, cells, gateAt, gates, spots, near, dist: walk(near), beam: walk(spread), see, row, col, gap, den, hall, doors: spots.D ?? [], key: spots.$?.[0] ?? -1, slits: SLITS[no].map(({ at: [r, c], d }) => ({ s: r * W + c, d, wall: (r - DR[d]) * W + c - DC[d] })), prism: no === 3 ? 5 : -1 };
+    return { no, map, H, W, N, open, cells, gateAt, gates, spots, near, dist: walk(near), beam: walk(spread), see, burst, row, col, gap, den, hall, doors: spots.D ?? [], key: spots.$?.[0] ?? -1, slits: SLITS[no].map(({ at: [r, c], d }) => ({ s: r * W + c, d, wall: (r - DR[d]) * W + c - DC[d] })), prism: no === 3 ? 5 : -1 };
   }, made = MAPS.map((map, no) => lay(map, no, STONES[no])), simple = lay(EASY.map, 1, EASY.stones);
   let R = made[1], L = LEVELS.medium;
-  const room = (no, level = "medium") => { L = typeof level === "string" ? LEVELS[level] : level; R = no === 1 && L.name === "easy" ? simple : made[no]; };
+  const room = (no, level = "medium") => { L = typeof level === "string" ? LEVELS[level] : level; if (no === 2 && L.yard) L = { ...L, ...L.yard }; R = no === 1 && L.name === "easy" ? simple : made[no]; };
   const start = () => {
     const g = new Int16Array(E + SLOTS * SIZE), at = c => R.spots[c][0]; [at("H"), at("P"), at("W"), at("K")].forEach((s, i) => { g[i] = s; }); g[WHO] = -1; g[WHISTLE] = 1;
     const put = (i, what, s, f = 4) => { g[E + i * SIZE] = what; g[E + i * SIZE + 1] = s; g[E + i * SIZE + 3] = f; };
@@ -81,7 +83,7 @@ function rooms() {
     return out;
   }
   /** Whom the Wizard's burst would put on one knee now: everybody he can see within 4 squares, except on the Dark Prism's floor. */
-  function bursts(g) { const z = g[2], out = []; if (g[REST]) return out; const sees = s => R.gap(z, s) <= 4 && R.see[z][s] && !purple(z, s); for (let i = 0; i < SLOTS; i++) if (what(g, i) && what(g, i) !== KEEPER && !down(g, i) && !stun(g, i) && sees(place(g, i))) out.push(i); if (g[DARK] && !g[KNEE] && sees(g[3])) out.push(KING); return out; }
+  function bursts(g) { const z = g[2], out = []; if (g[REST]) return out; const sees = s => R.gap(z, s) <= 4 && (L.tall ? R.see : R.burst)[z][s] && !purple(z, s); for (let i = 0; i < SLOTS; i++) if (what(g, i) && what(g, i) !== KEEPER && !down(g, i) && !stun(g, i) && sees(place(g, i))) out.push(i); if (g[DARK] && !g[KNEE] && sees(g[3])) out.push(KING); return out; }
   /** While one of his two big hounds is on its feet beside him, nobody gets at the Houndmaster. */
   function guarded(g) { for (let i = 1; i < SLOTS; i++) if (what(g, i) === GUARD && !stun(g, i) && R.gap(place(g, i), place(g, 0)) === 1) return true; return false; }
   const turns = (g, told) => { // who has the king

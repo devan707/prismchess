@@ -7,7 +7,7 @@ const NAME = ["the Warrior", "the princess", "the Wizard", "the king", "the quee
 const LEVEL = { easy: ["Easy", "The sorcerer slips a lot, and the sun goes down slowly.", "On Easy the sorcerer slips a lot, and the sun goes down slowly."], medium: ["Medium", "He thinks ahead, and there's less time until sunset.", "On Medium the sorcerer thinks ahead, and there's less time until sunset."], hard: ["Hard", "He hardly slips, and there's less time.", "On Hard the sorcerer hardly slips."], impossible: ["Impossible", "He sees further ahead, and it's very hard to win.", "On Impossible the sorcerer sees further ahead than anywhere else."] };
 const STAGES = [null, "The throne room", "The roof"];
 const ST = HOST.quest === "the-roof" ? 2 : 1;
-let level = "easy", stage = ST, G, list = [], sel = -1, targets = new Map(), landing = false, busy = false, end = null, held = null, sound = true, learned = [0, 0, 0], job = 0, told = false, lesson = null, danger = false, looking = null, trail = [], news = "", refused = -1;
+let level = "easy", stage = ST, G, list = [], sel = -1, targets = new Map(), landing = false, busy = false, end = null, held = null, sound = true, learned = [0, 0, 0], job = 0, told = false, lesson = null, danger = false, looking = null, trail = [], news = "", refused = -1, half = null, heardIt = false;
 
 // ---- keeping a game over a reload
 const pack = () => ({ v: 12, level, stage, list, learned, told });
@@ -31,15 +31,15 @@ async function music(n, later = 0, fade = .45) {
   if (n && wanted?.[0] === n && wanted[1] === later) return; if (n && wanted?.[0] === n && !later) return; wanted = n ? [n, later] : null; if (!hall) return; const old = playing; let from = later;
   if (old) { playing = null; if (n && old.n === n) from = (old.from + hall.currentTime - old.at + later) % TUNES[n][0]; }
   const quiet = () => { if (!old) return; old.gain.gain.setTargetAtTime(0, hall.currentTime, fade); setTimeout(() => { try { old.src.stop(); } catch {} }, fade * 6000); };
-  if (!n || !sound) return quiet(); const mine = playing = { n, from, at: 0, gain: hall.createGain(), src: hall.createBufferSource() }, buf = await tape(n); quiet(); if (playing !== mine || !buf) return;
+  if (!n || !sound) return quiet(); const mine = playing = { n, from, at: 0, gain: hall.createGain(), src: hall.createBufferSource() }, buf = await tape(n); quiet(); if (playing !== mine) return; if (!buf) { playing = null; return; } // the next tap tries again
   const [len, loud, round, again = 0] = TUNES[n]; mine.src.buffer = buf; if (round) { mine.src.loop = true; mine.src.loopStart = .25 + again; mine.src.loopEnd = len + .25; } mine.gain.gain.value = 0; mine.src.connect(mine.gain).connect(hall.destination); mine.at = hall.currentTime; mine.src.start(0, .25 + from); mine.loud = loud; mine.gain.gain.setTargetAtTime(loud * VOL.music, hall.currentTime, old ? .3 : .12);
 }
 onSound = () => { if (playing?.loud) playing.gain.gain.setTargetAtTime(playing.loud * VOL.music, hall.currentTime, .2); };
 /** Browsers only allow sound after a tap. */
 function wake() { try { hall ??= new (window.AudioContext || window.webkitAudioContext)(); if (hall.state !== "running" && !document.hidden) hall.resume?.(); if (wanted && !playing) { const [n, l] = wanted; wanted = null; music(n, l); } } catch {} }
 const score = () => music(end === "lost" || end === "won" ? null : stage === 1 ? "throne" : G.gale && TUNES.storm ? "storm" : "roof", 0, .7);
-document.addEventListener("visibilitychange", () => { if (hall) document.hidden ? hall.suspend?.() : hall.resume?.(); }); addEventListener("pointerup", wake, true); addEventListener("keyup", wake, true);
-const noise = n => { if (sound) { const a = new Audio(`sound/${n}.mp3`); a.volume = Math.min(1, .5 * VOL.effects); if (a.volume) a.play().catch(() => {}); } };
+document.addEventListener("visibilitychange", () => { if (hall) document.hidden ? hall.suspend?.() : hall.resume?.(); }); addEventListener("pointerup", wake, true); addEventListener("click", wake, true); addEventListener("keyup", wake, true);
+const noise = (n, v = .5, rate = 1) => { if (sound) { const a = new Audio(`sound/${n}.mp3`); a.preservesPitch = false; a.playbackRate = rate; a.volume = Math.min(1, v * VOL.effects); if (a.volume) a.play().catch(() => {}); } };
 
 // ---- drawing
 const at = s => `left:${C.col(s) * 100 / W}%;top:${C.row(s) * 100 / H}%`;
@@ -93,7 +93,7 @@ function idle() {
 const THE = { [HERO]: "hero", [GIRL]: "princess", [WIZ]: "wizard", [KING]: "king", [QUEEN]: "queen", [UNCLE]: "uncle", [HAWK]: "hawk", [RAVEN]: "raven" }, kindOf = p => THE[p] || (p > 10 ? "assassin" : stage === 1 ? "soldier" : "shadow");
 const whose = (p, he, him) => { if (G.sat & 1 << p) return `${Cap(he)} stays on the throne, and the dark can't have ${him}.`; const n = p === KING ? G.lit3 : G.lit4; return n ? `Awake for ${turnsOf(n)}, wherever ${he} stands.` : C.owner(G, p) > 0 ? "" : `The dark has ${him}. Get gold under ${him}.`; };
 const WORDS = {
-  hero: { name: "Warrior", pic: () => ART[HERO], short: () => "2 steps, and his sword reaches 1 further. Shielded in front.", lines: ["He takes up to 2 steps each turn, 1 square at a time in any direction.", "His sword of light reaches 1 square further, straight ahead.", "The gold arc is his shield. It points the way he last stepped, and nothing can take him from the front or from either front corner.", "To turn around on the spot, he steps out and back. Wait does that too."] },
+  hero: { name: "Warrior", pic: () => ART[HERO], short: () => "2 steps, and his sword reaches 1 further. Shielded in front.", lines: ["He takes up to 2 steps each turn, in any direction. Tap a square beside him for the first, then tap the second. Tap him again to stay.", "His sword of light reaches 1 square further, straight ahead.", "The gold arc is his shield. It points the way he last stepped, and nothing can take him from the front or from either front corner.", "To turn around on the spot, he steps out and back. Wait does that too."] },
   princess: { name: "Princess", pic: () => ART[GIRL], short: () => "Steps 1 or jumps 2. Shoots light in any straight line.", lines: ["She goes 1 square in any direction, or jumps 2 squares forward, back or sideways.", "Her bow shoots light in any straight or diagonal line, as far as it goes. She stays where she is.", "It never hurts the king or the queen. It wakes them for 2 turns, wherever they stand.", "It takes an Assassin or a shadow out, drives the raven off and knocks the sorcerer back."] },
   wizard: { name: "Wizard", pic: () => ART[WIZ], short: () => "Any distance diagonally, straight in jumps of 2, or 1 step.", lines: ["He goes any distance diagonally.", "He also goes any distance in a straight line, but he lands only on every second square.", "Or he takes 1 step onto a square of the other color.", "He carries the Prism of Light, so the gold goes where he goes. It gets smaller as the sun goes down.", "Once the king and the queen both sit on their thrones, he sets the prism on the stand. That wins the room.", "Burst of light: instead of moving, he puts everyone against you within 4 squares on one knee for 2 turns, except the sorcerer. Then it needs 10 turns."] },
   king: { name: "King", pic: () => img(C.owner(G, KING) > 0 ? "king" : "king-dark"), short: () => whose(KING, "he", "him") || "Up to 2 steps a turn. Yours as long as he isn't on purple.", lines: ["Walk him onto a throne, and he stays there on your side.", "On gold he's yours to move. On purple he fights for the sorcerer. On gray he stays what he was.", "He takes up to 2 steps each turn, 1 square at a time in any direction, and can strike on either step.", "If he starts in front of the Warrior's shield, he can't get around it in the same turn.", "Nobody can take him. A strike only puts him on one knee for 2 turns."] },
@@ -148,11 +148,12 @@ function draw() { $("title").textContent = HERE();
     d.className = `man ${yours(p) ? "yours" : o > 0 ? "held" : "his dark"}${away ? " gone count" : p === UNCLE && G.imm ? " flat" : G.stun[p] || p === UNCLE && G.down ? " knee" : wake ? " count" : ""}${sel === p ? " sel" : ""}${risk.has(p) ? " risk" : ""}${low ? " fell" : stage === 1 && i >= 0 && i < 3 && G.arm[i] ? " armed" : ""}${d.flies ? " flies" : ""}${d.hangs ? landing ? " hangs" : " out" : ""}`; if (low) d.style.opacity = G.at[s] >= 0 ? 0 : 1;
     d.querySelector("b").textContent = low ? G.low[i] : p === HAWK && G.air ? G.air : G.stun[p] || wake || ""; if (p === UNCLE) d.querySelector("b").style.display = "none";
   });
-  men[HERO].querySelector(".arc").style.rotate = G.face * 45 + "deg"; men[WIZ].querySelector(".prism").style.opacity = stage === 1 && G.home ? 0 : 1; const has = G.has || landing; if (held5 && !has) gem(); held5 = has; men[UNCLE].querySelector(".prism").style.opacity = has ? 0 : 1; men[HAWK].querySelector(".prism").style.opacity = has ? 1 : 0; if (stage === 1) { const sits = s => G.at[s] >= 0 && !!(G.sat & 1 << G.at[s]); LAMP1.classList.toggle("on", sits(C.SEATS[0])); LAMP2.classList.toggle("on", sits(C.SEATS[1])); $("hall").classList.toggle("ready", C.count(G) === 2 && !G.home); $("hall").classList.toggle("set", !!G.home); $("hall").style.setProperty("--sun", Math.min(1, G.sun / C.L.sun)); }
+  if (half) { const k = men[HERO].style; k.left = C.col(half.mid) * 100 / W + "%"; k.top = C.row(half.mid) * 100 / H + "%"; men[HERO].classList.remove("risk"); if (half.hit) men[half.stay.hit].style.opacity = 0; if (half.stay) floor(after(half.stay).z); } men[HERO].querySelector(".arc").style.rotate = (half ? half.d : G.face) * 45 + "deg"; men[WIZ].querySelector(".prism").style.opacity = stage === 1 && G.home ? 0 : 1; const has = G.has || landing; if (held5 && !has) gem(); held5 = has; men[UNCLE].querySelector(".prism").style.opacity = has ? 0 : 1; men[HAWK].querySelector(".prism").style.opacity = has ? 1 : 0; if (stage === 1) { const sits = s => G.at[s] >= 0 && !!(G.sat & 1 << G.at[s]); LAMP1.classList.toggle("on", sits(C.SEATS[0])); LAMP2.classList.toggle("on", sits(C.SEATS[1])); $("hall").classList.toggle("ready", C.count(G) === 2 && !G.home); $("hall").classList.toggle("set", !!G.home); $("hall").style.setProperty("--sun", Math.min(1, G.sun / C.L.sun)); }
   const show = stage === 2 && !end && (G.has || sel === UNCLE) && !lesson; $("edge").style.opacity = show ? 1 : 0; for (const [s, e] of edges) e.className = G.has && s === G.pos[UNCLE] && C.leans(G) ? "now" : ""; $("board").style.setProperty("--warm", stage === 1 ? Math.max(0, C.left(G) / C.L.sun) * .8 : 0);
-  { const n = stage === 1 ? Math.max(0, C.left(G)) : Math.floor(list.length / 2) + 1; $("turns").textContent = n; $("turns").nextElementSibling.textContent = stage === 1 ? "to sunset" : "turn"; $("turns").parentElement.classList.toggle("soon", stage === 1 && n <= 8 && !lesson); } $("danger").setAttribute("aria-pressed", danger); $("wait").setAttribute("aria-disabled", busy || !!end || !stay()); $("back").disabled = busy || !list.length || !!end && end !== "lost"; $("level").textContent = LEVEL[level][0];
-  marks(); if (lesson) return drawLesson(); drawInfo(); if (!busy && !end && !landing) say(news || [idle(), threat()].filter(Boolean).join(". "));
+  { const n = stage === 1 ? Math.max(0, C.left(G)) : Math.floor(list.length / 2) + 1; $("turns").textContent = n; $("turns").nextElementSibling.textContent = stage === 1 ? "to sunset" : "turn"; $("turns").parentElement.classList.toggle("soon", stage === 1 && n <= 8 && !lesson); } $("danger").setAttribute("aria-pressed", danger); $("wait").setAttribute("aria-disabled", busy || !!end || !stay()); $("back").disabled = busy || !list.length && !half || !!end && end !== "lost"; $("level").textContent = LEVEL[level][0];
+  marks(); if (lesson) return drawLesson(); drawInfo(); if (!busy && !end && !landing) say(half ? SECOND : news || [idle(), threat()].filter(Boolean).join(". "));
 }
+const SECOND = "Second step, or tap the Warrior to stay. His shield faces the way he steps";
 const say = t => { $("say").textContent = t; $("say").classList.toggle("long", t.length > 78); };
 let toasting; function toast(t) { let e = $("toast"); if (!e) { e = document.createElement("div"); e.id = "toast"; e.setAttribute("role", "status"); document.body.append(e); } e.textContent = t; e.classList.add("on"); clearTimeout(toasting); toasting = setTimeout(() => e.classList.remove("on"), Math.max(2200, t.length * 55)); }
 
@@ -171,11 +172,11 @@ const ZAP = `<svg viewBox="0 0 100 100"><path d="M58 8 24 56h22L38 92 76 42H53z"
 function marks() {
   let z = ""; if (stage === 2 && G.gale && !lesson && (!end || end === "lost")) for (const s of G.bolt) if (s >= 0) z += mark(s, "", ZAP, `bolt${C.covered(G, s) ? " held" : ""}${G.at[s] >= 0 ? " on" : ""}`); $("lit").innerHTML = z; let h = ""; const mine = sel >= 0 && C.owner(G, sel) > 0; if (!lesson && !busy && !end) for (const s of trail) h += mark(s, "", "", "was");
   if (!lesson && !busy && !end) { const R = sel >= 0 && !mine ? risky(sel) : danger ? risky() : []; for (const s of R) h += mark(s, "", "", "risk"); }
-  for (const [t, { m, a, bad, set }] of targets) h += mark(t, (!mine ? "p" : set || homes(m) || m.k === 5 || m.k === 6 && !landing ? "g" : m.hit >= 0 ? m.k === 2 ? "s" : "c" : `m${a?.gain.length ? " win" : a?.lose.length ? " give" : ""}`) + (bad ? " doom" : ""), "", mine && (set || homes(m) || m.k === 5 || m.k === 6 && !landing || m.hit === UNCLE && a?.z.down) ? "goal" : "");
+  for (const [t, { m, a, bad, set, far }] of targets) h += mark(t, (!mine ? "p" : set || homes(m) || m.k === 5 || m.k === 6 && !landing ? "g" : m.hit >= 0 ? m.k === 2 ? "s" : "c" : `m${far ? " far" : ""}${a?.gain.length ? " win" : a?.lose.length ? " give" : ""}`) + (bad ? " doom" : ""), "", mine && (set || homes(m) || m.k === 5 || m.k === 6 && !landing || m.hit === UNCLE && a?.z.down) ? "goal" : "");
   $("marks").innerHTML = h;
 }
 function choose(p) {
-  sel = p; if (landing) wings = true; landing = false; looking = null; targets = new Map(); $("board").classList.toggle("told", p === UNCLE); if (p < 0) return draw();
+  sel = p; half = null; heardIt = false; if (landing) wings = true; landing = false; looking = null; targets = new Map(); $("board").classList.toggle("told", p === UNCLE); if (p < 0) return draw();
   const mine = C.owner(G, p) > 0 && !G.stun[p]; let g = G; if (!mine) { g = C.copy(G); g.turn = 1; g.stun[p] = 0; }
   if (mine || !G.stun[p]) for (const m of C.moves(g)) {
     if (m.p !== p || m.k === 1) continue; const t = m.k === 5 ? C.STAND : m.k === 6 ? G.pos[UNCLE] : m.hit >= 0 ? G.pos[m.hit] : m.to; if (t === G.pos[p]) continue;
@@ -184,10 +185,17 @@ function choose(p) {
     const a = after(m), b = G.pos[UNCLE], bad = a.risk.size > 0 || a.bird, v = -100 * a.risk.size - (a.bird ? 50 : 0) - (p === HERO ? Math.abs(((Math.round(Math.atan2(C.col(b) - C.col(m.to), C.row(m.to) - C.row(b)) / Math.PI * 4) - m.d) % 8 + 12) % 8 - 4) : 0) - C.gap(m.to, G.pos[p]) * .1, old = targets.get(t), lands = old?.lands || [];
     if (stage === 1 && a.z.home && m.k !== 5 && !targets.has(C.STAND)) targets.set(C.STAND, { m, v: 0, a, bad: false, lands: [], set: true });
     if (m.k === 6) lands.push({ m, a, bad: a.risk.size > 0 || a.bird });
-    if (!old || v > old.v) targets.set(t, { m, v, a, bad, lands }); else old.lands = lands;
+    if (!old || v > old.v) targets.set(t, { m, v, a, bad, lands, far: p === HERO }); else old.lands = lands;
   }
+  // The Warrior takes his steps one at a time: the squares beside him are only the first. Further away he goes in one tap.
+  if (mine && p === HERO) for (const [t, x] of oneByOne(C.moves(G).filter(m => m.p === HERO && !m.k), G.pos[HERO], beside, struckAt)) { const all = [x.stay, ...x.next.values()].filter(Boolean).map(ends); targets.set(t, { ...all[0], bad: all.every(e => e.bad), ...(x.next.size && { near: x }) }); }
   draw(); if (!mine) targets = new Map();
 }
+const beside = (s, d) => { const r = C.row(s) + [-1, -1, 0, 1, 1, 1, 0, -1][d], c = C.col(s) + [0, 1, 1, 1, 0, -1, -1, -1][d]; return r < 0 || c < 0 || r >= H || c >= W ? -1 : r * W + c; }, struckAt = m => G.pos[m.hit];
+/** A move, and how it would end. */
+const ends = m => { const a = after(m); return { m, a, bad: a.risk.size > 0 || a.bird, lands: [] }; };
+/** He's on the first square. Where now? */
+function firstStep(x) { half = x; if (x.hit) { strike(x.stay); heardIt = true; } targets = new Map([...x.next].map(([t, m]) => [t, ends(m)])); draw(); }
 const and = l => l.length > 2 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : l.join(" and ");
 /** While a finger rests on a square: the floor as it would be. */
 function peek(t) {
@@ -209,13 +217,14 @@ $("board").addEventListener("pointermove", e => { if (!down || held === null) re
 $("board").addEventListener("pointercancel", () => { down = false; held = null; draw(); });
 $("board").addEventListener("pointerup", e => {
   if (!down) return; down = false; const s = square(e), was = held; held = null; if (lesson) return learn(s);
-  if (targets.has(s)) { const e = targets.get(s); if (e.m.k === 6 && !landing) return land(e.lands); return go(e.m); }
+  if (half) { const m = s === half.mid ? half.stay : targets.get(s)?.m; if (m) return go(m); draw(); return toast("Make the second step, or tap the Warrior to stay"); }
+  if (targets.has(s)) { const e = targets.get(s); if (e.m.k === 6 && !landing) return land(e.lands); return e.near ? firstStep(e.near) : go(e.m); }
   if (was !== null) return choose(sel);
   const why = refused === s ? "" : whyNot(s); refused = why ? s : -1; if (why) return toast(why);
   const p = s < 0 ? -1 : G.at[s]; if (p >= 0) return choose(p === sel ? -1 : p); choose(-1); looking = s < 0 ? null : stage === 1 && (s === C.STAND || s === 5) ? "stand" : stage === 1 && (C.SEATS.includes(s) || C.SEATS.includes(s + W)) ? "throne" : C.row(s) > 0 && !C.isOpen(s) && (stage === 1 ? C.row(s) < H - 1 : C.row(s) > 3 && C.row(s) < 11 && C.col(s) > 1 && C.col(s) < 9) ? "stone" : null; if (looking) draw();
 });
 /** The hawk has hold of the prism. Where does it come down? */
-function grab() { landing = wings = true; noise("hawk-cry"); setTimeout(() => { if (landing) { const d = men[UNCLE]; noise("clash-soft"); d.classList.add("robbed"); setTimeout(() => d.classList.remove("robbed"), 500); } }, calm ? 0 : 430); }
+function grab() { landing = wings = true; noise("hawk-cry"); setTimeout(() => { if (landing) { const d = men[UNCLE]; noise("swing"); d.classList.add("robbed"); setTimeout(() => d.classList.remove("robbed"), 500); } }, calm ? 0 : 430); }
 function land(l) { grab(); targets = new Map(l.map(e => [e.m.to, e])); draw(); wings = false; say("Where should it land? On a red ring it could be struck"); }
 /** Letting a turn go by: the Warrior steps out and back, and keeps facing the way he does if he can. It's one of his moves, so no new rule. */
 const stay = () => { if (G.turn || G.stun[HERO]) return null; const l = C.moves(G).filter(m => m.p === HERO && m.hit < 0 && m.to === G.pos[HERO] && !m.k), off = m => { const x = (m.d - G.face + 8) % 8; return Math.min(x, 8 - x); }; return l.sort((a, b) => off(a) - off(b))[0] || null; };
@@ -231,16 +240,19 @@ function mineSays(m, had) {
   if (m.k === 6) return "The hawk has it! He's furious, and a storm breaks over the roof."; if (m.p === HAWK && !C.isOpen(m.to) && G.air === C.L.hover) return "The hawk hovers past the edge. He can't reach it there."; if (m.hit === UNCLE) return stage === 1 ? "That knocks him flat, and his dark goes with him." : had ? "That knocks him flat, closer to the edge." : "That knocks him flat, but only the hawk can get the prism from him.";
   if (m.hit === RAVEN) return `The raven is driven off for ${G.stun[RAVEN]} turns.`; if (m.hit > 10) return "The Assassin is out of the fight."; if (m.hit > 7) return stage === 1 ? "The soldier falls. It gets up again later." : "The shadow is gone."; return "";
 }
+/** What a blow sounds like: whose weapon it is, and whom it hits. Her light wakes the king and the queen, so there it sounds like light. */
+const BY = ["hero", "princess", "wizard", "king", "queen", "man"], ON = q => q === KING ? "king" : q === QUEEN ? "queen" : q === UNCLE ? "" : q === RAVEN ? "raven" : q > 7 && q < 11 ? stage === 1 ? "soldier" : "shadow" : q < 3 || q > 10 ? "man" : "";
+function strike(m) { if (m.k === 2 && (m.hit === KING || m.hit === QUEEN)) return noise("light-rise"); blow(noise, m.k === 2 ? "shot" : BY[m.p], ON(m.hit)); }
 /** What a move looks and sounds like. m is played on the way. */
 function act(m, play) {
-  wings = true; men[HAWK].from = G.pos[HAWK]; if (m.hit === RAVEN) noise("raven-caw"); const had = G.has, was = G.pos[UNCLE]; play(m); if (m.k === 6) setTimeout(() => { noise("thunder-far"); flash(); }, 350); if (homes(m)) noise("light-rise"); if (m.hit === UNCLE) topple(was); if (m.k === 2) beam(m); if (m.hit >= 0) noise(m.k === 2 ? "light-rise" : "clash-soft"); if (m.k === 1) { noise("light-rise"); flash(); } return had;
+  wings = true; men[HAWK].from = G.pos[HAWK]; const had = G.has, was = G.pos[UNCLE]; play(m); if (m.k === 6) setTimeout(() => { noise("thunder-far"); flash(); }, 350); if (homes(m)) noise("light-rise"); if (m.hit === UNCLE) topple(was); if (m.k === 2) beam(m); if (m.hit >= 0 && !heardIt) strike(m); heardIt = false; if (m.k === 1) { noise("light-rise"); flash(); } return had;
 }
 async function go(m) {
-  const g0 = G; busy = true; sel = -1; landing = false; targets = new Map(); trail = []; news = ""; $("board").classList.remove("told");
+  const g0 = G; busy = true; sel = -1; half = null; landing = false; targets = new Map(); trail = []; news = ""; $("board").classList.remove("told");
   let was = owners(); const had = act(m, step); draw(); const mine = [mineSays(m, had), changed(was, owners())].filter(Boolean).join(" ");
   if (C.over(G) > 0) return stage === 1 ? lit() : fall(m); say(mine || "…"); await wait(m.k === 1 ? 700 : 480); if (G !== g0) return;
   was = owners(); const has = G.has, n = shades(), [a] = await Promise.all([answer(), wait(mine ? 1000 : 250)]); if (G !== g0) return; const from = a ? G.pos[a.p] : -1, mid = a && a.p === KING && a.hit >= 0 ? C.via(G, a) : -1; if (mid >= 0) { const k = men[KING].style; k.left = C.col(mid) * 100 / W + "%"; k.top = C.row(mid) * 100 / H + "%"; await wait(360); if (G !== g0) return; } wings = true; men[HAWK].from = G.pos[HAWK]; if (a && a.p === RAVEN && a.hit >= 0) noise("raven-caw"); if (a && a.hit === HAWK) noise("hawk-cry"); const old = G.gale ? [...G.bolt].filter(s => s >= 0).map(s => [s, C.covered(G, s)]) : [], bird = [G.stun[UNCLE], G.stun[RAVEN]]; step(a); if (old.length) strikes(old); if (G.gale && G.bolt.some(s => s >= 0)) setTimeout(() => noise("crackle"), old.length ? 900 : 300); if (a) trail = [from, G.pos[a.p]].filter(s => s >= 0);
-  if (a && a.hit >= 0) noise(a.hit < 3 ? "clash" : "clash-soft"); busy = false; const o = C.over(G); if (o < 0) end = "lost"; draw();
+  if (a && a.hit >= 0 && a.p !== RAVEN) strike(a); else if (!a && G.took >= 0 && G.why !== 4) blow(noise, stage === 1 ? "soldier" : "shadow", "man"); busy = false; const o = C.over(G); if (o < 0) end = "lost"; draw();
   if (o < 0 && !C.dead(G)) { say("The sun is down."); busy = true; await wait(1500); if (G !== g0) return; busy = false; draw(); if (end === "lost") lost(-1); return; }
   if (o < 0) { const p = [HERO, GIRL, WIZ].find(p => G.pos[p] < 0 && !(p === WIZ && stage === 2)), by = G.why === 4 ? "lightning" : G.took >= 0 ? foe() : NAME[a.p]; say(`${Cap(by)} ${G.why === 4 ? "struck" : "took"} ${NAME[p]}.`); busy = true; await wait(1200); if (G !== g0) return; busy = false; draw(); if (end === "lost") lost(p, by); return; }
   const his = has && G.why === 2 ? "He caught your hawk and has the prism back." : has && G.why === 3 ? "Lightning struck your hawk. He has the prism back." : has && !G.has ? `${Cap(NAME[a.p])} struck the hawk. The sorcerer has the prism back.` : old.some(([s]) => s === G.pos[UNCLE]) ? "Lightning stuns the sorcerer!" : old.some(([s]) => s === G.pos[RAVEN]) ? "Lightning hit the raven." : old.some(([s, c]) => c && G.at[s] >= 0 && G.at[s] < 7) ? "The Warrior's shield stops the lightning." : has && G.has && !(a && a.hit >= 0) ? "" : !a ? stage === 2 && shades() ? "The sorcerer loses his turn, but the shadows don't." : "The sorcerer loses his turn." : has && !G.has ? `${Cap(NAME[a.p])} struck the hawk. The sorcerer has the prism back.` : a.hit === HAWK ? `${Cap(NAME[a.p])} drove your hawk back to the princess.` : a.hit > 2 ? `${Cap(NAME[a.p])} struck ${NAME[a.hit]} down.` : "";
@@ -253,7 +265,7 @@ function strikes(l) {
   v.innerHTML = h; $("men").append(v); if (l.some(e => e[1])) { men[HERO].classList.add("shields"); setTimeout(() => men[HERO].classList.remove("shields"), 700); } setTimeout(() => v.remove(), 620);
 }
 /** He's hit: he flies back, tips over the way he was thrown, and lands flat. */
-function topple(at) { const d = men[UNCLE], x = C.col(G.pos[UNCLE]) - C.col(at) || (C.col(at) < C.col(hitFrom) ? -1 : 1); d.style.setProperty("--tip", (x < 0 ? -1 : 1) * 86 + "deg"); d.style.setProperty("--slip", (x < 0 ? 1 : -1) * 34 + "%"); d.querySelector("img").animate?.([{ rotate: "0deg", translate: "0 0" }, { rotate: `calc(var(--tip) * .45)`, translate: "0 -34%", offset: .4 }, { rotate: "calc(var(--tip) * 1.06)", translate: "var(--slip) -6%", offset: .78 }, { rotate: "calc(var(--tip) * .93)", translate: "var(--slip) -13%", offset: .88 }, { rotate: "var(--tip)", translate: "var(--slip) -8%" }], { duration: calm ? 0 : 620, easing: "ease-out" }); setTimeout(() => noise("clash-soft"), 430); }
+function topple(at) { const d = men[UNCLE], x = C.col(G.pos[UNCLE]) - C.col(at) || (C.col(at) < C.col(hitFrom) ? -1 : 1); d.style.setProperty("--tip", (x < 0 ? -1 : 1) * 86 + "deg"); d.style.setProperty("--slip", (x < 0 ? 1 : -1) * 34 + "%"); d.querySelector("img").animate?.([{ rotate: "0deg", translate: "0 0" }, { rotate: `calc(var(--tip) * .45)`, translate: "0 -34%", offset: .4 }, { rotate: "calc(var(--tip) * 1.06)", translate: "var(--slip) -6%", offset: .78 }, { rotate: "calc(var(--tip) * .93)", translate: "var(--slip) -13%", offset: .88 }, { rotate: "var(--tip)", translate: "var(--slip) -8%" }], { duration: calm ? 0 : 620, easing: "ease-out" }); setTimeout(() => noise("body-fall", .6), 430); }
 /** Her light, from her to whoever it hits. */
 function beam(m, to) { const l = document.createElementNS("http://www.w3.org/2000/svg", "path"), s = m.to, t = to ?? hitAt; if (t < 0) return; l.setAttribute("d", `M${C.col(s) + .5} ${C.row(s) + .5}L${C.col(t) + .5} ${C.row(t) + .5}`); l.setAttribute("class", "beam"); const v = document.createElementNS("http://www.w3.org/2000/svg", "svg"); v.setAttribute("viewBox", "0 0 11 13"); v.setAttribute("class", "beams"); v.append(l); $("men").append(v); setTimeout(() => v.remove(), 620); }
 let hitAt = -1, hitFrom = 0; { const s0 = step; step = m => { hitFrom = m ? m.to : 0; hitAt = m && m.hit >= 0 ? G.pos[m.hit] : -1; s0(m); }; }
@@ -277,16 +289,16 @@ async function lit() {
 }
 /** Stage two is won: her hand, his pride, and morning. */
 async function fall(m) {
-  const g0 = G, on = async (t, ms) => { say(t); await wait(ms); return G === g0; }, turns = Math.ceil(list.length / 2); end = "scene"; noise("clash"); draw(); { const d = men[UNCLE], u = G.pos[UNCLE], y = Math.sign(C.row(u) - C.row(m.to)), x = Math.sign(C.col(u) - C.col(m.to)); d.classList.remove("flat", "knee"); d.style.transitionDuration = ".5s"; setTimeout(() => { if (G === g0) place(UNCLE, C.row(u) + y * .72, C.col(u) + x * .72); }, 60); } if (!await on("He goes over the edge, but he catches it with one hand!", 2300)) return; calmBirds(); men[HAWK].classList.remove("flies", "out", "hangs"); music(null, 0, .5); const past = numbers(); end = "won"; save(); APP({ won: { level: OUT(level), moves: past } }); PRIZE_STATE = "saving"; await slides([...EDGE, GAP, ...AFTER, ...ENDING]); if (G !== g0) return;
+  const g0 = G, on = async (t, ms) => { say(t); await wait(ms); return G === g0; }, turns = Math.ceil(list.length / 2); end = "scene"; draw(); { const d = men[UNCLE], u = G.pos[UNCLE], y = Math.sign(C.row(u) - C.row(m.to)), x = Math.sign(C.col(u) - C.col(m.to)); d.classList.remove("flat", "knee"); d.style.transitionDuration = ".5s"; setTimeout(() => { if (G === g0) place(UNCLE, C.row(u) + y * .72, C.col(u) + x * .72); }, 60); } if (!await on("He goes over the edge, but he catches it with one hand!", 2300)) return; calmBirds(); men[HAWK].classList.remove("flies", "out", "hangs"); music(null, 0, .5); const past = numbers(); end = "won"; save(); APP({ won: { level: OUT(level), moves: past } }); PRIZE_STATE = "saving"; await slides([...EDGE, GAP, ...AFTER, ...ENDING]); if (G !== g0) return;
   for (const p of [UNCLE, HAWK, RAVEN, 8, 9, 10]) men[p].style.opacity = 0; $("board").classList.add("dawn"); men[HAWK].style.zIndex = ""; busy = false; end = "won"; say(""); const next = { easy: "medium", medium: "hard", hard: "impossible" }[level];
   sheet(`<span class="pic">${LIGHT("translate(36 50) scale(1.9)")}${DARK("translate(64 50) scale(1.9)")}</span><h2>You finished Dark Prism</h2><p>The roof in ${turnsOf(turns)}, on ${LEVEL[level][0]}. The ${METAL[level]} prisms are yours.</p>${prizeLine()}<button class="btn main" data-app="share">Share</button><button class="btn" data-app="on">See the map</button>${next ? `<button class="btn" data-do="new:${next}">Play ${LEVEL[next][0]}</button>` : ""}<button class="btn" data-do="new:${level}">Play ${LEVEL[level][0]} again</button><button class="btn" data-do="close">Look at the board</button>`, "end");
 }
 const again1 = () => stage === 1 ? "Restart the level" : "Start again on the roof";
 const lost = (p, by) => { music(null, 0, .5); noise("torch-out"); if (p < 0) return sheet(`<span class="pic">${STANDS}</span><h2>The castle stays dark</h2><p>The sun went down before the prism was on its stand.</p><button class="btn main" data-do="restart">${again1()}</button><button class="btn" data-do="back">Take back the last turn</button>`, "end lost"); sheet(`${art(kindOf(p))}<h2>${stage === 1 ? "The castle stays dark" : "The night is his"}</h2><p>${Cap(by)} ${by === "lightning" ? "struck" : "took"} ${NAME[p]} on turn ${Math.ceil(list.length / 2)}.${by === "lightning" ? " Keep her off the squares with a bolt, or right beside the Warrior." : ""}</p><button class="btn main" data-do="back">Take back the last turn</button><button class="btn" data-do="restart">${stage === 1 ? "Restart the level" : "Start again on the roof"}</button>`, "end lost"); };
 
-function back() { if (busy || !list.length) return; list.length -= list.length % 2 ? 1 : 2; replay(); score(); }
+function back() { if (half) return choose(HERO); if (busy || !list.length) return; list.length -= list.length % 2 ? 1 : 2; replay(); score(); }
 const calmBirds = () => { wings = held5 = false; for (const p of [HAWK, RAVEN]) { const d = men[p]; clearTimeout(d.lands); d.flies = d.hangs = false; d.square = -1; d.style.zIndex = d.style.transitionDuration = ""; } };
-function replay() { calmBirds(); room(); G = C.start(); for (const m of list) C.play(G, m); sel = -1; landing = false; looking = null; trail = []; news = ""; refused = -1; targets = new Map(); end = null; busy = false; for (const d of men) { d.style.transition = d.style.transform = d.style.zIndex = d.style.transitionDuration = ""; } save(); draw(); }
+function replay() { half = null; calmBirds(); room(); G = C.start(); for (const m of list) C.play(G, m); sel = -1; landing = false; looking = null; trail = []; news = ""; refused = -1; targets = new Map(); end = null; busy = false; for (const d of men) { d.style.transition = d.style.transform = d.style.zIndex = d.style.transitionDuration = ""; } save(); draw(); }
 /** A stage from its first turn. card: with what you have to do first, and the practice once. */
 async function begin(l, st = 1, card) {
   level = l; stage = st; list = []; lesson = null; $("all").classList.remove("learning"); $("lesson").hidden = true; replay(); score(); const g0 = G; if (!card) return;
@@ -322,7 +334,7 @@ const PRACTICE = [null, { at: { 0: [7, 5], 1: [6, 6], 2: [7, 1], 3: [3, 2], 4: [
 const spot = ([r, c]) => r * W + c;
 function practice(st) {
   return new Promise(done => {
-    calmBirds(); lesson = { st, at: 0, held: { G, trail, news, level }, done }; const p = PRACTICE[st]; stage = st; C.level("easy", st); G = C.start(); G.pos.fill(-1); G.at.fill(-1); for (const [who, at] of Object.entries(p.at)) { G.pos[who] = spot(at); G.at[spot(at)] = +who; }
+    calmBirds(); half = null; lesson = { st, at: 0, held: { G, trail, news, level }, done }; const p = PRACTICE[st]; stage = st; C.level("easy", st); G = C.start(); G.pos.fill(-1); G.at.fill(-1); for (const [who, at] of Object.entries(p.at)) { G.pos[who] = spot(at); G.at[spot(at)] = +who; }
     G.sun = p.sun || 0; G.own = p.own || 0; sel = -1; landing = false; looking = null; targets = new Map(); trail = []; busy = false; men.forEach(d => { d.style.transition = "none"; }); $("all").classList.add("learning"); $("lesson").hidden = false; say(""); draw(); setTimeout(() => men.forEach(d => { d.style.transition = ""; }), 60);
   });
 }
@@ -454,7 +466,7 @@ $("title").textContent = HERE();
 const free = f => () => { if (!lesson && !(busy && end !== "lost" && end !== "won")) f(); };
 $("menu").onclick = $("level").onclick = free(menu); $("again").onclick = free(again); $("info").onclick = () => card($("info").dataset.card); $("back").onclick = back;
 $("danger").onclick = () => { danger = !danger; draw(); if (danger) toast("Red squares: they can take you there next turn"); };
-$("wait").onclick = () => { if (busy || end || lesson) return; const m = stay(); if (m) go(m); else toast(C.slowed(G, HERO) ? "The raven holds the Warrior. Move somebody" : "The Warrior has no room to turn. Move somebody"); };
+$("wait").onclick = () => { if (busy || end || lesson) return; if (half) return toast("Make the second step, or tap the Warrior to stay"); const m = stay(); if (m) go(m); else toast(C.slowed(G, HERO) ? "The raven holds the Warrior. Move somebody" : "The Warrior has no room to turn. Move somebody"); };
 $("power").onclick = () => { if (busy || end) return; const m = C.moves(G).find(m => m.k === 1); if (m) go(m); else toast(G.rest ? `The burst is ready again in ${turnsOf(G.rest)}` : "It would hit nobody from here. The light goes 4 squares and stops at stone"); };
 addEventListener("keydown", e => { if (e.key === "Escape" && !FINAL()) close(); });
 

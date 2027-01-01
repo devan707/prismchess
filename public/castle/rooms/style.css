@@ -106,6 +106,8 @@ button.corner{flex-direction:row;gap:6px;padding:0 4px;font-size:14px;border-rad
 #marks u{position:absolute;border-radius:50%}#marks .was:before{content:"";position:absolute;inset:0;background:#8fd3ff3d}#marks .risk{animation:none}#marks .risk:after{all:unset;content:"";position:absolute;inset:0;background:oklch(.52 .2 25/.5)}
 .m{inset:32%;background:var(--move);box-shadow:0 0 0 1.5px #0a1114aa}.p{inset:36%;border:2px solid #f3f5f6;background:#0007}
 .c,.s,.g{inset:3%;border:3px solid var(--take);box-shadow:0 0 0 1px #0009,inset 0 0 0 1px #0009}.s{border-color:var(--shoot);border-width:2.5px}.s:after{content:"";position:absolute;inset:38%;border-radius:50%;background:var(--shoot)}.g{border-color:var(--gold)}
+/* where the Warrior gets with both his steps in one tap. Beside him he takes them one at a time */
+.m.far{inset:36%;opacity:.6}
 /* gold wins you the king or the queen, violet gives one away */
 .m.win{background:#ffc247;inset:28%}.m.give{background:#b57bff}
 .m.doom{background:none;border:3px solid #ff5a45;inset:30%}.m.win.doom{background:#ffc247}.m.give.doom{background:#b57bff}.c.doom,.s.doom,.g.doom{border-color:#ff5a45}.s.doom:after{background:#ff5a45}

@@ -253,7 +253,7 @@ export const TALES = {
     name: "The journey back",
     cards: [
       { pic: "journey-chest", lines: [["wizard", "These lay beside the prism. A sword and a bow, made of the same light."]] },
-      { pic: "journey-king-out", lines: [["princess", "Father?"]] },
+      { pic: "journey-king-out", lines: [["princess", "Father?"], ["wizard", "The dark has him. Shoot him with the bow."], ["princess", "I can't shoot my own father."], ["wizard", "It won't hurt him. The light will bring him back."]] },
       { pic: "journey-king-back", lines: [["king", "Where's your mother?"], ["princess", "Still in the castle."], ["king", "Then take me home."], ["wizard", "The light can hold him. Only both prisms can free him."]] },
       { pic: "journey-map", lines: [[QUIET]] },
       { pic: "journey-camp", lines: [["king", "He told me it was a dark sorcerer."], ["princess", "It was him."], ["king", "And I gave him the prism."]] },
