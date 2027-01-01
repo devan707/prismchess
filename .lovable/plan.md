@@ -1,174 +1,149 @@
-# The place to create, test, play and share your own chess
+# Outside games in the Home feed, and a + button to post
 
-**The goal:** anyone with a chess idea has a reason to bring it to Prism Chess, even when the game lives somewhere else.
+**The goal:** people who poured months into a chess game find a welcome here, get real feedback, and have a good reason to build a playable demo on Prism Chess.
 
-**Why everybody wins**
-- **Makers** get players and feedback, wherever their game is.
-- **Players** find more unusual chess in one place.
-- **Prism Chess** gets new visitors, games built here, and a list of what makers still miss.
+## What already works
 
-## What I found today
+- Anyone signed in can show an outside game in the Forum's **Showcase**. Nobody has posted one yet.
+- Hearts, reactions and comments already work on those posts. **Ratings don't.**
+- A YouTube link in a post already becomes a video you tap to play, in the feed too.
+- A maker can already attach a game or piece built here. Home doesn't turn it into a live board yet.
+- Outside games only reach Home with something playable attached, or when you feature them.
+- Players can make 30 posts a day. That is far more than anyone uses: the most in one day was 4.
 
-- 18 of the 21 shared games have no cover. They belong to 11 makers.
-- The full editor only offers a cover in a message that goes away after 10 seconds. The other ways to publish open the Share window, which doesn't mention covers.
-- The forum already has a **Showcase** tab, but it's empty and only the team can post there.
-- Links in players' forum posts are plain text. Nobody can tap them.
-- Every player's forum post also shows in the Community feed. Without a new rule, outside games would fill it too.
+## Part 1. Outside games in the feed
 
-## Part 1. The headline
+**A new Showcase filter** on Home, next to All, New, Popular, Signature, Pieces and Forum. It has every Showcase post, always.
 
-"Create, play, and share your own chess games and pieces." The same full line everywhere: Home, sign-up, search results, the loading screen and the site's share picture.
-
-- On the loading screen it stands on three lines, so it stays readable on a phone:
+**In All**, an outside game or idea shows when it has a picture or a video. Plain links stay under Showcase.
 
 ```text
-  Create, play, and share
-      your own chess
-     games and pieces.
+  Hex Siege                       [On another site]
+  by maker · 2 days ago
+  [ picture, or video: tap to play ]
+  A siege game on hexagons...
+  [ Try the demo ]   [ Open on itch.io ]
+  ♥ 12    comments 4    rating 4.3    share
 ```
 
-- The second line on Home stays: "Change the pieces, their moves and the board. Then play it with friends."
-- Under it, a small link for people who already have a game: "Already made a chess game? Show it to the community."
-- No banner on every page. Games and Dark Prism keep the whole screen.
+- Games playable here still lead. Outside posts are at least five cards apart and never among the first two.
+- Links open in a new tab and say which site they go to.
+- Only the maker sees "Want players to try it right here? Add a demo." Players don't get nagged.
+- The maker also sees how many people opened their game from Prism Chess. That shows them we send players.
 
-## Part 2. Covers as a real step
+## Part 2. Like, comment, rate, and play a demo
 
-After **Share with everyone**, the same window moves on, whichever way the game was published:
+- **Like and comment:** as today.
+- **Rate:** the same 1 to 5 prisms as our own games. You can rate after you opened the game from its post or played the demo. Nobody rates their own, and the score shows after 5 ratings, as everywhere else.
+- **Ideas** without a link get likes and comments. They can be rated once they have a demo.
+- **Demo:** the maker builds a small version here, or just one piece, and adds it to the post. It opens as a live board in the feed like our other games, marked **Demo**, with a line about what's different from the full game.
+- The demo and the post count as one thing, so the same game doesn't fill two cards in All.
+- Outside ratings never count toward Popular or the leaderboards, which stay about games played here.
+
+Demos run on our own boards. We don't load other websites inside Prism Chess: many block it, it's risky for players, and it removes the reason to build here.
+
+## Part 3. The + button
+
+- **Phone:** a round **+** at the bottom right of Home, above the tabs.
+- **Computer:** a **Post** button in the feed's side column.
+- It replaces the "Ask, or show something you made" box, so there is one way to post, not two.
 
 ```text
-  1. About your game      2. Give it a cover        3. Tell people
-  What's it about?   -->  [ the board today ]  -->  Share kit
-  How to play             Have the Wizard draw it
-  [Share with everyone]   Use my own picture
-                          Skip for now
+  What do you want to post?
+    Write something            a question or a thought
+    Show a game or piece       made on Prism Chess
+    Show a game from elsewhere a link, with a picture or video
+    Share an idea              rules or a prototype
 ```
 
-- The game goes live before step 2. Nobody loses it by closing the window, and the Wizard can draw from the finished game.
-- Step 2 shows the card players see now, so makers see the difference.
-- Makers who skip see **Add a cover** at the top of their game's page and on its card in Create. Only they see it, and it goes away once there is a cover.
-- The Wizard's cover still costs 30 shards.
+- You need to be signed in. A visitor who taps it signs up and then lands on the form they picked.
+- The form gets its own **Video** field for a YouTube link, with a preview.
 
-## Part 3. The share kit
+## Part 4. Posting limits
 
-The Share window keeps its picture, buttons, link and friend reward. It gains:
+| What | Today | New |
+|---|---|---|
+| All posts | 30 a day | **5 a day** |
+| Outside games and ideas | 2 a day | 2 a day |
+| The same outside game | a new post every 7 days | **one lasting post** |
+| The maker's own comments | move the post back up every time | move it up **once every 7 days** |
 
-- **Ready-made words**, taken from the game itself: its name, board size, new pieces, special rules and the maker's description. Nothing is invented. The maker can change them before copying.
-- **A version for each place:**
-  - **Reddit:** a title, and a longer post that asks for feedback
-  - **Discord:** a short message to copy
-  - **X:** one or two lines that fit
-- **Different words for your own game and someone else's:** "I made…" or "I found…".
-- **Links that say where they were shared**, so we can see which places bring players.
+- One lasting post keeps all likes, comments and ratings together. A maker who tries to post it again is taken to the first one to add what's new.
+- Comments from others still move a post up. Comment limits stay as they are. You and your moderators have no limits.
 
-Example for Reddit:
+## Part 5. The 60 days, and what comes after
 
-> **I made a chess variant where [the maker's own line]**
-> It's played on a 10×8 board with 3 new pieces. You can play it in your browser, no account needed. What would you change?
+**We never charge for posting.** Showcase is free during the special and after it. So we don't call it "free for 60 days", because that sounds like a bill is coming. We call it **Founding makers**: "For the first 60 days, your game goes straight into the Home feed with a picture or video."
 
-## Part 4. Showcase, open to every chess game
+| | During the 60 days | After |
+|---|---|---|
+| Posting in Showcase | Free | **Free, always** |
+| The Showcase filter on Home | Yes | Yes |
+| Likes, comments, ratings, link | Yes | Yes |
+| Posts made during the special | In All | **Keep their place in All** |
+| New outside posts in All | With a picture or video | With a demo, **or** 5 likes, **or** your pick |
 
-The Showcase tab opens to all players. **Show your game** is a button there and in Community. It first asks where the game is:
+- Nobody loses anything they already have. Only new posts need a little more to reach All.
+- The terms are written on the posting form from the first day, so the end surprises nobody.
+- **You start it** with a button on your admin page, so the 60 days don't run before you announce it. There you can also see the days left, extend by 30 days, or end it.
+- Near the end, look at how many makers came, how many built a demo and how many people opened their games. If it still brings in makers, extend it.
 
-| | On Prism Chess | On another site | Rules or a prototype |
-|---|---|---|---|
-| What they add | Pick the game or piece | A link | The rules, in words or pictures |
-| Label | **Playable here** | **On another site** | **Still an idea** |
-| Main button | Play | "Open on itch.io", in a new tab | Read the rules |
-| Community feed | Yes | With something playable, see below | With something playable, see below |
+**Money later:** charge for extras, never for being here. For example, a clearly marked promoted spot, or a trailer the Wizard makes. It only makes sense once there are enough players to be worth paying for, and isn't part of this build.
 
-Pictures and a YouTube video can go with all three.
+## Part 6. New pieces you can move
 
-**One lasting page for each game**
-- The Showcase post is the game's home: what's different from chess, the rules, pictures, and everyone's comments.
-- The maker can keep improving it. An idea can get a link later, and then a version here, without losing its comments or likes.
-- If the version here plays differently, one line says how. If someone else built it, both makers are named.
+- A **New piece** post gets a small board with a few pieces to take. Tap the piece, then a square. The other side stands still.
+- **Start over** puts it back. No info window and no opening moves, just like the game boards now.
+- Several new pieces on one card stay as they are. Pieces that need a very big board keep today's picture.
 
-**Ask for testers**
-- A maker can tick **I'm looking for testers** and ask one question, such as "Is the new piece too strong?"
-- The question stands above the replies, so players know what to say.
-- Showcase can be filtered by **Playable here** and **Wants testers**.
+## Part 7. Announcements
 
-**How a game from elsewhere, or an idea, reaches the Community feed**
+I update your two waiting drafts, **New year, new look** and **Showcase is open to everyone**, with the + button, ratings, demos and Founding makers. They stay drafts until you publish them.
 
-The maker adds one thing people can play here:
-- a version of the game, or
-- just one of its pieces.
+## Build order
 
-That answers games we can't fully build yet. Someone with a hexagon board can still bring their strangest piece, and players can try it right in the post. The team can feature one too.
+1. Limits, one lasting post, ratings and the special's switch
+2. Outside games in the feed, the Showcase filter and demos
+3. The + button and the video field
+4. Movable new pieces
+5. Announcement drafts, and a full check on phone and computer
 
-Only the maker sees this, under their own post: "Want this in the Community feed? Build a version, or just one piece, and add it here." Once they add it, the post moves up as new and gets both labels.
+## Not in this build
 
-**Fair play**
-- The same game can be posted once every 7 days per player. A change in the link's ending doesn't get around it.
-- At most 2 outside games or ideas a day per player.
-- It must be your own game, or you say who made it.
-- Likes, replies, reports and blocking work as in the rest of the forum.
-- Home, New games, Popular and Game of the week stay for games on Prism Chess.
+- **Uploading video files.** YouTube covers it for free. Uploads need storage, size limits and someone checking them.
+- **Trailers made by the Wizard.** Worth testing on one game first, to see the quality and real cost before we set a price in shards.
 
-**What are we missing?** One optional line: "What would Prism Chess need for this?" For example "hexagon board". It shows on the post, so other makers can agree, and you see what to build next.
+## Optional ideas
 
-**Safe links**
-- Only this one link can be tapped, and the button names the site it opens. Links inside the text stay plain, because some players are kids.
-- Odd or misleading addresses are refused.
-
-## Part 5. Credit for the original
-
-- A game on Prism Chess can have an optional **Original game** link, added when publishing or updating.
-- Its page then says "First made on [site]", and it opens in a new tab. Makers can move here without giving up their own site.
-
-## What you'll see when it's done
-
-1. A new visitor reads the new headline.
-2. A maker publishes, adds a cover and copies a Reddit post without leaving the window.
-3. Someone posts a GitHub game in Showcase and asks for testers. It isn't in the Community feed yet.
-4. They add one piece. The same post, with its comments, appears in the feed.
-
-I'll check each of these on phone and computer, and write an announcement as a draft for you to publish.
+- A makers' first picture on an outside post costs no shard during the special. Today each picture costs 1.
+- A small "Founding maker" badge for everyone who joins during the 60 days.
 
 ## How we'll know it works
 
-The number to watch is how many makers get a first useful reply, and how many testers come back to try another game. The number of posts alone says little.
-
-## From the second opinion
-
-- **Taken:** ideas and prototypes are welcome, one lasting page per game, asking for testers, the invitation on Home, and the number to watch.
-- **Not taken:** keeping "Make your own chess." Your new line says more about what people can do here.
-- **Not now:** a separate kind of page for outside games. The Showcase post does that job, and can grow into one if makers use it.
-
-## Optional ideas, not included
-
-- A weekly playtest: you pick one game from Wants testers, and everyone is invited to try it.
-- The first cover from the Wizard is free for every maker.
-- One bell notice to the 11 makers whose games have no cover.
-- Outside games also reach the feed after their maker comments on two other players' games.
-- A "Play on Prism Chess" button makers can put on their own site.
+- Tests for: the limits, one lasting post, who may rate, what reaches All during and after the special, founding posts keeping their place, and the distance between outside posts.
+- In the browser on phone and computer, as a visitor, a player and the maker: post with a video, open the link, rate, play a demo, move a new piece.
 
 ## Technical details
 
-**Headline:** `src/lib/slogan.ts` gets the new line. `PAGE_DESCRIPTION` is shortened to stay under 175 characters. Also `manifest.webmanifest`, `og-banner.jpg` (with a new version number), the drawn letters in `loading-tagline.ts`, and `tests/slogan.test.ts`.
+**Database** (one additive migration)
+- `use_limits`: `forum_topics` from 30 to 5 per day. `keep_to_limits` already exempts staff.
+- `check_showcase()`: for `stage = 'elsewhere'`, reject another topic by the same author with the same `outside_key` at any age. `here` and `idea` keep 7 days. The error path returns the existing topic so the form can link to it.
+- `bump_topic_on_reply()`: always counts the reply. For outside and idea topics, the author's own reply moves `last_activity_at` at most once per 7 days, through `take_rate_limit`.
+- `game_ratings.topic_id` (nullable, cascade), unique with `user_id`; the one-subject check covers three columns. `forum_topics.rating_count` and `rating_sum` are protected by `keep_rating_counts` and filled by `bump_game_rating`. `check_game_rating` also rejects own posts, hidden posts, blocked users, and anyone without an open or demo play.
+- `outside_opens` (topic, user or hashed connection mark, time), one row per person, server-only. Used for the rating check and the maker's count.
+- `showcase_special`: one row with `starts_at` and `ends_at`. Everyone can read it, only staff can change it through a server function that logs to `admin_audit_log`.
+- Visitor functions `public_forum_topic(s)` also return the rating numbers.
 
-**Publishing:** `sandbox.tsx`, `make.tsx` and `ShareMine.tsx` all end in one shared after-publish flow. It reuses `CoverEditor`, which needs the published game's id, and then `ShareDialog`.
+**Feed**
+- `inFeed()` in `src/lib/showcase.ts` stays the single rule and takes the special's dates, media, likes and creation time. `check_showcase` keeps its own "playable" test for bringing a post back up; that definition doesn't change.
+- Media means an approved picture or `videoIn(body)`. A picture still waiting for review doesn't count yet.
+- `readFeed` gets a `section: "showcase"` option with its own paging, so the filter also finds posts that All leaves out.
+- `grow()` in `src/lib/home-feed.ts` gets the spacing rule. It still only appends, so placed cards never move.
+- An outside post with a demo hides that game's own card in All. Search and the other filters still find both.
 
-**Share kit:** a pure `src/lib/share-words.ts` builds text from the `Design`. `shareTargets` and the friend code stay, with `utm_source` added for each place.
-
-**Database, one additive migration:**
-- `forum_topics.stage` (`here`, `elsewhere` or `idea`), `forum_topics.test_question` and `forum_topics.adaptation_note`, all nullable
-- `forum_topics.outside_url`, `forum_topics.outside_key` (cleaned address for the 7-day rule) and `forum_topics.missing_rule`, all nullable
-- `published_games.original_url`, nullable
-- `check_forum_post` accepts a new `showcase` category. Only the author or staff can change the new fields, and a changed link is checked and counted like a new one
-- A trigger checks the address and both limits. Staff are exempt, as with today's limits.
-- `public_forum_topics` and `public_forum_topic` return the new fields, so signed-out readers see the same
-
-**Showcase:** `showcase` joins `PLAYER_SECTIONS`. The unused `featured-showcase` section and its links move to it, including `promotions.functions.ts`.
-
-**Adding a playable version:** a server function for the post's author sets `shared_game_id` or `shared_piece_id` on their own topic and refreshes `last_activity_at`. `check_shared` still verifies that it is public.
-
-**Feed rule:** leave out Showcase topics with stage `elsewhere` or `idea`, no shared game or piece, and no `is_featured`. It applies in `feed.functions.ts` for newest and pinned posts. I'll check `latest.ts` and every other list of topics for the same rule.
-
-**Links:** address checks reuse `message-links.ts`, https only, with `noopener noreferrer nofollow ugc`.
-
-**House rules:** "Share your own work" and "No spam" get a line each about Showcase.
-
-**Tests:** who can post in Showcase, the 7-day and daily limits, refused addresses, the feed rule before and after adding a piece, and share words that only state facts from the game.
-
-**Order:** 1, 2, 3, then the migration, 4 and 5.
+**Screens**
+- The demo reuses `TryCard`'s centered cover-to-board stage with `LiveBoard`. Piece demos use the new piece board.
+- The piece board takes the state logic out of `TryPiece` (`tryState`, `standStill`) into a shared hook, and mounts only when on screen.
+- The video field adds the link to the post's text on its own line, so `videoIn` and older posts keep working without a new column.
+- `/forum/new` accepts the post type in its address, so sign-up returns to the right form.
+- Rating reuses `PrismPicker` and the `RateGame` steps with a separate server function for topics.
