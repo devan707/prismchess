@@ -21,3 +21,10 @@
 - [x] The NPCs learn from each talk: lasting wishes become rules, and what's said about a draft counts for the next ones
 - [x] An NPC writes what the owner asks for: comments, forum posts, private messages, updates. Nothing goes out without a tap
 - [ ] Alien Invasion cover: Devan asks the Jester in the chat and okays the comment (waits for Devan)
+- [x] Leaderboards: points, makers (also on Create), and Dark Prism (also on its map), each showing itself once it's big enough
+- [x] Online now and total players, private on the Numbers page until they're high enough
+- [ ] Announce the leaderboard: the post is written as a draft (waits for Devan to publish the app)
+
+## Build list (not ready to build yet)
+
+- Fusion: a piece combines with one it captures, and moves like both. Both a rule for the whole board and an ability of single pieces. Maker's settings: own pieces, captured ones or both; how many times; which pieces may (kings, pawns). Needs its own look: art for classic pairs, two small pieces side by side for others, a +N for more, and a breakdown in the piece's info. Starts with movement only, powers later.

@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getMyRole } from "@/lib/profile.functions";
+import { SHOWS_AT } from "@/lib/leaders";
 import { adminGetStats } from "@/lib/admin.functions";
 
 import { AppShell } from "@/components/shell/AppShell";
@@ -9,6 +10,8 @@ export const Route = createFileRoute("/_authenticated/admin/stats")({
   head: () => ({ meta: [{ title: "Stats · Prism Chess" }] }),
   component: StatsPage,
 });
+
+const SIZES = [["points", "Players with points"], ["makers", "Makers with 10 plays"], ["quests", "Players who won a Dark Prism level"], ["online", "Online now"], ["players", "Finished accounts"]] as const;
 
 function Stat({ label, value }: { label: string; value: number | string }) {
   return (
@@ -45,6 +48,16 @@ function StatsPage() {
         <Stat label="Finished this week" value={s.finished7} />
       </div>
       <p className="prism-panel rounded-xl border p-3 text-sm"><b className="font-semibold">The Wizard got it right:</b> {gotRight(s.wizard.week)} this week, {gotRight(s.wizard.before)} before. Counted from players who tapped the thumb or “Not what I meant”.</p>
+      <section className="prism-panel rounded-xl border p-3">
+        <h2 className="title-card">Leaderboards and counts</h2>
+        <p className="mb-2 text-xs text-muted-foreground">Each one shows itself to players once it&rsquo;s big enough.</p>
+        <ul className="space-y-1 text-sm">
+          {SIZES.map(([what, label]) => (
+            <li key={what} className="flex justify-between gap-3"><span>{label}</span>
+              <span className="tabular-nums text-muted-foreground">{s.sizes[what]} of {SHOWS_AT[what]} · {s.sizes[what] >= SHOWS_AT[what] ? "showing" : "hidden"}</span></li>
+          ))}
+        </ul>
+      </section>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="prism-panel rounded-xl border p-3">
           <h2 className="title-card mb-2">Most played games</h2>

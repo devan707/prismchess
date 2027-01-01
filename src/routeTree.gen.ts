@@ -20,6 +20,7 @@ import { Route as EmailRouteImport } from './routes/email'
 import { Route as GiveRouteImport } from './routes/give'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as HouseRulesRouteImport } from './routes/house-rules'
+import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as LearnRouteImport } from './routes/learn'
 import { Route as LikedRouteImport } from './routes/liked'
 import { Route as LobbyRouteImport } from './routes/lobby'
@@ -133,6 +134,11 @@ const HelpRoute = HelpRouteImport.update({
 const HouseRulesRoute = HouseRulesRouteImport.update({
   id: '/house-rules',
   path: '/house-rules',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LeaderboardRoute = LeaderboardRouteImport.update({
+  id: '/leaderboard',
+  path: '/leaderboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LearnRoute = LearnRouteImport.update({
@@ -458,6 +464,7 @@ export interface FileRoutesByFullPath {
   '/give': typeof GiveRoute
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
+  '/leaderboard': typeof LeaderboardRoute
   '/learn': typeof LearnRoute
   '/liked': typeof LikedRoute
   '/lobby': typeof LobbyRoute
@@ -530,6 +537,7 @@ export interface FileRoutesByTo {
   '/give': typeof GiveRoute
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
+  '/leaderboard': typeof LeaderboardRoute
   '/learn': typeof LearnRoute
   '/liked': typeof LikedRoute
   '/lobby': typeof LobbyRoute
@@ -602,6 +610,7 @@ export interface FileRoutesById {
   '/give': typeof GiveRoute
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
+  '/leaderboard': typeof LeaderboardRoute
   '/learn': typeof LearnRoute
   '/liked': typeof LikedRoute
   '/lobby': typeof LobbyRoute
@@ -676,6 +685,7 @@ export interface FileRouteTypes {
     | '/give'
     | '/help'
     | '/house-rules'
+    | '/leaderboard'
     | '/learn'
     | '/liked'
     | '/lobby'
@@ -748,6 +758,7 @@ export interface FileRouteTypes {
     | '/give'
     | '/help'
     | '/house-rules'
+    | '/leaderboard'
     | '/learn'
     | '/liked'
     | '/lobby'
@@ -819,6 +830,7 @@ export interface FileRouteTypes {
     | '/give'
     | '/help'
     | '/house-rules'
+    | '/leaderboard'
     | '/learn'
     | '/liked'
     | '/lobby'
@@ -893,6 +905,7 @@ export interface RootRouteChildren {
   GiveRoute: typeof GiveRoute
   HelpRoute: typeof HelpRoute
   HouseRulesRoute: typeof HouseRulesRoute
+  LeaderboardRoute: typeof LeaderboardRoute
   LearnRoute: typeof LearnRoute
   LikedRoute: typeof LikedRoute
   LobbyRoute: typeof LobbyRoute
@@ -1003,6 +1016,13 @@ declare module '@tanstack/react-router' {
       path: '/house-rules'
       fullPath: '/house-rules'
       preLoaderRoute: typeof HouseRulesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/leaderboard': {
+      id: '/leaderboard'
+      path: '/leaderboard'
+      fullPath: '/leaderboard'
+      preLoaderRoute: typeof LeaderboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/learn': {
@@ -1530,6 +1550,7 @@ const rootRouteChildren: RootRouteChildren = {
   GiveRoute: GiveRoute,
   HelpRoute: HelpRoute,
   HouseRulesRoute: HouseRulesRoute,
+  LeaderboardRoute: LeaderboardRoute,
   LearnRoute: LearnRoute,
   LikedRoute: LikedRoute,
   LobbyRoute: LobbyRoute,

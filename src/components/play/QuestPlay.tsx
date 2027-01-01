@@ -189,7 +189,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
         rememberWon(quest.id, won.level);
         const good = (n?: number | null) => (Number.isInteger(n) && n! > 0 ? n! : null);
         count(won.level, { wins: 1, turns: good(won.turns), ms: good(won.ms) });
-        win.current = { quest: quest.id, level: won.level, moves: won.moves };
+        win.current = { quest: quest.id, level: won.level, moves: won.moves, ms: good(won.ms) };
         if (won.moves.length > MOST_MOVES) return prize("refused", won.level);
         void keepIt(win.current, setWaitingWin(win.current));
       }

@@ -96,6 +96,11 @@ function PrivacyPage() {
             request logs used for security, abuse prevention, and debugging.
           </li>
           <li>
+            <strong>Who&rsquo;s online:</strong> while a page is open, we note your player number, or for a
+            visitor a one-way code made from the IP address, and the time. We only use it to count how many
+            people are here, and delete it after about an hour.
+          </li>
+          <li>
             <strong>Gifts:</strong> if you give to the community chest, how much, when, whether
             it&rsquo;s weekly, and Stripe&rsquo;s number for the payment. We never see your card. Your name
             shows in the community feed only if you tick that.
@@ -212,6 +217,9 @@ function PrivacyPage() {
           <li>You can change your marketing, community, and gameplay notification
               opt-ins at any time in your profile settings. Emails we send for them have a link to stop them.</li>
           <li>You can turn browser push notifications on or off at any time.</li>
+          <li>The leaderboards show your name with your points, the plays of games you shared, and your
+              Dark Prism results, to visitors too. To stay off them, turn off &ldquo;Show my stats to other
+              players&rdquo; in your profile.</li>
           <li>You can edit or remove your profile information, including your avatar.</li>
           <li>You can delete published variants, pieces, forum posts, and comments,
               subject to the survival rules in the Terms.</li>

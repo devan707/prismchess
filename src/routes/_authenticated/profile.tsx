@@ -241,7 +241,7 @@ function ProfilePage() {
             <Checkbox checked={showStats} onCheckedChange={(v) => toggleShowStats(v === true)} className="mt-0.5" />
             <span>
               <span className="font-medium">Show my stats to other players</span>
-              <span className="block text-xs text-muted-foreground mt-0.5">Games played, won and drawn.</span>
+              <span className="block text-xs text-muted-foreground mt-0.5">Games played, won and drawn, and your place on the leaderboards.</span>
             </span>
           </label>
         </section>

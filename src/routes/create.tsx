@@ -23,6 +23,7 @@ import { openShareMine, useSocial } from "@/lib/social-store";
 import { ask } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MakeGame } from "@/components/make/GameWizard";
+import { TopMakers } from "@/components/leaders/TopMakers";
 import { NewBoards } from "@/components/make/NewBoards";
 import { CreateChest } from "@/components/pieces/maker/CreateChest";
 import { startOf } from "@/lib/playable";
@@ -174,6 +175,7 @@ function Create() {
         </section>
 
         <NewBoards />
+        <TopMakers />
 
         <section className="space-y-3">
           <h2 className="title-section">Your games and pieces</h2>

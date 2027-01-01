@@ -503,8 +503,11 @@ export const adminGetStats = createServerFn({ method: "GET" })
       ...(shared.data ?? []).map((g) => ({ key: `published:${g.id}`, name: g.name, plays: g.play_count })),
       ...((tried.data ?? []) as { variant_key: string | null; total_plays: number | null }[]).map((v) => ({ key: v.variant_key ?? "", name: nameOf(v.variant_key ?? ""), plays: v.total_plays ?? 0 })),
     ].sort((a, b) => b.plays - a.plays).slice(0, 10);
+    const { boardSizes } = await import("@/lib/leaders.server");
     return {
       users: users.count ?? 0,
+      /** How many are on each leaderboard and online now, shown to players or not. */
+      sizes: await boardSizes(),
       signups7: signups7.count ?? 0,
       activeMatches: activeMatches.count ?? 0,
       finished7: finished7.count ?? 0,

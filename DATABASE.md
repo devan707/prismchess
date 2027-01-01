@@ -73,6 +73,8 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
   Written only through `keep_quest_save()`. Which copy goes on, the device's or the account's, is decided in `src/quests/saves.ts`.
 - `quest_records` — tries, wins, fewest turns and best time per level. Written only through `add_quest_record()`, which adds
   to what's there, so devices add up. The numbers come from the player's device and prove nothing; chests don't depend on them.
+  `sure_turns` and `sure_ms` are the exception: `keep_best()` writes them once `src/quests/give-chest.server.ts` has played
+  the win over, and they're what the leaderboard compares.
   Both: only the owner reads them, guests keep theirs on the device, and they go with the account.
 
 ### Shards
@@ -80,6 +82,13 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 - `community_chest` — one row. `community_shards()` fills it up to 10,000 on the first look in a new month, by California time
   (`filled_for` is that month's first day). Players' gifts stay on top. `chests`, one per player, fill up from it 7 days after
   a full one is first used. When it's low, `part_when_low()` splits it evenly until `next_fill()`. Server only.
+
+### Leaderboards
+
+- `leaders()` and `quest_best()` rank players, `on_boards()` says who may be there: no guests, NPCs, staff, suspended
+  players or anyone who hides their stats. When a board or a count shows itself is `SHOWS_AT` in `src/lib/leaders.ts`.
+- `here_now` — who has a page open, as an account id or a visitor's one-way mark. Only counted, by `player_counts()`, and
+  deleted after an hour. Server only.
 
 ### Home
 

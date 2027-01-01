@@ -6,6 +6,8 @@ export interface Win {
   level: Level;
   /** Every move of the raid. The server goes over them. */
   moves: number[];
+  /** How long it took, if the device knows. */
+  ms?: number | null;
 }
 
 /** Longer than any raid, and the most the server looks at. */

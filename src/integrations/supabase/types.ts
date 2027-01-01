@@ -1366,6 +1366,22 @@ export type Database = {
         }
         Relationships: []
       }
+      here_now: {
+        Row: {
+          seen_at: string
+          who: string
+        }
+        ComputedFields: never
+        Insert: {
+          seen_at?: string
+          who: string
+        }
+        Update: {
+          seen_at?: string
+          who?: string
+        }
+        Relationships: []
+      }
       match_chat_messages: {
         Row: {
           body: string
@@ -2308,6 +2324,8 @@ export type Database = {
           level: string
           ms: number | null
           quest: string
+          sure_ms: number | null
+          sure_turns: number | null
           tries: number
           turns: number | null
           user_id: string
@@ -2318,6 +2336,8 @@ export type Database = {
           level: string
           ms?: number | null
           quest: string
+          sure_ms?: number | null
+          sure_turns?: number | null
           tries?: number
           turns?: number | null
           user_id: string
@@ -2327,6 +2347,8 @@ export type Database = {
           level?: string
           ms?: number | null
           quest?: string
+          sure_ms?: number | null
+          sure_turns?: number | null
           tries?: number
           turns?: number | null
           user_id?: string
@@ -3018,6 +3040,7 @@ export type Database = {
         Returns: boolean
       }
       has_slur: { Args: { _text: string }; Returns: boolean }
+      im_here: { Args: { _who: string }; Returns: undefined }
       is_blocked_either: { Args: { _a: string; _b: string }; Returns: boolean }
       is_former: { Args: { _id: string }; Returns: boolean }
       is_guest: { Args: Record<PropertyKey, never>; Returns: boolean }
@@ -3026,6 +3049,16 @@ export type Database = {
         Returns: boolean
       }
       is_npc: { Args: { _id: string }; Returns: boolean }
+      keep_best: {
+        Args: {
+          _level: string
+          _ms: number
+          _quest: string
+          _turns: number
+          _user: string
+        }
+        Returns: undefined
+      }
       keep_light: { Args: { _user: string }; Returns: undefined }
       keep_mistake: {
         Args: { _made: Json; _makes: string; _wish: string; _words: string }
@@ -3048,6 +3081,22 @@ export type Database = {
         Returns: undefined
       }
       latest_update: { Args: Record<PropertyKey, never>; Returns: Json }
+      leaders: {
+        Args: {
+          _badges?: string[]
+          _board: string
+          _me?: string
+          _most?: number
+          _staff?: boolean
+        }
+        Returns: {
+          more: number
+          place: number
+          score: number
+          total: number
+          user_id: string
+        }[]
+      }
       level_for: { Args: { _points: number }; Returns: number }
       light_keepers: { Args: { _live: boolean }; Returns: Json }
       light_of: { Args: { _user: string }; Returns: number }
@@ -3072,6 +3121,7 @@ export type Database = {
         Returns: undefined
       }
       offer_redraw: { Args: { _id: string; _user: string }; Returns: boolean }
+      on_boards: { Args: { _staff?: boolean }; Returns: string[] }
       open_chest: { Args: { _user: string }; Returns: Json }
       paid_shards: { Args: Record<PropertyKey, never>; Returns: number }
       part_when_low: { Args: Record<PropertyKey, never>; Returns: number }
@@ -3088,6 +3138,13 @@ export type Database = {
       pay_drawing_shards: {
         Args: { _id: string; _shards: number; _user: string }
         Returns: Json
+      }
+      player_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          online: number
+          players: number
+        }[]
       }
       player_page: { Args: { _username: string }; Returns: Json }
       point_sources: { Args: { _user: string }; Returns: Json }
@@ -3113,6 +3170,22 @@ export type Database = {
       put_in_community_chest: {
         Args: { _shards: number; _user: string }
         Returns: Json
+      }
+      quest_best: {
+        Args: {
+          _by: string
+          _level: string
+          _me?: string
+          _most?: number
+          _quest: string
+          _staff?: boolean
+        }
+        Returns: {
+          more: number
+          place: number
+          score: number
+          user_id: string
+        }[]
       }
       record_creation_plays: {
         Args: { _game_id: string; _piece_def_ids: string[]; _player: string }

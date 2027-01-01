@@ -8,6 +8,7 @@ const Win = z.object({
   quest: z.string().min(1).max(60),
   level: z.enum(LEVELS),
   moves: z.array(z.number().int().nonnegative()).min(1).max(MOST_MOVES),
+  ms: z.number().int().positive().max(1_000_000_000).nullish(),
 });
 
 export type Kept = "kept" | "had" | "refused";

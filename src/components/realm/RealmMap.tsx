@@ -6,7 +6,9 @@ import prismDark from "@/assets/realms/prism-dark.webp";
 import prismLit from "@/assets/realms/prism-lit.webp";
 import theCastle from "@/assets/realms/the-escape.webp";
 import stormyCastle from "@/assets/realms/the-roof.webp";
-import { Check, Lock, MessageSquare, Play } from "@/components/icons";
+import { Check, Lock, MessageSquare, Play, Trophy } from "@/components/icons";
+import { useLeaders } from "@/components/leaders/useLeaders";
+import { RANKED_REALM } from "@/lib/leaders";
 import { BackArrow } from "@/components/shell/PageBar";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
 import { HeartButton } from "@/components/social/SocialRow";
@@ -21,6 +23,7 @@ import { COLS, insideOf, isOpen, lightOf, mapOf, questsIn, taleAfter, taleSeen, 
 import "@/quests/frame/tale.css";
 
 const MapTale = lazy(() => import("./MapTale"));
+const QuestLeadersSheet = lazy(() => import("@/components/leaders/QuestLeadersSheet"));
 
 // The map measures itself in cqw, a hundredth of its own width, so it looks the same on every screen.
 const U = 100 / COLS; // a square's width
@@ -38,6 +41,8 @@ export function RealmMap({ realm }: { realm: Realm }) {
   const country = useMemo(() => mapOf(realm), [realm]), hall = useMemo(() => mapOf(realm, true), [realm]), within = useMemo(() => insideOf(realm), [realm]);
   const allTales = useMemo(() => (country.home ? [...country.tales, country.home] : country.tales), [country]), stops = [...country.stops, ...hall.stops];
   const progress = useQuestProgress();
+  // The button comes by itself once enough players have won something here.
+  const ranked = !!useLeaders("quests").data?.boards.quests && realm.id === RANKED_REALM, [ranks, setRanks] = useState(false);
   const moves = useAnimations();
   const won = questsIn(realm).filter((q) => progress?.won[q.id]?.length).map((q) => q.id);
   const waits = (quest: string) => (progress?.sure ? waitsFor(realm, quest, won, progress.begun) : undefined);
@@ -89,7 +94,14 @@ export function RealmMap({ realm }: { realm: Realm }) {
         {/* Stays at hand on a map longer than the screen. */}
         <div className="sticky top-0 z-30 h-0">
           <div className="absolute inset-x-1 top-[calc(0.25rem+env(safe-area-inset-top))] flex items-center justify-between [--heart:oklch(0.78_0.13_12)] [&_:is(a,button)]:drop-shadow-[0_1px_3px_#000] [&_:is(a,button):hover]:bg-white/10 [&_:is(a,button):not([aria-pressed=true])]:text-[#f3f5f8]">
-            <BackArrow to="/lobby" />
+            <div className="flex items-center">
+              <BackArrow to="/lobby" />
+              {ranked && (
+                <Button variant="ghost" size="icon" className="w-auto min-w-11 gap-1.5 px-1.5 text-sm" onClick={() => setRanks(true)} aria-label="Leaders">
+                  <Trophy aria-hidden /> <span className="max-[399px]:hidden">Leaders</span>
+                </Button>
+              )}
+            </div>
             <Talk realm={realm} />
           </div>
         </div>
@@ -224,6 +236,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
           )}
         </div>
       </div>
+      {ranks && <Suspense><QuestLeadersSheet onClose={() => setRanks(false)} /></Suspense>}
       {telling && <Suspense><MapTale key={telling} id={telling} onDone={() => { rememberSeen(telling); setTelling(undefined); }} /></Suspense>}
     </div>
     {hidden && <Dark onSkip={opening === "unsure" ? begin : undefined} />}
