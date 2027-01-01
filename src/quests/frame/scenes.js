@@ -9,6 +9,9 @@ function hear(name, vol = .55, rate = 1) { const v = Math.min(1, vol * HOST.soun
 const LOUD = [0, .18, .18, .2], loud = stage => Math.min(1, LOUD[stage] * HOST.sound.music), tapes = []; let room = null, playing = null;
 /** Phones only allow sound after a tap, so nothing plays before the first one. */
 function openSound() { SOUND.open = true; music(SOUND.stage, true); }
+// Keep retrying after a phone interrupts audio, or an earlier download failed.
+addEventListener("pointerdown", openSound, true);
+addEventListener("keydown", openSound, true);
 async function music(stage, again) {
   if (stage === SOUND.stage && !again) return; SOUND.stage = stage; if (!SOUND.open) return;
   try {

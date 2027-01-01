@@ -34,11 +34,11 @@ async function music(n, later = 0, fade = .45) {
   if (!n || !sound) return quiet(); const mine = playing = { n, from, at: 0, gain: hall.createGain(), src: hall.createBufferSource() }, buf = await tape(n); quiet(); if (playing !== mine) return; if (!buf) { playing = null; return; } // the next tap tries again
   const [len, loud, round, again = 0] = TUNES[n]; mine.src.buffer = buf; if (round) { mine.src.loop = true; mine.src.loopStart = .25 + again; mine.src.loopEnd = len + .25; } mine.gain.gain.value = 0; mine.src.connect(mine.gain).connect(hall.destination); mine.at = hall.currentTime; mine.src.start(0, .25 + from); mine.loud = loud; mine.gain.gain.setTargetAtTime(loud * VOL.music, hall.currentTime, old ? .3 : .12);
 }
-onSound = () => { if (playing?.loud) playing.gain.gain.setTargetAtTime(playing.loud * VOL.music, hall.currentTime, .2); };
+onSound = () => { wake(); if (playing?.loud) playing.gain.gain.setTargetAtTime(playing.loud * VOL.music, hall.currentTime, .2); };
 /** Browsers only allow sound after a tap. */
 function wake() { try { hall ??= new (window.AudioContext || window.webkitAudioContext)(); if (hall.state !== "running" && !document.hidden) hall.resume?.(); if (wanted && !playing) { const [n, l] = wanted; wanted = null; music(n, l); } } catch {} }
 const score = () => music(end === "lost" || end === "won" ? null : stage === 1 ? "throne" : G.gale && TUNES.storm ? "storm" : "roof", 0, .7);
-document.addEventListener("visibilitychange", () => { if (hall) document.hidden ? hall.suspend?.() : hall.resume?.(); }); addEventListener("pointerup", wake, true); addEventListener("click", wake, true); addEventListener("keyup", wake, true);
+document.addEventListener("visibilitychange", () => { if (hall) document.hidden ? hall.suspend?.() : wake(); }); addEventListener("pointerdown", wake, true); addEventListener("pointerup", wake, true); addEventListener("click", wake, true); addEventListener("keydown", wake, true);
 const noise = (n, v = .5, rate = 1) => { if (sound) { const a = new Audio(`sound/${n}.mp3`); a.preservesPitch = false; a.playbackRate = rate; a.volume = Math.min(1, v * VOL.effects); if (a.volume) a.play().catch(() => {}); } };
 
 // ---- drawing
@@ -140,7 +140,7 @@ function air(p, s, aloft) {
 function gem() { if (!wings || calm) return; const a = men[HAWK].from ?? -1, b = G.pos[UNCLE]; if (a < 0 || b < 0) return; const e = document.createElement("div"); e.className = "man gem"; e.innerHTML = DARK("translate(50 50) scale(1.6)"); e.style.cssText = at(a); $("men").append(e); e.animate([{ left: C.col(a) * 100 / W + "%", top: C.row(a) * 100 / H + "%" }, { left: C.col(b) * 100 / W + "%", top: C.row(b) * 100 / H + "%" }], { duration: 520, easing: "ease-in-out", fill: "forwards" }); setTimeout(() => e.remove(), 560); }
 /** The two stops this page plays. */
 function HERE() { return stage === 2 ? "The Roof" : "The Throne Room"; }
-function draw() { $("title").textContent = HERE();
+function draw() { $("title").textContent = HERE(); $("level").textContent = LEVEL[level][0];
   floor(G); const risk = !busy && !end && !lesson ? C.danger(G) : new Set(), wild = stage === 2 && !!G.gale; if (!busy && !end && !lesson && wild && birdStruck(G)) risk.add(HAWK); $("board").classList.toggle("storm", wild && (!end || end === "lost"));
   men.forEach((d, p) => {
     const i = p - 8, low = stage === 1 && i >= 0 && i < 3 && G.low[i] > 0, s = low ? G.bed[i] : p === HAWK && landing ? G.pos[UNCLE] : G.pos[p]; if (p === HAWK || p === RAVEN) air(p, s, p === HAWK && s >= 0 && (landing || !C.isOpen(s))); const o = low ? -1 : s < 0 ? 0 : C.owner(G, p); if (s >= 0) d.style.left = C.col(s) * 100 / W + "%", d.style.top = C.row(s) * 100 / H + "%"; d.style.opacity = s < 0 ? 0 : 1;

@@ -3,6 +3,7 @@ import engine from "./engine.js?raw";
 import game from "./game.js?raw";
 import pause from "./pause.js?raw";
 import pauseStyle from "./pause.css?raw";
+import frameStyle from "./frame.css?raw";
 import land from "./land.js?raw";
 import scenes from "./scenes.js?raw";
 import style from "./style.css?raw";
@@ -66,7 +67,7 @@ export function questPage(host: QuestHost): string {
   const all = { ...host, art: { ...art, ...(host.tale ? PRINCESS : {}), ...(UNARMORED.includes(host.quest) ? TORN : {}) }, sfx: { ...sfx, ...own }, music: ["", ...[1, 2, 3].map((n) => music[`${TUNES[host.quest] ?? "suspense"}-${n}`] ?? music[`${TUNES[host.quest]}-2`]), music.opening], engine: WORKER };
   // Inside a <script>, "</script>" would end it.
   const front = `const HOST = ${JSON.stringify(all).replace(/</g, "\\u003c")};`;
-  const css = `${style}\n${taleStyle}\n${pauseStyle}`.replace(/url\(img\/([\w-]+)\.webp\)/g, (_, n: string) => `url(${art[n]})`);
+  const css = `${style}\n${taleStyle}\n${pauseStyle}\n${frameStyle}`.replace(/url\(img\/([\w-]+)\.webp\)/g, (_, n: string) => `url(${art[n]})`);
   const code = [front, pause, engine, dungeons, words, land, tales, tale, scenes, game].map(script).join("\n");
   return `<!DOCTYPE html>
 <html lang="en">

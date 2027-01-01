@@ -961,7 +961,7 @@ function fresh() { prize = null; heardOf = new Set(); due = []; lastCard = -9; r
 function send(message) { parent.postMessage({ quest: QUEST.id, ...message }, window.origin); }
 addEventListener("message", e => {
   if (e.source !== parent) return; const m = e.data ?? {};
-  if (m.sound) { film?.(); music(SOUND.stage, true); } // pause.js has put it in HOST already
+  if (m.sound) { film?.(); openSound(); } // pause.js has put it in HOST already; a sound-control tap must also unlock playback
   if ("liked" in m) { liked = m.liked; showHeart(); }
   if (m.rated) { rated = m.rated; showRated(); }
   if ("hold" in m) { held = m.hold; drawClock(); }
@@ -975,7 +975,7 @@ if (QUEST.look) document.body.classList.add(...QUEST.look.split(" "));
 if (QUEST.wide) { const v = document.createElement("div"), lane = document.createElement("div"); v.id = "view"; lane.id = "lane"; lane.append($("floor"), $("men")); v.append(lane); $("board").prepend(v);
   for (const id of ["up", "down"]) { const b = document.createElement("button"); b.id = id; b.hidden = true; b.className = "edge-of"; b.onclick = () => look(+b.dataset.s); $("board").append(b); }
   let due = 0; v.addEventListener("scroll", () => { due ||= requestAnimationFrame(() => { due = 0; edges(); if (unspanned()) settle(); }); }, { passive: true }); addEventListener("resize", () => { seenAt = ""; glide.jump = true; follow(); }); glide.jump = true; }
-if (ESCAPE) { const bar = document.createElement("div"); bar.id = "bar"; bar.append(...["turns", "danger", "back", "foes"].map(id => $(id).closest(".corner"))); $("fit").after(bar);
+{ const bar = document.createElement("div"); bar.id = "bar"; bar.append(...["turns", "danger", "back", "foes"].map(id => $(id).closest(".corner"))); $("fit").after(bar);
   if (PATROL) { const w = document.createElement("button"); w.id = "wait"; w.className = "corner"; w.innerHTML = `<svg viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg><span>Wait</span>`; w.onclick = pause; $("foes").closest(".corner").hidden = !HUNT; $("danger").hidden = HUNT; $("back").before(w); } } // the board fills its corners here
 document.body.classList.toggle("calm", calm);
 let knows = false; // someone who has played before doesn't need the intro

@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Fix missing Courtyard music and check music across every Dark Prism level
+- [x] Make the game frame and shared controls consistent across Dark Prism levels
+
 - [x] Home leads with Prism Chess and player-made games; Dark Prism follows Your games and the community, with its existing click-to-watch trailer on the card and map
 
 - [x] King's blessing on the journey home: two slides, and a Warrior line about the battle still ahead
