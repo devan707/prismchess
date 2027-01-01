@@ -6,8 +6,8 @@
 
 - Anyone signed in can show an outside game in the Forum's **Showcase**. Nobody has posted one yet.
 - Hearts, reactions and comments already work on those posts. **Ratings don't.**
-- A YouTube link in a post already becomes a video you tap to play, in the feed too.
-- A maker can already attach a game or piece built here. Home doesn't turn it into a live board yet.
+- A YouTube link in a post already becomes a tap-to-play video.
+- A maker can attach a game or piece built here. On Home it isn't a live board yet.
 - Outside games only reach Home with something playable attached, or when you feature them.
 
 ## Part 1. Outside games in the feed
@@ -26,9 +26,8 @@
 ```
 
 - Games playable here still lead. At most one card in ten is an outside post (see Part 2).
-- Links open in a new tab and say which site they go to.
-- Only the maker sees "Want players to try it right here? Add a demo." Players don't get nagged.
-- The maker also sees how many people opened their game from Prism Chess. That shows them we send players.
+- Only the maker sees "Want players to try it right here? Add a demo."
+- The maker also sees how many people opened their game from Prism Chess.
 
 ## Part 2. How the feed mixes things
 
@@ -44,7 +43,7 @@
 - Something you can play always sits between two things you read.
 - Nine of ten cards are games, pieces and posts. Only one is ours. While there are enough, at least half of the games are made by players.
 - When a kind runs out, a game takes its place. No maker comes twice within four cards.
-- What you saw this week waits. Cards already on your screen never move.
+- What you saw this week waits. Placed cards never move.
 
 **"From us" takes turns, and fits the person:**
 
@@ -59,7 +58,6 @@
 - Each invitation has **Not now**, which hides it for two weeks. None comes again within 30 cards.
 - **Announcements:** the newest one is the second card until you open or close it, and replaces the separate news box for returning players. For newcomers it stays below the welcome. Older ones from the last 30 days can fill a "From us" place.
 - **Someone waiting for an opponent** still comes right after the first card, because that can't wait.
-- Filters and search show only what you asked for, without invitations.
 
 ## Part 3. Like, comment, rate, and play a demo
 
@@ -93,7 +91,7 @@ Demos run on our own boards. We don't load other websites inside Prism Chess: ma
 
 | What | Today | New |
 |---|---|---|
-| All posts | 30 a day (the most anyone made was 4) | **5 a day** |
+| All posts | 30 a day (most in the last 30 days: 4) | **5 a day** |
 | Outside games and ideas | 2 a day | 2 a day |
 | The same outside game | a new post every 7 days | **one lasting post** |
 | The maker's own comments | move the post back up every time | move it up **once every 7 days** |
@@ -145,8 +143,8 @@ I update your two waiting drafts, **New year, new look** and **Showcase is open 
 
 ## Optional ideas
 
-- A makers' first picture on an outside post costs no shard during the special. Today each picture costs 1.
-- A small "Founding maker" badge for everyone who joins during the 60 days.
+- A maker's first picture on an outside post is free during the special. Today each picture costs 1 shard.
+- A "Founding maker" badge.
 
 ## How we'll know it works
 
