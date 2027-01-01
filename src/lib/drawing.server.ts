@@ -1,5 +1,5 @@
 // Server-only. How the Wizard draws a piece: what he's told, and one picture at a time.
-import { drawnAs, FIRST_LOOK, sealOf, withMarks, type CoverStyle, type DrawAsk, type DrawingLook, type StyleId } from "@/lib/drawing-looks";
+import { drawnAs, FIRST_LOOK, sealOf, styleOf, withMarks, type CoverStyle, type DrawAsk, type DrawingLook, type StyleId } from "@/lib/drawing-looks";
 
 const WAIT_MS = 60_000;
 const MODEL = "openai/gpt-image-2.5-flare";
@@ -8,6 +8,7 @@ const PICTURE = { model: MODEL, size: "1024x1024", quality: "low", background: "
 
 /** Each one was tried on real pieces first. It has to look like itself on one square of a phone. */
 const STYLE: Record<StyleId, string> = {
+  library: "the look of this game's own piece library: a bold, clean, even outline around every big shape, a few big smooth shapes with flat color and only a little soft shading, crisp inner lines, nothing fussy, so it reads at once when it's very small",
   cartoon: "a clean, friendly cartoon game icon with a few big shapes, simple shading and a thick dark outline",
   carved: "a piece from a fine hand-carved chess set, sculpted from one solid block of smooth, polished material, with a few big rounded shapes, crisp carved lines, soft light and a thin dark outline",
   pixel: "retro pixel art, a sprite of about 40 by 40 big square pixels, with crisp square edges, a small number of flat colors and a dark outline one pixel wide",
@@ -19,11 +20,17 @@ const COLORS = {
   one: (hue: string) => `Colors: the whole figure and its stand use only shades of ${hue}, from light to dark. Only small details like eyes may be another color.`,
 };
 
+/** The library's own colors, those of the Emerald set that everybody starts with. */
+const LIBRARY_WHITE = "Colors: this is the White side of a chess set. The figure and its base are warm cream and ivory with pale beige shading, every outline is thick dark emerald green, and a few small details are gold. No other colors, and no black.";
+/** Most styles stand on a coin. The library's pieces grow out of a real chess base. */
+const ON_COIN = "The figure is big and sits right on a low, flat, plain round stand, like a coin, with no neck or column under it. The stand is at most a seventh of the whole height.";
+const ON_BASE = "The figure grows out of a turned chess piece base like a pawn's: a short narrow waist with one ring, then two wide round steps at the bottom. The base is about a third of the whole height. A person or an animal is a bust: head, neck and shoulders. A thing or a vehicle stands on it whole.";
+
 const NOTHING_BAD = "No words, letters or numbers. No real people, no characters from films, games or books, no brands, nothing sexual, no blood or gore, no hate symbols.";
 const told = ({ colors, style }: DrawingLook) => [
   "Draw ONE chess piece figure for a chess game that children also play.",
-  `What the player asks for is the figure itself, and somebody who sees it very small has to know at once what it is. Draw exactly that, and never an ordinary chess piece in its place. ${colors === "own" || colors === "sides" ? COLORS[colors] : COLORS.one(colors)}`,
-  `Style: ${STYLE[style]}, seen from the front, the whole figure in view and centered. The figure is big and sits right on a low, flat, plain round stand, like a coin, with no neck or column under it. The stand is at most a seventh of the whole height.`,
+  `What the player asks for is the figure itself, and somebody who sees it very small has to know at once what it is. Draw exactly that, and never an ordinary chess piece in its place. ${colors === "sides" && style === "library" ? LIBRARY_WHITE : colors === "own" || colors === "sides" ? COLORS[colors] : COLORS.one(colors)}`,
+  `Style: ${STYLE[style]}, seen from the front, the whole figure in view and centered. ${style === "library" ? ON_BASE : ON_COIN}`,
   `No ornaments, ${style === "carved" ? "" : "carvings, "}swirls or gold that the player didn't ask for.`,
   "Background: none, fully see-through, with no shadow, no floor and no frame.",
   NOTHING_BAD,
@@ -69,6 +76,9 @@ export function askedFirst(answer: string): DrawAsk | null {
 }
 /** Sent with the White picture. Drawing it a second time would make another figure, and only this keeps it the same. */
 export const BLACK_ASK = "Turn this White chess piece into the matching Black one from the same set. Keep exactly the same figure, pose, outline, size and place in the picture. Change only the colors: black, charcoal and dark slate gray, with lighter gray highlights so every shape stays clear. Small details like eyes may be light. Background: none, fully see-through.";
+
+/** The same for a White one in the library's look, so the pair matches the pieces that are already there. */
+export const BLACK_LIBRARY_ASK = "Turn this White chess piece into the matching Black one from the same set. Keep exactly the same figure, pose, size and place in the picture. Change only the colors: every cream or ivory surface becomes very dark emerald green, almost black, with slightly lighter green shading, and every dark green outline becomes warm gold, as thick as before, also around the whole figure. Eyes may be light. Background: none, fully see-through.";
 
 /** What stays the same when a player has something changed. */
 export const changeAsk = (words: string, white: boolean, wrong?: string) => [
@@ -150,7 +160,7 @@ function fileOf(url: string, name: string): File | null {
 /** The same figure for Black. */
 export async function drawBlackOf(key: string, white: string, wrong?: string): Promise<string | null> {
   const file = fileOf(white, "white");
-  return file && askWith(key, { ...PICTURE, prompt: BLACK_ASK + secondTry(wrong) }, [file]);
+  return file && askWith(key, { ...PICTURE, prompt: (styleOf(white) === "library" ? BLACK_LIBRARY_ASK : BLACK_ASK) + secondTry(wrong) }, [file]);
 }
 /** One of his pictures again, with what the player wants different. */
 export async function drawChanged(key: string, url: string, words: string, wrong?: string): Promise<string | null> {

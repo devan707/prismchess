@@ -98,7 +98,7 @@ upload nothing. They only report the choice.
   White picture. Give a Black one a light edge first (`lightEdge`).
 - The Wizard's drawings live in `src/lib/drawing.server.ts`: new ones, a change in the
   player's words, the matching Black one, and a game's cover. A new style is one line in
-  `drawing-looks.ts` and one in `STYLE`. Covers have styles of their own (`COVER_STYLES`, `COVER_STYLE`)
+  `drawing-looks.ts` and one in `STYLE`. Library is the gallery's own style: a turned chess base, and the Emerald set's colors for White and Black. Covers have styles of their own (`COVER_STYLES`, `COVER_STYLE`)
   and a sample of each in `src/assets/covers/`. A cover gets `coverPieces()`: approved pictures only.
   What the player says goes along word for word, and can change the light, the colors, the view and how
   a cover is drawn.

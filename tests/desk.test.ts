@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { agentPrompt, placeOfAsk, readNote, type DeskAsk } from "../src/lib/desk";
+import { agentPrompt, placeOfAsk, readNote, type DeskAsk, deskSpot } from "../src/lib/desk";
 import { mayGoAlone } from "../src/lib/npc-chat";
 
 const ask = (more: Partial<DeskAsk> = {}): DeskAsk => ({
@@ -58,4 +58,9 @@ describe("while the owner is away", () => {
     for (const why of ["It didn't go out the first time.", 'Staff: ["softer"]', "The bug is fixed."]) expect(mayGoAlone({ kind: "request", why })).toBe(false);
     expect(mayGoAlone({ kind: "request", why: "", close_started: true })).toBe(false);
   });
+});
+
+test("a notice for the staff opens the right part of the desk", () => {
+  expect(["/admin/reports?tab=abilities", "/admin/reports?tab=support", "/admin/reports", "/admin/npcs", "/admin/art", "/admin"].map(deskSpot))
+    .toEqual(["/admin?show=requests", "/admin?show=support", "/admin?show=reports", "/admin?show=helpers", "/admin?show=pictures", "/admin"]);
 });

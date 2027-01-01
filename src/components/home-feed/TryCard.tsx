@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { memo, startTransition, useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
 import { LiveBoard } from "@/components/community/LiveBoard";
 import { GameCover } from "@/components/GameCover";
@@ -11,48 +11,83 @@ import type { FeedGameCard } from "@/lib/home-feed";
 import { findPlayable, startOf } from "@/lib/playable";
 import { pageOf } from "@/lib/post";
 import { cn } from "@/lib/utils";
+import type { OpenCard } from "./useCentered";
 
 /** As long as the fade below, so the board is still there while its cover comes back. */
-const FADE = 500;
+const FADE = 600;
+/** A board is set up under its cover once it's this close to the screen, so the fade only has to fade. */
+const CLOSE = "60% 0px";
+/** A picture that takes longer than this comes in during the fade. */
+const PICTURES_MS = 1200;
+
+/** Resolves once every picture on the board can be drawn, and the board has been laid out. */
+async function drawable(board: Element) {
+  await Promise.race([
+    Promise.all([...board.querySelectorAll("img")].map((i) => i.decode().catch(() => {}))),
+    new Promise((r) => setTimeout(r, PICTURES_MS)),
+  ]);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+}
 
 /** Games somebody started here, for as long as the app stays open. */
 const games = new Map<string, GameState>();
 
 /** A game in the feed: its cover, and under it the board, both in one place that keeps its height.
- *  The cover fades while `open`. */
-export const TryCard = memo(function TryCard({ game: g, at, open, put, onTry, onClose }: {
+ *  The cover fades while it's the open one. */
+export const TryCard = memo(function TryCard({ game: g, at, which, put, onTry, onClose }: {
   game: FeedGameCard;
   /** Its place in the feed. The same game can come again further down. */
   at: string;
-  open: boolean;
+  which: OpenCard;
   put: (id: string, el: Element | null) => void;
   onTry: (id: string) => void;
   onClose: (id: string) => void;
 }) {
+  const open = useSyncExternalStore(which.watch, () => which.is(at), () => false);
   const [design, setDesign] = useState<Design | null>(null);
   const [failed, setFailed] = useState(false);
+  const [near, setNear] = useState(false);
   const [there, setThere] = useState(false);
+  /** The board is drawn, pieces and all. */
+  const [ready, setReady] = useState(false);
   const [started, setStarted] = useState(() => games.has(g.id));
   /** They touched the board, so they know it is a real one. */
   const [touched, setTouched] = useState(false);
-  const stage = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null), under = useRef<HTMLDivElement>(null);
 
   useEffect(() => { put(at, stage.current); return () => put(at, null); }, [at, put]);
   useEffect(() => {
-    if (!open || design) return;
+    const el = stage.current;
+    if (!el) return;
+    const eye = new IntersectionObserver(([e]) => setNear(!!e?.isIntersecting), { rootMargin: CLOSE });
+    eye.observe(el);
+    return () => eye.disconnect();
+  }, []);
+  const wanted = open || near;
+  useEffect(() => {
+    if (!wanted || design) return;
     let alive = true;
     setFailed(false);
     findPlayable(g.id).then((x) => { if (!alive) return; if (x) setDesign(x.design); else setFailed(true); }).catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
-  }, [open, design, g.id]);
+    // A tap asks again when it didn't work the first time.
+  }, [wanted, open, design, g.id]);
   useEffect(() => {
-    if (open) { setThere(true); return; }
-    const t = setTimeout(() => setThere(false), FADE);
+    // Bit by bit, so it doesn't get in the way of scrolling.
+    if (wanted) { startTransition(() => setThere(true)); return; }
+    const t = setTimeout(() => { setThere(false); setReady(false); }, FADE);
     return () => clearTimeout(t);
-  }, [open]);
+  }, [wanted]);
+  const set = there && !!design;
+  useEffect(() => {
+    if (!set || !under.current) return;
+    let alive = true;
+    void drawable(under.current).then(() => { if (alive) setReady(true); });
+    return () => { alive = false; };
+  }, [set]);
   const keep = useCallback((s: GameState | null) => { if (s) games.set(g.id, s); else games.delete(g.id); setStarted(!!s); }, [g.id]);
 
-  const shown = open && !!design;
+  const shown = open && set && ready;
   const spares = !!design && Object.values(design.reserves?.w ?? {}).some((n) => n > 0);
   // No taller than most of the screen, so a whole board fits between the bars.
   const size = (less = "0px"): CSSProperties => ({ width: `calc(min(100%, 58svh * ${g.cols / g.rows}) - ${less})`, marginInline: "auto" });
@@ -71,8 +106,8 @@ export const TryCard = memo(function TryCard({ game: g, at, open, put, onTry, on
       <div ref={stage} className="mt-2 grid px-3 *:col-start-1 *:row-start-1">
         {/* Holds the board's room, whether it's there or not. */}
         <div aria-hidden style={{ ...size(), aspectRatio: `${g.cols} / ${g.rows}`, marginBottom: "3.25rem" }} />
-        <div inert={!shown} className="min-w-0">
-          {there && design && (
+        <div ref={under} inert={!shown} className="min-w-0">
+          {set && design && (
             <div className="relative" onPointerDownCapture={() => setTouched(true)} style={size(spares ? `${4 * g.cols / g.rows}rem` : undefined)}>
               <LiveBoard design={design} countsAs={null} keep={{ state: games.get(g.id) ?? null, put: keep }} />
               {/* The line under the board says it too, so this is only for the eye. Taps go through it. */}
@@ -82,7 +117,7 @@ export const TryCard = memo(function TryCard({ game: g, at, open, put, onTry, on
             </div>
           )}
         </div>
-        <div inert={shown} className={cn("z-10 -mx-3 flex flex-col bg-card transition-opacity duration-500 motion-reduce:transition-none", shown && "pointer-events-none opacity-0")}>
+        <div inert={shown} className={cn("z-10 -mx-3 flex flex-col bg-card transition-opacity duration-600 ease-in-out motion-reduce:transition-none", near && "will-change-[opacity]", shown && "pointer-events-none opacity-0")}>
           <button type="button" tabIndex={-1} aria-hidden onClick={() => onTry(at)} className="block w-full cursor-pointer">
             <GameCover as="span" id={g.author ? `pub:${g.post.id}` : g.post.id} name={g.post.name} src={g.cover} bare className="aspect-[1200/630]" />
           </button>
@@ -91,7 +126,7 @@ export const TryCard = memo(function TryCard({ game: g, at, open, put, onTry, on
             <div className="flex items-center gap-3">
               <Button variant="secondary" aria-label={`Try ${g.post.name} here`} onClick={() => onTry(at)}><Play /> {started ? "Go on" : "Try it"}</Button>
               <p role="status" className="text-xs text-muted-foreground">
-                {failed ? "Couldn't load this board." : open && !design ? "Setting up the board" : started ? "Your moves are still there" : `${g.rows}×${g.cols} board`}
+                {failed && open ? "Couldn't load this board." : open && !shown ? "Setting up the board" : started ? "Your moves are still there" : `${g.rows}×${g.cols} board`}
               </p>
             </div>
           </div>

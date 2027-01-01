@@ -15,7 +15,13 @@ export const readDesk = createServerFn({ method: "GET" })
 
 export const deskCount = createServerFn({ method: "GET" })
   .middleware([adminOnly])
-  .handler(async () => ({ count: await (await import("@/lib/desk.server")).countWaiting() }));
+  .handler(async ({ context }) => {
+    const [count, news] = await Promise.all([
+      (await import("@/lib/desk.server")).countWaiting(),
+      context.supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", context.userId).is("read_at", null).like("link", "/admin%"),
+    ]);
+    return { count, news: news.count ?? 0 };
+  });
 
 /** Puts one ask in plain words. It costs the player nothing. */
 export const sumUpAsk = createServerFn({ method: "POST" })

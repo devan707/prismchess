@@ -1,12 +1,12 @@
 import { useEffect } from "react";
-import { useRouterState } from "@tanstack/react-router";
+import { useRouter, useRouterState } from "@tanstack/react-router";
 import barFill from "@/assets/loading/bar-fill.webp";
 import barTrack from "@/assets/loading/bar-track.webp";
 import tall from "@/assets/loading/tall.webp";
 import titleTall from "@/assets/loading/title-tall.webp";
 import titleWide from "@/assets/loading/title-wide.webp";
 import wide from "@/assets/loading/wide.webp";
-import { holdLeft } from "@/lib/opening";
+import { firstScreen, holdLeft } from "@/lib/opening";
 import { TALL_PREVIEW, WIDE_PREVIEW } from "./loading-preview";
 import { LOADING_TAGLINE, LOADING_TAGLINE_HEIGHT } from "./loading-tagline";
 
@@ -25,7 +25,8 @@ const WIDEST = Math.max(...LOADING_TAGLINE.map((part) => part.width));
  * screen, which comes just before it, and the picture fades in from there. It
  * hides once the app is ready and the picture has had its moment (see
  * src/lib/opening.ts). On a refresh or through a link nothing is held, so the
- * picture only comes if that takes a while. If the app's code never arrives, it hides by itself after
+ * picture only comes if that takes a while. While it's held, Home gets the top of the feed
+ * with its pictures, and afterwards the other tabs come in quietly. If the app's code never arrives, it hides by itself after
  * 12 seconds, so the page underneath can still be read.
  *
  * To change the art, replace the six pictures in src/assets/loading and make the
@@ -78,6 +79,24 @@ function finishBar(ms: number) {
   });
 }
 
+/** How long the bar takes to its end. */
+const BAR_MS = 250;
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** The pages behind the tabs. */
+const TABS = ["/lobby", "/create", "/forum", "/more"] as const;
+/** Gets their code once there's nothing better to do, so the first tap on each is quick. */
+function fetchTabs(router: ReturnType<typeof useRouter>) {
+  const slow = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (slow) return;
+  const calm = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 1500));
+  const next = (i: number) => calm(() => {
+    const route = TABS[i] && router.routesByPath[TABS[i]];
+    if (route) void Promise.resolve(router.loadRouteChunk(route)).catch(() => {}).then(() => next(i + 1));
+  });
+  next(0);
+}
+
 /** Goes first in <head>, so the picture is asked for before the app's code. */
 export function LoadingPreloads() {
   return (
@@ -89,6 +108,7 @@ export function LoadingPreloads() {
 }
 
 export function LoadingScreen() {
+  const router = useRouter();
   // Ready means: the page can respond to taps, and the first screen isn't still
   // waiting on something (signed-in pages check the account first).
   const ready = useRouterState({
@@ -97,16 +117,23 @@ export function LoadingScreen() {
   useEffect(() => {
     const page = document.documentElement;
     if (!ready || page.hasAttribute(READY)) return;
-    let timer: number | undefined;
     let gone = false;
-    void styled().then(() => {
-      if (gone) return;
+    void (async () => {
+      await styled();
       const left = holdLeft(window.__pcOpening, performance.now());
-      finishBar(Math.max(left, 200));
-      timer = window.setTimeout(() => page.setAttribute(READY, ""), left);
-    });
-    return () => { gone = true; window.clearTimeout(timer); };
-  }, [ready]);
+      if (left) {
+        await wait(left - BAR_MS);
+        await firstScreen();
+      }
+      if (gone) return;
+      finishBar(BAR_MS);
+      if (left) await wait(BAR_MS);
+      if (gone) return;
+      page.setAttribute(READY, "");
+      fetchTabs(router);
+    })();
+    return () => { gone = true; };
+  }, [ready, router]);
 
   return (
     <div id="pc-loading" role="status" aria-label="Loading Prism Chess">

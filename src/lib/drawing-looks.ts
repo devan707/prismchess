@@ -2,6 +2,7 @@
  *  has to choose anything. What he's told about each is in drawing.server.ts. */
 export const STYLES = [
   { id: "cartoon", name: "Cartoon" },
+  { id: "library", name: "Library" },
   { id: "carved", name: "Carved" },
   { id: "pixel", name: "Pixel" },
   { id: "crystal", name: "Crystal" },
@@ -52,6 +53,8 @@ function mark(url: string, name: string): string | null {
 }
 export const drawnAs = (url: string): DrawnAs => { const is = mark(url, "is"); return is === "white" || is === "black" ? is : "piece"; };
 export const sealOf = (url: string) => mark(url, "seal");
+/** Only the library's look is marked: Black to match it has colors of its own. */
+export const styleOf = (url: string) => (mark(url, "style") === "library" ? "library" : null);
 /** The seal of the White picture that a Black one was made from. */
 export const twinOf = (url: string) => mark(url, "of");
 export const withMarks = (url: string, marks: Record<string, string>) =>

@@ -30,6 +30,14 @@ export function holdLeft(o: Opening | undefined, now: number): number {
   return Math.max(0, seen + OPENING_MS - now);
 }
 
+/** The most the picture may stay longer than that for what's under it to arrive. */
+export const MOST_EXTRA_MS = 1000;
+const first: Promise<unknown>[] = [];
+/** What a page would rather have ready when the loading screen goes, such as the top of the feed. */
+export function beforeOpening(work: Promise<unknown>) { first.push(work.catch(() => {})); }
+/** Resolves when all of that has come, or has taken too long. */
+export const firstScreen = () => Promise.race([Promise.all(first), new Promise((r) => setTimeout(r, MOST_EXTRA_MS))]);
+
 /**
  * Runs right after the loading screen, before any other file has arrived. It
  * decides whether this is a new opening, shows the sharp pictures once they are

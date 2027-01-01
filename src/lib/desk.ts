@@ -114,3 +114,11 @@ export const NO_FIT_LINE = "We looked at this one, and it doesn't fit how pieces
 /** A draft waits this long for the owner before it goes out by itself while they're away. */
 export const AWAY_WAITS_HOURS = 6;
 export const AWAY_DAYS = 3;
+
+/** Where a notice for the staff leads on the desk. Its link can still be one of the older pages. */
+export function deskSpot(link: string): string {
+  if (link.startsWith("/admin/npcs")) return "/admin?show=helpers";
+  if (link.startsWith("/admin/art")) return "/admin?show=pictures";
+  if (!link.startsWith("/admin/reports")) return link;
+  return `/admin?show=${link.includes("tab=abilities") ? "requests" : link.includes("tab=support") ? "support" : "reports"}`;
+}

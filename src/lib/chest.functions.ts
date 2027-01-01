@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-import { COLORS_IDS, COVER_STYLE_IDS, drawnAs, FIRST_LOOK, sealOf, STYLE_IDS, type DrawAsk } from "@/lib/drawing-looks";
+import { COLORS_IDS, COVER_STYLE_IDS, drawnAs, FIRST_LOOK, sealOf, STYLE_IDS, styleOf, type DrawAsk } from "@/lib/drawing-looks";
 import { SHARDS, type Chest } from "@/lib/shards";
 
 const NOT_NOW = "The Wizard can't draw right now. Your shards are back in your chest.";
@@ -151,7 +151,7 @@ export const drawPiece = createServerFn({ method: "POST" })
     const { drawOne, sealed } = await import("@/lib/drawing.server");
     const one = async (key: string, take: number) => {
       const url = await drawOne(key, text, take, look, piece, again?.wrong);
-      return url && sealed(url, look.colors === "sides" ? { is: "white" } : {});
+      return url && sealed(url, look.colors === "sides" ? { is: "white", ...(look.style === "library" ? { style: "library" } : {}) } : {});
     };
     return drawing(context.userId, id, again, (key) => [one(key, 0), one(key, 1)]);
   });
@@ -177,7 +177,7 @@ export const changeDrawing = createServerFn({ method: "POST" })
     if (context.claims.is_anonymous) return { ok: false, error: ACCOUNT, chest: null };
     const { drawChanged, isSealed, sealed } = await import("@/lib/drawing.server");
     if (!(await isSealed(data.picture))) return { ok: false, error: NOT_HIS, chest: null };
-    const marks = drawnAs(data.picture) === "white" ? { is: "white" } : undefined;
+    const style = styleOf(data.picture), marks = drawnAs(data.picture) === "white" ? { is: "white", ...(style ? { style } : {}) } : undefined;
     return drawing(context.userId, data.id, data.again, (key) => [drawChanged(key, data.picture, data.text, data.again?.wrong).then((url) => url && sealed(url, marks))]);
   });
 

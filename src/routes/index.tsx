@@ -47,6 +47,7 @@ import { asOne, grow, invitesFor, laneOf, pick, SHOWS, tagsOf, takeTurns, type D
 import type { Leader } from "@/lib/leaders";
 import { getLeaders } from "@/lib/leaders.functions";
 import { listMyMatches } from "@/lib/multiplayer.functions";
+import { beforeOpening } from "@/lib/opening";
 import { myPosting } from "@/lib/outside.functions";
 import { listMyPieces } from "@/lib/piece-builder.functions";
 import { builtinPost, gamePost } from "@/lib/post";
@@ -112,7 +113,7 @@ function Home() {
 
   useEffect(() => {
     let alive = true;
-    (async () => {
+    const work = (async () => {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data } = await supabase.auth.getSession();
       if (!alive) return;
@@ -131,6 +132,7 @@ function Home() {
       ]);
       if (alive) setMine({ matches, friends, pieces, games, progress, posting });
     })().catch(() => { if (alive) setAccount("none"); });
+    beforeOpening(work);
     return () => { alive = false; };
   }, []);
 
@@ -271,6 +273,12 @@ const forAll = (pool: Entry[], slots: Slot[], lead: string | null): Entry[] =>
   asOne(pool.filter((e) => e.kind !== "topic" || e.topic.in_all), new Set([...slots.map((s) => s.id), ...(lead ? [lead] : [])]));
 const leadOf = (d: Discovery | null) => { const g = d?.week ?? d?.featured[0]; return g ? `published:${g.slug}` : null; };
 
+/** The pictures of the first games, so they're there when the loading screen goes. */
+function seeCovers(games: Discovery | null, slots: Slot[]) {
+  const top = slots.slice(0, 4).map((s) => s.id);
+  return Promise.all(gamesFrom(games).filter((g) => g.cover && top.includes(g.id)).map((g) => { const i = new Image(); i.src = g.cover!; return i.decode().catch(() => {}); }));
+}
+
 /** Games, pieces, posts and our own cards in one list that doesn't end. src/lib/home-feed.ts has the order. */
 function Feed({ player, people, did, back }: {
   player: boolean; people: ReturnType<typeof peopleYouKnow> | null;
@@ -317,7 +325,9 @@ function Feed({ player, people, did, back }: {
       next: Object.fromEntries(KINDS.map((k, i) => { const p = pages[i]; return [k, p?.status === "fulfilled" ? p.value.next : null]; })) as Next,
       seed: Math.floor(Math.random() * 2 ** 31), seen: readSeen(), taste: readTaste(), slots: [], failed: g.status === "rejected" || pages.some((p) => p.status === "rejected"),
     };
-    setFeed({ ...got, slots: grown(got, extras.current.ready ? STEP : SAFE) });
+    const slots = grown(got, extras.current.ready ? STEP : SAFE);
+    setFeed({ ...got, slots });
+    await seeCovers(got.games, slots);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // The cards from us come once we know who they fit.
@@ -333,7 +343,7 @@ function Feed({ player, people, did, back }: {
     return () => { clearInterval(every); document.removeEventListener("visibilitychange", hidden); setTimeout(tellAll, 0); };
   }, []);
   // A player's own feed leaves out whoever they blocked, so one kept for somebody else doesn't count.
-  useEffect(() => { if (!now.current) void load(); }, [load]);
+  useEffect(() => { if (!now.current) beforeOpening(load()); }, [load]);
   useEffect(() => {
     if (!viewer) return;
     if (kept && kept.viewer !== viewer) { kept = null; void load(); }
@@ -410,7 +420,7 @@ function Feed({ player, people, did, back }: {
 
   const card = (key: string, e: Entry) => {
     switch (e.kind) {
-      case "game": return <TryCard game={e.game} at={key} open={open === key} put={put} onTry={tryIt} onClose={close} />;
+      case "game": return <TryCard game={e.game} at={key} which={open} put={put} onTry={tryIt} onClose={close} />;
       case "topic": {
         const board = e.topic.board ?? e.topic.own_board;
         // A board that's always there would make two, so this one stays on the post's own page.

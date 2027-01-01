@@ -151,7 +151,7 @@ export function NotificationsBell() {
     );
     show(0);
     try {
-      await markAll({});
+      await markAll({ data: {} });
     } catch {
       /* noop */
     }

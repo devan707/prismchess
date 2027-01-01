@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { artUrlForPath, BLACK_ART, cleanDesignArt, cleanPieceArt, isBlackArt, isOwnArtUrl } from "../src/lib/art-url";
 import { COVER_STYLE_IDS, COLORS_IDS, drawnAs, drawnChoices, FIRST_LOOK, HUES, sealOf, STYLES, twinOf, withMarks } from "../src/lib/drawing-looks";
 import { forCover } from "../src/lib/cover-game.server";
-import { askedFirst, askFirstAbout, changeAsk, coverAsk, drawBlackOf, drawChanged, drawCoverOf, drawingAsk, drawnPicture, drawOne, isSealed, sealed } from "../src/lib/drawing.server";
+import { askedFirst, askFirstAbout, changeAsk, coverAsk, drawBlackOf, drawChanged, drawCoverOf, drawingAsk, drawnPicture, drawOne, isSealed, sealed, BLACK_ASK, BLACK_LIBRARY_ASK } from "../src/lib/drawing.server";
 import { KEEP_DRAWN, withDrawn } from "../src/lib/drawn-pictures";
 import { clearDrawing, frameBox, lightEdge, sameView, STAND, standView } from "../src/lib/image-edit";
 import { coverPieces, decodePng, type Wardrobe } from "../src/lib/share-image.server";
@@ -95,7 +95,7 @@ test("a player who picks nothing gets what he drew before, and each choice says 
   for (const p of all) {
     expect(p).toContain("fully see-through");
     expect(p).toContain("no hate symbols");
-    expect(p).toContain("low, flat, plain round stand");
+    expect(p.includes("low, flat, plain round stand")).toBe(!p.includes("turned chess piece base"));
     expect(p).not.toContain("undefined");
   }
   expect(drawingAsk("a frog", 0, { colors: "purple", style: "cartoon" }).prompt).toContain("only shades of purple");
@@ -292,4 +292,15 @@ test("a look for one game can have a picture for each side, and only ours get to
   const both = { from: "upload" as const, white, black };
   expect(cleanDesignArt(game({ Q: both })).art?.looks).toEqual({ Q: both });
   expect(cleanDesignArt(game({ Q: { from: "upload", white: "data:image/webp;base64,AA", drawn: true }, N: { ...both, black: "https://elsewhere.example/x.png" } })).art?.looks).toEqual({});
+});
+
+test("the library's look has the library's base and colors, and its Black one is green and gold", async () => {
+  const ask = drawingAsk("a zombie", 0, { style: "library", colors: "sides" }).prompt;
+  for (const like of ["this game's own piece library", "turned chess piece base", "dark emerald green", "cream"]) expect(ask).toContain(like);
+  // Somebody who picks a color keeps it.
+  expect(drawingAsk("a zombie", 0, { style: "library", colors: "blue" }).prompt).toContain("only shades of blue");
+  const sent = answers({ data: [{ b64_json: "UklGRnew" }] });
+  await drawBlackOf("secret", `data:image/webp;is=white;style=library;seal=ab;base64,${WEBP}`);
+  await drawBlackOf("secret", `data:image/webp;is=white;seal=ab;base64,${WEBP}`);
+  expect(sent.map((s) => (s.init.body as FormData).get("prompt"))).toEqual([BLACK_LIBRARY_ASK, BLACK_ASK]);
 });

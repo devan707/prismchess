@@ -12,16 +12,17 @@ import { toast } from "sonner";
 
 const LOOK = "h-11 min-w-11 shrink-0 gap-1 border-destructive/40 bg-destructive/10 px-0 text-destructive hover:bg-destructive/20 hover:text-destructive sm:px-3";
 
-/** An admin has one place for everything. The number is how much waits there. */
+/** An admin has one place for everything. The number is how much waits there, and the dot means something new came in. */
 function DeskLink() {
   const read = useServerFn(deskCount);
-  const { data } = useQuery({ queryKey: ["desk-count"], queryFn: () => read(), staleTime: 120_000, retry: false });
-  const n = data?.count ?? 0;
+  const { data } = useQuery({ queryKey: ["desk-count"], queryFn: () => read(), staleTime: 60_000, refetchInterval: 120_000, retry: false });
+  const n = data?.count ?? 0, news = data?.news ?? 0;
   return (
-    <Link to="/admin" aria-label={n ? `Your desk, ${n} waiting` : "Your desk"} className={cn(buttonVariants({ variant: "outline", size: "sm" }), LOOK, n > 0 && "max-sm:px-2")}>
+    <Link to="/admin" aria-label={["Your desk", n && `${n} waiting`, news && `${news} new ${news === 1 ? "notice" : "notices"}`].filter(Boolean).join(", ")} className={cn(buttonVariants({ variant: "outline", size: "sm" }), LOOK, "relative", n > 0 && "max-sm:px-2")}>
       <Shield className="h-4 w-4 sm:h-3 sm:w-3" />
       <span className="hidden text-xs font-semibold tracking-wide sm:inline">DESK</span>
       {n > 0 && <span className="text-xs font-semibold tabular-nums">{n > 99 ? "99+" : n}</span>}
+      {news > 0 && <span aria-hidden className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-red-600 ring-2 ring-background" />}
     </Link>
   );
 }

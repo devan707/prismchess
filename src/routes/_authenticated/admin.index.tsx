@@ -8,6 +8,7 @@ import { AskCard } from "@/components/admin/desk/AskCard";
 import { AskNote } from "@/components/admin/desk/AskNote";
 import { AwaySwitch } from "@/components/admin/desk/AwaySwitch";
 import { BuildQueue, type QueueItem } from "@/components/admin/desk/BuildQueue";
+import { DeskNotices } from "@/components/admin/desk/DeskNotices";
 import { PromptButtons } from "@/components/admin/desk/PromptButtons";
 import { SpecialSwitch } from "@/components/admin/FeedAdmin";
 import { Held, Waiting } from "@/components/admin/NpcDrafts";
@@ -25,7 +26,6 @@ import { agentPrompt, type AskKind, type DeskAsk } from "@/lib/desk";
 import { approveForBuild, readDesk, sumUpAsk } from "@/lib/desk.functions";
 import { FIRST_CHECKED, npcOf } from "@/lib/npcs";
 import { readNpcDesk } from "@/lib/npcs.functions";
-import { markLinkRead } from "@/lib/notifications.functions";
 import { unreadDmCount } from "@/lib/social.functions";
 import { adminListSupportMessages } from "@/lib/support.functions";
 import { inbox } from "@/lib/support-inbox";
@@ -78,7 +78,6 @@ function Desk() {
   const unread = useQuery({ queryKey: ["desk", "unread"], queryFn: () => getUnread() });
   const lists = [asks, npcs, reports, support, art];
   const reload = () => client.invalidateQueries({ queryKey: ["desk"] });
-  useEffect(() => { markLinkRead({ data: { link: "/admin/npcs" } }).catch(() => {}); }, []);
 
   const kept = asks.data?.support ?? {}, drafted = new Set(asks.data?.drafted ?? []);
   const tickets = inbox(support.data ?? []);
@@ -93,7 +92,7 @@ function Desk() {
   ];
   const counts: Record<Show, number> = { support: openSupport.length, reports: openReports.length, pictures: art.data?.waiting ?? 0, requests: needs.length, helpers: drafts.length };
   const total = SHOW.reduce((n, s) => n + counts[s], 0), ready = lists.every((l) => !l.isPending), broken = lists.some((l) => l.isError);
-  useEffect(() => { if (ready && !broken) client.setQueryData(["desk-count"], { count: total }); }, [client, ready, broken, total]);
+  useEffect(() => { if (ready && !broken) client.setQueryData(["desk-count"], { count: total, news: 0 }); }, [client, ready, broken, total]);
 
   // Whatever has no summary yet gets one, one after another.
   const sum = useServerFn(sumUpAsk);
@@ -144,6 +143,8 @@ function Desk() {
           {on("helpers") && <Part name="Helpers want to say"><ul className="space-y-3">{drafts.map((l) => <li key={l.id}><Waiting line={l} onDone={reload} /></li>)}</ul></Part>}
           {(unread.data?.count ?? 0) > 0 && <Link to="/messages" className="prism-panel flex min-h-14 items-center justify-between gap-3 rounded-xl border px-4 text-sm font-medium hover:bg-accent">{unread.data!.count === 1 ? "1 private message you haven't read" : `${unread.data!.count} private messages you haven't read`}<ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden /></Link>}
         </section>
+
+        <DeskNotices />
 
         <section aria-labelledby="to-build" className="space-y-3">
           <h2 id="to-build" className="title-section">Approved to build{queue.length > 0 && ` (${queue.length})`}</h2>

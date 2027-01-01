@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import cartoonUrl from "@/assets/wizard/styles/cartoon.webp";
 import carvedUrl from "@/assets/wizard/styles/carved.webp";
 import crystalUrl from "@/assets/wizard/styles/crystal.webp";
+import libraryUrl from "@/assets/wizard/styles/library.webp";
 import pixelUrl from "@/assets/wizard/styles/pixel.webp";
 import cardUrl from "@/assets/wizard/card.webp";
 import faceUrl from "@/assets/wizard/face.webp";
@@ -46,16 +47,16 @@ function Pick({ on, onPick, children, className = "" }: { on: boolean; onPick: (
 }
 
 /** The same dragon in each style, so it's picked by eye. */
-const SAMPLE: Record<StyleId, string> = { cartoon: cartoonUrl, carved: carvedUrl, pixel: pixelUrl, crystal: crystalUrl };
+const SAMPLE: Record<StyleId, string> = { cartoon: cartoonUrl, library: libraryUrl, carved: carvedUrl, pixel: pixelUrl, crystal: crystalUrl };
 
-/** What a player may choose before he draws. Nobody has to: the first of each is picked. */
+/** What a player may choose before he draws. The library's pieces are White and Black, so that comes with it. Nobody has to: the first of each is picked. */
 function Looks({ look, onChange }: { look: DrawingLook; onChange: (look: DrawingLook) => void }) {
   const hue = HUES.find((h) => h.id === look.colors);
   return (
     <>
-      <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Style">
+      <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Style">
         {STYLES.map((x) => (
-          <Pick key={x.id} on={look.style === x.id} onPick={() => onChange({ ...look, style: x.id })} className="flex-col gap-1 p-1.5 text-[13px]">
+          <Pick key={x.id} on={look.style === x.id} onPick={() => onChange(x.id === "library" && look.colors === "own" ? { style: x.id, colors: "sides" } : { ...look, style: x.id })} className="flex-col gap-1 p-1 text-xs sm:text-[13px]">
             <span className="flex w-full items-center justify-center rounded-sm bg-piece-tile p-1"><img src={SAMPLE[x.id]} alt="" width={96} height={96} className="aspect-square w-full max-w-20 object-contain" /></span>
             {x.name}
           </Pick>

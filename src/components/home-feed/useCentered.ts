@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
-/** How long the page has to rest before a board opens, so a fast scroll opens none. */
-const REST = 350;
+/** How long the page has to rest before a board opens, so a fast scroll opens none. The boards near
+ *  the screen are set up already, so this is all the waiting there is. */
+const REST = 200;
 /** How near the middle a card has to come, and how far it may go before it closes, in screens. */
 const NEAR = 0.24, FAR = 0.34;
 
@@ -14,18 +15,25 @@ const offScreen = (el: Element) => {
   return bottom < 0 || top > window.innerHeight;
 };
 
+/** Which card is open. Each card asks for itself, so opening one doesn't draw the whole feed again. */
+export interface OpenCard { is: (id: string) => boolean; watch: (told: () => void) => () => void }
+
 /** Which one card's board is open: the one that came to rest in the middle, or the one somebody
  *  opened. With animations turned off only a tap opens one. `list` changes with what's on the page. */
 export function useCentered(list: unknown) {
-  const [open, setOpen] = useState<string | null>(null);
-  const now = useRef(open);
+  const now = useRef<string | null>(null);
+  const told = useRef(new Set<() => void>());
+  const open = useMemo((): OpenCard => ({
+    is: (id) => now.current === id,
+    watch: (f) => { told.current.add(f); return () => { told.current.delete(f); }; },
+  }), []);
   const cards = useRef(new Map<string, Element>());
   /** Closed by hand, until it leaves the middle. */
   const closed = useRef<string | null>(null);
   /** On its way to the middle after a tap. */
   const coming = useRef(false);
   const calm = useRef(false);
-  const show = useCallback((id: string | null) => { now.current = id; setOpen(id); }, []);
+  const show = useCallback((id: string | null) => { if (now.current === id) return; now.current = id; told.current.forEach((f) => f()); }, []);
 
   useEffect(() => {
     const asked = window.matchMedia("(prefers-reduced-motion: reduce)");

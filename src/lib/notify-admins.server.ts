@@ -1,4 +1,5 @@
 // Server-only. Tells every admin about something that needs an answer.
+import { deskSpot } from "./desk";
 import { APP_URL, emailIsConfigured, sendEmail } from "./email.server";
 import { sendPushToUser } from "./push.server";
 
@@ -31,7 +32,7 @@ async function emailInbox(notice: AdminNotice): Promise<void> {
         notice.body,
         "",
         replyTo ? `Reply to this email to answer ${replyTo}.` : (notice.email?.noReplyHint ?? ""),
-        `Open it in the game: ${APP_URL}${notice.link}`,
+        `Open it on your desk: ${APP_URL}${deskSpot(notice.link)}`,
       ].join("\n").trim(),
     });
   }
@@ -50,7 +51,7 @@ export async function adminEmails(): Promise<string[]> {
   return accounts.flatMap(({ data }) => (data.user?.email ? [data.user.email] : []));
 }
 
-/** Emails the admins, adds a bell notification for each admin and sends
+/** Emails the admins, adds a notice to each admin's desk (an admin's bell leaves these out) and sends
  *  a push to any device they registered. */
 export async function notifyAdmins(notice: AdminNotice): Promise<void> {
   // One way of telling them failing must not stop the others.
@@ -82,7 +83,7 @@ async function notifyInApp(notice: AdminNotice): Promise<void> {
   const preview = notice.body.length > 120 ? `${notice.body.slice(0, 117)}...` : notice.body;
   await Promise.all(
     ids.map((id) =>
-      sendPushToUser(id, { title: notice.title, body: preview, url: notice.link, tag: notice.kind }),
+      sendPushToUser(id, { title: notice.title, body: preview, url: deskSpot(notice.link), tag: notice.kind }),
     ),
   );
 }
