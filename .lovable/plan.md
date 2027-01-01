@@ -9,7 +9,6 @@
 - A YouTube link in a post already becomes a video you tap to play, in the feed too.
 - A maker can already attach a game or piece built here. Home doesn't turn it into a live board yet.
 - Outside games only reach Home with something playable attached, or when you feature them.
-- Players can make 30 posts a day. That is far more than anyone uses: the most in one day was 4.
 
 ## Part 1. Outside games in the feed
 
@@ -33,7 +32,7 @@
 
 ## Part 2. How the feed mixes things
 
-**Today** each card gets a score for being new, popular or liked, and the highest goes next. I ran that with your real games, pieces and posts. Games and new pieces take turns for about 45 cards before the first forum post. Dark Prism lands around card 83, and the Wizard, the chest and 3D chess after 85. Almost nobody gets that far.
+**Today** each card gets a score for being new, popular or liked, and the highest goes next. I ran that with your real games, pieces and posts. Games and new pieces take turns for about 45 cards before the first forum post. Dark Prism lands around card 83, and the Wizard, the chest and 3D chess after 85. Few people are likely to scroll that far.
 
 **New: a steady rhythm.** Every ten cards follow this pattern. The score only picks which game, piece or post fills a place.
 
@@ -55,7 +54,7 @@
 | **Turn your piece into a game** | Made a piece, no game yet |
 | **What's on your mind?** A question to answer, which opens a post with it filled in | Hasn't posted this week |
 | **Show your chess game** (Founding makers) | Hasn't used Showcase |
-| Dark Prism, community chest, 3D chess, leaders once they're open | Everyone |
+| Dark Prism, community chest, 3D chess, players you know, leaders once they're open | Everyone |
 
 - Each invitation has **Not now**, which hides it for two weeks. None comes again within 30 cards.
 - **Announcements:** the newest one is the second card until you open or close it, and replaces the separate news box for returning players. For newcomers it stays below the welcome. Older ones from the last 30 days can fill a "From us" place.
@@ -71,7 +70,7 @@
 - The demo and the post count as one thing, so the same game doesn't fill two cards in All.
 - Outside ratings never count toward Popular or the leaderboards, which stay about games played here.
 
-Demos run on our own boards. We don't load other websites inside Prism Chess: many block it, it's risky for players, and it removes the reason to build here.
+Demos run on our own boards. We don't load other websites inside Prism Chess: many block it, and it's risky for players.
 
 ## Part 4. The + button
 
@@ -94,7 +93,7 @@ Demos run on our own boards. We don't load other websites inside Prism Chess: ma
 
 | What | Today | New |
 |---|---|---|
-| All posts | 30 a day | **5 a day** |
+| All posts | 30 a day (the most anyone made was 4) | **5 a day** |
 | Outside games and ideas | 2 a day | 2 a day |
 | The same outside game | a new post every 7 days | **one lasting post** |
 | The maker's own comments | move the post back up every time | move it up **once every 7 days** |
@@ -115,11 +114,10 @@ Demos run on our own boards. We don't load other websites inside Prism Chess: ma
 | New outside posts in All | With a picture or video | With a demo, **or** 5 likes, **or** your pick |
 
 - Nobody loses anything they already have. Only new posts need a little more to reach All.
-- The terms are written on the posting form from the first day, so the end surprises nobody.
+- The posting form says all this from the first day.
 - **You start it** with a button on your admin page, so the 60 days don't run before you announce it. There you can also see the days left, extend by 30 days, or end it.
-- Near the end, look at how many makers came, how many built a demo and how many people opened their games. If it still brings in makers, extend it.
 
-**Money later:** charge for extras, never for being here. For example, a clearly marked promoted spot, or a trailer the Wizard makes. It only makes sense once there are enough players to be worth paying for, and isn't part of this build.
+**Money later:** charge for extras, never for being here. For example, a clearly marked promoted spot, or a trailer the Wizard makes. Only once there are enough players, and not in this build.
 
 ## Part 7. New pieces you can move
 
@@ -159,26 +157,18 @@ I update your two waiting drafts, **New year, new look** and **Showcase is open 
 ## Technical details
 
 **Database** (one additive migration)
-- `use_limits`: `forum_topics` from 30 to 5 per day. `keep_to_limits` already exempts staff.
-- `check_showcase()`: for `stage = 'elsewhere'`, reject another topic by the same author with the same `outside_key` at any age. `here` and `idea` keep 7 days. The error path returns the existing topic so the form can link to it.
-- `bump_topic_on_reply()`: always counts the reply. For outside and idea topics, the author's own reply moves `last_activity_at` at most once per 7 days, through `take_rate_limit`.
-- `game_ratings.topic_id` (nullable, cascade), unique with `user_id`; the one-subject check covers three columns. `forum_topics.rating_count` and `rating_sum` are protected by `keep_rating_counts` and filled by `bump_game_rating`. `check_game_rating` also rejects own posts, hidden posts, blocked users, and anyone without an open or demo play.
-- `outside_opens` (topic, user or hashed connection mark, time), one row per person, server-only. Used for the rating check and the maker's count.
-- `showcase_special`: one row with `starts_at` and `ends_at`. Everyone can read it, only staff can change it through a server function that logs to `admin_audit_log`.
-- Visitor functions `public_forum_topic(s)` also return the rating numbers.
+- `use_limits`: `forum_topics` 30 to 5 per day. Staff are already exempt.
+- `check_showcase()`: one topic per author and `outside_key` for `elsewhere`; `here` and `idea` keep 7 days. `bump_topic_on_reply()`: an author's own reply moves an outside post up once per 7 days.
+- `game_ratings.topic_id`, unique with `user_id`, plus protected rating counters on `forum_topics`. `check_game_rating` rejects own, hidden and blocked posts, and anyone who neither opened the game nor played the demo.
+- `outside_opens`: one server-only row per person and post. `showcase_special`: start and end date, changed only by staff and logged.
 
 **Feed**
-- `inFeed()` in `src/lib/showcase.ts` stays the single rule and takes the special's dates, media, likes and creation time. `check_showcase` keeps its own "playable" test for bringing a post back up; that definition doesn't change.
-- Media means an approved picture or `videoIn(body)`. A picture still waiting for review doesn't count yet.
-- `readFeed` gets a `section: "showcase"` option with its own paging, so the filter also finds posts that All leaves out.
-- `grow()` in `src/lib/home-feed.ts` picks a lane for each position from the ten-card pattern, then the best entry in that lane by `pull()`, seen history and luck. It counts the placed slots, so it still only appends. The lead game keeps place 1.
-- The home page asks for forum posts separately from games and pieces, so a busy day of new pieces can't push posts out of the first page.
-- Invitations are chosen from what Home already loads (pieces, games) plus the player's own recent topics. "Not now" is kept on the device. Questions come from a short fixed list in code.
-- An outside post with a demo hides that game's own card in All. Search and the other filters still find both.
+- `grow()` in `src/lib/home-feed.ts` picks a lane per position, then the best entry in it by `pull()`, seen history and luck. It still only appends, and the lead game keeps place 1.
+- Home asks for forum posts separately, so a busy day of new pieces can't push them off the first page. Showcase gets its own paging.
+- `inFeed()` stays the single rule for All. It takes the special's dates, approved pictures or video, likes and creation time.
+- Invitations use what Home already loads plus the player's recent topics. "Not now" stays on the device. Questions come from a short list in code.
+- A demo hides that game's own card in All only.
 
 **Screens**
-- The demo reuses `TryCard`'s centered cover-to-board stage with `LiveBoard`. Piece demos use the new piece board.
-- The piece board takes the state logic out of `TryPiece` (`tryState`, `standStill`) into a shared hook, and mounts only when on screen.
-- The video field adds the link to the post's text on its own line, so `videoIn` and older posts keep working without a new column.
-- `/forum/new` accepts the post type in its address, so sign-up returns to the right form.
-- Rating reuses `PrismPicker` and the `RateGame` steps with a separate server function for topics.
+- Demos reuse `TryCard` and `LiveBoard`. The piece board shares `tryState` and `standStill` with `TryPiece`, and mounts only on screen.
+- The video field adds its link to the post's text, so older posts keep working. `/forum/new` takes the post type in its address, so sign-up returns to the right form.
