@@ -23,7 +23,8 @@ import { strongestFirst, type Match } from "@/lib/home";
 import { builtinPost, gamePost } from "@/lib/post";
 import { listMyMatches } from "@/lib/multiplayer.functions";
 import { recentGames, type RecentGame } from "@/lib/recent-games";
-import { listDiscoveryGames } from "@/lib/social.functions";
+import type { MyGame } from "@/components/home/MadeByYou";
+import { listDiscoveryGames, listMyPublishedGames } from "@/lib/social.functions";
 
 export const Route = createFileRoute("/lobby")({
   head: () => ({
@@ -46,6 +47,7 @@ function PlayPage() {
   const [noGames, setNoGames] = useState(false);
   const [matches, setMatches] = useState<Match[]>([]);
   const [player, setPlayer] = useState(false);
+  const [made, setMade] = useState<MyGame[]>([]);
   const lobby = useOpenChallenges();
 
   useEffect(() => {
@@ -57,7 +59,9 @@ function PlayPage() {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data } = await supabase.auth.getSession();
       if (!alive || !data.session) return;
-      setPlayer(data.session.user.is_anonymous !== true);
+      const account = data.session.user.is_anonymous !== true;
+      setPlayer(account);
+      if (account) listMyPublishedGames().then((g) => { if (alive) setMade(g); }).catch(() => { /* best-effort */ });
       const mine = await listMyMatches();
       if (alive) setMatches(mine);
     })().catch(() => { /* best-effort */ });
@@ -86,7 +90,7 @@ function PlayPage() {
   return (
     <AppShell title="Play" width="cards">
       <div className="space-y-6">
-        <YourGames matches={resume} recent={recent} signedIn={player} />
+        <YourGames matches={resume} recent={recent} made={made} drafts={saved} signedIn={player} />
         {/* Side by side on a computer. */}
         <div className="space-y-6 lg:grid lg:grid-cols-2 lg:gap-6 lg:space-y-0">
           <OpenChallenges lobby={lobby} />

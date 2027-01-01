@@ -5,7 +5,7 @@ export const TOS_VERSION = "2026-12-30";
 export const PRIVACY_VERSION = "2026-12-28";
 // The day the words on each page last changed. Later than the version when the change was too small to ask everybody again.
 export const TOS_UPDATED = "2026-12-31";
-export const PRIVACY_UPDATED = "2026-12-31";
+export const PRIVACY_UPDATED = "2027-01-01";
 
 /** Display label, e.g. "Terms v2026-06-19". */
 export function legalVersionLabel(prefix: string, version: string): string {

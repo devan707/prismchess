@@ -152,7 +152,7 @@ function Home() {
           {here.signedIn && !known
             // Holds the place, so nothing jumps under a thumb when the games arrive.
             ? <div role="status" aria-label="Loading your games" className="prism-panel h-28 animate-pulse rounded-xl border motion-reduce:animate-none" />
-            : <YourGames matches={matches} recent={here.recent} signedIn={account === "player"} />}
+            : <YourGames matches={matches} recent={here.recent} made={mine?.games ?? []} drafts={here.saved} signedIn={account === "player"} />}
           {/* Get started has making a piece in it already. */}
           {newHere && !stepsShown && <WizardCard />}
           {weekly}

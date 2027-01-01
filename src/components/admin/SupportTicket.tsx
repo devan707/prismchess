@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { adminAnswerSupport, adminSetSupportStatus, topicLabel, type adminListSupportMessages } from "@/lib/support.functions";
+import { placeOf } from "@/lib/support-inbox";
 import { AssignNpc } from "@/components/admin/AssignNpc";
 
 const SupportAbout = lazy(() => import("@/components/admin/SupportAbout").then((m) => ({ default: m.SupportAbout })));
@@ -37,6 +38,7 @@ export function SupportTicket({ message: m, onChange }: { message: SupportMessag
   const [busy, setBusy] = useState(false);
   const inGame = m.reach === "account" || m.reach === "device";
   const latest = m.answers.at(-1);
+  const place = placeOf(m);
 
   const run = async (work: () => Promise<{ ok: true; emailed?: string }>, done?: string) => {
     setBusy(true);
@@ -72,6 +74,12 @@ export function SupportTicket({ message: m, onChange }: { message: SupportMessag
           <Link to="/forum/$topicId" params={{ topicId: m.forum_topic.id }} className="break-words text-foreground underline">{m.forum_topic.title}</Link>
           {" · "}
           {m.forum_topic.reply_count === 1 ? "1 reply" : `${m.forum_topic.reply_count} replies`}
+        </p>
+      )}
+      {place === "needs" && m.wrote_back_at && (
+        <p className="rounded-lg border border-primary/40 bg-primary/5 px-3 py-2">
+          They wrote back on {day(m.wrote_back_at)}.{" "}
+          {m.thread && <Link to="/messages/$threadId" params={{ threadId: m.thread }} className="font-medium underline">Open the conversation</Link>}
         </p>
       )}
 
@@ -110,8 +118,11 @@ export function SupportTicket({ message: m, onChange }: { message: SupportMessag
         </form>
       ) : (
         <div className="flex flex-wrap gap-2">
+          {m.forum_topic && m.status === "open" && (
+            <Button asChild size="sm"><Link to="/forum/$topicId" params={{ topicId: m.forum_topic.id }} hash="replies">Answer in the forum</Link></Button>
+          )}
           {inGame
-            ? <Button size="sm" onClick={() => setText("")}>{latest ? "Reply again" : "Reply"}</Button>
+            ? <Button size="sm" variant={m.forum_topic ? "outline" : "default"} onClick={() => setText("")}>{m.forum_topic ? "Reply in private" : latest ? "Reply again" : "Reply"}</Button>
             : m.reply_email && <Button asChild size="sm"><a href={mailTo(m)}>Reply by email</a></Button>}
           <Button
             size="sm"
@@ -123,7 +134,7 @@ export function SupportTicket({ message: m, onChange }: { message: SupportMessag
           </Button>
         </div>
       )}
-      {m.reach === "account" && m.status === "open" && m.answers.length === 0 ? (
+      {m.forum_topic ? null : m.reach === "account" && m.status === "open" && m.answers.length === 0 ? (
         <AssignNpc kind="support" id={m.id} onSent={onChange} />
       ) : m.reach === "account" ? (
         <p className="text-xs text-muted-foreground">

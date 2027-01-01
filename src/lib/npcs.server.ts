@@ -184,8 +184,8 @@ async function find(npc: Npc, kind: NpcKind, only?: string): Promise<Found[]> {
     }
     return found;
   }
-  // Only what a player with an account asked. Bugs, accounts and copied work go to a person.
-  const { data } = await db.from("support_messages").select("id, user_id, message, support_answers(id)").eq("status", "open").in("topic", ["idea", "other", "feedback"])
+  // Only what a player with an account asked. Bugs, accounts and copied work go to a person. What's in the forum too is answered there.
+  const { data } = await db.from("support_messages").select("id, user_id, message, support_answers(id)").eq("status", "open").in("topic", ["idea", "other", "feedback"]).is("forum_topic_id", null)
     .not("user_id", "is", null).not("user_id", "in", others).is("reply_key_hash", null).gte("created_at", since).lte("created_at", until).order("created_at").limit(30);
   return (data ?? []).filter((m) => !m.support_answers.length).map((m) => ({ kind, target: m.id, player: m.user_id, about: async () => ({ kind, wrote: text(m.message), facts: await (await import("@/lib/support-about.server")).aboutInWords(m.id) }) }));
 }

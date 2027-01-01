@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getMyRole } from "@/lib/profile.functions";
+import { inbox } from "@/lib/support-inbox";
 import { firstToAnswer } from "@/lib/request-order";
 import {
   adminListReports,
@@ -87,6 +88,8 @@ function ReportsPage() {
   const open = abilities.filter((r) => r.status === "pending").sort(firstToAnswer);
   // One with a reply waits for the player, not for the staff.
   const waiting = open.filter((r) => !r.admin_note), replied = open.filter((r) => r.admin_note);
+  const tickets = inbox(support);
+  const ticketList = (list: SupportMessage[]) => <ul className="space-y-2">{list.map((m) => <SupportTicket key={m.id} message={m} onChange={reload} />)}</ul>;
   const done = abilities.filter((r) => r.status !== "pending");
   const requestRow = (r: AbilityReq) => (
     <AbilityRow
@@ -168,9 +171,31 @@ function ReportsPage() {
       {tab === "support" && (
         <>
           {!loading && support.length === 0 ? <EmptyState title="No support messages" /> : null}
-          <ul className="space-y-2">
-            {support.map((m) => <SupportTicket key={m.id} message={m} onChange={reload} />)}
-          </ul>
+          {support.length > 0 && (
+            <section aria-labelledby="needs-reply" className="space-y-2">
+              <h2 id="needs-reply" className="title-section">Needs your reply ({tickets.needs.length})</h2>
+              {tickets.needs.length ? ticketList(tickets.needs) : <p className="prism-panel rounded-xl border p-4 text-sm text-muted-foreground">Nobody is waiting for you.</p>}
+            </section>
+          )}
+          {tickets.waiting.length > 0 && (
+            <section aria-labelledby="no-reply-yet" className="space-y-2 pt-3">
+              <h2 id="no-reply-yet" className="title-section">Answered, nothing to do for now ({tickets.waiting.length})</h2>
+              <p className="text-sm text-muted-foreground">If they write back, it moves up.</p>
+              {ticketList(tickets.waiting)}
+            </section>
+          )}
+          {tickets.read.length > 0 && (
+            <section aria-labelledby="just-read" className="space-y-2 pt-3">
+              <h2 id="just-read" className="title-section">Just to read, no way to answer ({tickets.read.length})</h2>
+              {ticketList(tickets.read)}
+            </section>
+          )}
+          {tickets.done.length > 0 && (
+            <details>
+              <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold underline underline-offset-4">Done ({tickets.done.length})</summary>
+              <div className="mt-2">{ticketList(tickets.done)}</div>
+            </details>
+          )}
         </>
       )}
 

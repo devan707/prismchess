@@ -4,6 +4,7 @@ import { reachLine } from "../src/components/admin/SupportTicket";
 import { whoseTurn } from "../src/lib/prompt-turn";
 import { deviceCanKeep, dropSupportKeys, keepSupportKey, saveSupportDraft, supportKeys, takeSupportDraft } from "../src/lib/support-device";
 import { hashSupportKey, newSupportKey } from "../src/lib/support-key.server";
+import { askWithoutHer, readAsk } from "../src/lib/forum-ask.server";
 import { blankEmails, canGoPublic, titleFrom } from "../src/lib/support-words";
 
 const store = new Map<string, string>();
@@ -42,7 +43,7 @@ test("a browser that keeps nothing says so", () => {
 });
 
 test("a message waits an hour while someone signs in, and comes back once", () => {
-  const draft = { topic: "idea", message: "More bishops", replyEmail: "", forum: true, title: null, post: null };
+  const draft = { topic: "idea", message: "More bishops", replyEmail: "" };
   saveSupportDraft(draft);
   expect(takeSupportDraft()).toMatchObject(draft);
   expect(takeSupportDraft()).toBeNull();
@@ -50,8 +51,19 @@ test("a message waits an hour while someone signs in, and comes back once", () =
   expect(takeSupportDraft()).toBeNull();
 });
 
-test("only a bug or an idea can go in the forum", () => {
-  expect(["bug", "idea", "account", "other"].filter(canGoPublic)).toEqual(["bug", "idea"]);
+test("an account, copied work and feedback never go in the forum", () => {
+  expect(["bug", "idea", "account", "copyright", "other", "feedback"].filter(canGoPublic)).toEqual(["bug", "idea", "other"]);
+});
+
+test("the Gatekeeper's answer only counts when it's whole, and carries no address", () => {
+  expect(readAsk(JSON.stringify({ forum: true, title: "Can a pawn jump?", body: "Mine can't. Mail me at a@b.co" }))).toEqual({ title: "Can a pawn jump?", body: "Mine can't. Mail me at [email hidden]" });
+  expect(readAsk(JSON.stringify({ forum: false, title: "Can a pawn jump?", body: "x" }))).toBeNull();
+  expect(readAsk(JSON.stringify({ forum: true, title: "", body: "" }))).toBeNull();
+});
+
+test("without her, only a bug or an idea is asked about", () => {
+  expect(askWithoutHer("bug", "The rook got stuck. Write a@b.co")).toEqual({ title: "The rook got stuck", body: "The rook got stuck. Write [email hidden]" });
+  expect(askWithoutHer("other", "My parents say I can't play")).toBeNull();
 });
 
 test("addresses are taken out of what others read", () => {

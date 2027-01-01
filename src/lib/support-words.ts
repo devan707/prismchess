@@ -1,6 +1,10 @@
 /** Topics a message can also be posted in the forum about. The rest always stays private. */
-const PUBLIC_TOPICS = ["bug", "idea"];
+const PUBLIC_TOPICS = ["bug", "idea", "other"];
 export const canGoPublic = (topic: string) => PUBLIC_TOPICS.includes(topic);
+/** Nearly always fine for others to read. "Something else" can be anything, so that one has to be read first. */
+export const isOftenPublic = (topic: string) => topic === "bug" || topic === "idea";
+/** A forum post that could be made of a message. The player sees it and can change it before it goes out. */
+export interface ForumAsk { title: string; body: string }
 
 /** Takes email addresses out of a text other people will read. */
 export const blankEmails = (text: string) =>

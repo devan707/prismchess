@@ -56,10 +56,6 @@ export interface SupportDraft {
   message: string;
   replyEmail: string;
   tagged?: import("@/components/support/TagWork").Tagged;
-  forum: boolean;
-  /** Null until they changed it themselves. */
-  title: string | null;
-  post: string | null;
 }
 
 /** Kept for an hour. Signing up by email can come back in another tab, so not only in this one. */

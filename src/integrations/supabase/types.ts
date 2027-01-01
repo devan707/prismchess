@@ -2759,6 +2759,30 @@ export type Database = {
         }
         Relationships: []
       }
+      your_games_off: {
+        Row: {
+          games: string[]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          games?: string[]
+          user_id: string
+        }
+        Update: {
+          games?: string[]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "your_games_off_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       variant_play_stats: {
@@ -2984,6 +3008,7 @@ export type Database = {
       my_ai_credits: { Args: { _user: string }; Returns: number }
       my_giving: { Args: { _live: boolean; _user: string }; Returns: Json }
       my_opponents: { Args: Record<PropertyKey, never>; Returns: string[] }
+      next_fill: { Args: Record<PropertyKey, never>; Returns: string }
       next_monday: { Args: Record<PropertyKey, never>; Returns: string }
       note_friend: { Args: { _code: string; _user: string }; Returns: boolean }
       notice_plays: {

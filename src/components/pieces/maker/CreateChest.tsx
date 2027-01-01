@@ -33,7 +33,7 @@ export function CreateChest() {
           {!guest && <Bar part={chest ? Math.min(1, inChest(chest) / chest.size) : 0} label="Shards in your chest" className="my-1.5 h-2" />}
           <span className="block text-sm text-muted-foreground">
             {guest ? "All players share it. It pays for what the Wizard makes."
-              : all === 0 ? "The community chest is empty until Monday."
+              : all === 0 ? "The community chest is empty until players fill it, or we do on the 1st."
               : <>The community chest fills it {chest?.fills_at ? `on ${fullOn(chest.fills_at, true)}` : "every week"}.{all !== null && <> {count(all)} left.</>}</>}
           </span>
         </span>

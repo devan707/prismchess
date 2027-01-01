@@ -2,7 +2,7 @@ import { MAX_NEW } from "@/game/limits";
 import { badgeOf } from "@/lib/badges";
 
 /** Shards of light pay for everything the AI does for a player. The numbers are the same as in the
- *  database, in 20261231140000_shard_prices.sql and 20261231200000_weekly_chest.sql. A test keeps them alike. */
+ *  database, in 20261231140000_shard_prices.sql, 20261231200000_weekly_chest.sql and 20270101030000_monthly_chest.sql. A test keeps them alike. */
 export const SHARDS = {
   /** A new piece from the Wizard, alone or in a game he makes or changes. */
   newPiece: 12,
@@ -24,8 +24,8 @@ export const SHARDS = {
   chest: 100,
   /** Days from the first use of a full chest until it's full again. */
   days: 7,
-  /** The community chest is filled up to this every Monday. */
-  monday: 10_000,
+  /** We fill the community chest up to this on the 1st of each month. In between, only players fill it. */
+  community: 10_000,
 } as const;
 
 /** What a won raid brings, once for each level. */
@@ -90,7 +90,7 @@ export const inChest = (c: Pick<Chest, "daily" | "extra">) => c.daily + c.extra;
 export const count = (n: number) => n.toLocaleString("en-US");
 
 /** What players gave on top of a full community chest. */
-export const overflow = (shards: number) => Math.max(shards - SHARDS.monday, 0);
+export const overflow = (shards: number) => Math.max(shards - SHARDS.community, 0);
 
 /** "in 3 days". Nobody's clock matters for that, so the server can say it too. */
 export function fillsIn(at: string, now = Date.now()): string {
@@ -106,7 +106,7 @@ export const whenMore = (c: Pick<Chest, "fills_at">) => (c.fills_at ? `Your ches
 export const notNow = (why: "resting" | "empty" | "fixes" | undefined, visitor: boolean, chest: Pick<Chest, "fills_at"> | null | undefined, price: number) =>
   why === "fixes" ? "That was the last free try for today"
   : why === "resting" ? "The Wizard is resting until tomorrow"
-  : why && visitor ? "The community chest is empty until Monday"
+  : why && visitor ? "The community chest is empty until players fill it, or we do on the 1st"
   : why && `The Wizard takes ${price} shards, and ${chest?.fills_at ? `your chest fills up ${fillsIn(chest.fills_at)}` : "you don't have enough"}`;
 
 /** What an ask about a piece takes: for a new one, or for a change to the one that's there. */

@@ -253,9 +253,10 @@ export const getDmThread = createServerFn({ method: "POST" })
       .from("dm_messages")
       .select("id, sender_id, body, created_at, read_at")
       .eq("thread_id", data.threadId)
-      .order("created_at", { ascending: true })
+      // The newest ones, when there are very many.
+      .order("created_at", { ascending: false })
       .limit(200);
-    return { thread, other, messages: messages ?? [] };
+    return { thread, other, messages: (messages ?? []).reverse() };
   });
 
 export const sendDm = createServerFn({ method: "POST" })
