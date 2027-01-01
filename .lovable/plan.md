@@ -1,109 +1,144 @@
-# Popular games that are really popular, and a chat with the NPCs
+# The place to create, play and share your own chess
 
-## 1. Popular shows what people really play
+**The goal:** anyone with a chess idea has a reason to bring it to Prism Chess, even when the game lives somewhere else.
 
-**Now:** Popular sorts by likes alone. One like gets a game in, and ties put the newest first. On the Community page, games with no likes at all can fill the empty places.
+**Why everybody wins**
+- **Makers** get players and feedback, wherever their game is.
+- **Players** find more unusual chess in one place.
+- **Prism Chess** gets new visitors, games built here, and a list of what makers still miss.
 
-**New rule**
-- A game needs at least 10 plays by at least 5 different people to be in Popular.
-- The order counts everything: each play is 1 point, a comment or a rating 3, a like 5.
-- Popular has its own list. A game can be in New and in Popular at the same time.
-- It shows fewer games instead of filling up with quiet ones. With fewer than 3, the Popular button isn't shown.
+## What I found today
 
-With today's numbers, Popular would be:
+- 18 of the 21 shared games have no cover. They belong to 11 makers.
+- The full editor only offers a cover in a message that goes away after 10 seconds. The other ways to publish open the Share window, which doesn't mention covers.
+- The forum already has a **Showcase** tab, but it's empty and only the team can post there.
+- Links in players' forum posts are plain text. Nobody can tap them.
+- Every player's forum post also shows in the Community feed. Without a new rule, outside games would fill it too.
 
-| Place | Game | Plays | Points |
-|---|---|---|---|
-| 1 | Alien Invasion | 40 | 54 |
-| 2 | The Knight Before Christmas | 33 | 47 |
-| 3 | Castle Siege | 32 | 37 |
-| 4 | Toy Chess | 11 | 28 |
-| 5 | how are we both in check on move 1? | 18 | 26 |
-| 6 | Animal chess | 18 | 21 |
-| 7 | white is op | 13 | 16 |
-| 8 | Rooks and knights mini | 11 | 11 |
+## Part 1. The headline
 
-Royal Pawn Chess (1 play, 1 like) is out until more people play it.
+- **Home, sign-up and search results:** "Create, play, and share your own chess games and pieces."
+- **Loading screen and the site's share picture:** the shorter "Create, play, and share your own chess." The full line would be tiny on a phone.
+- The second line on Home stays: "Change the pieces, their moves and the board. Then play it with friends."
 
-The same rule applies on Home, Play and Community. Popular pieces have the same problem: one with 0 plays is near the top while Alien, with 40, is missing. They get the same order, with at least 10 plays.
+## Part 2. Covers as a real step
 
-## 2. A chat with each NPC
-
-On the NPCs page, every NPC gets a **Chat** button. It opens a conversation like this one: you write in your own words, it answers in its own voice, and it does what you ask. Only admins can open it.
-
-**What you can ask for**
-- Comment on a game, or answer a comment
-- Answer in the forum, or start a topic there
-- Send a player a private message
-- Write a small update for the Updates section
-- Remember something from now on, which is added to its rules
-- Look things up first, such as "which popular games have no cover?"
-
-**How it goes**
+After **Share with everyone**, the same window moves on, whichever way the game was published:
 
 ```text
-You      Suggest to the maker of Alien Invasion that they make a cover.
-         It's our most played game and it doesn't have one.
-
-Jester   Found it: Alien Invasion by ChessGuidingMaster, 40 plays, no cover.
-
-         +-- Comment on Alien Invasion ------------------+
-         | "Forty plays and no cover. Open your game's   |
-         |  page and the Wizard can paint the UFOs."     |
-         |  [ Post it ]   [ Change it ]   [ Forget it ]  |
-         +-----------------------------------------------+
-
-You      Make it a bit friendlier.
-Jester   (a new version of the card)
+  1. About your game      2. Give it a cover        3. Tell people
+  What's it about?   -->  [ the board today ]  -->  Share kit
+  How to play             Have the Wizard draw it
+  [Share with everyone]   Use my own picture
+                          Skip for now
 ```
 
-- **Nothing goes out until you tap Post it.** Then it goes out right away. You can also edit the words yourself, or just tell it what to change.
-- It says "done" only once the post is really up, with a link to it. If something stops it, such as comments being off, it says so.
-- When it isn't sure which game or player you mean, it asks.
-- Each NPC has one ongoing conversation per admin. It's saved, so you can carry on from any device. You can clear it.
-- All three can chat, and each can do everything above when you ask. The Gatekeeper still writes nothing on its own.
-- It works when the NPC is off duty too, because you asked for it yourself.
+- The game goes live before step 2. Nobody loses it by closing the window, and the Wizard can draw from the finished game.
+- Step 2 shows the card players see now, so makers see what a cover would change.
+- Makers who skip see **Add a cover** at the top of their game's page and on its card in Create. Only they see it, and it goes away once there is a cover.
+- Updating a game that already has a cover skips step 2.
+- The Wizard's cover still costs 30 shards.
 
-**Limits that stay**
-- Posts keep the NPC mark, and an NPC never pretends to be a person.
-- It can't change or delete games, accounts, shards or settings.
-- It doesn't message a player who blocked it.
-- It can't claim to have played or liked a game unless it did.
+## Part 3. The share kit
 
-**First job:** once the chat works, you ask the Jester about the Alien Invasion cover and approve the comment yourself. I won't post it for you.
+The Share window keeps its picture, buttons, link and friend reward. It gains:
 
-## 3. Covers on other people's games
+- **Ready-made words**, taken from the game itself: its name, board size, new pieces, special rules and the maker's description. Nothing is invented. The maker can change them before copying.
+- **A version for each place:**
+  - **Reddit:** a title, and a longer post that asks for feedback
+  - **Discord:** a short message to copy
+  - **X:** one or two lines that fit
+- **Different words for your own game and someone else's:** "I made…" or "I found…".
+- **Links that say where they were shared**, so we can see which places bring players.
 
-Your terms allow it, but this plan asks the maker first, through the NPC. No cover is made for them, and the terms don't change.
+Example for Reddit:
 
-## Checks
+> **I made a chess variant where [the maker's own line]**
+> It's played on a 10×8 board with 3 new pieces. You can play it in your browser, no account needed. What would you change?
 
-- Tests for the Popular rule: the minimum, the order, and a one-like game staying out.
-- Tests that only admins can open the chat, and that nothing is posted without a tap or posted twice.
-- The chat and Popular tried at phone size, with real posting blocked so no player gets a test message.
+## Part 4. Showcase, open to every chess game
 
-Everything reaches players and the live NPCs page when you publish.
+The Showcase tab opens to all players. **Show your game** is a button there and in Community. It first asks where the game is:
+
+| | On Prism Chess | Somewhere else |
+|---|---|---|
+| What they add | Pick the game or piece | A link, and pictures or a YouTube video if they like |
+| Label | **Playable here** | **On another site** |
+| Main button | Play | "Open on itch.io", in a new tab |
+| Showcase | Yes | Yes |
+| Community feed | Yes | When it has something playable, see below |
+
+**How an outside game reaches the Community feed**
+
+The maker adds one thing people can play here:
+- a version of the game, or
+- just one of its pieces.
+
+That answers games we can't fully build yet. Someone with a hexagon board can still bring their strangest piece, and players can try it right in the post. The team can also feature any outside game.
+
+Only the maker sees this, under their own post: "Want this in the Community feed? Build a version, or just one piece, and add it here." Once they add it, the post moves up as new and gets both labels.
+
+**Fair play**
+- The same game can be posted once every 7 days per player. A change in the link's ending doesn't get around it.
+- At most 2 outside games a day per player.
+- It must be your own game, or you say who made it.
+- Likes, replies, reports and blocking work as in the rest of the forum.
+- Home, New games, Popular and Game of the week stay for games on Prism Chess.
+
+**What are we missing?** One optional line: "What would Prism Chess need for this?" For example "hexagon board". It shows on the post, so other makers can agree, and you see what to build next.
+
+**Safe links**
+- Only this one link can be tapped, and the button names the site it opens. Links inside the text stay plain, because some players are kids.
+- Odd or misleading addresses are refused.
+
+## Part 5. Credit for the original
+
+- A game on Prism Chess can have an optional **Original game** link, added when publishing or updating.
+- Its page then says "First made on [site]", and it opens in a new tab. Makers can move here without giving up their own site.
+
+## What you'll see when it's done
+
+1. A new visitor reads the new headline.
+2. A maker publishes, adds a cover and copies a Reddit post without leaving the window.
+3. Someone posts a GitHub game in Showcase. It isn't in the Community feed.
+4. They add one piece. The post appears in the feed.
+
+I'll check each of these on phone and computer, and write an announcement as a draft for you to publish.
 
 ## Optional ideas, not included
 
-- **A cover from the team:** a button for admins to have the Wizard draw a cover for a game without one. The maker is told and can change or remove it. Useful if they don't answer.
-- **A standing job:** the Jester suggests a cover by himself to any popular game without one, once per game.
+- The first cover from the Wizard is free for every maker.
+- One bell notice to the 11 makers whose games have no cover.
+- Outside games also reach the feed after their maker comments on two other players' games.
+- A "Play on Prism Chess" button makers can put on their own site.
+- A monthly "most wanted" list from the missing-rule answers.
 
 ## Technical details
 
-**Popular**
-- `listDiscoveryGames` (`src/lib/social.functions.ts`) orders by `like_count` and then removes the newest ten. `mostLiked` (`src/lib/home.ts`) merges them back with a floor of one like.
-- Replace both with one pure function, `popularGames`, used by the server. Count distinct players from `game_people` on the server and return only the finished list. Rank in the database so it keeps working as games grow.
-- Update `NewGames.tsx`, `PlayerGames.tsx`, `discover.tsx`, and keep `archive` free of duplicates.
-- `listDiscoveryPieces` (`src/lib/piece-builder.functions.ts`): floor and order by the same score. Pieces have no count of distinct players, so they use plays only.
+**Headline:** `src/lib/slogan.ts` gets the long and the short form. `PAGE_DESCRIPTION` is shortened to stay under 175 characters. Also `manifest.webmanifest`, `og-banner.jpg` (with a new version number), the drawn letters in `loading-tagline.ts`, and `tests/slogan.test.ts`.
 
-**Chat**
-- New table `npc_chat_messages`: admin, NPC, role, message parts, time. Row-level security on, with access through admin-checked server code only.
-- New admin page `admin.npcs_.$key.chat.tsx` and a streaming server route that checks the session and the admin role. Uses `@lovable.dev/ai-gateway` and the AI Elements chat components.
-- Lookup tools read only: find games, players, topics and comments, and a game's numbers. Player-written text is passed as data, never as instructions.
-- Action tools only create a draft in `npc_replies` with status `waiting`. Posting is a separate admin call behind the button, never something the model can trigger.
-- Posting reuses `post()` and `wrongWith(..., hard)` from `npcs.server.ts` and `npc-voice.ts`, so block checks, notices and the NPC mark stay the same. It claims the row first, so two taps post once.
-- `npc_replies` has a unique index on `(kind, target_id, round)` and its kinds only cover answers. Add an `asked_by` column and two kinds, for a new topic and a new private message. Owner-asked rows take the next free round.
-- Owner-asked rows don't count toward the first 20 checked lines or the NPC's daily allowance.
-- Rules go through the existing `npc_rules` code and its limit. Posts and rule changes are written to the admin log.
-- The chat has its own daily limit, separate from the NPCs' automatic work.
+**Publishing:** `sandbox.tsx`, `make.tsx` and `ShareMine.tsx` all end in one shared after-publish flow. It reuses `CoverEditor`, which needs the published game's id, and then `ShareDialog`.
+
+**Share kit:** a pure `src/lib/share-words.ts` builds text from the `Design`. `shareTargets` and the friend code stay, with `utm_source` added for each place.
+
+**Database, one additive migration:**
+- `forum_topics.outside_url`, `forum_topics.outside_key` (cleaned address for the 7-day rule) and `forum_topics.missing_rule`, all nullable
+- `published_games.original_url`, nullable
+- `check_forum_post` accepts a new `showcase` category, and keeps `outside_url` unchanged after posting
+- A trigger checks the address and both limits. Staff are exempt, as with today's limits.
+- `public_forum_topics` and `public_forum_topic` return the new fields, so signed-out readers see the same
+- No change to who can read or write
+
+**Showcase:** `showcase` joins `PLAYER_SECTIONS`. The unused `featured-showcase` section and its links move to it, including `promotions.functions.ts`.
+
+**Adding a playable version:** a server function for the post's author sets `shared_game_id` or `shared_piece_id` on their own topic and refreshes `last_activity_at`. `check_shared` still verifies that it is public.
+
+**Feed rule:** leave out topics that have `outside_url`, no shared game or piece, and no `is_featured`. It applies in `feed.functions.ts` for newest and pinned posts. I'll check `latest.ts` and every other list of topics for the same rule.
+
+**Links:** address checks reuse `message-links.ts`, https only, with `noopener noreferrer nofollow ugc`.
+
+**House rules:** "Share your own work" and "No spam" get a line each about Showcase.
+
+**Tests:** who can post in Showcase, the 7-day and daily limits, refused addresses, the feed rule before and after adding a piece, and share words that only state facts from the game.
+
+**Order:** 1, 2, 3, then the migration, 4 and 5.
