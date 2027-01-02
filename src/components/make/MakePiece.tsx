@@ -14,10 +14,10 @@ const NAME = "flex min-h-9 flex-1 items-center justify-center px-1 py-1 text-cen
 export function MakePiece() {
   return (
     <div className="space-y-3">
-      <StartRow title="Start from a piece" more={<Link to="/pieces/new" search={{ way: "hand" }} className="act -mr-2 shrink-0">All options</Link>} wide="sm:grid-cols-8">
+      <StartRow title="Start from a piece" wide="sm:grid-cols-8">
         <Link to="/pieces/new" search={{ way: "hand", start: FROM_NOTHING }} className={TILE}>
           <span aria-hidden className="cover-squares flex aspect-[5/4] items-center justify-center bg-piece-tile font-display text-3xl text-muted-foreground">+</span>
-          <span className={NAME}>From nothing</span>
+          <span className={NAME}>Blank piece</span>
         </Link>
         {PIECES.map((id) => (
           <Link key={id} to="/pieces/new" search={{ way: "hand", start: id }} className={TILE}>

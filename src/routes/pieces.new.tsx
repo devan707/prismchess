@@ -5,7 +5,7 @@ import { emailAskAudience } from "@/lib/email-ask";
 import { closeReminder, myProgress, reminderFits } from "@/lib/get-started";
 import { MAKER_BAR, PieceBuilderForm, type PieceBuilderInitial } from "@/components/pieces/PieceBuilderForm";
 import { PieceSavedDialog, type PieceSavedPrompt } from "@/components/pieces/PieceSavedDialog";
-import type { MakeWay } from "@/components/make/TwoWays";
+import type { MakeWay } from "@/lib/piece-start";
 import { AppShell } from "@/components/shell/AppShell";
 import { useState } from "react";
 import { getMyPieceBySlug, getPieceBySlug } from "@/lib/piece-builder.functions";
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/pieces/new")({
     from: typeof search.from === "string" ? search.from : undefined,
     // Came from the full editor, with a game open there.
     for: search.for === "game" ? "game" : undefined,
-    // By hand or with the Wizard. Without it, the page asks.
+    // By hand or with the Wizard. Without it, it's by hand.
     way: search.way === "hand" || search.way === "wizard" ? search.way : undefined,
     // Picked on Create: what a new piece starts from.
     start: typeof search.start === "string" ? search.start : undefined,

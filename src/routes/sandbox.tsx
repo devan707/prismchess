@@ -52,9 +52,9 @@ import { mirrorSquare, pieceCount, refit, undoMirrored, writeSquare, type Mirror
 import { cutSquares, goneAt, goneSquares, markGoals, sizeInWords, withSquares } from "@/game/squares";
 import { startProblem } from "@/game/rules";
 import { buildRegistry, PIECE_LIBRARY, STANDARD_PIECE_IDS, BUILTIN_CUSTOM_IDS } from "@/game/pieces";
-import type { Color, Design, PieceId, Placement, Square } from "@/game/types";
+import type { Color, Design, PieceDef, PieceId, Placement, Square } from "@/game/types";
 import { AppShell } from "@/components/shell/AppShell";
-import { Bot, Box, Flag, Pencil, Play, Save, Sparkles, Swords, Wand2, Share2 } from "@/components/icons";
+import { Bot, Box, Flag, Pencil, Play, Plus, Save, Sparkles, Swords, Wand2, Share2 } from "@/components/icons";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { MyChest } from "@/components/pieces/maker/Chest";
@@ -66,7 +66,12 @@ import { openShare } from "@/lib/social-store";
 import { getMyPublishedGame, getPublishedGame } from "@/lib/social.functions";
 import { PieceLibraryPanel } from "@/components/pieces/PieceLibraryPanel";
 import { BoardBeside } from "@/components/looks/BoardBeside";
-import { LOOKS_LINE, LooksPanel, type Audience } from "@/components/looks/LooksPanel";
+import { LOOKS_LINE, LooksPanel, tidyArt, type Audience } from "@/components/looks/LooksPanel";
+import { PieceSheet } from "@/components/make/PieceSheet";
+import { PieceTile } from "@/components/make/PieceTile";
+import { useLookDrawings } from "@/components/make/useLookDrawings";
+import { slotsOf, swapPiece } from "@/game/templates";
+import type { PieceLook } from "@/looks/types";
 import { GameSoFar } from "@/components/make/GameSoFar";
 import { PartTabs, type Part } from "@/components/make/PartTabs";
 import { VariantLooks } from "@/looks/context";
@@ -402,6 +407,28 @@ function Sandbox() {
   const setPlacements = (placements: Placement[]) => setDesign((d) => ({ ...d, placements }));
 
 
+  // ── Changing a kind of piece: its look, its moves, or another piece in its place ──
+  const [changing, setChanging] = useState<PieceId | null>(null);
+  const drawings = useLookDrawings(make ?? savedId ?? "work");
+  const slots = useMemo(() => slotsOf(design, design), [design]), slot = slots.find((x) => x.id === changing);
+  const setLook = (id: PieceId, look: PieceLook | null) => {
+    setDesign((d) => {
+      const { [id]: _was, ...looks } = d.art?.looks ?? {}, { art: _art, ...rest } = d, art = tidyArt({ ...d.art, looks: look ? { ...looks, [id]: look } : looks });
+      return art ? { ...rest, art } : rest;
+    });
+    setChanging(null);
+  };
+  const swap = (from: PieceId, to: PieceDef, keepLook?: boolean) => {
+    const next = swapPiece(design, from, to, design), size = sizeOf(to);
+    if (size && !next.placements.some((p) => p.pieceId === to.id)) return void toast.error(`${to.name} stands on ${SIZE_WORDS[size]}, and there's no room for that here. Pick another piece.`);
+    // Those that wait beside the board change along.
+    const waiting = (side: Color) => { const { [from]: n, ...rest } = next.reserves[side]; return n && from !== to.id ? { ...rest, [to.id]: n } : next.reserves[side]; };
+    const look = design.art?.looks?.[from];
+    setDesign({ ...next, reserves: { w: waiting("w"), b: waiting("b") }, ...(keepLook && look ? { art: { ...next.art, looks: { ...next.art?.looks, [to.id]: look } } } : {}) });
+    setSelectedPiece(null); setSelectedSquare(null); setMirrored([]);
+    setChanging(null);
+  };
+
   /** Off-board reserves follow "Mirror to Black" too, so both sides start with the same. */
   const setReserve = (pieceId: PieceId, color: Color, count: number) => {
     const sides: Color[] = mirror ? ["w", "b"] : [color];
@@ -681,6 +708,16 @@ function Sandbox() {
                   Black mirrors White
                 </label>
               </div>
+                <section className="space-y-2">
+                  <div>
+                    <h2 className="title-card">Tap a piece to change it</h2>
+                    <p className="text-sm text-muted-foreground">How it moves, what it can do and how it looks.</p>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {slots.map((x) => <PieceTile key={x.id} slot={x} changed={!!design.art?.looks?.[x.id]} onClick={() => setChanging(x.id)} />)}
+                    <button type="button" onClick={() => void leaveFor(() => navigate({ to: "/pieces/new", search: { for: "game" } }))} className="flex min-h-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed p-1.5 text-center text-sm font-medium transition hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Plus aria-hidden className="h-6 w-6" /> New piece</button>
+                  </div>
+                </section>
                 <aside className="space-y-3">
                   <PiecePalette
                     pieces={allPieceDefs}
@@ -833,6 +870,20 @@ function Sandbox() {
           {tab !== "practice" && <div className="mt-4"><GameSoFar design={design} onOpen={setTab} /></div>}
           </>
         </BoardBeside>
+        {slot && (
+          <PieceSheet
+            key={slot.id}
+            design={design}
+            slot={slot}
+            drawings={drawings}
+            noCastling={false}
+            onAccount={() => { toast.message("Having something drawn needs a free account. Your game waits here."); void leaveFor(() => navigate(signInTo("/sandbox?open=work"))); }}
+            onClose={() => setChanging(null)}
+            onLook={(look) => setLook(slot.id, look)}
+            onSwap={(to, keepLook) => swap(slot.id, to, keepLook)}
+            onPutBack={() => setChanging(null)}
+          />
+        )}
         <ShareGame
           open={sharing}
           onOpenChange={setSharing}

@@ -2,14 +2,13 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { toast } from "sonner";
-import { PieceById } from "@/components/chess/PieceGlyph";
 import { DesignerBoard } from "@/components/designer/DesignerBoard";
 import { askAfterSaving } from "@/components/designer/ShareAsk";
 import { ShareGame } from "@/components/designer/ShareGame";
 import { noteShared } from "@/game/library";
 import { noteAnswer, shareNext } from "@/lib/share-ask";
 import { GONE_LINE, SHARED_COPY_GONE, useKeepGame } from "@/components/designer/useKeepGame";
-import { Box, Flag, Hammer, Play, RotateCcw, Save, Share2, Swords, Wand2 } from "@/components/icons";
+import { Box, Flag, Play, RotateCcw, Save, Share2, Swords, Wand2 } from "@/components/icons";
 import { BoardBeside } from "@/components/looks/BoardBeside";
 import { CaptureStylePicker } from "@/components/fx/CaptureStylePicker";
 import { exitName } from "@/fx/catalog";
@@ -20,6 +19,7 @@ import { Fold } from "@/components/make/Fold";
 import { GameSoFar } from "@/components/make/GameSoFar";
 import { PartTabs, type Part } from "@/components/make/PartTabs";
 import { GameRules } from "@/components/make/GameRules";
+import { PieceTile } from "@/components/make/PieceTile";
 import { PieceSheet } from "@/components/make/PieceSheet";
 import { useLookDrawings } from "@/components/make/useLookDrawings";
 import { AccountSheet } from "@/components/pieces/maker/AccountSheet";
@@ -320,6 +320,12 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     saveWork({ name: draft.name, description: about, design, guide: draft.guide, savedId: draft.savedId, publishedId: draft.sharedId, make: template.id });
     navigate({ to: "/sandbox", search: { open: "work", tab: "board" } });
   };
+  /** The board is changed in the full editor, which looks the same and has that part open. */
+  const toPart = (to: MakePart) => {
+    if (to === "board") return locked ? setGate("") : void fullEditor();
+    setPart(to);
+    if (to !== "rules") setMarking(false);
+  };
   const startOver = async () => {
     if (!(await ask({ title: "Start over?", line: "Your changes on this page go away. Games you saved or shared stay.", yes: "Start over", danger: true }))) return;
     const clean = fresh(template);
@@ -339,7 +345,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
           rows={design.rows}
           cols={design.cols}
           page={part}
-          tabs={<PartTabs label="Parts of your game" parts={PARTS.map((x) => (x.id === "pieces" ? { ...x, n: slots.length } : x))} on={part} onPick={(t) => { setPart(t); if (t !== "rules") setMarking(false); }} />}
+          tabs={<PartTabs label="Parts of your game" parts={PARTS.map((x) => (x.id === "pieces" ? { ...x, n: slots.length } : x))} on={part} onPick={toPart} />}
           bar={
             <Input aria-label="Name of your game" value={draft.name} maxLength={80} onChange={(e) => { change({ name: e.target.value }); setBefore(null); }} placeholder="Name your game" className="h-11" />
           }
@@ -379,14 +385,6 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
               </div>
               {noCastling && <p className="px-1 text-sm text-muted-foreground">No castling in this one. It needs the normal King and Rook.</p>}
             </section>}
-            {part === "board" && (
-              <section className="space-y-3">
-                <h2 className="title-section">The board and where pieces stand</h2>
-                <p className="px-1 text-sm text-muted-foreground">Change its size, cut squares out, and add, move or take away single pieces. Everything you changed so far comes along.</p>
-                <Button className="h-12 w-full" onClick={() => void fullEditor()}><Hammer /> Open the board editor</Button>
-              </section>
-            )}
-
             {part === "rules" && (
               <section className="space-y-2">
                 <h2 className="title-section">How it's played</h2>
@@ -411,7 +409,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
                 {tellHim}
               </section>
             )}
-            <GameSoFar design={design} onOpen={setPart} />
+            <GameSoFar design={design} onOpen={toPart} />
           </div>
         </BoardBeside>
         </div>
@@ -459,22 +457,6 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
         />
       </AppShell>
     </VariantLooks>
-  );
-}
-
-function PieceTile({ slot: { id, def, was }, changed, onClick }: { slot: Slot; changed: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      data-then={`piece:${id}`}
-      onClick={onClick}
-      aria-label={`Change the ${def.name}`}
-      className={`flex cursor-pointer flex-col items-center rounded-md border p-1.5 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${changed ? "prism-edge" : "hover:border-foreground/40"}`}
-    >
-      <span aria-hidden className="flex w-full justify-center rounded-sm bg-piece-tile py-1 text-[2rem]"><PieceById id={id} color="w" def={def} /></span>
-      <span className="mt-1 block w-full truncate text-sm font-medium">{def.name}</span>
-      {was.length > 0 && <span className="block w-full truncate text-xs text-muted-foreground">was {was.map((d) => d.name).join(", ")}</span>}
-    </button>
   );
 }
 

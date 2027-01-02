@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 export const STARTER = "block shrink-0 snap-start overflow-hidden rounded-lg border transition hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto";
 
 /** What something new can start from: slides sideways on a phone, and all in view on a wider screen. */
-export function StartRow({ title, more, wide, children }: { title: string; more: ReactNode; /** Its columns there, such as "sm:grid-cols-4". */ wide: string; children: ReactNode }) {
+export function StartRow({ title, more, wide, children }: { title: string; more?: ReactNode; /** Its columns there, such as "sm:grid-cols-4". */ wide: string; children: ReactNode }) {
   return (
     <div>
       <div className="flex min-h-11 items-center justify-between gap-3">

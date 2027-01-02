@@ -19,7 +19,6 @@ import { ChevronDown, Play } from "@/components/icons";
 import { LookPicker } from "@/components/looks/LookPicker";
 import { lookFor } from "@/components/looks/look-for";
 import { FullScreen } from "@/components/make/FullScreen";
-import type { MakeWay } from "@/components/make/TwoWays";
 import { EmojiFinder } from "@/components/pieces/EmojiFinder";
 import { ask } from "@/components/ui/ask";
 import { Button } from "@/components/ui/button";
@@ -46,7 +45,7 @@ import { playerNote } from "@/lib/picture-verdict";
 import { getAccountUser } from "@/lib/guest";
 import { dropDrawn, keepDrawn, loadDrawn, withDrawn } from "@/lib/drawn-pictures";
 import { did } from "@/lib/levels";
-import { FROM_NOTHING } from "@/lib/piece-start";
+import type { MakeWay } from "@/lib/piece-start";
 import { dropPieceDraft, loadPieceDraft, pictureToText, rememberThen, savePieceDraft, setWizardTried, takeThen, textToPicture, wizardTried, type PieceDraft, type PieceFields } from "@/lib/piece-draft";
 import { savePiece, updatePiece } from "@/lib/piece-builder.functions";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
@@ -964,6 +963,12 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
           {on === "moves" && !structure && (
             <>
               {!seed && !said && !f.wizard && <StartStrip on={f.from === SCRATCH || !like ? f.from ?? SCRATCH : like} onPick={(p) => void startFrom(p)} onStill={() => void setStill(true)} note={f.from !== SCRATCH && like ? LIMITS[like] : undefined} />}
+              {(seed || said || f.wizard) && (
+                <details className="rounded-lg border px-3">
+                  <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted-foreground">Start again from another piece</summary>
+                  <div className="pb-2.5"><StartStrip on={f.from === SCRATCH || !like ? f.from : like} onPick={(p) => void startFrom(p)} onStill={seed || onUse ? undefined : () => void setStill(true)} /></div>
+                </details>
+              )}
               {ways.map((i, n) => {
                 const mine = others.filter((a) => lines[a].v.moveIds && lines[a].v.moveIds === lines[i].id), later = lines[i].v.when === "then", from = later ? lines.find((l) => l.k === "again" && l.v.use?.split(",").includes(lines[i].id ?? "")) : undefined;
                 return (
