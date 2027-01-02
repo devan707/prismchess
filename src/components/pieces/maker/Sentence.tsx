@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { ArrowUp, ChevronDown, ChevronRight, Compass, Minus, Pencil, Plus, RefreshCw, Shield, Shuffle, Sparkles, Swords, Trash2, Undo, Users, Wand2, Zap, type LucideIcon } from "@/components/icons";
 import type { Side } from "@/game/facing";
@@ -18,20 +18,32 @@ const ICON: Partial<Record<LineKind, LucideIcon>> = {
   body: Compass, attack: Swords, change: Sparkles, place: Plus, magic: Wand2, guard: Shield, again: RefreshCw, team: Users, boost: Zap, block: Shield, carry: Shuffle, flip: Undo, kept: Sparkles,
 };
 
+/** Open, with nothing more asked for than that. */
+export const ALL = "all";
+
 /** What the settings add up to, as plain text under them. */
 const Result = ({ line, me }: { line: Line; me: PieceDef }) => (
   <p role="status" className="mt-2.5 text-[0.95rem] leading-snug text-muted-foreground">{plainLine(line, { name: me.name }).replace(/^It /, "Now it ")}</p>
 );
 
-/** Every setting of a line, its choices right under it when it's open. */
+/** What a line is mostly about. Its choices are there right away, and the rest is a tap away. */
+const MAIN: Partial<Record<LineKind, string[]>> = { own: ["far", "dir"] };
+const mainOf = (l: Line) => MAIN[l.k] ?? [KIND[l.k as "own"].first];
+
+/** Every setting of a line, its choices right under it when it's open. Each one opens and closes by itself,
+ *  so nothing else moves. `part` is the one they came for. */
 function Settings({ line, parts, part, onPart, onChange, me, own }: {
   line: Line; parts: string[]; part: string | null; onPart: (part: string) => void; onChange: (next: Line) => void; me: PieceDef; own: OwnPieces;
 }) {
   const context = { name: me.name };
+  const came = part && part !== ALL ? part : null;
+  const [shown, setShown] = useState<readonly string[]>(() => [...mainOf(line), ...(came ? [came] : [])]);
+  useEffect(() => { if (came) setShown((was) => (was.includes(came) ? was : [...was, came])); }, [came]);
+  const tap = (p: string, on: boolean) => { setShown(on ? shown.filter((x) => x !== p) : [...shown, p]); onPart(on ? ALL : p); };
   return (
     <div className="mt-2 divide-y rounded-md border">
       {parts.map((p) => {
-        const info = partOf(line, p, context)!, on = part === p;
+        const info = partOf(line, p, context)!, on = shown.includes(p);
         const [label, hint] = info.ask.split(/(?<=\?) /);
         return (
           <div key={p}>
@@ -39,7 +51,7 @@ function Settings({ line, parts, part, onPart, onChange, me, own }: {
               type="button"
               data-part={p}
               aria-expanded={on}
-              onClick={() => onPart(p)}
+              onClick={() => tap(p, on)}
               className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-md px-3 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="min-w-0 flex-1 text-[0.95rem] text-muted-foreground">{label}</span>
@@ -232,8 +244,6 @@ interface CardProps {
   me: PieceDef;
   own: OwnPieces;
 }
-/** Open, with none of its settings open yet. */
-export const ALL = "all";
 
 /** One way to move, inside the card of how it moves. With `always`, its settings stay in view. */
 export function Way({ line, part, open, onOpen, onChange, onRemove, me, own, always }: CardProps & { always?: boolean }) {
@@ -241,13 +251,12 @@ export function Way({ line, part, open, onOpen, onChange, onRemove, me, own, alw
   // A path has the same settings, and its steps under them.
   const flat = path ? newLine("own", { far: "steps", does: line.v.does, when: line.v.when }) : line;
   const change = (next: Line) => onChange(path && next.v.far === "steps" ? { ...line, v: { ...line.v, does: next.v.does, when: next.v.when } } : next);
-  const toggle = (p: string) => onOpen(open && part === p ? (always ? null : ALL) : p);
   return (
     <div>
       {!shown && <Head words={plainLine(line, { name: me.name })} open={open} onOpen={onOpen} what="this way to move" />}
       {shown && (
         <>
-          <Settings line={flat} parts={path ? ["far", "does", "when"] : partsOf(line)} part={open ? part : null} onPart={toggle} onChange={change} me={me} own={own} />
+          <Settings line={flat} parts={path ? ["far", "does", "when"] : partsOf(line)} part={open ? part : null} onPart={onOpen} onChange={change} me={me} own={own} />
           {path && <div className="mt-2.5"><StepsEditor steps={line.steps!} again={line.v.again === "yes"} onChange={(steps, again) => { const { again: _, ...v } = line.v; onChange({ ...line, v: again && steps.length > 1 ? { ...v, again: "yes" } : v, steps }); }} /></div>}
           {always ? <Result line={line} me={me} /> : <Head open={open} onOpen={onOpen} onRemove={onRemove} what="this way to move"><Result line={line} me={me} /></Head>}
         </>
@@ -272,7 +281,9 @@ function Head({ words, open, onOpen, onRemove, what, children }: { words?: strin
 }
 
 /** Scrolled to, it stops under the board that stays in view. */
-export const UNDER_BOARD = "scroll-mt-[calc(min(34dvh,17rem)+6rem)] lg:scroll-mt-24";
+export const UNDER_BOARD = "scroll-mt-[calc(min(27dvh,13.5rem)+6rem)] lg:scroll-mt-24";
+/** That board on a phone. It leaves room for the settings under it. */
+export const BOARD_WIDTH = "w-[min(54%,27dvh,13.5rem)]";
 export const CARD = "prism-panel relative rounded-lg border px-3.5 pb-3 pt-2.5";
 
 /** One ability, or one thing about a structure. */
@@ -296,10 +307,10 @@ export function AbilityCard({ line, part, open, onOpen, onChange, onRemove, me, 
   return (
     <section data-open={open || undefined} className={cn(CARD, UNDER_BOARD, open && "prism-edge")}>
       <Head words={open ? undefined : plainLine(line, { name: me.name })} open={open} onOpen={onOpen} onRemove={onRemove} what={name}>{title}</Head>
-      {open && <Settings line={line} parts={partsOf(line)} part={part} onPart={(p) => onOpen(part === p ? ALL : p)} onChange={onChange} me={me} own={own} />}
+      {open && <Settings line={line} parts={partsOf(line)} part={part} onPart={onOpen} onChange={onChange} me={me} own={own} />}
       {open && <Result line={line} me={me} />}
       {note && <p className="mt-1.5 text-sm text-muted-foreground">{note}</p>}
-      {line.k === "team" && !(open && part === "then") && <div className="mt-1.5"><TeamPicture line={line} me={me} /></div>}
+      {line.k === "team" && !open && <div className="mt-1.5"><TeamPicture line={line} me={me} /></div>}
     </section>
   );
 }

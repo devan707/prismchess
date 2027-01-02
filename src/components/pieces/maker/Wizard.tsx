@@ -72,10 +72,8 @@ export const FIX_FREE = "Putting this right is free.";
 export const askMade = (id: string | undefined, wish: string, fix?: AskMade): AskMade | undefined => id ? { id, wish: fix ? `${fix.wish} (${wish})`.slice(0, 500) : wish, left: fix ? fix.left - 1 : FIXES.each } : undefined;
 
 /** Under the ways to build it by hand: say what it should be, and the Wizard makes it. */
-export function WizardCard({ makes, ideas, onWish, busy, said, price, seen, title = "What do you want to make?", line = "The Wizard makes it for you.", hint = "A piece that..." }: {
+export function WizardCard({ makes, ideas, onWish, busy, said, price, title = "What do you want to make?", line = "The Wizard makes it for you.", hint = "A piece that..." }: {
   makes: "piece" | "game"; ideas: { text: string }[]; onWish: (text: string) => void; busy: boolean; said: Said | null; price?: ReactNode; title?: string; line?: string; hint?: string;
-  /** His picture is right above it already. */
-  seen?: boolean;
 }) {
   const navigate = useNavigate();
   const [text, setText] = useState("");
@@ -107,7 +105,7 @@ export function WizardCard({ makes, ideas, onWish, busy, said, price, seen, titl
   return (
     <section className="prism-panel prism-edge rounded-xl border border-transparent p-3 sm:p-4">
       <div className="mb-3 flex items-center gap-3">
-        {!seen && <img src={cardUrl} alt="The Wizard" width={92} height={92} className="h-[4.75rem] w-[4.75rem] shrink-0 rounded-lg min-[380px]:h-[5.75rem] min-[380px]:w-[5.75rem]" />}
+        <img src={cardUrl} alt="The Wizard" width={92} height={92} className="h-[4.75rem] w-[4.75rem] shrink-0 rounded-lg min-[380px]:h-[5.75rem] min-[380px]:w-[5.75rem]" />
         <div>
           <h2 className="font-display text-xl font-bold leading-tight min-[380px]:text-[1.35rem]">{title}</h2>
           <p className="mt-1 text-[0.95rem] text-muted-foreground">{line}</p>

@@ -13,11 +13,11 @@ import { NEW_BOARDS_TOPIC } from "@/lib/new-boards";
 export function NewBoards() {
   if (!NEW_BOARDS_TOPIC) return null;
   return (
-    <Card aria-labelledby="new-boards" role="region" className="flex items-center gap-4 overflow-hidden lg:gap-6">
+    <Card aria-labelledby="new-boards" role="region" className="flex items-center gap-3.5 overflow-hidden">
       <TurningCube />
-      <div className="min-w-0 flex-1 space-y-2.5 py-3 pr-4 lg:space-y-3">
-        <h2 id="new-boards" className="title-section px-0 text-balance">New boards are coming</h2>
-        <p className="text-sm text-muted-foreground lg:text-base">A cube, a hexagon or a sphere: which would you play first?</p>
+      <div className="min-w-0 flex-1 space-y-1.5 py-3 pr-3">
+        <h2 id="new-boards" className="title-card text-balance">New boards are coming</h2>
+        <p className="text-sm leading-snug text-muted-foreground">A cube, a hexagon or a sphere: which would you play first?</p>
         <Button asChild variant="secondary">
           <Link to="/forum/$topicId" params={{ topicId: NEW_BOARDS_TOPIC }}><MessageSquare /> Have your say</Link>
         </Button>
@@ -51,7 +51,7 @@ function TurningCube() {
 
   const fill = "absolute inset-0 h-full w-full object-cover";
   return (
-    <div ref={box} className="relative aspect-square w-36 shrink-0 self-stretch overflow-hidden bg-black sm:w-48 lg:w-56">
+    <div ref={box} className="relative aspect-square w-28 shrink-0 self-stretch overflow-hidden bg-black">
       <img src={still} alt="A cube made of small glass cubes, dark and light in turn, with chess pieces inside" loading="lazy" className={fill} />
       {near && <video ref={video} src={clip} autoPlay muted loop playsInline aria-hidden tabIndex={-1} className={fill} />}
     </div>

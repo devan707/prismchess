@@ -1,5 +1,10 @@
 # Roadmap
 
+## Create makeover (January 2)
+- [x] A game or a piece on top, with everything to start from right under it; own work on the first screen, each game once
+- [x] The chest is a small button; new boards and top makers went to the end
+- [x] Piece maker: no more jumps on a tap, main choices in view, name and Save always in reach
+
 ## The wrap-up update (January 1)
 - [x] Opponents have a name and a chat that builds on what was said; makers put them in their game
 - [x] A picture for the opponent, drawn by the Wizard

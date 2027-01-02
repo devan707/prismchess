@@ -6,15 +6,14 @@ import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { AppShell } from "@/components/shell/AppShell";
 import { PieceById } from "@/components/chess/PieceGlyph";
-import { PIECE_LIBRARY } from "@/game/pieces";
 import type { PieceDef } from "@/game/types";
 import { loadSavedGames, deleteSavedGame, type SavedGame } from "@/game/library";
 import { listMyPublishedGames, unpublishGame } from "@/lib/social.functions";
-import { IDEA_LINE } from "@/lib/slogan";
+import { myGames } from "@/lib/my-games";
 import { listMyPieces, deletePiece } from "@/lib/piece-builder.functions";
 import { getAccountUser } from "@/lib/guest";
 import { publishedDesign as designOf } from "@/lib/published-design";
-import { ChevronRight, ImagePlus, Lock, Play, Users } from "@/components/icons";
+import { ImagePlus, Lock, Play, Users } from "@/components/icons";
 import { RowMenu } from "@/components/social/RowMenu";
 import { LikedList } from "@/components/social/LikedList";
 import { countsOf, SocialRow } from "@/components/social/SocialRow";
@@ -23,7 +22,10 @@ import { savedAsMine } from "@/lib/share-ask";
 import { openShareMine, useSocial } from "@/lib/social-store";
 import { ask } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
-import { MakeGame } from "@/components/make/GameWizard";
+import { GameCover } from "@/components/GameCover";
+import { CarryOn } from "@/components/make/CarryOn";
+import { Studio } from "@/components/make/Studio";
+import { BoardThumb } from "@/components/profile/BoardThumb";
 import { TopMakers } from "@/components/leaders/TopMakers";
 import { NewBoards } from "@/components/make/NewBoards";
 import { CreateChest } from "@/components/pieces/maker/CreateChest";
@@ -37,11 +39,13 @@ export const Route = createFileRoute("/create")({
   head: () => ({
     meta: [
       { title: "Create · Prism Chess" },
-      { name: "description", content: "Your custom games, pieces, drafts, and favorites." },
+      { name: "description", content: "Make your own chess game or piece: start from a board or a piece, or ask the Wizard. Your games and pieces wait here." },
     ],
   }),
-  // ?share=<saved game>: back from signing in to share it.
-  validateSearch: (s: Record<string, unknown>): { share?: string } => (typeof s.share === "string" ? { share: s.share } : {}),
+  // ?share=<saved game>: back from signing in to share it. ?make=piece: a piece is picked on top, not a game.
+  validateSearch: (s: Record<string, unknown>): { share?: string; make?: "piece" } => ({
+    ...(typeof s.share === "string" ? { share: s.share } : {}), ...(s.make === "piece" ? { make: "piece" as const } : {}),
+  }),
   component: Create,
 });
 
@@ -49,14 +53,17 @@ type MyGame = Awaited<ReturnType<typeof listMyPublishedGames>>[number];
 type MyPiece = Awaited<ReturnType<typeof listMyPieces>>[number];
 /** What players did with one of yours, under its line in the list. */
 const LIST_ROW = "justify-start gap-2";
+/** So many show before "Show all". */
+const SHORT = 5;
 
 function Create() {
   const navigate = useNavigate();
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [drafts, setDrafts] = useState<SavedGame[]>([]);
-  const [myGames, setMyGames] = useState<MyGame[]>([]);
+  const [mine, setMine] = useState<MyGame[]>([]);
   const [myPieces, setMyPieces] = useState<MyPiece[]>([]);
   const [loading, setLoading] = useState(false);
+  const [all, setAll] = useState(false);
 
   const fetchMyGames = useServerFn(listMyPublishedGames);
   const fetchMyPieces = useServerFn(listMyPieces);
@@ -79,7 +86,7 @@ function Create() {
           fetchMyPieces(),
         ]);
         if (cancelled) return;
-        setMyGames(g);
+        setMine(g);
         setMyPieces(p);
       } catch (e) {
         if (!cancelled) toast.error(e instanceof Error ? e.message : "Couldn't load your creations");
@@ -90,7 +97,7 @@ function Create() {
     return () => { cancelled = true; };
   }, [fetchMyGames, fetchMyPieces]);
 
-  const { share } = Route.useSearch();
+  const { share, make = "game" } = Route.useSearch();
   useEffect(() => {
     if (!share || signedIn === null) return;
     const g = loadSavedGames().find((x) => x.id === share);
@@ -103,13 +110,13 @@ function Create() {
   useEffect(() => {
     if (wasSharing.current && !sharingMine) {
       setDrafts(loadSavedGames());
-      if (signedIn) fetchMyGames().then(setMyGames).catch(() => { /* on the next visit */ });
+      if (signedIn) fetchMyGames().then(setMine).catch(() => { /* on the next visit */ });
     }
     wasSharing.current = !!sharingMine;
   }, [sharingMine, signedIn, fetchMyGames]);
   /** The shared copy of a saved game. One saved before we kept track is known by its name. */
   const sharedCopy = (g: SavedGame) => (signedIn && !loading
-    ? myGames.find((x) => x.id === g.sharedId) ?? myGames.find((x) => x.name.trim().toLowerCase() === g.name.trim().toLowerCase())
+    ? mine.find((x) => x.id === g.sharedId) ?? mine.find((x) => x.name.trim().toLowerCase() === g.name.trim().toLowerCase())
     : g.sharedId ? { id: g.sharedId } : undefined);
 
   const playDraft = (g: SavedGame) => navigate(startOf(`saved:${g.id}`));
@@ -137,7 +144,7 @@ function Create() {
     if (!(await ask({ title: `Delete ${g.name}?`, line: "Players won't find it any more, and this can't be undone. A copy on this device stays.", yes: "Delete", danger: true }))) return;
     try {
       await unpublishFn({ data: { gameId: g.id } });
-      setMyGames((prev) => prev.filter((x) => x.id !== g.id));
+      setMine((prev) => prev.filter((x) => x.id !== g.id));
       toast.success("Deleted");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't delete");
@@ -155,32 +162,19 @@ function Create() {
     }
   };
 
+  const games = myGames(drafts, mine), shownGames = all ? games : games.slice(0, SHORT), shownPieces = all ? myPieces : myPieces.slice(0, SHORT);
+  const showAll = (n: number) => !all && n > SHORT && <Button variant="outline" className="w-full" onClick={() => setAll(true)}>Show all {n}</Button>;
+
   return (
-    <AppShell title="Create" width="cards" intro={`Got an idea? ${IDEA_LINE}`}>
-      <div className="space-y-6">
-        <CreateChest />
-        <MakeGame />
-
-        <section className="space-y-3">
-          <h2 className="title-section">Make a piece</h2>
-          <Link to="/pieces/new" className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <Card className="flex items-center gap-3 p-3 transition hover:border-foreground/40">
-              <span aria-hidden className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md bg-piece-tile text-[2.6rem]"><PieceById id="D" color="w" def={PIECE_LIBRARY.D} /></span>
-              <span className="min-w-0 flex-1">
-                <span className="title-card block">Design a piece</span>
-                <span className="block text-sm text-muted-foreground">Build it yourself, or ask the Wizard.</span>
-              </span>
-              <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-muted-foreground" />
-            </Card>
-          </Link>
-        </section>
-
-        <NewBoards />
-        <TopMakers />
+    <AppShell title="Create" width="cards" aside={<CreateChest />}>
+      <div className="space-y-7 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-x-8 lg:space-y-0">
+        <div className="space-y-7">
+        <Studio making={make} onMaking={(next) => void navigate({ to: "/create", search: next === "piece" ? { make: next } : {}, replace: true, resetScroll: false })} />
+        <CarryOn />
 
         <section className="space-y-3">
           <h2 className="title-section">Your games and pieces</h2>
-          <Tabs defaultValue="games">
+          <Tabs defaultValue="games" onValueChange={() => setAll(false)}>
             <TabsList>
               <TabsTrigger value="games">Games</TabsTrigger>
               <TabsTrigger value="pieces">Pieces</TabsTrigger>
@@ -188,87 +182,74 @@ function Create() {
             </TabsList>
 
             {/* ============ GAMES ============ */}
-            <TabsContent value="games" className="space-y-4">
-              {/* Drafts (local) */}
-              <div className="space-y-2">
-                <div className="px-1">
-                  <h3 className="title-card">On this device</h3>
-                  {drafts.length > 0 && <p className="text-xs text-muted-foreground">Games you saved. Nobody else sees one until you share it.</p>}
-                </div>
-                {drafts.length === 0 ? (
-                  <EmptyState art="games" title="No games yet" line="Pick a board above to make your first." />
-                ) : (
-                  <Card className="divide-y">
-                    {drafts.map((g) => (
-                      <div key={g.id} className="flex items-center gap-2 p-3">
-                        <div className="flex-1 min-w-0">
-                          <div className="title-card truncate">{g.name}</div>
-                          <div className="text-xs text-muted-foreground">{g.design.rows}×{g.design.cols} · saved {new Date(g.createdAt).toLocaleDateString()}</div>
-                          {sharedCopy(g)
-                            ? <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><Users className="h-3.5 w-3.5" aria-hidden /> Shared with everyone</p>
-                            : (
-                              <button type="button" onClick={() => openShareMine(savedAsMine(g))} className="-mb-2 inline-flex min-h-11 cursor-pointer items-center gap-1 text-left text-xs text-muted-foreground hover:text-foreground">
-                                <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden /> <span>Only you. <span className="font-semibold text-primary">Share it</span></span>
-                              </button>
-                            )}
-                        </div>
-                        <Button variant="secondary" onClick={() => playDraft(g)}><Play /> Play</Button>
-                        <RowMenu name={g.name} onEdit={() => void editDraft(g)} invite={g.design} onDelete={() => void removeDraft(g)} />
-                      </div>
-                    ))}
-                  </Card>
-                )}
-              </div>
-
-              {/* Published */}
-              <div className="space-y-2">
-                <div className="flex items-end justify-between px-1">
-                  <h3 className="title-card">Your games on Prism Chess</h3>
-                </div>
-                {signedIn === false ? (
-                  <SignInPrompt msg="Sign in to see the games you've shared." />
-                ) : loading ? (
-                  <Loading />
-                ) : myGames.length === 0 ? (
-                  <EmptyState title="Nothing shared yet" line={drafts.length ? "Tap Share it on one of your games above." : "Make a game, then share it so anyone can play it."} />
-                ) : (
-                  <Card className="divide-y">
-                    {myGames.map((g) => (
-                      <div key={g.id}><div className="flex items-center gap-2 p-3 pb-0">
-                        <div className="flex-1 min-w-0">
+            <TabsContent value="games" className="space-y-3">
+              {loading ? <Loading /> : games.length === 0 ? (
+                <EmptyState art="games" title="No games yet" line={signedIn === false ? "Pick a board above to make your first. Shared some before? Sign in to see them." : "Pick a board above to make your first."}>
+                  {signedIn === false && <SignIn />}
+                </EmptyState>
+              ) : (
+                <Card className="divide-y">
+                  {shownGames.map(({ shared: g, saved }) => g ? (
+                    <div key={g.id}>
+                      <div className="flex items-center gap-3 p-3 pb-0">
+                        <Link to="/g/$slug" params={{ slug: g.slug }} tabIndex={-1} aria-hidden className="w-14 shrink-0">
+                          {g.cover_url || !saved ? <GameCover bare name={g.name} id={g.id} src={g.cover_url} className="aspect-square rounded-md" /> : <BoardThumb design={saved.design} />}
+                        </Link>
+                        <div className="min-w-0 flex-1">
                           <Link to="/g/$slug" params={{ slug: g.slug }} className="title-card block truncate hover:underline">{g.name}</Link>
-                          <div className="mt-0.5 text-xs text-muted-foreground">{new Date(g.created_at).toLocaleDateString()}</div>
-                          {g.cover_draft && <p className="text-xs font-medium text-muted-foreground">Private — add a cover, then publish</p>}
-                          {!g.cover_url && !g.cover_waiting && <Link to="/g/$slug" params={{ slug: g.slug }} hash="cover" className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary hover:underline"><ImagePlus className="h-3.5 w-3.5" aria-hidden /> Add a cover</Link>}
+                          <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                            {g.cover_draft ? <><Lock className="h-3.5 w-3.5 shrink-0" aria-hidden /> Not published yet</> : <><Users className="h-3.5 w-3.5 shrink-0" aria-hidden /> Shared with everyone</>}
+                          </p>
+                          {!g.cover_url && !g.cover_waiting && <Link to="/g/$slug" params={{ slug: g.slug }} hash="cover" className="-mb-2 inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary hover:underline"><ImagePlus className="h-3.5 w-3.5" aria-hidden /> Add a cover</Link>}
                         </div>
                         <Button variant="secondary" onClick={() => void playShared(g.slug)}><Play /> Play</Button>
                         <RowMenu
                           name={g.name}
                           page={`/g/${g.slug}`}
                           onEdit={() => void editPublished(g.id)}
+                          onEditSaved={saved && (() => void editDraft(saved))}
                           onDuplicate={() => void navigate({ to: "/sandbox", search: { duplicate: g.id } as never })}
                           invite={() => designOf(g.slug)}
                           share={g.cover_draft ? undefined : gamePost(g)}
                           onDelete={() => void handleDeleteGame(g)}
                         />
-                      </div>{!g.cover_draft && <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} className={LIST_ROW} />}</div>
-                    ))}
-                  </Card>
-                )}
-              </div>
+                      </div>
+                      {g.cover_draft ? <div className="h-3" /> : <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} className={LIST_ROW} />}
+                    </div>
+                  ) : saved && (
+                    <div key={saved.id} className="flex items-center gap-3 p-3">
+                      <div className="w-14 shrink-0"><BoardThumb design={saved.design} /></div>
+                      <div className="min-w-0 flex-1">
+                        <div className="title-card truncate">{saved.name}</div>
+                        {sharedCopy(saved)
+                          ? <p className="flex items-center gap-1 text-xs text-muted-foreground"><Users className="h-3.5 w-3.5 shrink-0" aria-hidden /> A copy on this device</p>
+                          : (
+                            <button type="button" onClick={() => openShareMine(savedAsMine(saved))} className="-my-2 inline-flex min-h-11 cursor-pointer items-center gap-1 text-left text-xs text-muted-foreground hover:text-foreground">
+                              <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden /> <span>Only you. <span className="font-semibold text-primary">Share it</span></span>
+                            </button>
+                          )}
+                      </div>
+                      <Button variant="secondary" onClick={() => playDraft(saved)}><Play /> Play</Button>
+                      <RowMenu name={saved.name} onEdit={() => void editDraft(saved)} invite={saved.design} onDelete={() => void removeDraft(saved)} />
+                    </div>
+                  ))}
+                </Card>
+              )}
+              {!loading && showAll(games.length)}
+              {signedIn === false && games.length > 0 && <p className="px-1 text-sm text-muted-foreground">These are on this device. <Link to="/auth" search={{ redirect: "/create" } as never} className="font-medium text-primary underline underline-offset-4">Sign in</Link> to see the ones you shared.</p>}
             </TabsContent>
 
             {/* ============ PIECES ============ */}
-            <TabsContent value="pieces" className="space-y-2">
+            <TabsContent value="pieces" className="space-y-3">
               {signedIn === false ? (
-                <SignInPrompt msg="Sign in to see the pieces you've made." />
+                <EmptyState art="pieces" title="You're not signed in" line="Sign in to see the pieces you've made."><SignIn /></EmptyState>
               ) : loading ? (
                 <Loading />
               ) : myPieces.length === 0 ? (
-                <EmptyState art="pieces" title="No pieces yet" line="Tap Design a piece to make your first." />
+                <EmptyState art="pieces" title="No pieces yet" line="Tap A piece at the top to make your first." />
               ) : (
                 <Card className="divide-y">
-                  {myPieces.map((p) => {
+                  {shownPieces.map((p) => {
                     const def: PieceDef = { ...(p.def as unknown as PieceDef), imageUrl: p.image_url ?? (p.def as unknown as PieceDef).imageUrl };
                     const shared = p.visibility === "public";
                     return (
@@ -295,6 +276,7 @@ function Create() {
                   })}
                 </Card>
               )}
+              {signedIn && !loading && showAll(myPieces.length)}
             </TabsContent>
 
             {/* ============ FAVORITES ============ */}
@@ -303,6 +285,12 @@ function Create() {
             </TabsContent>
           </Tabs>
         </section>
+        </div>
+
+        <aside className="space-y-7">
+          <NewBoards />
+          <TopMakers />
+        </aside>
       </div>
     </AppShell>
   );
@@ -310,10 +298,4 @@ function Create() {
 
 const Loading = () => <p role="status" className="py-8 text-center text-sm text-muted-foreground">Loading…</p>;
 
-function SignInPrompt({ msg }: { msg: string }) {
-  return (
-    <EmptyState title="You're not signed in" line={msg}>
-      <Button asChild><Link to="/auth" search={{ redirect: "/create" } as never}>Sign in</Link></Button>
-    </EmptyState>
-  );
-}
+const SignIn = () => <Button asChild><Link to="/auth" search={{ redirect: "/create" } as never}>Sign in</Link></Button>;

@@ -1,23 +1,21 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { X } from "@/components/icons";
 import { lookFor } from "@/components/looks/look-for";
 import { MoreShards } from "@/components/levels/MoreShards";
 import { AccountSheet } from "@/components/pieces/maker/AccountSheet";
 import { useChest } from "@/components/pieces/maker/Chest";
 import { askMade, freshGameIdeas, WizardCard, type AskMade, type Said } from "@/components/pieces/maker/Wizard";
-import { ask } from "@/components/ui/ask";
 import { gameIdeaFor, type GameIdea } from "@/game/game-ideas";
 import { gameAsksFrom, openGameAsks, type GameAsk } from "@/game/game-talk";
 import { checkGame, gameAsAnswer, looksPicked, STOCK, type GameSpell } from "@/game/game-wish";
 import { PIECE_LIBRARY } from "@/game/pieces";
-import { dropOwn, isOwn, keepOwn } from "@/game/templates";
+import { dropOwn, keepOwn } from "@/game/templates";
 import type { Design, PieceDef } from "@/game/types";
 import { castGame } from "@/lib/game-wizard.functions";
 import { ensurePlayer, getAccountUser } from "@/lib/guest";
-import { dropDraft, openDrafts, roomFor, saveDraft } from "@/lib/make-draft";
+import { roomFor, saveDraft } from "@/lib/make-draft";
 import { askLost, gameTried, rememberThen, setAskNow, setGameTried, takeThen } from "@/lib/piece-draft";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
 import { lostDrawing } from "@/lib/chest.functions";
@@ -26,7 +24,7 @@ import type { NotCast } from "@/lib/wizard.functions";
 import { BY_HAND, heSaid, remember, type Turn } from "@/game/wizard-talk";
 import { wordsFor } from "@/game/which-maker";
 import { Templates } from "./Templates";
-import { TwoWays, type MakeWay } from "./TwoWays";
+import { WizardRow } from "./WizardRow";
 
 /** New pieces get a look by their name. One that nothing fits wears a piece that isn't in this game. */
 function dress(design: Design, was?: Design, looks: GameIdea["looks"] = {}, picked: Record<string, string> = {}): Design {
@@ -141,24 +139,11 @@ export function MakeGame() {
   const [said, setSaid] = useState<Said | null>(null);
   const [gate, setGate] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
-  const [going, setGoing] = useState<[string, string][]>([]);
-  const [way, setWay] = useState<MakeWay>("hand");
-  const boards = useRef<HTMLDivElement>(null);
-  /** It starts on "Build it yourself", so a tap there goes to the boards. Otherwise nothing seems to happen. */
-  const pick = (to: MakeWay) => {
-    setWay(to);
-    if (to !== "hand") return;
-    requestAnimationFrame(() => {
-      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      boards.current?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
-      boards.current?.querySelector("a")?.focus({ preventScroll: true });
-    });
-  };
+  const [way, setWay] = useState<"hand" | "wizard">("hand");
   const here = useRef(true);
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
-  const look = () => setGoing(Object.entries(openDrafts()).filter(([id]) => isOwn(id)).sort(([a], [b]) => (a < b ? 1 : -1)));
   useEffect(() => {
-    setIdeas(freshGameIdeas()); setTried(gameTried()); look();
+    setIdeas(freshGameIdeas()); setTried(gameTried());
     // They come from the piece maker with words for him.
     if (wordsFor("game")) setWay("wizard");
   }, []);
@@ -188,37 +173,25 @@ export function MakeGame() {
     if (text) { setWay("wizard"); void make(text); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guest]);
-  const remove = async (id: string, name: string) => {
-    if (!(await ask({ title: `Delete ${name}?`, line: "Your changes to it go away. A copy you saved or shared stays.", yes: "Delete", danger: true }))) return;
-    dropDraft(id); dropOwn(id); look();
-  };
 
   return (
-    <section className="space-y-3">
-      <h2 className="title-section">Make a game</h2>
-      <TwoWays makes="game" label="How do you want to make it?" on={way} onPick={pick} />
-      {way === "hand" ? <div ref={boards} className="scroll-mt-20"><Templates /></div> : <WizardCard
-        makes="game"
-        seen
-        title="What game do you want to make?"
-        line="The Wizard sets up the board and the pieces."
-        hint="Chess with..."
-        ideas={ideas} onWish={(t) => void make(t)} busy={busy} said={said} price={price(!tried, false)}
-      />}
-      {busy && <p role="status" className="px-1 text-sm text-muted-foreground">The Wizard is setting up the board. This can take half a minute.</p>}
-      {going.length > 0 && (
-        <ul className="divide-y rounded-xl border">
-          {going.map(([id, name]) => (
-            <li key={id} className="flex items-center">
-              <Link to="/make" search={{ template: id }} className="flex min-h-12 min-w-0 flex-1 items-center rounded-xl px-3 text-[0.95rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className="truncate">Carry on: <span className="font-semibold">{name}</span></span></Link>
-              <button type="button" aria-label={`Delete ${name}`} onClick={() => void remove(id, name)} className="flex h-11 w-11 cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
-            </li>
-          ))}
-        </ul>
+    <div className="space-y-3">
+      {way === "hand" ? <><Templates /><WizardRow makes="game" onPick={() => setWay("wizard")} /></> : (
+        <>
+          <div className="pt-1"><WizardCard
+            makes="game"
+            title="What game do you want to make?"
+            line="The Wizard sets up the board and the pieces."
+            hint="Chess with..."
+            ideas={ideas} onWish={(t) => void make(t)} busy={busy} said={said} price={price(!tried, false)}
+          /></div>
+          {!busy && <button type="button" onClick={() => setWay("hand")} className="act mx-auto flex underline underline-offset-4">Start from a board instead</button>}
+        </>
       )}
+      {busy && <p role="status" className="px-1 text-sm text-muted-foreground">The Wizard is setting up the board. This can take half a minute.</p>}
       {gate !== null && (
         <AccountSheet again onClose={() => setGate(null)} onGo={(how) => { rememberThen(gate, "games"); void navigate(how === "new" ? signUpTo() : signInTo()); }} />
       )}
-    </section>
+    </div>
   );
 }

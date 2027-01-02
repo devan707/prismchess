@@ -1,5 +1,5 @@
 import { isTrain } from "@/game/big";
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -40,6 +40,7 @@ import { playerNote } from "@/lib/picture-verdict";
 import { getAccountUser } from "@/lib/guest";
 import { dropDrawn, keepDrawn, loadDrawn, withDrawn } from "@/lib/drawn-pictures";
 import { did } from "@/lib/levels";
+import { FROM_NOTHING } from "@/lib/piece-start";
 import { dropPieceDraft, loadPieceDraft, pictureToText, rememberThen, savePieceDraft, setWizardTried, takeThen, textToPicture, wizardTried, type PieceDraft, type PieceFields } from "@/lib/piece-draft";
 import { savePiece, updatePiece } from "@/lib/piece-builder.functions";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
@@ -57,7 +58,7 @@ import { ChestButton, useChest } from "./maker/Chest";
 import { Drawing } from "./maker/Drawing";
 import { settleLost } from "./maker/usePaidDrawing";
 import type { OwnPieces } from "./maker/PieceChoice";
-import { AbilityCard, CARD, KindPicker, QUIET, Squares, UNDER_BOARD, Way } from "./maker/Sentence";
+import { AbilityCard, BOARD_WIDTH, CARD, KindPicker, QUIET, Squares, UNDER_BOARD, Way } from "./maker/Sentence";
 import { SceneBoard } from "./maker/SceneBoard";
 import { AbilityAskPair } from "./maker/AbilityAsk";
 import { useSomethingNew } from "./maker/SomethingNew";
@@ -89,6 +90,9 @@ interface Props {
   /** Which way they make it, by hand or with the Wizard. The page keeps it, so its back button works. */
   way?: MakeWay;
   onWay?: (way: MakeWay | undefined, replace?: boolean) => void;
+  /** Picked on Create: the piece a new one starts from, or `FROM_NOTHING`. `onStarted` says it has been used. */
+  start?: string;
+  onStarted?: () => void;
 }
 
 /** Where the page keeps "Start over", at the end of its top bar. */
@@ -133,12 +137,17 @@ export function PieceBuilderForm(props: Props) {
   const [round, setRound] = useState(0);
   /** What was left the last time has been looked for. Before that, the empty form is only there for a moment. */
   const [ready, setReady] = useState(false);
+  const asked = useRef(false);
   useEffect(() => {
     const left = key ? loadPieceDraft(key) : null;
     setDraft(left);
     setReady(true);
-    // They come from Create with words for a new piece, and one they didn't finish is still here.
-    if (left && key === "new" && wordsFor("piece")) void startOver("Start a new piece?", "The one you didn't finish goes away").then((yes) => { if (!yes) dropWords("piece"); });
+    // They come from Create with words for a new piece or one to start from, and one they didn't finish is still here.
+    if (left?.lines.length && key === "new" && !asked.current && (wordsFor("piece") || props.start)) {
+      // Once: a second question would answer the first one with no.
+      asked.current = true;
+      void startOver("Start a new piece?", "The one you didn't finish goes away").then((yes) => { if (!yes) { dropWords("piece"); props.onStarted?.(); } });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const startOver = async (title = "Start over?", line = "What you changed here goes away") => {
@@ -147,7 +156,8 @@ export function PieceBuilderForm(props: Props) {
     if (key) { dropPieceDraft(key); void dropDrawn(key); }
     setDraft(null);
     setRound((n) => n + 1);
-    props.onWay?.(undefined, true);
+    // With a piece to start from, they know how they make it.
+    if (!props.start) props.onWay?.(undefined, true);
     window.scrollTo({ top: 0 });
     return true;
   };
@@ -163,7 +173,7 @@ interface FormProps extends Props {
   onDone: () => void;
 }
 
-function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, draft, ready, onStartOver, onDone }: FormProps) {
+function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onStarted, draftKey, draft, ready, onStartOver, onDone }: FormProps) {
   const navigate = useNavigate();
   const isEdit = !!initial;
   const seed = initial ?? template;
@@ -301,7 +311,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   const [asked, setAsked] = useState(false);
   /** Building by hand, and they want his help. */
   const [calling, setCalling] = useState(false);
-  const top = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLDivElement>(null), pinned = useRef<HTMLDivElement>(null);
   /** His answer is at the top, on the page and inside a game. */
   const toTop = () => requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
   const [ideas, setIdeas] = useState<ReturnType<typeof freshIdeas>>([]);
@@ -322,12 +332,33 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   const [drawBusy, setDrawBusy] = useState(false);
   // The ones that are paid for and not used yet.
   useEffect(() => { if (draftKey) void loadDrawn(draftKey).then((all) => { if (all.length) { setDrawings((was) => (was.length ? was : all)); } }); }, [draftKey]);
-  /** Brings it into view. Something tall shows from its top. */
+  /** Brings something new into view. What can be seen well enough already stays where it is. */
   const show = (what: string) => requestAnimationFrame(() => {
     const it = document.querySelector(what);
-    it?.scrollIntoView({ block: it.getBoundingClientRect().height > window.innerHeight * 0.45 ? "start" : "nearest", behavior: "smooth" });
+    if (!it) return;
+    const { top: from, bottom: to } = it.getBoundingClientRect(), wide = matchMedia("(min-width: 1024px)").matches;
+    const ceiling = wide ? 80 : pinned.current?.getBoundingClientRect().bottom ?? 56, floor = window.innerHeight - (wide ? 0 : 60);
+    if (from >= ceiling && (to <= floor || from <= (ceiling + floor) / 2)) return;
+    it.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   });
-  const openAt = (i: number, part: string | null) => { setOpen(part === null ? null : { i, part }); setAdding(false); setAddingWay(false); if (part !== null) show("[data-open]"); };
+  /** A card that opens or closes stays under the thumb, whatever that does to the ones above it. */
+  const hold = useRef<{ i: number; edge: "top" | "bottom"; at: number } | null>(null);
+  const cardAt = (i: number) => top.current?.querySelector(`[data-then="word:${i}"]`);
+  useLayoutEffect(() => {
+    const was = hold.current, card = was && cardAt(was.i);
+    hold.current = null;
+    if (!was || !card) return;
+    const moved = card.getBoundingClientRect()[was.edge] - was.at;
+    if (Math.abs(moved) > 1) scrollerOf(card).scrollBy({ top: moved, behavior: "instant" });
+  });
+  const openAt = (i: number, part: string | null) => {
+    // "Done" is at the end of a way to move, so that's the edge that stays.
+    const edge = part === null && lines[i] && isWay(lines[i]) ? "bottom" : "top", at = cardAt(i)?.getBoundingClientRect()[edge];
+    if (at !== undefined) hold.current = { i, edge, at };
+    setOpen(part === null ? null : { i, part });
+    setAdding(false);
+    setAddingWay(false);
+  };
   /** Changed by hand, so what the Wizard said last isn't about this any more. What he still asks may be. */
   const change = (next: Line[]) => {
     const left = asks.filter((a) => answered(next, a.answers[a.pick]));
@@ -570,9 +601,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     const wrong = problem ?? (iconMode === "upload" && !picture ? "Add your picture, or pick a look from the gallery." : null);
     if (wrong) { toast.error(wrong); return; }
     if (!name.trim()) {
-      const box = document.getElementById("piece-name");
-      box?.scrollIntoView({ block: "center" });
-      box?.focus();
+      document.getElementById("piece-name")?.focus({ preventScroll: true });
       toast.message("Give it a name first.");
       return;
     }
@@ -709,6 +738,15 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
+  // They picked a piece to start from on Create.
+  useEffect(() => {
+    if (!ready || !start || begun || onUse) return;
+    if (start === FROM_NOTHING) setUnlike(true);
+    else if (START_WAYS[start] || OUR_LINES[start]) void startFrom(start);
+    onStarted?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, start]);
+
   // ── The page ──
   const bar = useBar();
   const startRow = (pick: (from: string) => void, on?: string, fresh = true) => (
@@ -719,7 +757,8 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           {called}
         </button>
       ))}
-      {fresh && <button type="button" aria-expanded={showOurs} aria-pressed={!!on && !!OUR_LINES[on]} onClick={() => setShowOurs((x) => !x)} className="pick col-span-6 mt-0.5 text-[0.95rem]">{on && OUR_LINES[on] ? `Our ${PIECE_LIBRARY[on].name}` : "One of our own pieces"} <ChevronDown aria-hidden className={cn("h-4 w-4 text-muted-foreground transition-transform", showOurs && "rotate-180")} /></button>}
+      {fresh && <button type="button" aria-expanded={showOurs} aria-pressed={!!on && !!OUR_LINES[on]} onClick={() => setShowOurs((x) => !x)} className="pick col-span-3 px-1.5">{on && OUR_LINES[on] ? `Our ${PIECE_LIBRARY[on].name}` : "Our own pieces"} <ChevronDown aria-hidden className={cn("h-4 w-4 text-muted-foreground transition-transform", showOurs && "rotate-180")} /></button>}
+      {fresh && <button type="button" aria-pressed={on === SCRATCH} onClick={() => pick(SCRATCH)} className="pick col-span-3 px-1.5">Nothing like these</button>}
       {fresh && showOurs && (
         <div role="group" aria-label="Our own pieces" className="col-span-6 grid grid-cols-5 gap-1.5">
           {Object.keys(OUR_LINES).map((p) => (
@@ -731,7 +770,6 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           <p className="col-span-5 text-sm text-muted-foreground">Your piece starts with everything it can do. Change anything next.</p>
         </div>
       )}
-      {fresh && <button type="button" aria-pressed={on === SCRATCH} onClick={() => pick(SCRATCH)} className="pick col-span-6 mt-0.5 text-[0.95rem]">Nothing like these</button>}
     </div>
   );
   const startHeading = (
@@ -741,7 +779,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     : said?.fix ? FIX_FREE : chest ? <AskPrice chest={chest} change={begun} /> : undefined;
   /** With no way to move yet, how far it goes is the first thing to say. */
   const howFar = (
-    <section data-how-far className={cn(CARD, "scroll-mb-24 space-y-2.5 pb-3.5")}>
+    <section data-how-far className={cn(CARD, "scroll-mt-24 space-y-2.5 pb-3.5")}>
       <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> How far does it move?</h2>
       <Squares ask="How far does it move?" value="" onChange={firstWay} />
     </section>
@@ -755,7 +793,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       {!onUse && !way ? (
         <>
           <h2 className="font-display text-[1.35rem] font-bold leading-tight">How do you want to make it?</h2>
-          <TwoWays makes="piece" label="How do you want to make it?" onPick={(w) => { onWay?.(w); window.scrollTo({ top: 0 }); }} />
+          <TwoWays label="How do you want to make it?" onPick={(w) => { onWay?.(w); window.scrollTo({ top: 0 }); }} />
         </>
       ) : way === "wizard" && !onUse ? (
         <WizardCard makes="piece" ideas={ideas} onWish={(t) => void wish(t)} busy={busy} said={said} price={price} />
@@ -815,17 +853,24 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     /></div>
   );
   return (
-    <div ref={top} className="scroll-mt-40 lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+    <div ref={top} className="scroll-mt-40 [overflow-anchor:none] lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-8">
       {bar && !onUse && createPortal(<div className="flex items-center">{chestButton}<Button type="button" size="sm" variant="ghost" className="h-11 underline underline-offset-4" onClick={() => void onStartOver()}>Start over</Button></div>, bar)}
       <div className="contents" onMouseDownCapture={stop} onClickCapture={stop}>
       {/* The board stays in view while the settings change. */}
-      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-3 -mt-4 mb-3 flex gap-3.5 border-b bg-background/85 px-3 py-3 backdrop-blur-xl sm:-mx-4 sm:px-4 lg:top-20 lg:mx-0 lg:mt-0 lg:block lg:space-y-3 lg:rounded-lg lg:border lg:p-4">
-        <div data-then={locked ? "try" : undefined} className="w-[min(60%,34dvh,17rem)] shrink-0 lg:w-full"><SceneBoard def={def} lines={lines} open={open?.i ?? null} /></div>
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p className="line-clamp-3 font-display text-lg font-bold leading-tight [overflow-wrap:anywhere]">{name.trim() || "No name yet"}</p>
-          <p className="text-sm text-muted-foreground">Worth about {worth}</p>
-          {!onUse && <Button type="button" data-then="look" variant="outline" className="mt-auto h-11 w-full px-1 text-[0.95rem] lg:mt-3" onClick={() => setSheet("look")}>Pick a look</Button>}
-          <Button type="button" data-then="try" variant="secondary" className={cn("h-12 w-full px-2 text-[0.95rem] font-semibold", onUse && "mt-auto lg:mt-3")} disabled={!!problem} onClick={() => setSheet("try")}><Play /> Try it</Button>
+      <div ref={pinned} className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-3 -mt-4 mb-3 flex gap-3.5 border-b bg-background/85 px-3 py-3 backdrop-blur-xl sm:-mx-4 sm:px-4 lg:top-20 lg:mx-0 lg:mt-0 lg:block lg:space-y-3 lg:rounded-lg lg:border lg:p-4">
+        <div data-then={locked ? "try" : undefined} className={cn(BOARD_WIDTH, "shrink-0 self-start lg:w-full")}><SceneBoard def={def} lines={lines} open={open?.i ?? null} /></div>
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 lg:gap-3">
+          <div>
+            <Input id="piece-name" value={name} onChange={(e) => set({ name: e.target.value })} aria-label="Name" placeholder="Name it" maxLength={60} autoComplete="off" className="h-11 px-2.5 text-base font-semibold md:text-base" />
+            <p className="mt-1 px-0.5 text-sm text-muted-foreground">Worth about {worth}</p>
+          </div>
+          <div className="space-y-2">
+            <div className="flex gap-2">
+              {!onUse && <Button type="button" data-then="look" variant="outline" aria-label="Pick a look" className="h-11 min-w-0 flex-1 gap-1.5 px-1" onClick={() => setSheet("look")}><span aria-hidden className="text-[1.35rem]"><PieceById id={def.id} color="w" def={def} /></span> Look</Button>}
+              <Button type="button" data-then="try" variant="outline" aria-label="Try it" className="h-11 min-w-0 flex-1 gap-1 px-1" disabled={!!problem} onClick={() => setSheet("try")}><Play /> Try</Button>
+            </div>
+            <Button type="button" data-then="save" className="h-11 w-full px-1 font-bold" disabled={saving} onClick={askSave}>{saving ? "Saving…" : onUse ? "Put it in my game" : "Save"}</Button>
+          </div>
         </div>
       </div>
 
@@ -863,11 +908,11 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
 
         {!structure && !ways.length && howFar}
         {!structure && ways.length > 0 && (
-          <section data-open={(open && ways.includes(open.i)) || undefined} className={cn(CARD, UNDER_BOARD, open && ways.includes(open.i) && "prism-edge")}>
+          <section className={cn(CARD, open && ways.includes(open.i) && "prism-edge")}>
             <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> {withHim ? "How it moves" : "Set how it moves"}</h2>
             <div className="divide-y [&>*]:py-1.5">
               {ways.map((i) => (
-                <div key={i} data-then={`word:${i}`}><Way
+                <div key={i} data-then={`word:${i}`} data-open={open?.i === i || undefined} className={UNDER_BOARD}><Way
                   line={lines[i]}
                   open={open?.i === i}
                   part={open?.i === i ? open.part : null}
@@ -881,13 +926,13 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
               ))}
             </div>
             {addingWay ? (
-              <div className="mt-2 space-y-2 border-t pt-3">
+              <div id="more-ways" className={cn(UNDER_BOARD, "mt-2 space-y-2 border-t pt-3")}>
                 <h3 className="font-sans text-sm font-semibold tracking-normal">It also moves like a</h3>
                 {startRow((p) => { addWay(START_WAYS[p]); }, undefined, false)}
                 <button type="button" className={QUIET} onClick={() => { const at = addWay([newLine("own", { far: "2" })]); setOpen({ i: at, part: "far" }); show("[data-open]"); }}>Something else</button>
               </div>
             ) : ways.length < MAX_WAYS && (
-              <button type="button" data-then="way" className={cn(QUIET, "no-underline")} onClick={() => { setAddingWay(true); setAdding(false); setOpen(null); }}><Plus className="h-4 w-4" /> Add another way to move</button>
+              <button type="button" data-then="way" className={cn(QUIET, "no-underline")} onClick={() => { setAddingWay(true); setAdding(false); setOpen(null); show("#more-ways"); }}><Plus className="h-4 w-4" /> Add another way to move</button>
             )}
           </section>
         )}
@@ -915,15 +960,6 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         ))}
 
         {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
-
-        <div className="flex items-stretch gap-2.5">
-          {!onUse && (
-            <button type="button" data-then="look" aria-label="Pick a look" onClick={() => setSheet("look")} className="flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-md border border-input bg-piece-tile text-[2.1rem] transition hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <PieceById id={def.id} color="w" def={def} />
-            </button>
-          )}
-          <Input id="piece-name" value={name} onChange={(e) => set({ name: e.target.value })} aria-label="Name" placeholder="Name it" maxLength={60} autoComplete="off" className="h-14 text-base font-semibold md:text-base" />
-        </div>
 
         <details className="group rounded-lg border" open={more} onToggle={(e) => setMore(e.currentTarget.open)}>
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-3.5 text-[0.95rem] font-medium [&::-webkit-details-marker]:hidden">
@@ -954,11 +990,6 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
             {!onUse && somethingNew.box}
           </div>
         </details>
-
-        {/* On a phone the board stays in view, so this one waits at the end. */}
-        <div className="z-20 pt-1 lg:sticky lg:bottom-4">
-          <Button type="button" data-then="save" className="h-[3.25rem] w-full text-base font-bold shadow-lg" disabled={saving} onClick={askSave}>{saving ? "Saving…" : onUse ? "Put it in my game" : "Save"}</Button>
-        </div>
       </div>
       </div>
       {account}
@@ -1047,6 +1078,12 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       </Sheet>
     </div>
   );
+}
+
+/** What scrolls around it: the page, or the full screen it's in when it's made inside a game. */
+function scrollerOf(el: Element): Element | Window {
+  for (let at = el.parentElement; at; at = at.parentElement) if (at.scrollHeight > at.clientHeight && /auto|scroll/.test(getComputedStyle(at).overflowY) && at !== document.body && at !== document.documentElement) return at;
+  return window;
 }
 
 /** The place in the page's top bar, once it's there. */

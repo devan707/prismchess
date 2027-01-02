@@ -42,11 +42,13 @@ interface AppShellProps {
   /** A page inside a tab: a back arrow and the title replace the logo. The value
    *  is where the arrow goes when there is nothing to go back to. */
   back?: string;
+  /** Something small at the right end of a tab page's title, such as the chest on Create. */
+  aside?: ReactNode;
   /** One plain sentence under the title. */
   intro?: ReactNode;
   /** Buttons at the right end of the bar, on a page with `back`. */
   actions?: ReactNode;
-  /** Something that only this tab page needs in its top bar, such as the chest on Create. */
+  /** Something that only this tab page needs in its top bar. */
   tools?: ReactNode;
   width?: keyof typeof WIDTHS;
   /** The dark and light switch in the top bar. Home has it; the full choice is on More and the profile. */
@@ -59,7 +61,7 @@ interface AppShellProps {
 
 /** The frame around every screen except a running game: a bar at the top, the
  *  page, and the four tabs. */
-export function AppShell({ children, title, back, intro, actions, tools, width = "normal", themeSwitch = false, prompts = !back, className }: AppShellProps) {
+export function AppShell({ children, title, back, aside, intro, actions, tools, width = "normal", themeSwitch = false, prompts = !back, className }: AppShellProps) {
   const max = WIDTHS[width];
   // The editors fill the screen, so their name stays in the bar.
   const named = !!back && !!title && width !== "full";
@@ -102,7 +104,12 @@ export function AppShell({ children, title, back, intro, actions, tools, width =
             <h1 className="title-page min-w-0 [overflow-wrap:anywhere]">{title}</h1>
           </div>
         )}
-        {title && !back && <h1 className={cn("title-page", intro ? "mb-1" : "mb-4")}>{title}</h1>}
+        {title && !back && (
+          <div className={cn("flex items-center justify-between gap-3", aside && "min-h-11", intro ? "mb-1" : aside ? "mb-3" : "mb-4")}>
+            <h1 className="title-page min-w-0">{title}</h1>
+            {aside}
+          </div>
+        )}
         {intro && <p className="mb-4 px-1 text-sm text-muted-foreground">{intro}</p>}
         {children}
       </main>
