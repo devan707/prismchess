@@ -55,6 +55,12 @@ export function unfinishedWork(): SandboxWork | null {
   return w && isUnfinished(w) ? w : null;
 }
 
+/** Forgets it. */
+export function dropWork() {
+  try { sessionStorage.removeItem(KEY); } catch { /* private mode */ }
+  try { localStorage.removeItem(KEY); } catch { /* private mode */ }
+}
+
 /** A piece that was just made joins the game that is open or unfinished, or a fresh board. */
 export function addPieceToWork(def: PieceDef, fresh: boolean) {
   const open = fresh ? unfinishedWork() : loadWork();

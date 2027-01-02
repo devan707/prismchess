@@ -150,22 +150,23 @@ export function PieceBuilderForm(props: Props) {
     const left = key ? loadPieceDraft(key) : null;
     setDraft(left);
     setReady(true);
-    // They come from Create with words for a new piece or one to start from, and one they didn't finish is still here.
-    if (left?.lines.length && key === "new" && !asked.current && (wordsFor("piece") || props.start)) {
+    // They come for the Wizard, with words for a new piece or with one to start from, and one they didn't finish is still here.
+    const wizard = props.way === "wizard";
+    if (left?.lines.length && key === "new" && !asked.current && (wizard || wordsFor("piece") || props.start)) {
       // Once: a second question would answer the first one with no.
       asked.current = true;
-      void startOver("Start a new piece?", "The one you didn't finish goes away").then((yes) => { if (!yes) { dropWords("piece"); props.onStarted?.(); } });
+      void startOver("Start a new piece?", "The one you didn't finish goes away", wizard ? "wizard" : undefined).then((yes) => { if (!yes) { dropWords("piece"); props.onStarted?.(); } });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  const startOver = async (title = "Start over?", line = "What you changed here goes away") => {
+  const startOver = async (title = "Start over?", line = "What you changed here goes away", next?: MakeWay) => {
     const drawn = key ? (await loadDrawn(key)).length : 0;
     if (!(await ask({ title, line: `${line}${drawn ? ", and so do the pictures the Wizard drew for it" : ""}. A piece you saved stays as it is.`, yes: title.replace("?", ""), danger: true }))) return false;
     if (key) { dropPieceDraft(key); void dropDrawn(key); }
     setDraft(null);
     setRound((n) => n + 1);
     // With a piece to start from, they know how they make it.
-    if (!props.start) props.onWay?.(undefined, true);
+    if (!props.start) props.onWay?.(next, true);
     window.scrollTo({ top: 0 });
     return true;
   };
@@ -795,6 +796,14 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
     if (ready && !begun && !onUse && wordsFor("piece")) onWay?.("wizard", true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
+
+  // Once he has made it, it's a piece like any other. Coming back to this address later doesn't ask him for a new one.
+  const wasBegun = useRef(begun);
+  useEffect(() => {
+    if (begun && !wasBegun.current && way === "wizard") onWay?.("hand", true);
+    wasBegun.current = begun;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [begun, way]);
 
   const beginning = useRef(false);
   // A new piece made by hand is there from the first look: the one they picked on Create, or one that goes a square

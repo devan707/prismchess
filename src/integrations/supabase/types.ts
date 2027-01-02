@@ -216,6 +216,7 @@ export type Database = {
           kind: string
           pictures: NonNullable<Json>
           pinned: boolean
+          publish_at: string | null
           published_at: string
           title: string
           to_forum: boolean
@@ -234,6 +235,7 @@ export type Database = {
           kind?: string
           pictures?: NonNullable<Json>
           pinned?: boolean
+          publish_at?: string | null
           published_at?: string
           title: string
           to_forum?: boolean
@@ -251,6 +253,7 @@ export type Database = {
           kind?: string
           pictures?: NonNullable<Json>
           pinned?: boolean
+          publish_at?: string | null
           published_at?: string
           title?: string
           to_forum?: boolean
@@ -3292,10 +3295,23 @@ export type Database = {
         }[]
       }
       forum_author_name: { Args: { _id: string }; Returns: string }
+      forum_last_replies: {
+        Args: { _ids: string[] }
+        Returns: {
+          author_id: string
+          created_at: string
+          topic_id: string
+        }[]
+      }
       forum_post_reported: {
         Args: { _id: string; _type: string }
         Returns: boolean
       }
+      forum_section: {
+        Args: { _board: boolean; _category: string }
+        Returns: string
+      }
+      forum_sections: { Args: Record<PropertyKey, never>; Returns: Json }
       friend_played: { Args: { _user: string }; Returns: undefined }
       full_by: { Args: { _user: string }; Returns: string }
       get_my_profile: {
@@ -3471,6 +3487,16 @@ export type Database = {
           points: number
         }[]
       }
+      public_forum_threads: {
+        Args: {
+          _find?: string
+          _limit?: number
+          _offset?: number
+          _section?: string
+          _sort?: string
+        }
+        Returns: Json
+      }
       public_forum_topic: { Args: { _id: string }; Returns: Json }
       public_forum_topics: {
         Args: { _category?: string; _limit?: number; _offset?: number }
@@ -3479,6 +3505,10 @@ export type Database = {
       publish_covered_game: {
         Args: { _game: string; _user: string }
         Returns: Json
+      }
+      publish_due_announcements: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       put_in_community_chest: {
         Args: { _shards: number; _user: string }

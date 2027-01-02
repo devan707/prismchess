@@ -7,7 +7,6 @@ import { createReply, deletePost, editPost, getTopic, preview, readTopic, type F
 import { adminDeleteForumReply, adminDeleteForumTopic } from "@/lib/admin.functions";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AdminMenu } from "@/components/admin/AdminMenu";
-import { AppShell } from "@/components/shell/AppShell";
 import { changeKept, forgetFeed } from "@/components/community/feed-store";
 import { PostFoot, WithPost } from "@/components/community/PostCard";
 import { PostPictures, PostVideoPlayer } from "@/components/community/PostMedia";
@@ -27,9 +26,12 @@ import { postPictures, videoIn } from "@/lib/post-media";
 import { PostBody } from "@/components/announcements/PostBody";
 import { HiddenNote } from "@/components/HiddenNote";
 
+import { ForumShell } from "@/components/forum/ForumShell";
 import { OutsideGame } from "@/components/forum/OutsideGame";
 import { ShowcaseChips, ShowcaseFacts, ShowcaseTools, TestQuestion } from "@/components/forum/Showcase";
+import { sectionLabel, sectionOf, type ForumSection } from "@/lib/forum-sections";
 import { playableHere } from "@/lib/showcase";
+import { when } from "@/lib/when";
 
 export const Route = createFileRoute("/forum/$topicId")({
   // As on the list: only the first page someone opens comes with its topic.
@@ -61,17 +63,19 @@ export const Route = createFileRoute("/forum/$topicId")({
 
 function TopicPage() {
   const { topicId } = Route.useParams();
+  const first = Route.useLoaderData()?.page ?? null;
+  const [section, setSection] = useState<ForumSection | undefined>(first ? sectionOf(first.topic) : undefined);
   return (
-    <AppShell title="Forum" back="/forum">
-      <Topic key={topicId} topicId={topicId} first={Route.useLoaderData()?.page ?? null} />
-    </AppShell>
+    <ForumShell back here={section}>
+      <Topic key={topicId} topicId={topicId} first={first} onTopic={setSection} />
+    </ForumShell>
   );
 }
 
 type TopicData = ForumTopicPage;
 type Kind = "topic" | "reply";
 
-function Topic({ topicId, first }: { topicId: string; first: TopicData | null }) {
+function Topic({ topicId, first, onTopic }: { topicId: string; first: TopicData | null; /** Says which topic the thread is in. */ onTopic: (s: ForumSection) => void }) {
   const navigate = useNavigate();
   const viewer = useForumViewer();
   const canPost = viewer === "player";
@@ -97,12 +101,12 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
     try {
       const res = await (canPost ? fetchAsPlayer : fetchAsVisitor)({ data: { topicId } });
       setProblem(null);
-      if (res) setData(res);
+      if (res) { setData(res); onTopic(sectionOf(res.topic)); }
       else setGone(true);
     } catch (e) {
-      setProblem(errorText(e, "Couldn't load this topic."));
+      setProblem(errorText(e, "Couldn't load this thread."));
     }
-  }, [canPost, fetchAsPlayer, fetchAsVisitor, topicId]);
+  }, [canPost, fetchAsPlayer, fetchAsVisitor, topicId, onTopic]);
   const ready = !!first && !canPost;
   useEffect(() => { if (viewer && !ready) void load(); }, [viewer, ready, load]);
 
@@ -123,7 +127,7 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
 
   const onDelete = async (type: Kind, id: string) => {
     const sure = await ask({
-      title: type === "topic" ? "Delete your topic?" : "Delete your reply?",
+      title: type === "topic" ? "Delete your thread?" : "Delete your reply?",
       line: type === "topic" ? "Its replies go too. This can't be undone." : "This can't be undone.",
       yes: "Delete",
       danger: true,
@@ -160,14 +164,14 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
 
   if (gone) {
     return (
-      <EmptyState art="lost" title="This topic isn't here" line="It may have been deleted.">
-        <Button asChild variant="outline"><Link to="/forum">See all topics</Link></Button>
+      <EmptyState art="lost" title="This thread isn't here" line="It may have been deleted.">
+        <Button asChild variant="outline"><Link to="/forum">See all threads</Link></Button>
       </EmptyState>
     );
   }
   if (!data) {
     return problem ? (
-      <EmptyState art="offline" title="Couldn't load this topic" line={problem}>
+      <EmptyState art="offline" title="Couldn't load this thread" line={problem}>
         <Button variant="outline" onClick={() => void load()}>Try again</Button>
       </EmptyState>
     ) : <Loading rows={2} />;
@@ -179,15 +183,28 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
   const onBlocked = () => { forgetFeed(); void load(); };
   const playable = playableHere(topic);
   const mine = !!me && me.id === topic.author_id;
+  const section = sectionOf(topic);
   const outside = topic.stage === "elsewhere" || topic.stage === "idea";
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-5 lg:mx-0 lg:max-w-3xl">
+      <header className="flex items-start justify-between gap-3 px-1">
+        <div className="min-w-0">
+          <h2 className="break-words font-display text-2xl font-bold leading-tight">{topic.title}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            <Link to="/forum" search={{ section: section }} className="font-medium text-foreground underline-offset-4 hover:underline">{sectionLabel(section)}</Link>
+            {" · "}{replies.length === 0 ? "No replies yet" : `${replies.length} ${replies.length === 1 ? "reply" : "replies"}, the last ${when(replies[replies.length - 1]!.created_at)}`}
+          </p>
+        </div>
+        {viewer && (canPost
+          ? <Button variant="secondary" className="shrink-0" onClick={() => document.getElementById("reply")?.focus()}>Reply</Button>
+          : <Button asChild variant="secondary" className="shrink-0"><Link to={joinPath(viewer) as never} search={{ redirect: `/forum/${topicId}` } as never}>Reply</Link></Button>)}
+      </header>
       <article className="prism-panel rounded-xl border">
         <div className="flex items-start gap-1 pl-3 pr-1 pt-2.5">
           <div className="min-w-0 flex-1"><Byline author={topic.author} at={topic.created_at} edited={!!topic.edited_at} /></div>
           {canPost && !mine && (
-            <AdminMenu show={isModOrAdmin} actions={[{ label: "Delete topic", destructive: true, confirm: "Delete this topic and all its replies?", onClick: async () => { await staffDelTopic({ data: { topicId } }); forgetFeed(); void navigate({ to: "/forum" }); } }]} />
+            <AdminMenu show={isModOrAdmin} actions={[{ label: "Delete thread", destructive: true, confirm: "Delete this thread and all its replies?", onClick: async () => { await staffDelTopic({ data: { topicId } }); forgetFeed(); void navigate({ to: "/forum" }); } }]} />
           )}
           {canPost && (
             <span className="-mt-1.5">
@@ -198,10 +215,9 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
         <div className="px-3 pt-3">
           <TopicLabels kind={topic.update_kind} featured={topic.is_featured} />
           <ShowcaseChips stage={topic.stage} playable={playable} test_question={topic.test_question} />
-          <h2 className="break-words font-display text-2xl font-bold leading-tight">{topic.title}</h2>
           {editing === topic.id
             ? <EditBox body={topic.body} onSave={async (t) => { await onEdit("topic", topic.id, t); }} onCancel={() => setEditing(null)} />
-            : words && <div className="mt-3 break-words"><PostBody body={words} pictures={topic.pictures} links={!!topic.update_kind} /></div>}
+            : words && <div className="break-words"><PostBody body={words} pictures={topic.pictures} links={!!topic.update_kind} /></div>}
           {video && <div className="mt-4"><PostVideoPlayer video={video} /></div>}
           {postPictures(topic.pictures).length > 0 && <div className="mt-4"><PostPictures pictures={topic.pictures} /></div>}
           {!outside && (topic.board || topic.shared || topic.shared_design || topic.shared_design_name) && (

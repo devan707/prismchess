@@ -10,7 +10,8 @@ import { isNpc, NPCS } from "@/lib/npcs";
 import { MOST_POST_PICTURES } from "@/lib/post-media";
 import { withoutBlocked } from "@/lib/reply-tree";
 import { outsideLink } from "@/lib/outside-link";
-import { playableHere } from "@/lib/showcase";
+import { sectionOf, type SectionCounts } from "@/lib/forum-sections";
+import type { Thumb } from "@/lib/forum-thumbs.server";
 import { PLAYER_SECTIONS, SHOWCASE_CATEGORY, UPDATES_CATEGORY } from "@/lib/updates";
 import type { SharedCard } from "@/lib/shared-cards.server";
 import type { Database } from "@/integrations/supabase/types";
@@ -31,10 +32,6 @@ const Shared = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("builtin"), id: z.string().regex(/^[a-z0-9-]{1,60}$/) }),
 ]);
 const sharedColumn = (s?: z.infer<typeof Shared>) => (s ? { [`shared_${s.kind}_id`]: s.id } : {}) as { shared_game_id?: string };
-const oursByName = async () => {
-  const { oursOf } = await import("@/lib/ours");
-  return (id?: string | null) => oursOf(id)?.name ?? null;
-};
 
 export interface ForumAuthor {
   /** Null for a visitor, who sees only the name. */
@@ -94,54 +91,83 @@ async function myReactions(ctx: Ctx, topicId: string, replyIds: string[]): Promi
 
 const ListInput = (input: unknown) =>
   z
-    .object({ category: z.string().min(1).max(40).optional(), page: z.number().int().min(0).max(500).optional() })
+    .object({ section: z.string().min(1).max(40).optional(), find: z.string().trim().max(80).optional(), sort: z.enum(["active", "new", "replies", "open"]).optional(), page: z.number().int().min(0).max(500).optional() })
     .optional()
     .parse(input) ?? {};
 
-export const listTopics = createServerFn({ method: "GET" })
+/** One line in the list of threads. */
+export interface ForumThread {
+  id: string;
+  title: string;
+  section: string;
+  author: ForumAuthor | null;
+  /** Null for a visitor. */
+  author_id: string | null;
+  reply_count: number;
+  like_count: number;
+  created_at: string;
+  last_activity_at: string;
+  last_reply: { name: string; at: string } | null;
+  is_pinned: boolean;
+  is_featured: boolean;
+  /** Reports or staff hid it. Only its author and staff get it at all. */
+  hidden: boolean;
+  /** Its maker looks for testers. */
+  tests: boolean;
+  thumb: Thumb | null;
+}
+export interface ForumThreadList { more: boolean; threads: ForumThread[] }
+
+export const listThreads = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator(ListInput)
-  .handler(async ({ data, context }) => {
-    const from = (data.page ?? 0) * TOPICS_PER_PAGE;
+  .handler(async ({ data, context }): Promise<ForumThreadList> => {
+    const from = (data.page ?? 0) * TOPICS_PER_PAGE, sort = data.sort ?? "active";
+    // Marks that mean something to the search itself can't be part of a word.
+    const words = (data.find ?? "").split(/\s+/).map((w) => w.replace(/[\\%_*"(),]/g, "")).filter(Boolean).slice(0, 6);
     let q = context.supabase
       .from("forum_topics")
-      .select("id, title, body, author_id, reply_count, like_count, last_activity_at, created_at, is_featured, is_pinned, is_announcement, category, stage, outside_url, made_by, missing_rule, test_question, adaptation_note, shared_game_id, update_kind, shared_design, shared_design_name, shared_piece_id, shared_builtin_id, board:shared_position->meta, shared_game:published_games!forum_topics_shared_game_id_fkey(name, is_hidden)")
-      .order("is_pinned", { ascending: false })
-      .order("last_activity_at", { ascending: false })
-      .order("id")
-      .range(from, from + TOPICS_PER_PAGE);
-    if (data.category === "showcase-here") q = q.eq("category", SHOWCASE_CATEGORY).or("shared_game_id.not.is.null,shared_piece_id.not.is.null,shared_builtin_id.not.is.null,shared_design_name.not.is.null");
-    else if (data.category === "showcase-test") q = q.eq("category", SHOWCASE_CATEGORY).not("test_question", "is", null);
-    else if (data.category) q = q.eq("category", data.category);
-    // News has its own section, so it never buries what players start.
-    else q = q.or(`category.is.null,category.neq.${UPDATES_CATEGORY}`);
-    const { data: rows, error } = await q;
+      .select("id, title, author_id, reply_count, like_count, last_activity_at, created_at, is_featured, is_pinned, is_hidden, category, test_question, pictures, shared_game_id, shared_piece_id, shared_builtin_id, board:shared_position->meta");
+    if (data.section === "showcase-here") q = q.eq("category", SHOWCASE_CATEGORY).or("shared_game_id.not.is.null,shared_piece_id.not.is.null,shared_builtin_id.not.is.null,shared_design_name.not.is.null");
+    else if (data.section === "showcase-test") q = q.eq("category", SHOWCASE_CATEGORY).not("test_question", "is", null);
+    else if (data.section === "general") q = q.is("category", null).is("shared_position", null);
+    else if (data.section === "moments") q = q.is("category", null).not("shared_position", "is", null);
+    else if (data.section) q = q.eq("category", data.section);
+    // News has its own topic, so it never buries what players start. Words are looked for in all of them.
+    else if (!words.length) q = q.or(`category.is.null,category.neq.${UPDATES_CATEGORY}`);
+    for (const w of words) q = q.or(`title.ilike."%${w}%",body.ilike."%${w}%"`);
+    if (sort === "open") q = q.eq("reply_count", 0);
+    if (sort === "active" && !words.length) q = q.order("is_pinned", { ascending: false });
+    if (sort === "replies") q = q.order("reply_count", { ascending: false });
+    const { data: rows, error } = await q.order(sort === "new" ? "created_at" : "last_activity_at", { ascending: false }).order("id").range(from, from + TOPICS_PER_PAGE);
     if (error) throw new Error(error.message);
-    // One row more than a page says whether there is another page.
-    const more = (rows ?? []).length > TOPICS_PER_PAGE;
     const blocked = await blockedBy(context);
-    const topics = (rows ?? []).slice(0, TOPICS_PER_PAGE).filter((t) => !blocked.has(t.author_id));
-    const authors = await authorsOf(context, topics.map((t) => t.author_id));
-    const { data: likes } = await context.supabase
-      .from("forum_likes")
-      .select("target_id")
-      .eq("user_id", context.userId)
-      .eq("target_type", "topic")
-      .in("target_id", topics.map((t) => t.id));
-    const liked = new Set((likes ?? []).map((l) => l.target_id));
-    const ours = await oursByName();
+    const seen = (rows ?? []).slice(0, TOPICS_PER_PAGE).filter((t) => !blocked.has(t.author_id));
+    const { data: lastRows } = seen.length ? await context.supabase.rpc("forum_last_replies", { _ids: seen.map((t) => t.id) }) : { data: [] };
+    const last = new Map((lastRows ?? []).filter((r) => !blocked.has(r.author_id)).map((r) => [r.topic_id, r]));
+    const { thumbsFor } = await import("./forum-thumbs.server");
+    const [authors, thumbOf] = await Promise.all([authorsOf(context, [...seen.map((t) => t.author_id), ...[...last.values()].map((r) => r.author_id)]), thumbsFor(seen)]);
     return {
-      more,
-      topics: topics.map(({ body, shared_game, board, ...t }) => ({
-        ...t,
-        shared_design_name: t.shared_design_name ?? (shared_game && !shared_game.is_hidden ? shared_game.name : ours(t.shared_builtin_id)) ?? (board as unknown as BoardMeta | null)?.name ?? null,
-        preview: preview(body),
-        playable: playableHere(t),
-        author: authors[t.author_id] ?? null,
-        liked_by_me: liked.has(t.id),
-      })),
+      // One row more than a page says whether there is another page.
+      more: (rows ?? []).length > TOPICS_PER_PAGE,
+      threads: seen.map((t) => {
+        const r = last.get(t.id);
+        return {
+          id: t.id, title: t.title, section: sectionOf(t), author: authors[t.author_id] ?? null, author_id: t.author_id,
+          reply_count: t.reply_count, like_count: t.like_count, created_at: t.created_at, last_activity_at: t.last_activity_at,
+          last_reply: r ? { name: authors[r.author_id]?.name ?? "Former player", at: r.created_at } : null,
+          is_pinned: t.is_pinned, is_featured: t.is_featured, hidden: t.is_hidden, tests: !!t.test_question, thumb: thumbOf(t),
+        };
+      }),
     };
   });
+
+/** How many threads each topic has. The same for everyone. */
+export const forumSections = createServerFn({ method: "GET" }).handler(async (): Promise<SectionCounts> => {
+  const { data, error } = await (await visitor()).rpc("forum_sections");
+  if (error) throw new Error(error.message);
+  return (data ?? {}) as SectionCounts;
+});
 
 export const getTopic = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -204,7 +230,6 @@ export const getTopic = createServerFn({ method: "GET" })
   });
 
 export type ForumTopicPage = NonNullable<Awaited<ReturnType<typeof getTopic>>>;
-export type ForumTopicList = Awaited<ReturnType<typeof listTopics>>;
 
 /** Someone without an account. The database picks what they may see. */
 async function visitor() {
@@ -230,26 +255,24 @@ async function byNpcs(topicIds: string[]): Promise<Set<string>> {
   return new Set((data ?? []).map((t) => t.id));
 }
 
-/** The forum as anyone can read it, in the same shape as `listTopics`. */
-export const readTopics = createServerFn({ method: "GET" })
+/** The list as anyone can read it, in the same shape as `listThreads`. */
+export const readThreads = createServerFn({ method: "GET" })
   .inputValidator(ListInput)
-  .handler(async ({ data }): Promise<ForumTopicList> => {
-    const { data: raw, error } = await (await visitor()).rpc("public_forum_topics", {
-      _category: data.category,
-      _offset: (data.page ?? 0) * TOPICS_PER_PAGE,
-      _limit: TOPICS_PER_PAGE + 1,
+  .handler(async ({ data }): Promise<ForumThreadList> => {
+    const { data: raw, error } = await (await visitor()).rpc("public_forum_threads", {
+      _section: data.section, _find: data.find, _sort: data.sort ?? "active",
+      _offset: (data.page ?? 0) * TOPICS_PER_PAGE, _limit: TOPICS_PER_PAGE + 1,
     });
     if (error) throw new Error(error.message);
-    const rows = (raw ?? []) as any[];
-    const [ours, npcs] = await Promise.all([oursByName(), byNpcs(rows.map((t) => t.id))]);
+    const rows = (raw ?? []) as any[], seen = rows.slice(0, TOPICS_PER_PAGE);
+    const { thumbsFor } = await import("./forum-thumbs.server");
+    const [npcs, thumbOf] = await Promise.all([byNpcs(seen.map((t) => t.id)), thumbsFor(seen)]);
     return {
       more: rows.length > TOPICS_PER_PAGE,
-      topics: rows.slice(0, TOPICS_PER_PAGE).map(({ body, author_name, ...t }) => ({
-        ...t,
-        shared_design_name: t.shared_design_name ?? ours(t.shared_builtin_id),
-        preview: preview(body),
-        author: nameOnly(author_name, npcs.has(t.id)),
-        liked_by_me: false,
+      threads: seen.map((t) => ({
+        id: t.id, title: t.title, section: t.section, author: nameOnly(t.author_name, npcs.has(t.id)), author_id: null,
+        reply_count: t.reply_count, like_count: t.like_count, created_at: t.created_at, last_activity_at: t.last_activity_at, last_reply: t.last_reply ?? null,
+        is_pinned: t.is_pinned, is_featured: t.is_featured, hidden: false, tests: !!t.test_question, thumb: thumbOf(t),
       })),
     };
   });

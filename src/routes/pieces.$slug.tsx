@@ -120,7 +120,7 @@ function PieceDetail() {
     try {
       const res = await createShowcase({ data: { pieceId: piece.id, title: showcaseTitle.trim(), body: showcaseBody.trim() } });
       toast.success("Posted to the forum");
-      did("You started a topic");
+      did("You started a thread");
       navigate({ to: "/forum/$topicId", params: { topicId: res.id } });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't post that");
@@ -245,7 +245,7 @@ function PieceDetail() {
           <div className="flex items-center justify-between gap-3">
             <h2 className="title-card">Talk about it</h2>
             <Button size="sm" variant="outline" onClick={() => setShowShowcase((v) => !v)}>
-              <MessageSquarePlus /> {showShowcase ? "Cancel" : "Start a topic"}
+              <MessageSquarePlus /> {showShowcase ? "Cancel" : "Start a thread"}
             </Button>
           </div>
 
@@ -274,7 +274,7 @@ function PieceDetail() {
           )}
 
           {showcases.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nobody has started a topic about this piece yet.</p>
+            <p className="text-sm text-muted-foreground">Nobody has started a thread about this piece yet.</p>
           ) : (
             <ul className="divide-y">
               {showcases.map((t) => (

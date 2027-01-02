@@ -13,3 +13,5 @@
 - Open both makers straight on the thing being made, with `PartTabs` listing every part of it; a new kind of setting goes under a part, never in a step before the editor, because people need to see what's possible first.
 - Offer piece abilities as filled-in ideas in `src/components/pieces/maker/ideas.ts`; each is an ordinary sentence line, so the maker, the Wizard and the rules can't drift apart.
 - Keep advanced paths and ordered extra actions in the shared chess rules, carry their move identities through online choices, and gate them out of packed computer search; old pieces must keep their turn semantics and exact saved rules.
+- Let the database triggers on `announcements` own each announcement's forum thread and its timer: app code only writes the announcement row, so Home, Updates and planned posts can't disagree. Planned posts get one dated job each, never a job that keeps looking.
+- Sort every thread into a topic with `sectionOf()` in `src/lib/forum-sections.ts` and its twin `forum_section()` in the database, and wrap forum pages in `ForumShell`, so the drawer, counts and lists always match.

@@ -31,7 +31,7 @@ export async function notifyTopic(topicId: string, replierId: string, answers?: 
     tell.map((user_id) => ({
       user_id,
       kind: "forum_reply",
-      title: user_id === answered?.author_id ? `${name} answered you` : user_id === topic.author_id ? `${name} replied to your topic` : `${name} also replied`,
+      title: user_id === answered?.author_id ? `${name} answered you` : user_id === topic.author_id ? `${name} replied to your thread` : `${name} also replied`,
       body: topic.title,
       link,
     })),

@@ -19,7 +19,7 @@ export type AdminAction = {
  * Small admin-only dropdown rendered inline next to user-generated content.
  * Hidden when `show` is false so non-admins see nothing.
  */
-export function AdminMenu({ show, label = "Admin", actions }: { show: boolean; label?: string; actions: AdminAction[] }) {
+export function AdminMenu({ show, label = "Admin", actions, quiet }: { show: boolean; label?: string; actions: AdminAction[]; /** In a list, where every row has one. */ quiet?: boolean }) {
   const [busy, setBusy] = useState(false);
   if (!show || actions.length === 0) return null;
 
@@ -39,15 +39,15 @@ export function AdminMenu({ show, label = "Admin", actions }: { show: boolean; l
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          variant="outline"
+          variant={quiet ? "ghost" : "outline"}
           size="sm"
           disabled={busy}
-          className="gap-1 border-destructive/40 bg-destructive/10 px-2 text-destructive hover:bg-destructive/20 hover:text-destructive"
+          className={quiet ? "h-11 w-9 px-0 text-muted-foreground" : "gap-1 border-destructive/40 bg-destructive/10 px-2 text-destructive hover:bg-destructive/20 hover:text-destructive"}
           onClick={(e) => e.stopPropagation()}
         >
-          <Shield className="h-3 w-3" />
-          <span className="sr-only text-xs sm:not-sr-only">{label}</span>
-          <MoreVertical className="h-3 w-3" />
+          {!quiet && <Shield className="h-3 w-3" />}
+          <span className={quiet ? "sr-only" : "sr-only text-xs sm:not-sr-only"}>{label}</span>
+          <MoreVertical className={quiet ? "h-4 w-4" : "h-3 w-3"} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>

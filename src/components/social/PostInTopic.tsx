@@ -52,7 +52,7 @@ export function PostInTopic({ post, name, onBack, onClose }: { post: Post; name:
       <div className="flex items-center gap-1 pr-8">
         <Button type="button" size="icon" variant="ghost" className="-ml-2 h-11 w-11 shrink-0" aria-label="Back" onClick={() => (topic ? setTopic(null) : onBack())}><ArrowLeft /></Button>
         <div className="min-w-0">
-          <DialogTitle className="truncate font-display">{topic ? topic.title : "Pick a topic"}</DialogTitle>
+          <DialogTitle className="truncate font-display">{topic ? topic.title : "Pick a thread"}</DialogTitle>
           <DialogDescription className="truncate">{topic ? `${name} goes with your reply` : `For ${name}`}</DialogDescription>
         </div>
       </div>
@@ -64,14 +64,14 @@ export function PostInTopic({ post, name, onBack, onClose }: { post: Post; name:
         </form>
       ) : (
         <>
-          <Input type="search" aria-label="Find a topic" placeholder="Find a topic" value={find} onChange={(e) => setFind(e.target.value)} className="h-11" />
+          <Input type="search" aria-label="Find a thread" placeholder="Find a thread" value={find} onChange={(e) => setFind(e.target.value)} className="h-11" />
           <div className="-mx-2 min-h-40 flex-1 overflow-y-auto">
             {topics === null ? (
               <p role="status" className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
             ) : topics === "failed" ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">Couldn't load the topics. Check your connection.</p>
+              <p className="py-8 text-center text-sm text-muted-foreground">Couldn't load the threads. Check your connection.</p>
             ) : topics.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">{find.trim() ? "No topic with those words. Try others, or start a new one." : "No topics yet. Start the first one."}</p>
+              <p className="py-8 text-center text-sm text-muted-foreground">{find.trim() ? "No thread with those words. Try others, or start a new one." : "No threads yet. Start the first one."}</p>
             ) : (
               <ul className="divide-y">
                 {topics.map((t) => (

@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Link, useLocation } from "@tanstack/react-router";
-import { Gamepad2, Heart, Megaphone, Star } from "@/components/icons";
+import { Link } from "@tanstack/react-router";
+import { Gamepad2, Megaphone, Star } from "@/components/icons";
 import { NameBadges } from "@/components/badges/BadgePicture";
 import { LitFace } from "@/components/give/Lit";
 import { LevelTag } from "@/components/levels/LevelTag";
@@ -50,34 +50,6 @@ export function Byline({ author, at, edited }: { author: ForumAuthor | null; at:
         {edited && " · edited"}
       </div>
     </div>
-  );
-}
-
-/** `joinTo` is set for someone who can't like yet: the heart takes them there. */
-export function LikeButton({ liked, count, what, onClick, joinTo }: { liked: boolean; count: number; what: string; onClick: () => void; joinTo?: string }) {
-  const { href } = useLocation();
-  if (joinTo) {
-    return (
-      <Link
-        to={joinTo as never}
-        search={{ redirect: href } as never}
-        aria-label={`${count} ${count === 1 ? "like" : "likes"}. Sign in to like this ${what}`}
-        className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded px-2 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <Heart className="h-4 w-4" /> {count}
-      </Link>
-    );
-  }
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={liked}
-      aria-label={`Like this ${what}, ${count} so far`}
-      className={`inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded px-2 text-sm ${liked ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
-    >
-      <Heart className={`h-4 w-4 ${liked ? "fill-current" : ""}`} /> {count}
-    </button>
   );
 }
 

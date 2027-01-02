@@ -36,7 +36,8 @@ import { FeedPromise } from "@/components/forum/FeedPromise";
 import { QUESTIONS } from "@/lib/feed-questions";
 import { myOutsidePost, showcaseSpecial } from "@/lib/outside.functions";
 import { STAGES, type Special, type Stage } from "@/lib/showcase";
-import { DARK_PRISM_CATEGORY, playerSection, SHOWCASE_CATEGORY, type PlayerSection } from "@/lib/updates";
+import { FORUM_SECTIONS } from "@/lib/forum-sections";
+import { playerSection, SHOWCASE_CATEGORY, type PlayerSection } from "@/lib/updates";
 import type { SharedCard } from "@/lib/shared-cards.server";
 
 type Kind = "board" | "game" | "piece";
@@ -47,7 +48,7 @@ const KINDS = [
 ] as const;
 
 export const Route = createFileRoute("/_authenticated/forum/new")({
-  head: () => ({ meta: [{ title: "New post · Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "New thread · Prism Chess" }] }),
   // ?add=board: straight to picking what goes with it. ?section=dark-prism or help: the topic goes in that section.
   // ?stage=elsewhere: what kind of Showcase post. ?ask=3: a question from the feed, to answer.
   validateSearch: (s: Record<string, unknown>): { add?: Kind; section?: PlayerSection; stage?: Stage; ask?: number } => {
@@ -201,7 +202,7 @@ function NewTopicPage() {
       const waiting = sent.filter((p) => p.status === "pending").length;
       for (const p of sent) if (p.status === "rejected") toast.message(playerNote("rejected", p.why));
       if (waiting) toast.message(waiting === 1 ? "Posted. We're looking at one picture first. It shows here once it's approved." : `Posted. We're looking at ${waiting} pictures first. They show here once they're approved.`);
-      did("You started a topic");
+      did("You started a thread");
       void navigate({ to: "/forum/$topicId", params: { topicId: id }, replace: true });
     } catch (err) {
       toast.error(errorText(err));
@@ -210,10 +211,19 @@ function NewTopicPage() {
   };
 
   return (
-    <AppShell title={showing ? "Show your game" : "New post"} back="/forum" width="narrow">
+    <AppShell title={showing ? "Show your game" : "New thread"} back="/forum" width="narrow">
       <form onSubmit={submit} className="space-y-4">
         <FirstPost writing />
-        {section && !showing && <p className="px-1 text-sm text-muted-foreground">This goes in the {section === DARK_PRISM_CATEGORY ? "Dark Prism" : "Help"} section.</p>}
+        <fieldset>
+          <legend className="mb-1.5 px-1 text-sm font-medium">Topic</legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {FORUM_SECTIONS.filter((s) => s.value === "general" || playerSection(s.value)).map((s) => (
+              <button key={s.value} type="button" className="pick px-1" aria-pressed={(section ?? "general") === s.value}
+                onClick={() => void navigate({ to: "/forum/new", search: (was) => ({ ...was, section: playerSection(s.value), stage: undefined }), replace: true, resetScroll: false })}>{s.label}</button>
+            ))}
+          </div>
+          <p className="mt-1.5 px-1 text-xs text-muted-foreground">{board && !section ? "With a board from your game, it goes in Game moments." : FORUM_SECTIONS.find((s) => s.value === (section ?? "general"))?.line}</p>
+        </fieldset>
         {showing && <StagePicker value={show.stage} onChange={(stage) => setShow({ ...show, stage })} />}
         {showing && show.stage === "elsewhere" && <OutsideField value={show.url} onChange={(url) => setShow({ ...show, url })} />}
         <div className="space-y-1.5">

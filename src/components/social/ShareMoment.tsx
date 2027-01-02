@@ -56,7 +56,7 @@ export function ShareMoment({ titleId, it, own, game, result, onDone }: {
       if (!which) throw new Error("This game couldn't be saved, so it can't be shared.");
       const { id } = await shareMoment({ data: { ...which, move: it.moment.ply, comment: text.trim() } });
       forgetFeed();
-      did("You started a topic");
+      did("You started a thread");
       onDone(id);
     } catch (err) {
       setProblem(errorText(err));

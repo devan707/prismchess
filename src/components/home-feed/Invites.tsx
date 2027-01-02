@@ -55,7 +55,7 @@ function MakePiece({ onAway }: { onAway: () => void }) {
         <Input aria-label="Your idea for a piece" maxLength={400} placeholder="A piece that..." value={idea} onChange={(e) => setIdea(e.target.value)} className="h-11 min-w-0 flex-1" />
         <Button type="submit" className="h-11 shrink-0"><Sparkles /> Make it</Button>
       </form>
-      <Button asChild variant="outline" className="min-h-11 w-full"><Link to="/create" search={{ make: "piece" }}>Start from a piece</Link></Button>
+      <Button asChild variant="outline" className="min-h-11 w-full"><Link to="/create">Start from a piece</Link></Button>
     </Frame>
   );
 }

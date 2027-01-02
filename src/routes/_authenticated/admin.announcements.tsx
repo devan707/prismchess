@@ -57,7 +57,11 @@ interface FormState {
   ctaLabel: string;
   ctaHref: string;
   pinned: boolean;
-  active: boolean;
+  /** Draft, out now, or out at `at`. */
+  when: "draft" | "now" | "later";
+  at: string;
+  /** It was out when it was opened. */
+  wasOut: boolean;
   syncForumThread: boolean;
   pictures: UpdatePicture[];
   video: string;
@@ -70,11 +74,19 @@ const emptyForm: FormState = {
   ctaLabel: "",
   ctaHref: "",
   pinned: false,
-  active: false,
+  when: "draft",
+  at: "",
+  wasOut: false,
   syncForumThread: true,
   pictures: [],
   video: "",
 };
+
+/** A time as the field wants it, on this device's clock. */
+const forField = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+/** Tomorrow at nine, to begin with. */
+const tomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return forField(d); };
+const readable = (t: string) => new Date(t).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 function AnnouncementsAdmin() {
   const list = useServerFn(listAllAnnouncementsAdmin);
@@ -115,7 +127,9 @@ function AnnouncementsAdmin() {
       ctaLabel: r.cta_label ?? "",
       ctaHref: r.cta_href ?? "",
       pinned: r.pinned,
-      active: r.active,
+      when: r.active ? "now" : r.publish_at ? "later" : "draft",
+      at: r.publish_at ? forField(new Date(r.publish_at)) : "",
+      wasOut: r.active,
       syncForumThread: r.to_forum,
       pictures: readPictures(r.pictures),
       video: firstVideoLink(r.body),
@@ -153,6 +167,7 @@ function AnnouncementsAdmin() {
     if (badVideo) { toast.error("That isn't a YouTube video. Copy the link from its page or its Share button."); return; }
     const badPicture = form.pictures.find((p) => p.src.trim() && (!updatePictureSrc(p.src.trim()) || !p.alt.trim()));
     if (badPicture) { toast.error("Each picture needs an uploaded picture or a file address, and a few words saying what it shows."); return; }
+    if (form.when === "later" && !(Date.parse(form.at) > Date.now() + 60_000)) { toast.error("Pick a time that's at least two minutes from now."); return; }
     setSaving(true);
     try {
       const payload = {
@@ -162,16 +177,18 @@ function AnnouncementsAdmin() {
         ctaLabel: form.ctaLabel.trim() || null,
         ctaHref: form.ctaHref.trim() || null,
         pinned: form.pinned,
-        active: form.active,
+        active: form.when === "now",
+        publishAt: form.when === "later" ? new Date(form.at).toISOString() : null,
         syncForumThread: form.syncForumThread,
         pictures: form.pictures.map((p) => ({ src: p.src.trim(), alt: p.alt.trim() })).filter((p) => p.src),
       };
+      const said = form.when === "later" ? `Scheduled for ${readable(form.at)}` : form.when === "draft" ? "Draft saved. Only admins can see it." : form.wasOut ? "Saved" : "Published";
       if (form.id) {
         await update({ data: { id: form.id, ...payload } });
-        toast.success("Announcement updated");
+        toast.success(said);
       } else {
         await create({ data: payload });
-        toast.success(form.active ? "Published" : "Draft saved. Only admins can see it.");
+        toast.success(said);
       }
       setOpen(false);
       load();
@@ -204,7 +221,7 @@ function AnnouncementsAdmin() {
                     <div className="flex items-center gap-2 flex-wrap mb-1">
                       {r.pinned && <Badge variant="secondary" className="gap-1 text-xs"><Pin className="h-3 w-3" /> Pinned</Badge>}
                       <Badge variant={r.active ? "default" : "outline"} className="text-xs">
-                        {r.active ? "Published" : "Draft"}
+                        {r.active ? "Published" : r.publish_at ? "Scheduled" : "Draft"}
                       </Badge>
                       <Badge variant="outline" className="text-xs first-letter:uppercase">{updateLabel(r.kind) ?? r.kind}</Badge>
                       {r.forum_topic_id && (
@@ -220,7 +237,7 @@ function AnnouncementsAdmin() {
                     <h2 className="title-card">{r.title}</h2>
                     <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{r.body}</p>
                     <p className="text-xs text-muted-foreground mt-2">
-                      {new Date(r.published_at).toLocaleString()}
+                      {r.active ? new Date(r.published_at).toLocaleString() : r.publish_at ? `Goes out ${readable(r.publish_at)}` : "Not published"}
                     </p>
                   </div>
                   <div className="flex flex-col gap-1 shrink-0">
@@ -230,7 +247,7 @@ function AnnouncementsAdmin() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={async () => { await setPin({ data: { id: r.id, pinned: !r.pinned } }); load(); }}
+                      onClick={async () => { await setPin({ data: { id: r.id, pinned: !r.pinned } }).catch((e) => toast.error(e instanceof Error ? e.message : "Failed")); load(); }}
                     >
                       {r.pinned ? "Unpin" : "Pin"}
                     </Button>
@@ -244,14 +261,14 @@ function AnnouncementsAdmin() {
                         load();
                       }}
                     >
-                      {r.active ? "Take down" : "Publish"}
+                      {r.active ? "Take down" : r.publish_at ? "Publish now" : "Publish"}
                     </Button>
                     <Button
                       size="sm"
                       variant="ghost"
                       className="text-destructive"
                       onClick={async () => {
-                        if (!(await ask({ title: `Delete “${r.title}”?`, line: "This can't be undone.", yes: "Delete", danger: true }))) return;
+                        if (!(await ask({ title: `Delete “${r.title}”?`, line: r.to_forum && r.forum_topic_id ? "Its forum thread goes away too. This can't be undone." : "This can't be undone.", yes: "Delete", danger: true }))) return;
                         await del({ data: { id: r.id } });
                         load();
                       }}
@@ -354,17 +371,25 @@ function AnnouncementsAdmin() {
             <div className="flex items-center justify-between rounded-lg border p-3">
               <div>
                 <Label className="text-sm">Pinned</Label>
-                <p className="text-xs text-muted-foreground">Shown first; surfaces ahead of others.</p>
+                <p className="text-xs text-muted-foreground">Shown first, here and in the forum's Updates.</p>
               </div>
               <Switch checked={form.pinned} onCheckedChange={(v) => setForm({ ...form, pinned: v })} />
             </div>
-            <div className="flex items-center justify-between rounded-lg border p-3">
-              <div>
-                <Label className="text-sm">Published</Label>
-                <p className="text-xs text-muted-foreground">Leave this off to save a draft that only admins can see.</p>
+            <fieldset className="space-y-2 rounded-lg border p-3">
+              <legend className="sr-only">When does it go out?</legend>
+              <div className="grid grid-cols-3 gap-2">
+                {([["draft", form.wasOut ? "Take down" : "Draft"], ["now", form.wasOut ? "Published" : "Publish now"], ["later", "Schedule"]] as const)
+                  .filter(([w]) => w !== "later" || !form.wasOut)
+                  .map(([w, name]) => <button key={w} type="button" className="pick px-1" aria-pressed={form.when === w} onClick={() => setForm({ ...form, when: w, at: w === "later" ? form.at || tomorrow() : form.at })}>{name}</button>)}
               </div>
-              <Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: v })} />
-            </div>
+              {form.when === "later" && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="ann-at">Goes out at</Label>
+                  <Input id="ann-at" type="datetime-local" required min={forField(new Date())} value={form.at} onChange={(e) => setForm({ ...form, at: e.target.value })} />
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground">{form.when === "later" ? `Your time (${Intl.DateTimeFormat().resolvedOptions().timeZone.replaceAll("_", " ")}). Until then only admins can see it.` : form.when === "draft" ? "Only admins can see it. Its forum thread is hidden too, and keeps its replies." : "Every player sees it."}</p>
+            </fieldset>
             <div className="flex items-center justify-between rounded-lg border p-3">
               <div>
                 <Label className="text-sm">Post in the forum too</Label>
@@ -375,7 +400,7 @@ function AnnouncementsAdmin() {
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button onClick={save} disabled={saving}>{saving ? "Saving…" : form.active ? "Save and publish" : "Save draft"}</Button>
+            <Button onClick={save} disabled={saving}>{saving ? "Saving…" : form.when === "later" ? "Schedule" : form.when === "draft" ? "Save draft" : form.wasOut ? "Save" : "Publish"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

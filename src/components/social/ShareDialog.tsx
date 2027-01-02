@@ -177,8 +177,8 @@ function Box({ name, path, post, fresh, onClose, ...given }: Sharing & { onClose
         <section aria-label="In the forum" className="space-y-2 border-t pt-3">
           <h3 className="text-sm font-medium">In the forum</h3>
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" className="h-11" onClick={() => void toForum("new")}><Plus /> New topic</Button>
-            <Button variant="outline" className="h-11" onClick={() => void toForum("topic")}><MessagesSquare /> Existing topic</Button>
+            <Button variant="outline" className="h-11" onClick={() => void toForum("new")}><Plus /> New thread</Button>
+            <Button variant="outline" className="h-11" onClick={() => void toForum("topic")}><MessagesSquare /> Existing thread</Button>
           </div>
         </section>
       )}

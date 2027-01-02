@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { lookFor } from "@/components/looks/look-for";
+import { PieceById } from "@/components/chess/PieceGlyph";
+import { Hammer } from "@/components/icons";
 import { MoreShards } from "@/components/levels/MoreShards";
 import { AccountSheet } from "@/components/pieces/maker/AccountSheet";
 import { useChest } from "@/components/pieces/maker/Chest";
@@ -11,6 +13,7 @@ import { gameIdeaFor, type GameIdea } from "@/game/game-ideas";
 import { gameAsksFrom, openGameAsks, type GameAsk } from "@/game/game-talk";
 import { checkGame, gameAsAnswer, looksPicked, STOCK, type GameSpell } from "@/game/game-wish";
 import { PIECE_LIBRARY } from "@/game/pieces";
+import { STANDARD_ID } from "@/game/standard";
 import { dropOwn, keepOwn } from "@/game/templates";
 import type { Design, PieceDef } from "@/game/types";
 import { castGame } from "@/lib/game-wizard.functions";
@@ -20,11 +23,13 @@ import { askLost, gameTried, rememberThen, setAskNow, setGameTried, takeThen } f
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
 import { lostDrawing } from "@/lib/chest.functions";
 import { gameAskLine, gameBase, notNow, runsLow, SHARDS } from "@/lib/shards";
+import { Button } from "@/components/ui/button";
+import { squareStyle, useLooks } from "@/looks/context";
 import type { NotCast } from "@/lib/wizard.functions";
 import { BY_HAND, heSaid, remember, type Turn } from "@/game/wizard-talk";
 import { wordsFor } from "@/game/which-maker";
+import { AskWizard, FrontDoor } from "./FrontDoor";
 import { Templates } from "./Templates";
-import { WizardRow } from "./WizardRow";
 
 /** New pieces get a look by their name. One that nothing fits wears a piece that isn't in this game. */
 function dress(design: Design, was?: Design, looks: GameIdea["looks"] = {}, picked: Record<string, string> = {}): Design {
@@ -131,7 +136,19 @@ export function useGameWizard() {
   return { wish, busy, guest, price, setChest };
 }
 
-/** On Create: a game made by hand from a board to start with, or set up by the Wizard. One of the two is open. */
+/** Four squares with pieces on them, for a whole game. */
+function FourSquares() {
+  const { board } = useLooks();
+  return (
+    <span aria-hidden className="grid h-14 w-14 shrink-0 grid-cols-2 overflow-hidden rounded-lg text-[1.5rem]">
+      {([["N", "b"], null, null, ["K", "w"]] as const).map((p, i) => (
+        <span key={i} className="flex items-center justify-center" style={squareStyle(board, i === 0 || i === 3)}>{p && <PieceById id={p[0]} color={p[1]} def={PIECE_LIBRARY[p[0]]} />}</span>
+      ))}
+    </span>
+  );
+}
+
+/** On Create: a new game, built by hand, set up by the Wizard, or started from a board that's there already. */
 export function MakeGame() {
   const navigate = useNavigate();
   const { wish, busy, guest, price } = useGameWizard();
@@ -175,17 +192,23 @@ export function MakeGame() {
   }, [guest]);
 
   return (
-    <div className="space-y-3">
-      {way === "hand" ? <><Templates /><WizardRow makes="game" onPick={() => setWay("wizard")} /></> : (
+    <div className="min-w-0 space-y-3">
+      {way === "hand" ? (
+        <FrontDoor
+          id="make-game" title="Make a game" line="Set up the board, pieces and rules. Then play it." art={<FourSquares />}
+          build={<Button asChild className="px-2"><Link to="/make" search={{ template: STANDARD_ID }}><Hammer /> Build a game</Link></Button>}
+          wizard={<Button variant="secondary" className="px-2" onClick={() => setWay("wizard")}><AskWizard /></Button>}
+        ><Templates /></FrontDoor>
+      ) : (
         <>
-          <div className="pt-1"><WizardCard
+          <div><WizardCard
             makes="game"
             title="What game do you want to make?"
             line="The Wizard sets up the board and the pieces."
             hint="Chess with..."
             ideas={ideas} onWish={(t) => void make(t)} busy={busy} said={said} price={price(!tried, false)}
           /></div>
-          {!busy && <button type="button" onClick={() => setWay("hand")} className="act mx-auto flex underline underline-offset-4">Start from a board instead</button>}
+          {!busy && <button type="button" onClick={() => setWay("hand")} className="act mx-auto flex underline underline-offset-4">Build it yourself instead</button>}
         </>
       )}
       {busy && <p role="status" className="px-1 text-sm text-muted-foreground">The Wizard is setting up the board. This can take half a minute.</p>}

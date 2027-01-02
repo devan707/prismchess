@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
-import { MAX_PICTURES, UPDATES_CATEGORY, readPictures, updateLabel, updatePictureSrc, type UpdatePicture } from "@/lib/updates";
+import { MAX_PICTURES, updatePictureSrc } from "@/lib/updates";
 
 const KIND = z.enum([
   "welcome",
@@ -116,9 +116,12 @@ export const listAllAnnouncementsAdmin = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await requireAdmin(context);
+    // Each goes out by its own timer. One that was missed, such as while the server was down, goes now.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.rpc("publish_due_announcements");
     const { data, error } = await context.supabase
       .from("announcements")
-      .select("id, title, body, cta_label, cta_href, kind, pinned, active, pictures, to_forum, forum_topic_id, published_at, created_at, updated_at, created_by")
+      .select("id, title, body, cta_label, cta_href, kind, pinned, active, pictures, to_forum, forum_topic_id, published_at, publish_at, created_at, updated_at, created_by")
       .order("pinned", { ascending: false })
       .order("published_at", { ascending: false });
     if (error) throw new Error(error.message);
@@ -135,114 +138,40 @@ const upsertSchema = z.object({
   pinned: z.boolean().default(false),
   active: z.boolean().default(true),
   syncForumThread: z.boolean().default(true),
+  /** When a draft goes out by itself. The timer works in whole minutes, so it needs one still to come. */
+  publishAt: z.string().datetime({ offset: true }).nullable().optional()
+    .refine((t) => !t || Date.parse(t) > Date.now() + 60_000, "Pick a time that's at least two minutes from now."),
   pictures: z
     .array(z.object({ src: z.string().max(500).refine(updatePictureSrc, "Pictures must be uploaded here or files in /updates/."), alt: z.string().trim().min(1).max(160) }))
     .max(MAX_PICTURES)
     .default([]),
 });
 
-interface Post {
-  title: string;
-  body: string;
-  kind: string;
-  pinned: boolean;
-  pictures: UpdatePicture[];
-}
-
-/** Opens the forum topic for an announcement, or brings an existing one up to date. */
-async function syncForumTopic(
-  ctx: { supabase: any; userId: string },
-  existingTopicId: string | null,
-  post: Post,
-): Promise<string> {
-  const isUpdate = updateLabel(post.kind) !== null;
-  const row = {
-    title: post.title,
-    body: post.body,
-    pictures: post.pictures,
-    is_announcement: true,
-    category: isUpdate ? UPDATES_CATEGORY : null,
-    update_kind: isUpdate ? post.kind : null,
-  };
-  if (existingTopicId) {
-    const { error } = await ctx.supabase.from("forum_topics").update(row).eq("id", existingTopicId);
-    if (error) throw new Error(error.message);
-    return existingTopicId;
-  }
-  const { data, error } = await ctx.supabase
-    .from("forum_topics")
-    .insert({ ...row, author_id: ctx.userId, is_pinned: post.pinned })
-    .select("id")
-    .single();
-  if (error) throw new Error(error.message);
-  return data.id as string;
-}
+/** What goes in the table. Its own forum thread follows by itself: see announce_in_forum() in the database. */
+const columns = (d: z.infer<typeof upsertSchema>) => ({
+  title: d.title, body: d.body, kind: d.kind, cta_label: d.ctaLabel ?? null, cta_href: d.ctaHref ?? null,
+  pinned: d.pinned, active: d.active, pictures: d.pictures, to_forum: d.syncForumThread,
+  publish_at: d.active ? null : d.publishAt ?? null,
+});
 
 export const createAnnouncement = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => upsertSchema.parse(input))
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
-    // An inactive announcement is a draft, so nothing reaches the forum yet.
-    const forumTopicId = data.syncForumThread && data.active ? await syncForumTopic(context, null, data) : null;
-    const { data: row, error } = await context.supabase
-      .from("announcements")
-      .insert({
-        title: data.title,
-        body: data.body,
-        kind: data.kind,
-        cta_label: data.ctaLabel ?? null,
-        cta_href: data.ctaHref ?? null,
-        pinned: data.pinned,
-        active: data.active,
-        pictures: data.pictures,
-        to_forum: data.syncForumThread,
-        forum_topic_id: forumTopicId,
-        created_by: context.userId,
-      })
-      .select("id")
-      .single();
+    const { data: row, error } = await context.supabase.from("announcements").insert({ ...columns(data), created_by: context.userId }).select("id").single();
     if (error) throw new Error(error.message);
-    return { id: row.id, forumTopicId };
+    return { id: row.id };
   });
 
 export const updateAnnouncement = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
-    upsertSchema.extend({ id: z.string().uuid() }).parse(input),
-  )
+  .inputValidator((input: unknown) => upsertSchema.extend({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
-    const { data: existing, error: fetchErr } = await context.supabase
-      .from("announcements")
-      .select("forum_topic_id, active")
-      .eq("id", data.id)
-      .single();
-    if (fetchErr) throw new Error(fetchErr.message);
-
-    let forumTopicId: string | null = existing.forum_topic_id;
-    if (data.syncForumThread && data.active) {
-      forumTopicId = await syncForumTopic(context, existing.forum_topic_id, data);
-    }
-
-    const { error } = await context.supabase
-      .from("announcements")
-      .update({
-        title: data.title,
-        body: data.body,
-        kind: data.kind,
-        cta_label: data.ctaLabel ?? null,
-        cta_href: data.ctaHref ?? null,
-        pinned: data.pinned,
-        active: data.active,
-        pictures: data.pictures,
-        to_forum: data.syncForumThread,
-        forum_topic_id: forumTopicId,
-        ...(data.active && !existing.active ? { published_at: new Date().toISOString() } : {}),
-      })
-      .eq("id", data.id);
+    const { error } = await context.supabase.from("announcements").update(columns(data)).eq("id", data.id);
     if (error) throw new Error(error.message);
-    return { ok: true, forumTopicId };
+    return { ok: true };
   });
 
 export const togglePinned = createServerFn({ method: "POST" })
@@ -267,25 +196,7 @@ export const toggleActive = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
-    const { data: row, error: rowErr } = await context.supabase
-      .from("announcements")
-      .select("title, body, kind, pinned, pictures, active, to_forum, forum_topic_id")
-      .eq("id", data.id)
-      .single();
-    if (rowErr) throw new Error(rowErr.message);
-    const publishing = data.active && !row.active;
-    const topicId =
-      publishing && row.to_forum
-        ? await syncForumTopic(context, row.forum_topic_id, { ...row, pictures: readPictures(row.pictures) })
-        : row.forum_topic_id;
-    const { error } = await context.supabase
-      .from("announcements")
-      .update({
-        active: data.active,
-        forum_topic_id: topicId,
-        ...(publishing ? { published_at: new Date().toISOString() } : {}),
-      })
-      .eq("id", data.id);
+    const { error } = await context.supabase.from("announcements").update({ active: data.active }).eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });

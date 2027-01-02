@@ -110,7 +110,7 @@ export const BADGES: Badge[] = [
   { id: "played-by-100", name: "Played by 100", called: "the Played by 100 badge", line: "100 people play your game", picture: by100, group: "Making", count: "people", goal: 100 },
   { id: "remixed", name: "Remixed", called: "the Remixed badge", line: "Someone remixes your work", picture: remixed, group: "Making", count: "remixes", goal: 1 },
   { id: "first-comment", name: "First comment", called: "the First comment badge", line: "Leave a comment", picture: firstComment, group: "Community", count: "comments", goal: 1 },
-  { id: "topic-five-replies", name: "5 replies", called: "the 5 replies badge", line: "Start a topic that gets 5 replies", picture: fiveReplies, group: "Community", count: "answers", goal: 5 },
+  { id: "topic-five-replies", name: "5 replies", called: "the 5 replies badge", line: "Start a thread that gets 5 replies", picture: fiveReplies, group: "Community", count: "answers", goal: 5 },
   { id: "invited-a-friend", name: "Friend invited", called: "the Friend invited badge", line: "Play a friend you invited", picture: friendInvited, group: "Community", count: "friends", goal: 1 },
   { id: "found-a-bug", name: "Bug found", called: "the Bug found badge", line: "Report a bug that we fix", picture: bugFound, group: "Community" },
   { id: "light-keeper", name: "Light keeper", called: "the Light keeper badge", line: "Give to the community chest", picture: lightKeeper, group: "Community" },

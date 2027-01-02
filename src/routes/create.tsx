@@ -24,7 +24,8 @@ import { ask } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
 import { GameCover } from "@/components/GameCover";
 import { CarryOn } from "@/components/make/CarryOn";
-import { Studio } from "@/components/make/Studio";
+import { MakeGame } from "@/components/make/GameWizard";
+import { MakePiece } from "@/components/make/MakePiece";
 import { BoardThumb } from "@/components/profile/BoardThumb";
 import { TopMakers } from "@/components/leaders/TopMakers";
 import { NewBoards } from "@/components/make/NewBoards";
@@ -42,10 +43,8 @@ export const Route = createFileRoute("/create")({
       { name: "description", content: "Make your own chess game or piece: start from a board or a piece, or ask the Wizard. Your games and pieces wait here." },
     ],
   }),
-  // ?share=<saved game>: back from signing in to share it. ?make=piece: a piece is picked on top, not a game.
-  validateSearch: (s: Record<string, unknown>): { share?: string; make?: "piece" } => ({
-    ...(typeof s.share === "string" ? { share: s.share } : {}), ...(s.make === "piece" ? { make: "piece" as const } : {}),
-  }),
+  // ?share=<saved game>: back from signing in to share it.
+  validateSearch: (s: Record<string, unknown>): { share?: string } => (typeof s.share === "string" ? { share: s.share } : {}),
   component: Create,
 });
 
@@ -64,6 +63,7 @@ function Create() {
   const [myPieces, setMyPieces] = useState<MyPiece[]>([]);
   const [loading, setLoading] = useState(false);
   const [all, setAll] = useState(false);
+  const [tab, setTab] = useState<string | null>(null);
 
   const fetchMyGames = useServerFn(listMyPublishedGames);
   const fetchMyPieces = useServerFn(listMyPieces);
@@ -97,7 +97,7 @@ function Create() {
     return () => { cancelled = true; };
   }, [fetchMyGames, fetchMyPieces]);
 
-  const { share, make = "game" } = Route.useSearch();
+  const { share } = Route.useSearch();
   useEffect(() => {
     if (!share || signedIn === null) return;
     const g = loadSavedGames().find((x) => x.id === share);
@@ -163,28 +163,31 @@ function Create() {
   };
 
   const games = myGames(drafts, mine), shownGames = all ? games : games.slice(0, SHORT), shownPieces = all ? myPieces : myPieces.slice(0, SHORT);
+  // Until they pick one: games, or pieces for someone who only made those.
+  const shown = tab ?? (!games.length && myPieces.length ? "pieces" : "games");
+  const count = (n: number) => n > 0 && <span className="font-normal text-muted-foreground">{n}</span>;
   const showAll = (n: number) => !all && n > SHORT && <Button variant="outline" className="w-full" onClick={() => setAll(true)}>Show all {n}</Button>;
 
   return (
     <AppShell title="Create" width="cards" aside={<CreateChest />}>
-      <div className="space-y-7 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-x-8 lg:space-y-0">
-        <div className="space-y-7">
-        <Studio making={make} onMaking={(next) => void navigate({ to: "/create", search: next === "piece" ? { make: next } : {}, replace: true, resetScroll: false })} />
+      <div className="space-y-3">
         <CarryOn />
-
+        <div className="grid gap-3 lg:grid-cols-2 lg:gap-5"><MakePiece /><MakeGame /></div>
+      </div>
+      <div className="mt-7 space-y-7 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-x-8 lg:space-y-0">
         <section className="space-y-3">
           <h2 className="title-section">Your games and pieces</h2>
-          <Tabs defaultValue="games" onValueChange={() => setAll(false)}>
+          <Tabs value={shown} onValueChange={(v) => { setTab(v); setAll(false); }}>
             <TabsList>
-              <TabsTrigger value="games">Games</TabsTrigger>
-              <TabsTrigger value="pieces">Pieces</TabsTrigger>
+              <TabsTrigger value="games">Games{count(games.length)}</TabsTrigger>
+              <TabsTrigger value="pieces">Pieces{count(myPieces.length)}</TabsTrigger>
               <TabsTrigger value="favorites">Liked</TabsTrigger>
             </TabsList>
 
             {/* ============ GAMES ============ */}
             <TabsContent value="games" className="space-y-3">
               {loading ? <Loading /> : games.length === 0 ? (
-                <EmptyState art="games" title="No games yet" line={signedIn === false ? "Pick a board above to make your first. Shared some before? Sign in to see them." : "Pick a board above to make your first."}>
+                <EmptyState art="games" title="No games yet" line={signedIn === false ? "Tap Build a game to make your first. Shared some before? Sign in to see them." : "Tap Build a game to make your first."}>
                   {signedIn === false && <SignIn />}
                 </EmptyState>
               ) : (
@@ -246,7 +249,7 @@ function Create() {
               ) : loading ? (
                 <Loading />
               ) : myPieces.length === 0 ? (
-                <EmptyState art="pieces" title="No pieces yet" line="Tap A piece at the top to make your first." />
+                <EmptyState art="pieces" title="No pieces yet" line="Tap Build a piece to make your first." />
               ) : (
                 <Card className="divide-y">
                   {shownPieces.map((p) => {
@@ -285,7 +288,6 @@ function Create() {
             </TabsContent>
           </Tabs>
         </section>
-        </div>
 
         <aside className="space-y-7">
           <NewBoards />

@@ -156,7 +156,6 @@
 - [x] Featured games from other sites in the feed
 - [x] Extras: a post box and people waiting to play in the feed, and going back finds the feed where it was
 - [x] Published the feed and posted "New year, new look" with its Home picture
-- [ ] Forum laid out like a standard forum: sections with topic counts and the latest reply (offered, not started)
 - [ ] Later: sponsored spots, always labelled "Sponsored"
 
 ## The owner's desk, and the last requests
@@ -186,3 +185,10 @@
 - [x] Optional win-screen post preview with saved bests, editable challenge, stage cover and links
 - [x] Reuse Dark Prism discussions in the feed; repeat shares reuse today’s post
 - [x] Checked a referee-accepted win, posting and repeat sharing, phone feed and stage leaderboard, and desktop visitor card with a temporary account; 107 related tests pass; test rows removed
+
+## Forum, Create and scheduled news (January 2)
+- [x] Forum in a familiar layout: topics in a side drawer, threads with replies and the last answer, search and sorting
+- [x] Create as a front page: what you can make, what you were doing, and what's yours, clear at a glance
+- [x] Ask the Wizard opens the Wizard, also with an unfinished piece
+- [x] Announcements can be scheduled, and Home and the forum's Updates always agree
+- [x] The creator news is saved as a draft for Devan to schedule
