@@ -3500,6 +3500,16 @@ export type Database = {
           user_id: string
         }[]
       }
+      quest_tops: {
+        Args: { _quest?: string; _staff?: boolean }
+        Returns: {
+          level: string
+          quest: string
+          score: number
+          user_id: string
+          way: string
+        }[]
+      }
       record_creation_plays: {
         Args: { _game_id: string; _piece_def_ids: string[]; _player: string }
         Returns: undefined

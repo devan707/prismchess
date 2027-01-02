@@ -36,7 +36,7 @@ export type Entry =
 export const INVITES = ["make-piece", "make-game", "talk", "show"] as const;
 export type Invite = (typeof INVITES)[number];
 /** Cards of our own. */
-export type OursKind = Invite | "dark-prism" | "chest" | "people" | "soon-3d" | "leaders";
+export type OursKind = Invite | "dark-prism" | "chest" | "people" | "soon-3d" | "leaders" | "records";
 
 /** What a player did before, as far as Home knows. */
 export interface Did { pieces: number; games: number; lastPost: string | null; showed: boolean }
@@ -97,7 +97,7 @@ export function pull(e: Entry, now: number): number {
     case "topic": return 1 + 1.5 * fresh(e.topic.at, now) + (e.topic.featured ? 1.5 : 0) + liked(3 * (e.topic.replies + e.topic.like_count));
     // News they missed comes before the rest of ours while it's fresh.
     case "news": return 0.7 + 1.3 * fresh(e.news.published_at, now);
-    default: return e.kind === "dark-prism" ? 1.2 : 1;
+    default: return e.kind === "dark-prism" ? 1.2 : e.kind === "records" ? 1.4 : 1;
   }
 }
 
@@ -267,6 +267,7 @@ function words(e: Entry): string {
     case "talk": return "";
     case "show": return "Showcase your chess game";
     case "leaders": return "Leaderboard top makers";
+    case "records": return "Dark Prism records leaderboard";
     case "people": return "Players you know friends";
     case "soon-3d": return "3D chess";
   }

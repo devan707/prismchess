@@ -1,7 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { clockOf, countsHere, possible, SHOWS_AT, shown, turnsIn } from "@/lib/leaders";
+import { beaten, clockOf, countsHere, placesLine, possible, SHOWS_AT, shown, toBeat, turnsIn } from "@/lib/leaders";
 
 // Who is on the leaderboards and in what order, in a real database that lives in this test.
 const sql = readFileSync("supabase/migrations/20270101070000_leaderboards.sql", "utf8");
@@ -98,3 +98,26 @@ test("a best only comes from a win the server played over", () => {
   const ran = Bun.spawnSync(["bun", "test", "./tests/fixtures/give-chest-server.ts"]);
   expect(ran.stderr.toString()).toContain(" 0 fail");
 }, 60_000);
+
+test("the two records of a level can belong to two players, and staff hold none", async () => {
+  await db.exec(readFileSync("drizzle/migrations/0021_quest_tops.sql", "utf8"));
+  await db.exec(`select public.keep_best('${STAFF}', 'the-gate', 'hard', 1, 500); select public.keep_best('${ANN}', 'the-gate', 'hard', 20, 90000); select public.keep_best('${CAT}', 'the-gate', 'hard', 25, 60000); select public.keep_best('${CAT}', 'the-gate', 'easy', 9, null)`);
+  expect(await rows(`select level, way, user_id, score from public.quest_tops('the-gate')`)).toEqual([["easy", "turns", CAT, 9], ["hard", "time", CAT, 60000], ["hard", "turns", ANN, 20]]);
+  await expect(db.transaction(async (tx) => { await tx.exec("set local role authenticated"); await tx.query("select * from public.quest_tops()"); })).rejects.toThrow("permission denied");
+});
+
+test("a win is measured against your own fewest turns and your own best time, each by itself", () => {
+  expect(beaten(undefined, { turns: 22, ms: 255_000 })).toContain("first record");
+  expect(beaten({ turns: 24, ms: 272_000 }, { turns: 22, ms: 255_000 })).toBe("New personal best: 2 fewer turns and 0:17 faster!");
+  expect(beaten({ turns: 24, ms: 200_000 }, { turns: 23, ms: 255_000 })).toBe("New personal best: 1 fewer turn!");
+  expect(beaten({ turns: 20, ms: 200_000 }, { turns: 20, ms: 200_000 })).toBe("Your best: 20 turns · 3:20.");
+  expect(placesLine({ turns: 3, time: 11 })).toBe("On the leaderboard you're 3rd for fewest turns and 11th for best time.");
+  expect(placesLine({ turns: null, time: null })).toBeNull();
+});
+
+test("the feed asks for a record on a level you can play, when there is one", () => {
+  const all = [{ quest: "the-escape" }, { quest: "the-roof" }, { quest: "the-road" }];
+  expect([0, 1, 2].map((d) => toBeat(all, (q) => q !== "the-roof", d)?.quest)).toEqual(["the-escape", "the-road", "the-escape"]);
+  expect(toBeat(all, () => false, 1)?.quest).toBe("the-roof");
+  expect(toBeat([], () => true, 5)).toBeUndefined();
+});

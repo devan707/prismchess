@@ -148,6 +148,13 @@
       "when": 1798845584209,
       "tag": "0020_opponent_pictures",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798854868029,
+      "tag": "0021_quest_tops",
+      "breakpoints": true
     }
   ]
 }

@@ -28,19 +28,35 @@ export function QuestLeaders({ rows }: { rows: Leader[] }) {
   );
 }
 
-function OneLevel({ by }: { by: Fastest }) {
+/** One stage's own board. It opens on the difficulty somebody is playing. */
+export function StageLeaders({ quest, level }: { quest: string; level: Level }) {
+  const [by, setBy] = useState<Fastest>("turns");
+  return (
+    <div className="space-y-3">
+      <div role="group" aria-label="What to compare" className="flex gap-1.5">
+        {(["turns", "time"] as const).map((id) => <button key={id} type="button" className="pick min-w-0 flex-1 px-1.5" aria-pressed={by === id} onClick={() => setBy(id)}>{id === "turns" ? "Fewest turns" : "Best time"}</button>)}
+      </div>
+      <OneLevel by={by} at={{ quest, level }} />
+    </div>
+  );
+}
+
+/** `at`: this stage and no other, beginning with that difficulty. */
+function OneLevel({ by, at }: { by: Fastest; at?: { quest: string; level: Level } }) {
   const quests = questsIn(realmOf(RANKED_REALM)!);
-  const [quest, setQuest] = useState(quests[0].id), [picked, setLevel] = useState<Level>("easy");
+  const [quest, setQuest] = useState(at?.quest ?? quests[0].id), [picked, setLevel] = useState<Level>(at?.level ?? "easy");
   const level = levelsOf(quest).includes(picked) ? picked : "hard";
   const read = useServerFn(getFastest);
   const { data: rows, isError } = useQuery({ queryKey: ["leaders", "best", quest, level, by], queryFn: () => read({ data: { quest, level, by } }), staleTime: 60_000 });
   return (
     <>
       <div className="flex gap-2">
-        <NativeSelect aria-label="Level" value={quest} onChange={(e) => setQuest(e.target.value)} className="min-w-0 flex-1">
-          {quests.map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}
-        </NativeSelect>
-        <NativeSelect aria-label="Difficulty" value={level} onChange={(e) => setLevel(e.target.value as Level)} className="w-32 shrink-0">
+        {!at && (
+          <NativeSelect aria-label="Level" value={quest} onChange={(e) => setQuest(e.target.value)} className="min-w-0 flex-1">
+            {quests.map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}
+          </NativeSelect>
+        )}
+        <NativeSelect aria-label="Difficulty" value={level} onChange={(e) => setLevel(e.target.value as Level)} className={at ? "w-full" : "w-32 shrink-0"}>
           {levelsOf(quest).map((l) => <option key={l} value={l}>{LEVEL_NAMES[l]}</option>)}
         </NativeSelect>
       </div>

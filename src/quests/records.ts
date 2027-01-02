@@ -37,6 +37,10 @@ export function recordsOf(quest: string, user: string | null): Partial<Record<Le
   }));
 }
 
+/** The levels of these quests somebody has a record on. */
+export const bestsIn = (quests: readonly string[], user: string | null) => quests.flatMap((quest) =>
+  (Object.entries(recordsOf(quest, user)) as [Level, QuestRecord][]).flatMap(([level, { turns, ms }]) => (turns || ms ? [{ quest, level, turns, ms }] : [])));
+
 let line: Promise<unknown> = Promise.resolve();
 /** Adds what waits here to the account, and fetches what other devices added. */
 export function syncRecords(): Promise<void> {

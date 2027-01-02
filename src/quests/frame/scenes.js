@@ -85,7 +85,7 @@ async function missionScene(quest, levels, pick, fresh) {
   document.querySelector("#scene [data-on]")?.addEventListener("click", () => send({ on: true }));
   veil(true); // the board doesn't show between the first screen, the story and the mission
   pick(await title); hear("sparkle", .4); if (fresh) { await openingScene(quest); fresh(); } if (TALE?.start) await cardScene(TALE.start);
-  const begun = scene(`${quest.faces ? portrait(quest.faces.mission) : people(loot())}<div class="tale"><h3>${quest.story.heading ?? "Your mission"}</h3>${lines(quest.story.mission)}</div><button class="btn main" data-go="play">Begin</button><button class="btn" data-go="guide">How to play</button>`, "mission", 0);
+  const begun = scene(`${quest.faces ? portrait(quest.faces.mission) : people(loot())}<div class="tale"><h3>${quest.story.heading ?? "Your mission"}</h3>${lines(quest.story.mission)}</div>${marksToBeat()}<button class="btn main" data-go="play">Begin</button><button class="btn" data-go="guide">How to play</button>`, "mission", 0);
   setTimeout(veil, 500, false); return begun;
 }
 /** Stage 2: the chest is lifted and the floor shakes. */

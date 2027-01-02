@@ -207,7 +207,7 @@ async function won(m) {
   if (no === 3) { say("Both doorkeepers are down!"); await wait(1500); if (G !== g) return; await talk(G[C.DARK] ? SAID.restGirl : SAID.rest); if (G !== g) return; noise("light-rise"); $("board").classList.add("opens"); say("The doors are open."); await wait(2000); }
   if (G !== g) return; busy = false; PRIZE_STATE = "saving"; APP({ won: { level: OUT(level), moves: past } });
   const next = [["the-courtyard", PLACE[2]], ["the-doorkeepers", PLACE[3]], ["the-throne-room", "The Throne Room"]][no - 1];
-  sheet(`<span class="pic">${prize()}</span><h2>You won ${PLACE[no]}</h2><p>The ${METAL[level]} ${PRIZE[no]} is yours.</p>${prizeLine()}<button class="btn main" data-app="next:${next[0]}">On to ${next[1]}</button><button class="btn" data-app="on">See the map</button><button class="btn" data-app="share">Share</button><button class="btn" data-do="close">Look at the board</button>`, "end");
+  sheet(`<span class="pic">${prize()}</span><h2>You won ${PLACE[no]}</h2><p>The ${METAL[level]} ${PRIZE[no]} is yours.</p>${beatLine()}${prizeLine()}<button class="btn main" data-app="next:${next[0]}">On to ${next[1]}</button><button class="btn" data-app="on">See the map</button><button class="btn" data-app="share">Share</button><button class="btn" data-do="close">Look at the board</button>`, "end");
 }
 function back() { if (half) return choose(HERO); if (busy || !list.length) return; list.pop(); replay(); score(); }
 function replay() { room(); G = C.start(); most = stuck = 0; for (const m of list) { C.play(G, m); if (no === 1) track(G); } sel = -1; half = null; looking = null; trail = []; news = ""; targets = new Map(); end = null; busy = false; save(); draw(); }
@@ -227,7 +227,7 @@ const METAL = { easy: "bronze", medium: "silver", hard: "gold" }, PRIZE = [null,
 /** The painting it opens with, then what you have to do. */
 const opening = () => front(`<img class="scene" src="img/open-${no}.webp" alt="${ALT[no]}"><h2>${PLACE[no]}</h2><button class="btn main" data-go="on">Go in</button>`, "opening");
 const ALT = [null, "The four of them in a stone hall, the iron gate falling shut behind them", "The Houndmaster behind his iron gate, two hounds beside him, red eyes in the kennels", "Two dead guards with halberds beside the throne room doors, purple light under them"];
-const quest = async () => { await opening(); await ask(); }, ask = () => front(`<div class="cards">${QUEST[no].pic()}</div><div class="tale"><h3>${PLACE[no]}</h3>${QUEST[no].lines.map((l, i) => `<p style="--i:${i * .5}">${val(l)}</p>`).join("")}</div><button class="btn main" data-go="play">Begin</button>`, "mission room");
+const quest = async () => { await opening(); await ask(); }, ask = () => front(`<div class="cards">${QUEST[no].pic()}</div><div class="tale"><h3>${PLACE[no]}</h3>${QUEST[no].lines.map((l, i) => `<p style="--i:${i * .5}">${val(l)}</p>`).join("")}</div>${marksToBeat()}<button class="btn main" data-go="play">Begin</button>`, "mission room");
 
 // ---- the few lines they say, one at a time, under the board
 const CAST = [["Warrior", "who-hero"], ["Princess", "who-princess"], ["Wizard", "who-wizard"], ["King", "who-king"]];

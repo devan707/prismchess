@@ -10,6 +10,7 @@ import { useReacting } from "@/components/community/Reactions";
 import { InviteCard, LeadersCard } from "@/components/home-feed/Invites";
 import { NewsCard, newsSeen } from "@/components/home-feed/NewsCard";
 import { PostButton } from "@/components/home-feed/PostButton";
+import { RecordCard, type OwnBest } from "@/components/home-feed/RecordCard";
 import { Sight } from "@/components/home-feed/Sight";
 import { TryCard } from "@/components/home-feed/TryCard";
 import { useCentered } from "@/components/home-feed/useCentered";
@@ -44,8 +45,8 @@ import { joinPath, useForumViewer } from "@/lib/forum-viewer";
 import { myProgress, type Progress } from "@/lib/get-started";
 import { peopleYouKnow, strongestFirst, type Match } from "@/lib/home";
 import { asOne, grow, invitesFor, laneOf, pick, SHOWS, tagsOf, takeTurns, type Did, type Entry, type FeedGameCard, type Invite, type Seen, type Show, type Slot, type Taste } from "@/lib/home-feed";
-import type { Leader } from "@/lib/leaders";
-import { getLeaders } from "@/lib/leaders.functions";
+import { RANKED_REALM, type Leader, type StageTop } from "@/lib/leaders";
+import { getLeaders, getStageTops } from "@/lib/leaders.functions";
 import { listMyMatches } from "@/lib/multiplayer.functions";
 import { beforeOpening, KNOWN } from "@/lib/opening";
 import { myPosting } from "@/lib/outside.functions";
@@ -55,7 +56,9 @@ import { recentGames, type RecentGame } from "@/lib/recent-games";
 import { PAGE_DESCRIPTION, PAGE_TITLE, SLOGAN, SLOGAN_LINE } from "@/lib/slogan";
 import { listDiscoveryGames, listFriends, listMyPublishedGames } from "@/lib/social.functions";
 import { hasPlayedBefore } from "@/lib/tutorial-state";
-import { playedRealms, REALMS } from "@/quests/realms";
+import { playedRealms, questsIn, realmOf, REALMS } from "@/quests/realms";
+import { bestsIn } from "@/quests/records";
+import { keeper } from "@/quests/saves";
 import { useQuestProgress } from "@/quests/progress";
 
 /** Home: a short welcome, or a player's own games, and under it one feed of everything. */
@@ -257,6 +260,8 @@ type Next = Record<Kind, string | null>;
 /** What the feed has loaded, and the cards in the order they came. */
 interface Loaded {
   games: Discovery | null; posts: FeedItem[]; next: Next; news: NewsItem[]; leaders: Leader[];
+  /** Dark Prism records: everyone's once those show, and their own. */
+  tops: StageTop[] | null; mine: OwnBest[];
   slots: Slot[]; seed: number; seen: Seen; taste: Taste; worth: Record<string, number>; failed: boolean;
 }
 /** Kept while somebody looks at a game or a post, so going back finds the feed where they left it. */
@@ -264,11 +269,12 @@ let kept: { viewer: string; at: number; feed: Loaded } | null = null;
 const KEPT_FOR = 15 * 60_000;
 
 /** Everything there is. What All may show of it is in `forAll`. */
-const poolOf = (f: Pick<Loaded, "games" | "posts" | "news" | "leaders">, extra: Entry[]): Entry[] => [
+const poolOf = (f: Pick<Loaded, "games" | "posts" | "news" | "leaders" | "tops" | "mine">, extra: Entry[]): Entry[] => [
   ...gamesFrom(f.games).map((game): Entry => ({ kind: "game", id: game.id, game })), ...others(f.posts),
   ...f.news.map((news): Entry => ({ kind: "news", id: `news:${news.id}`, news })),
   { kind: "dark-prism", id: "dark-prism" }, { kind: "chest", id: "chest" }, { kind: "soon-3d", id: "soon-3d" },
-  ...(f.leaders.length ? [{ kind: "leaders" as const, id: "leaders" }] : []), ...extra,
+  ...(f.leaders.length ? [{ kind: "leaders" as const, id: "leaders" }] : []),
+  ...(f.tops?.length || f.mine.length ? [{ kind: "records" as const, id: "records" }] : []), ...extra,
 ];
 /** All has the posts that got in, and a demo and its post count as one thing. */
 const forAll = (pool: Entry[], slots: Slot[], lead: string | null): Entry[] =>
@@ -318,11 +324,12 @@ function Feed({ player, people, did, back }: {
     return grow(f.slots, all, n, { seen: f.seen, taste: f.taste, worth: f.worth, seed: f.seed, lead, second: wasBack.current && unread ? news : null, repeat });
   };
   const load = useCallback(async () => {
-    const [g, n, w, l, ...pages] = await Promise.allSettled([
-      listDiscoveryGames(), recentNews(), feedWorth(), getLeaders({ data: { only: "makers", most: 5 } }), ...KINDS.map((only) => readFeed({ data: { only } })),
+    const [g, n, w, l, t, me, ...pages] = await Promise.allSettled([
+      listDiscoveryGames(), recentNews(), feedWorth(), getLeaders({ data: { only: "makers", most: 5 } }), getStageTops({ data: {} }), keeper(), ...KINDS.map((only) => readFeed({ data: { only } })),
     ]);
     const got: Loaded = {
       games: g.status === "fulfilled" ? g.value : null, news: n.status === "fulfilled" ? n.value : [], worth: w.status === "fulfilled" ? w.value : {}, leaders: l.status === "fulfilled" ? l.value.boards.makers ?? [] : [],
+      tops: t.status === "fulfilled" ? t.value : null, mine: bestsIn(questsIn(realmOf(RANKED_REALM)!).map((q) => q.id), me.status === "fulfilled" ? me.value : null),
       posts: pages.flatMap((p) => (p.status === "fulfilled" ? p.value.items : [])),
       next: Object.fromEntries(KINDS.map((k, i) => { const p = pages[i]; return [k, p?.status === "fulfilled" ? p.value.next : null]; })) as Next,
       seed: Math.floor(Math.random() * 2 ** 31), seen: readSeen(), taste: readTaste(), slots: [], failed: g.status === "rejected" || pages.some((p) => p.status === "rejected"),
@@ -439,6 +446,7 @@ function Feed({ player, people, did, back }: {
       case "chest": return <ChestCard player={player} />;
       case "news": return <NewsCard news={e.news} newest={back && e.news.id === newest} onDone={() => setClosed((c) => [...c, key])} />;
       case "leaders": return <LeadersCard rows={feed?.leaders ?? []} />;
+      case "records": return <RecordCard tops={feed?.tops ?? null} mine={feed?.mine ?? []} />;
       case "people": return <People people={people ?? []} />;
       case "soon-3d": return <ComingSoon3D signedIn={player} />;
       case "make-piece": case "make-game": case "talk": case "show": { const { kind } = e as { kind: Invite }; return <InviteCard kind={kind} onAway={() => putOff(kind)} />; }

@@ -1,5 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCanGoBack, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { claimScore } from "@/audio/focus";
 import { flipSound, musicByItself, musicChosen, onSoundPrefs, saveSound, SOUND_DEFAULTS, soundPrefs, type SoundPrefs } from "@/audio/prefs";
@@ -14,6 +15,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { animationsOn } from "@/fx/prefs";
 import { useBackCloses } from "@/hooks/useBackCloses";
 import { useStillPage } from "@/hooks/useStillPage";
+import { beaten, bestLine, placesLine, type StageTop } from "@/lib/leaders";
+import { getMyPlaces, getStageTops } from "@/lib/leaders.functions";
 import { builtinPost, postKey, short } from "@/lib/post";
 import { RAID_SHARDS } from "@/lib/shards";
 import { recordCreationPlays } from "@/lib/player-email.functions";
@@ -25,6 +28,8 @@ import { realmWith } from "@/quests/realms";
 import { countIt, recordsOf, syncRecords, type QuestRecord } from "@/quests/records";
 import { giveSave, keeper, syncSaves } from "@/quests/saves";
 import { chestOfWin, MOST_MOVES, setWaitingWin, waitingWins, type Win } from "@/quests/wins";
+
+const StageLeadersSheet = lazy(() => import("@/components/leaders/StageLeadersSheet"));
 
 /** What the quest's page may say. It only says it: what's true is checked here and on the server. */
 interface Said {
@@ -55,6 +60,8 @@ interface Said {
   talk?: boolean;
   /** Tapped this many prisms there. */
   rate?: number;
+  /** Tapped "Stage leaderboard" on this level. */
+  leaders?: Level;
 }
 
 /** Pages of their own, see src/quests/castle/page.ts. */
@@ -91,7 +98,8 @@ export function QuestPlay({ quest }: { quest: Quest }) {
   useStillPage(true);
   // What lies over the quest: the share box, the comments, or the ask to sign in. Its clock waits.
   const social = useSocial();
-  const over = !!(social.sharing || social.sheet || social.join || social.rating);
+  const [ranks, setRanks] = useState<Level | null>(null);
+  const over = !!(ranks || social.sharing || social.sheet || social.join || social.rating);
   useEffect(() => tell({ hold: over }), [over]);
   const post = useMemo(() => builtinPost(quest), [quest]);
   const { liked, ...counts } = usePost(post);
@@ -124,10 +132,18 @@ export function QuestPlay({ quest }: { quest: Quest }) {
 
   const user = useRef<string | null>(null);
   const showRecords = () => tell({ records: recordsOf(quest.id, user.current) });
+  /** Everyone's records here, by level. Null while the leaderboard doesn't show. */
+  const tops = useRef<Partial<Record<Level, StageTop>> | null>(null);
+  const readTops = () => getStageTops({ data: { quest: quest.id } }).then((all) => {
+    tops.current = all && Object.fromEntries(all.map((t) => [t.level, t]));
+    if (here.current) tell({ tops: tops.current });
+  }).catch(() => { /* the level goes on without them */ });
+  const queries = useQueryClient();
 
   useEffect(() => {
     let alive = true, opened = false;
     setFailed(false);
+    void readTops();
     const releaseScore = claimScore();
     musicByItself(true); // the quest brings its own, unless music or sound is switched off
     (async () => {
@@ -184,22 +200,24 @@ export function QuestPlay({ quest }: { quest: Quest }) {
     const prize = (state: string, level: Level) => { if (alive) tell({ prize: { state, level } }); };
 
     /** Keeps the chest if there's an account to keep it on. The win stays on this device until then. */
-    async function keepIt(w: Win, stored: boolean) {
+    async function keepIt(w: Win, stored: boolean): Promise<boolean> {
       try {
         const now = await standing();
-        if (now !== "ready") return prize(stored ? now : "blocked", w.level);
+        if (now !== "ready") { prize(stored ? now : "blocked", w.level); return false; }
         const kept = await keepWin(w);
         prize(kept, w.level);
         const inside = RAID_SHARDS.find((r) => r.badge === chestOf(w.quest, w.level).id)?.shards;
         if (alive && kept === "kept" && inside) toast.message(<><Shard className="mr-1.5" />{inside} shards were inside</>, { description: "They're for the Wizard. He makes chess pieces from your words." });
+        return kept !== "refused";
       } catch {
         prize("failed", w.level);
+        return false;
       }
     }
 
     const hear = (e: MessageEvent<Said>) => {
       if (!e.source || e.source !== frame.current?.contentWindow || e.data?.quest !== quest.id) return;
-      const { open, begun, won, next, again, on, badge, flip, kept, level, share, like: heart, talk, rate } = e.data;
+      const { open, begun, won, next, again, on, badge, flip, kept, level, share, like: heart, talk, rate, leaders } = e.data;
       if (typeof open === "boolean") setSheet(open);
       if (kept) later.current ??= setTimeout(() => { later.current = undefined; void giveSave(quest.id); }, 4000);
       const count = (l: Level, more: Partial<QuestRecord>) => { countIt(quest.id, l, more); showRecords(); void syncRecords().then(showRecords, () => { /* it waits here */ }); };
@@ -210,6 +228,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       if (heart) void like(post, latest.current);
       if (talk) openComments(post);
       if (rate && [1, 2, 3, 4, 5].includes(rate)) void openRating(post, rate);
+      if (leaders && levelsOf(quest.id).includes(leaders)) setRanks(leaders);
       if (badge) void navigate({ to: "/badge" });
       if (next && questOf(next) && realmWith(next)) leave(() => void navigate({ to: "/quests/$id", params: { id: next } }));
       const realm = on && realmWith(quest.id);
@@ -217,10 +236,21 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       if (won && levelsOf(quest.id).includes(won.level) && Array.isArray(won.moves)) {
         rememberWon(quest.id, won.level);
         const good = (n?: number | null) => (Number.isInteger(n) && n! > 0 ? n! : null);
-        count(won.level, { wins: 1, turns: good(won.turns), ms: good(won.ms) });
-        win.current = { quest: quest.id, level: won.level, moves: won.moves, ms: good(won.ms) };
+        const now = { turns: good(won.turns), ms: good(won.ms) };
+        const beat = { now: bestLine(now), said: beaten(recordsOf(quest.id, user.current)[won.level], now) };
+        tell({ beat });
+        count(won.level, { wins: 1, ...now });
+        win.current = { quest: quest.id, level: won.level, moves: won.moves, ms: now.ms };
+        const mine = win.current;
         if (won.moves.length > MOST_MOVES) return prize("refused", won.level);
-        void keepIt(win.current, setWaitingWin(win.current));
+        // The place comes once the server has gone over the win, so it can't change a moment later.
+        void keepIt(mine, setWaitingWin(mine)).then(async (kept) => {
+          if (!kept) return;
+          void queries.invalidateQueries({ queryKey: ["leaders"] });
+          const [places] = await Promise.all([getMyPlaces({ data: { quest: quest.id, level: won.level } }), readTops()]);
+          const place = places && placesLine(places);
+          if (alive && win.current === mine && place) tell({ beat: { ...beat, place } });
+        }).catch(() => { /* their own record shows all the same */ });
       }
       if (again && win.current) void keepIt(win.current, true);
     };
@@ -257,7 +287,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
           ref={frame}
           title={quest.name}
           srcDoc={page}
-          onLoad={() => { playingWindow.current = frame.current?.contentWindow ?? null; tell({ hold: over, liked }); }}
+          onLoad={() => { playingWindow.current = frame.current?.contentWindow ?? null; tell({ hold: over, liked, tops: tops.current }); }}
           allow="autoplay"
           className="block w-full min-h-0 flex-1 border-0 bg-black"
         />
@@ -268,6 +298,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       ) : (
         <p role="status" className="py-16 text-center text-sm text-muted-foreground">Opening {quest.name}…</p>
       )}
+      {ranks && <Suspense><StageLeadersSheet quest={quest.id} level={ranks} onClose={() => setRanks(null)} /></Suspense>}
     </div>
   );
 }

@@ -154,3 +154,8 @@
 - [x] Check live and offline questions, notifications and acceptance with two players
 - [x] Remove the temporary test games and notices
 - [x] 47 focused challenge, match-start and feed tests pass; the full suite was stopped during unrelated long-running checks
+
+## Records in Dark Prism
+- [x] Records before a stage, after a win, a stage leaderboard, and a record card in the feed
+- [x] Remove the temporary check setting and check the castle stages
+- [x] Explain the Jan 1 notifications, keep tests off Devan's phone, and put the daily check's notice away on phones that list it late

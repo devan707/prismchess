@@ -1,4 +1,5 @@
 import type { ForumAuthor } from "@/lib/forum.functions";
+import type { Level } from "@/quests/quests";
 
 // The leaderboards. Who is on them and in what order is decided in the database, in leaders() and quest_best().
 
@@ -45,6 +46,40 @@ export const possible = (turns: number, ms?: number | null): number | null => (m
 export function clockOf(ms: number): string {
   const s = Math.round(ms / 1000), m = Math.floor(s / 60), two = (n: number) => String(n).padStart(2, "0");
   return m < 60 ? `${m}:${two(s % 60)}` : `${Math.floor(m / 60)}:${two(m % 60)}:${two(s % 60)}`;
+}
+
+/** Who holds one record. The name is missing when the reader blocked that player. */
+export interface Holder { score: number; name: string | null; me: boolean }
+/** The records of one level of a Dark Prism stage, as far as somebody set them. */
+export interface StageTop { quest: string; level: Level; turns?: Holder; time?: Holder }
+/** Where somebody stands on one level's two boards. */
+export interface Places { turns: number | null; time: number | null }
+/** Somebody's own fewest turns and best time, which may come from two different wins. */
+export interface Best { turns: number | null; ms: number | null }
+
+/** What a win says about somebody's own records: the first, a better one, or what it's still to beat. */
+export function beaten(before: Best | undefined, now: Best): string {
+  const was = before ?? { turns: null, ms: null };
+  if (was.turns === null && was.ms === null) return "Your first record on this difficulty. Now there's something to beat.";
+  const fewer = was.turns && now.turns && now.turns < was.turns ? was.turns - now.turns : 0;
+  const quicker = was.ms && now.ms && clockOf(now.ms) !== clockOf(was.ms) && now.ms < was.ms ? was.ms - now.ms : 0;
+  const better = [fewer && `${fewer} fewer ${fewer === 1 ? "turn" : "turns"}`, quicker && `${clockOf(quicker)} faster`].filter(Boolean);
+  if (better.length) return `New personal best: ${better.join(" and ")}!`;
+  return `Your best: ${bestLine(was)}.`;
+}
+export const bestLine = ({ turns, ms }: Best): string => [turns && `${turns} ${turns === 1 ? "turn" : "turns"}`, ms && clockOf(ms)].filter(Boolean).join(" · ");
+
+const nth = (n: number) => `${n}${{ one: "st", two: "nd", few: "rd" }[new Intl.PluralRules("en", { type: "ordinal" }).select(n) as string] ?? "th"}`;
+/** Goes by their checked best, not by the win they just had. */
+export function placesLine({ turns, time }: Places): string | null {
+  const at = [turns && `${nth(turns)} for fewest turns`, time && `${nth(time)} for best time`].filter(Boolean);
+  return at.length ? `On the leaderboard you're ${at.join(" and ")}.` : null;
+}
+
+/** The record a feed card asks somebody to beat: on a level they can play now if there is one, another each day. */
+export function toBeat<T extends { quest: string }>(all: readonly T[], open: (quest: string) => boolean, day: number): T | undefined {
+  const can = all.filter((s) => open(s.quest)), from = can.length ? can : all;
+  return from[day % from.length];
 }
 
 /** Previews aren't players. */

@@ -45,7 +45,13 @@ self.addEventListener("push", (event) => {
       // The daily check. A push has to show something, so it does, without a sound, and it's gone again.
       if (payload.check) {
         await self.registration.showNotification(payload.title, { ...options, silent: true, renotify: false });
-        for (const n of await self.registration.getNotifications({ tag: payload.tag })) n.close();
+        // Some phones list it only a moment later. Until then there's nothing to put away.
+        for (let i = 0; i < 6; i++) {
+          await new Promise((r) => setTimeout(r, 500));
+          const shown = await self.registration.getNotifications({ tag: payload.tag });
+          shown.forEach((n) => n.close());
+          if (shown.length) break;
+        }
         return;
       }
       await self.registration.showNotification(payload.title, options);

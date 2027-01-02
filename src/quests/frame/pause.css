@@ -10,3 +10,9 @@
 #veil{position:fixed;inset:0;z-index:15;background:#07080f;opacity:0;pointer-events:none;transition:opacity .35s}#veil.on{opacity:1}.calm #veil{transition:none}
 .leaves{background:#07080f}.leaves body{opacity:0;transition:opacity .42s ease-in}
 #front.loads{animation:none!important;opacity:0}
+/* The records to beat, before the board and after a win */
+.to-beat{width:100%;max-width:380px;flex:none;margin-top:4px}.to-beat:empty,#beat:empty{display:none}.to-beat .marks-of{margin:0}.to-beat .marks-of :is(th,td){padding:6px 4px}.to-beat tbody td{font-weight:600;font-size:17px;max-width:34vw}
+.marks-of small{display:block;font-size:13px;font-weight:400;color:#b9c0c3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.to-leaders{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;font-weight:600;font-size:15px;color:#eebb55;text-decoration:underline;text-underline-offset:4px}
+#beat{margin:12px 0;padding:10px 12px;border:1px solid #eebb5566;border-radius:8px;text-align:center}#beat p{margin:2px 0;font-size:15.5px;font-variant-numeric:tabular-nums}#beat b{font-size:19px;color:#f3f4f4}#beat .best{color:#f6e3b4}
+#scene.mission{justify-content:safe center;overflow:hidden auto}
