@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BoardSizePicker } from "@/components/designer/BoardSizePicker";
 import { PresetPicker } from "@/components/designer/PresetPicker";
+import { QuickPieces } from "@/components/designer/QuickPieces";
 import { PiecePalette } from "@/components/designer/PiecePalette";
 import { GameRules } from "@/components/make/GameRules";
 import { DesignerBoard } from "@/components/designer/DesignerBoard";
@@ -69,13 +70,14 @@ import { LOOKS_LINE, LooksPanel, type Audience } from "@/components/looks/LooksP
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VariantLooks } from "@/looks/context";
 
-type Tab = "rules" | "looks" | "practice" | "save";
+type Tab = "pieces" | "board" | "rules" | "looks" | "practice" | "save";
 
 /** What counts as the maker's work. The guide is written for them. */
 const snapshot = (name: string, description: string, design: Design) => JSON.stringify([name, description, design]);
 
 export const Route = createFileRoute("/sandbox")({
-  validateSearch: (search: Record<string, unknown>): { edit?: string; duplicate?: string; remix?: string; open?: "work" | "blank" } => ({
+  validateSearch: (search: Record<string, unknown>): { edit?: string; duplicate?: string; remix?: string; open?: "work" | "blank"; tab?: string } => ({
+    tab: typeof search.tab === "string" ? search.tab : undefined,
     edit: typeof search.edit === "string" ? search.edit : undefined,
     duplicate: typeof search.duplicate === "string" ? search.duplicate : undefined,
     remix: typeof search.remix === "string" ? search.remix : undefined,
@@ -85,6 +87,10 @@ export const Route = createFileRoute("/sandbox")({
     meta: [
       { title: "Design a game · Prism Chess" },
       { name: "description", content: "Design custom chess boards and pieces. Save your inventions and play them against the computer." },
+      { property: "og:title", content: "Design a game · Prism Chess" },
+      { property: "og:description", content: "Create your own chess board, pieces and rules." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Sandbox,
@@ -98,7 +104,8 @@ function Sandbox() {
   const [mirror, setMirror] = useState(true);
   // What mirroring did since its note came up. Empty: no note.
   const [mirrored, setMirrored] = useState<MirroredStep[]>([]);
-  const [tab, setTab] = useState<Tab>("rules");
+  const tab = (["pieces", "board", "rules", "looks", "practice", "save"].includes(search.tab ?? "") ? search.tab : "pieces") as Tab;
+  const setTab = (tab: Tab) => void navigate({ to: "/sandbox", search: { ...search, tab }, replace: true });
   const [audience, setAudience] = useState<Audience>("everyone");
   const [saveName, setSaveName] = useState("");
   const [description, setDescription] = useState("");
@@ -230,7 +237,7 @@ function Sandbox() {
   useEffect(() => {
     if (!ready) return;
     saveWork(work);
-    if (search.open !== "work" && work.unsaved) void navigate({ to: "/sandbox", search: { open: "work" }, replace: true, resetScroll: false });
+    if (search.open !== "work" && work.unsaved) void navigate({ to: "/sandbox", search: { ...search, open: "work" }, replace: true, resetScroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, saveName, description, design, guide, savedId, publishedGameId, remixedFromId, make, keptCount]);
   /** Saved or shared as it stands. */
@@ -242,7 +249,7 @@ function Sandbox() {
   /** Leaves for another page. Coming back finds the board as it was. */
   const leaveFor = async (go: () => unknown) => {
     saveWork(work);
-    await navigate({ to: "/sandbox", search: { open: "work" }, replace: true });
+    await navigate({ to: "/sandbox", search: { ...search, open: "work" }, replace: true });
     go();
   };
   const startFresh = async () => {
@@ -608,13 +615,14 @@ function Sandbox() {
               onMark={marking ? mark : undefined}
               selectedSquare={selectedSquare}
               onSelectSquare={(sq) => {
-                if (sq) setTab("rules");
+                if (sq) setTab("pieces");
                 handleSelectSquare(sq);
               }}
             />
           }
           note={
             <>
+              <QuickPieces pieces={allPieceDefs} color={paletteColor} selected={selectedPiece} onColor={changeColor} onSelect={handleSelectPiece} />
               {resumed && (
                 <div role="status" className="flex items-center justify-between gap-2 text-sm">
                   <span className="text-muted-foreground">You left this one without saving it.</span>
@@ -659,61 +667,14 @@ function Sandbox() {
         >
           <Tabs value={tab} onValueChange={(v) => { setTab(v as Tab); changeCutting(false); }}>
             <TabsList>
+              <TabsTrigger value="pieces">Pieces</TabsTrigger>
+              <TabsTrigger value="board">Board</TabsTrigger>
               <TabsTrigger value="rules">Rules</TabsTrigger>
               <TabsTrigger value="looks">Looks</TabsTrigger>
-              <TabsTrigger value="practice">Opponent</TabsTrigger>
+              <TabsTrigger value="practice">More</TabsTrigger>
               <TabsTrigger value="save">Save</TabsTrigger>
             </TabsList>
-            <TabsContent value="rules" className="mt-4 space-y-3">
-              {justMade && selectedPiece === justMade
-                ? <p role="status" className="text-sm font-semibold">Your {registry[justMade]?.name ?? "piece"} is ready. Tap a square to put it on the board.</p>
-                : <p className="text-sm">Choose the board, the rules, the pieces and where they start.</p>}
-              <div className="w-full flex min-h-11 items-center justify-between text-sm">
-                <span className="text-muted-foreground">
-                  {sizeInWords(design)}, {pieceCount(design)} pieces
-                </span>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <Checkbox checked={mirror} onCheckedChange={(v) => changeMirror(v === true)} />
-                  Black mirrors White
-                </label>
-              </div>
-              <div className="space-y-3">
-                <aside className="space-y-3">
-                  <BoardSizePicker
-                    rows={design.rows}
-                    cols={design.cols}
-                    onChange={setSize}
-                    cutting={cutting}
-                    onCutting={changeCutting}
-                    cut={goneSquares(design).length}
-                    onRestore={() => cut(goneSquares(design), false)}
-                  />
-                  <div className="prism-panel space-y-3 rounded-lg border p-3">
-                    <h3 className="title-card">How it's played</h3>
-                    <GameRules design={design} onDesign={setDesign} mirror={mirror} marking={{ on: !!marking, whose: marking?.whose, sides: true, set: changeMarking }} />
-                  </div>
-                  <PresetPicker
-                    onApply={applyPreset}
-                    userPresets={userPresets}
-                    onSaveCurrentAsPreset={saveCurrentAsPreset}
-                    onRenameUserPreset={renameUserPreset}
-                    onDeleteUserPreset={removeUserPreset}
-                  />
-                  <div className="prism-panel space-y-2 rounded-xl border p-3">
-                    <h3 className="title-card">Pawn swap</h3>
-                    <p className="text-xs text-muted-foreground">
-                      Turn every pawn on the board into a Shapeshifter Pawn, or back.
-                    </p>
-                    <div className="flex flex-col gap-1.5">
-                      <Button size="sm" variant="outline" onClick={() => swapPawns("P", "S")}>
-                        Pawns to Shapeshifters
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => swapPawns("S", "P")}>
-                        Shapeshifters to pawns
-                      </Button>
-                    </div>
-                  </div>
-                </aside>
+            <TabsContent value="pieces" className="mt-4 space-y-3">
                 <aside className="space-y-3">
                   <PiecePalette
                     pieces={allPieceDefs}
@@ -770,6 +731,61 @@ function Sandbox() {
                     </p>
                   </div>
                 </aside>
+            </TabsContent>
+            <TabsContent value="board" className="mt-4 space-y-3">
+                  <BoardSizePicker
+                    rows={design.rows}
+                    cols={design.cols}
+                    onChange={setSize}
+                    cutting={cutting}
+                    onCutting={changeCutting}
+                    cut={goneSquares(design).length}
+                    onRestore={() => cut(goneSquares(design), false)}
+                  />
+                  <PresetPicker
+                    onApply={applyPreset}
+                    userPresets={userPresets}
+                    onSaveCurrentAsPreset={saveCurrentAsPreset}
+                    onRenameUserPreset={renameUserPreset}
+                    onDeleteUserPreset={removeUserPreset}
+                  />
+
+            </TabsContent>
+            <TabsContent value="rules" className="mt-4 space-y-3">
+              {justMade && selectedPiece === justMade
+                ? <p role="status" className="text-sm font-semibold">Your {registry[justMade]?.name ?? "piece"} is ready. Tap a square to put it on the board.</p>
+                : <p className="text-sm">Choose the board, the rules, the pieces and where they start.</p>}
+              <div className="w-full flex min-h-11 items-center justify-between text-sm">
+                <span className="text-muted-foreground">
+                  {sizeInWords(design)}, {pieceCount(design)} pieces
+                </span>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <Checkbox checked={mirror} onCheckedChange={(v) => changeMirror(v === true)} />
+                  Black mirrors White
+                </label>
+              </div>
+              <div className="space-y-3">
+                <aside className="space-y-3">
+                  <div className="prism-panel space-y-3 rounded-lg border p-3">
+                    <h3 className="title-card">How it's played</h3>
+                    <GameRules design={design} onDesign={setDesign} mirror={mirror} marking={{ on: !!marking, whose: marking?.whose, sides: true, set: changeMarking }} />
+                  </div>
+                  <div className="prism-panel space-y-2 rounded-xl border p-3">
+                    <h3 className="title-card">Pawn swap</h3>
+                    <p className="text-xs text-muted-foreground">
+                      Turn every pawn on the board into a Shapeshifter Pawn, or back.
+                    </p>
+                    <div className="flex flex-col gap-1.5">
+                      <Button size="sm" variant="outline" onClick={() => swapPawns("P", "S")}>
+                        Pawns to Shapeshifters
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => swapPawns("S", "P")}>
+                        Shapeshifters to pawns
+                      </Button>
+                    </div>
+                  </div>
+                </aside>
+
               </div>
             </TabsContent>
             <TabsContent value="looks" className="mt-4 space-y-5">

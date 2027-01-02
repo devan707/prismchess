@@ -112,8 +112,9 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
   const kinds = r.lines.map((l) => (l as { k?: unknown } | null)?.k), structure = r.structure === true && !kinds.some((k) => (ABILITY_KINDS as unknown[]).includes(k)) && !(kinds.some((k) => isWay({ k } as Line)) && !kinds.some((k) => (STRUCTURE_KINDS as unknown[]).includes(k)));
   let unknown = false, crowned = false, alone = "";
   const read = (raw: unknown) => (Array.isArray(raw) ? raw : []).flatMap((x): Line[] => {
-    const l = x as { k?: unknown; v?: unknown; steps?: unknown };
-    if (l?.k === "path") return [pathLine(l.v as Record<string, unknown>, l.steps)].filter((x) => x !== null);
+    const l = x as { id?: unknown; k?: unknown; v?: unknown; steps?: unknown };
+    const id = typeof l?.id === "string" && /^[a-zA-Z0-9_-]{1,40}$/.test(l.id) ? l.id : undefined;
+    if (l?.k === "path") { const path=pathLine(l.v as Record<string,unknown>,l.steps);return path?[{...path,...(id?{id}:{})}]:[]; }
     if (typeof l?.k !== "string" || !KINDS.has(l.k) || !l.v || typeof l.v !== "object") return [];
     if (l.k === "own" && (l.v as Line["v"]).far === "steps") return [];
     const v = Object.fromEntries(Object.entries(l.v).filter((e): e is [string, string] => typeof e[1] === "string" || typeof e[1] === "number").map(([p, value]) => [p, String(value).slice(0, 400)]));
@@ -134,7 +135,7 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
     // Swapping places and protecting are things a character does too, with sentences of its own.
     if (!structure && l.k === "carry") return [line("team", { then: "swap", who: "", where: v.far ?? "anywhere", often: v.often ?? "1", ...(v.who === "both" ? { whose: "both" } : {}) })];
     if (!structure && l.k === "boost" && v.gain) return [line("guard", { who: v.who === "both" ? "both" : "mine", gain: v.gain })];
-    return [line(l.k as "own", v)];
+    return [{...line(l.k as "own", v),...(id?{id}:{})}];
   });
   let lines = read(r.lines);
   const nobody = unknown;

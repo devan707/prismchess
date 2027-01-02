@@ -12,8 +12,15 @@ export interface Choice {
   options: PieceId[];
 }
 
+const MOVE_PICK = "@move:";
+const movePick = (m:Move) => MOVE_PICK + encodeURIComponent(JSON.stringify([m.moveId??"",m.pathKey??"",madeOf(m)??""]));
+export const isMovePick = (id:string) => id.startsWith(MOVE_PICK);
+export function movePickLabel(id:string):string {
+  try { const [move,path]=JSON.parse(decodeURIComponent(id.slice(MOVE_PICK.length)));return `Move ${String(move).replace(/^move-/,"")||"path"}${path ? " · alternate path" : ""}`; } catch {return "Choose move";}
+}
 /** The heading over what to choose from. */
 export const choiceTitle = (state: GameState, c: Pick<Choice, "from" | "power"> | null) => {
+  if (c && "options" in c && (c as Choice).options.some(isMovePick)) return "Which move?";
   const piece = c && state.board[c.from.r]?.[c.from.c];
   if (!piece || !c) return undefined;
   const def = state.registry[piece.id];
@@ -33,6 +40,9 @@ export function moveFor(state: GameState, from: Square, to: Square, power?: numb
     // One that puts down several at once is any of their squares.
     (m) => [m.to, ...(m.more ?? []), ...(m.also ?? []).map((x) => x.square)].some((s) => s.r === to.r && s.c === to.c) && m.kind !== "resurrect" && m.kind !== "rotate" && (isPowerMove(m) ? (m.ability ?? 0) === power : power === undefined),
   );
+  if(pick && isMovePick(pick)) return there.find(m=>movePick(m)===pick)??null;
+  const identities = new Set(there.map(m=>`${m.moveId??""}|${m.pathKey??""}`));
+  if(identities.size>1 && there.some(m=>m.moveId||m.pathKey)) return {from,to,...(power===undefined?{}:{power}),options:there.map(movePick)};
   // A piece that can both go there and shoot there goes, and a way that then rests is kept for when no other gets there.
   const same = there.filter((m) => m.kind === there[0].kind), free = same.filter((m) => m.rest === undefined);
   const can = free.length ? free : same;

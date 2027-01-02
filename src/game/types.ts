@@ -193,6 +193,8 @@ export type MoveKind =
   | "pair";
 
 export interface Move {
+  moveId?: string;
+  pathKey?: string;
   /** Null only for drops. */
   from: Square | null;
   to: Square;
@@ -285,6 +287,8 @@ export interface MoveTarget {
 export type Reserves = Record<PieceId, number>;
 
 export interface GameState {
+  /** Opt-in ordered extra actions; pendingUse projects the current entry. */
+  pendingActions?: { entries: { use: number; count: number; must: boolean }[]; index: number; remaining: number; moveId?: string };
   board: Board;
   turn: Color;
   history: Move[];

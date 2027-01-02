@@ -283,7 +283,7 @@ function Head({ words, open, onOpen, onRemove, what, children }: { words?: strin
 /** Scrolled to, it stops under the board that stays in view. */
 export const UNDER_BOARD = "scroll-mt-[calc(min(27dvh,13.5rem)+6rem)] lg:scroll-mt-24";
 /** That board on a phone. It leaves room for the settings under it. */
-export const BOARD_WIDTH = "w-[min(54%,27dvh,13.5rem)]";
+export const BOARD_WIDTH = "w-[min(43%,22dvh,10rem)]";
 export const CARD = "prism-panel relative rounded-lg border px-3.5 pb-3 pt-2.5";
 
 /** One ability, or one thing about a structure. */

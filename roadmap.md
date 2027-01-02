@@ -1,5 +1,14 @@
 # Roadmap
 
+## Creation tools: moves and steps
+- [ ] Repeatable creation benchmarks and complete ability checklist
+- [ ] Shared board zoom, view size and reachable piece controls
+- [ ] Numbered moves, visible step settings and draw-a-path
+- [ ] Per-step landing and mixed blocking rules
+- [ ] Scoped abilities and ordered, optional or required extra actions
+- [ ] Wizard, descriptions, requests and legacy compatibility
+- [ ] Phone and desktop comparison, engine tests and final checks
+
 ## Create makeover (January 2)
 - [x] A game or a piece on top, with everything to start from right under it; own work on the first screen, each game once
 - [x] The chest is a small button; new boards and top makers went to the end

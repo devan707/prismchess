@@ -18,6 +18,8 @@ import type { Color, Design, GameState, Move } from "@/game/types";
 function choiceKey(m: Move): string {
   const sq = (s?: { r: number; c: number } | null) => (s ? `${s.r},${s.c}` : "-");
   return [
+    m.moveId ?? "",
+    m.pathKey ?? "",
     sq(m.from),
     sq(m.to),
     m.kind ?? "normal",

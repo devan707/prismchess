@@ -25,6 +25,11 @@ export type FireWay = "fwd" | "back" | "side" | "fdiag" | "bdiag";
 export type PowerReach = "next" | "near" | "line" | "anywhere";
 
 export interface Power {
+  moveIds?: string[];
+  order?: number;
+  /** Extra actions in this turn, not uses per game. */
+  count?: number;
+  must?: true;
   does: PowerAction | Trait;
   /** Which pieces. Left out means any, and a summon always names them. SELF is the piece itself, and
    *  TOOK the one it just took. */
@@ -390,6 +395,10 @@ export const MAX_RANGE = 15;
 export function knownPower(p: Power | undefined): Power | undefined {
   if (!p || typeof p !== "object" || !(p.does in POWERS || p.does in TRAITS) || !(p.reach in REACHES)) return undefined;
   if (!whole(p.every, 0, p.when ? MAX_EVERY - 1 : MAX_EVERY) || (p.times !== undefined && !whole(p.times, 2, 3))) return undefined;
+  if (p.moveIds !== undefined && (!Array.isArray(p.moveIds) || p.moveIds.length > 10 || p.moveIds.some(x=>typeof x!=="string"))) return undefined;
+  if (p.order !== undefined && !whole(p.order, 1, 3)) return undefined;
+  if (p.count !== undefined && !whole(p.count, 1, 3)) return undefined;
+  if (p.must !== undefined && p.must !== true) return undefined;
   if (p.pieces !== undefined && !(Array.isArray(p.pieces) && p.pieces.length <= 40 && p.pieces.every((x) => typeof x === "string"))) return undefined;
   if (p.when !== undefined && !(p.when in WHENS)) return undefined;
   if ((p.min !== undefined && !whole(p.min, 1, MAX_RANGE)) || (p.max !== undefined && !whole(p.max, p.min ?? 1, MAX_RANGE))) return undefined;

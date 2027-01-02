@@ -25,7 +25,7 @@ export interface PieceMade { spell: Spell | null; say?: string }
 
 /** Whether he has a sentence for all of it. An older ability isn't one. */
 export const sayable = (lines: Line[]) => !lines.some((l) => l.k === "kept" || (l.k === "path" && !stepsSaid(l.steps ?? [])));
-const hisWay = (lines: Line[]) => lines.map(({ k, v, steps }) => (k === "path" ? { k, v: steps!.length > 1 && !steps![0].jumps ? { ...v, between: "block" } : v, steps: stepsSaid(steps!) } : { k, v }));
+const hisWay = (lines: Line[]) => lines.map(({ k, v, steps, id }) => (k === "path" ? { k, ...(id?{id}:{}), v: steps!.length > 1 && !steps![0].jumps ? { ...v, between: "block" } : v, steps: stepsSaid(steps!) } : { k, v, ...(id?{id}:{}) }));
 const plain = (lines: Line[]) => JSON.stringify(lines.map(({ k, v, steps }) => [k, steps, Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))]));
 
 /** He put nothing of the wish into it. */

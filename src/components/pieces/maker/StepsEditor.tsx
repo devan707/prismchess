@@ -1,177 +1,49 @@
-import { Plus, Trash2 } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { ABSOLUTE_DIR_OPTIONS, RELATIVE_DIR_OPTIONS, type MoveStep, type StepDirAbs, type StepDirRel } from "@/game/customMovement";
-import { MAX_RANGE } from "@/game/powers";
-
+import { useState } from 'react';
+import { Plus, Trash2 } from '@/components/icons';
+import { Button } from '@/components/ui/button';
+import { NativeSelect } from '@/components/ui/input';
+import { ABSOLUTE_DIR_OPTIONS, RELATIVE_DIR_OPTIONS, type MoveStep, type StepDirAbs, type StepDirRel } from '@/game/customMovement';
+import { MAX_RANGE } from '@/game/powers';
 const MAX_STEPS = 6;
-
-/** A way of several steps goes a set distance. It jumps over whatever is between, or all of it has to be free. */
-const asPlayed = (steps: MoveStep[]): MoveStep[] =>
-  steps.length > 1 ? steps.map((s, i) => ({ ...s, exact: undefined, over: undefined, hop: undefined, whose: undefined, ...(i < steps.length - 1 ? { each: undefined, distance: s.distance === "unlimited" ? 1 : s.distance } : {}) })) : steps;
-
-/** Every step of a way to move, set one by one. */
-export function StepsEditor({ steps, again, onChange }: { steps: MoveStep[]; /** The same way again and again in one line. */ again: boolean; onChange: (next: MoveStep[], again: boolean) => void }) {
-  const set = (next: MoveStep[]) => onChange(asPlayed(next), again), several = steps.length > 1;
-  const remove = (i: number) => {
-    const [first, ...rest] = steps.filter((_, j) => j !== i);
-    // There's no step before the first one to turn from.
-    set([first.direction.kind === "absolute" ? first : { ...first, direction: { kind: "absolute", dir: "any-8" } }, ...rest]);
+const DIRS: [StepDirAbs,string][] = [['NW','Forward left'],['N','Forward'],['NE','Forward right'],['W','Left'],['any-8','All directions'],['E','Right'],['SW','Back left'],['S','Back'],['SE','Back right']];
+const arrows = ['↖','↑','↗','←','●','→','↙','↓','↘'];
+export function StepsEditor({ steps, again, onChange }: { steps: MoveStep[]; again: boolean; onChange: (next: MoveStep[], again: boolean) => void }) {
+  const [chosen, setChosen] = useState(0);
+  const index = Math.min(chosen, steps.length-1), step = steps[index];
+  if (!step) return null;
+  const update = (patch: Partial<MoveStep>) => onChange(steps.map((s,i) => i===index ? {...s,...patch} : s), again);
+  const add = () => { if (steps.length>=MAX_STEPS) return; onChange([...steps,{direction:{kind:'relative',rel:'any-perp'},distance:1,jumps:step.jumps,captures:true}],again); setChosen(steps.length); };
+  const del = () => {
+    const next=steps.filter((_,i)=>i!==index); if (!next.length) return;
+    if (next[0].direction.kind!=='absolute') next[0]={...next[0],direction:{kind:'absolute',dir:'any-8'}};
+    onChange(next,again); setChosen(Math.max(0,index-1));
   };
-  return (
-    <div className="space-y-2">
-      {steps.map((step, i) => (
-        <StepRow key={i} idx={i} step={step} several={several} last={i === steps.length - 1} onChange={(patch) => set(steps.map((s, j) => (j === i ? { ...s, ...patch } : s)))} onRemove={() => remove(i)} />
-      ))}
-      {several && (
-        <div className="space-y-1 text-sm">
-          <label className="flex min-h-11 cursor-pointer items-center gap-2">
-            <input type="checkbox" checked={!steps.some((s) => !s.jumps)} onChange={(e) => onChange(steps.map((s) => ({ ...s, jumps: e.target.checked })), e.target.checked && again)} />
-            It jumps over pieces on its way
-          </label>
-          {!steps.some((s) => !s.jumps || s.each || s.distance === "unlimited") && (
-            <label className="flex min-h-11 cursor-pointer items-center gap-2">
-              <input type="checkbox" checked={again} onChange={(e) => onChange(steps, e.target.checked)} />
-              It can do this again and again in one line
-            </label>
-          )}
-        </div>
-      )}
-      {steps.length < MAX_STEPS && (
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => set([...steps, { direction: { kind: "relative", rel: "any-perp" }, distance: 1, jumps: !several || !steps.some((s) => !s.jumps), captures: true }])}>
-          <Plus /> Add a step
-        </Button>
-      )}
+  const name=(s:MoveStep) => { const dir=s.direction; return (dir.kind==='absolute'?ABSOLUTE_DIR_OPTIONS.find(d=>d.value===dir.dir)?.label:RELATIVE_DIR_OPTIONS.find(d=>d.value===dir.rel)?.label)??'Direction'; };
+  return <div className="space-y-2.5">
+    <div role="tablist" aria-label="Movement steps" className="flex flex-wrap gap-1.5">
+      {steps.map((s,i)=><button key={i} type="button" role="tab" aria-selected={index===i} aria-label={`Step ${i+1}`} className="pick min-h-11 text-xs" onClick={()=>setChosen(i)}><span className="font-bold">{i+1}</span> {name(s)} · {s.distance==='unlimited'?'Any':s.distance}</button>)}
+      {steps.length<MAX_STEPS && <Button type="button" variant="outline" className="h-11 px-2" aria-label="Add a step" onClick={add}><Plus/></Button>}
     </div>
-  );
-}
-
-interface StepProps {
-  idx: number;
-  step: MoveStep;
-  /** One of two or more: it can be removed, and it always jumps. */
-  several: boolean;
-  last: boolean;
-  onChange: (patch: Partial<MoveStep>) => void;
-  onRemove: () => void;
-}
-
-function StepRow({ idx, step, several, last, onChange, onRemove }: StepProps) {
-  const isFirst = idx === 0;
-  const dirKind = step.direction.kind;
-
-  return (
-    <div className="rounded-md border bg-muted/30 p-3 space-y-2">
-      <div className="flex items-center justify-between">
-        <h5 className="text-sm font-semibold">Step {idx + 1}</h5>
-        {several && (
-          <Button size="sm" variant="ghost" onClick={onRemove} className="h-11 w-11 p-0" aria-label="Remove">
-            <Trash2 className="h-3 w-3" />
-          </Button>
-        )}
+    <div role="tabpanel" aria-label={`Step ${index+1} settings`} className="min-h-[22rem] rounded-md border bg-background/40 p-3 space-y-2.5">
+      <div className="flex items-center justify-between"><h4 className="text-sm font-bold">Step {index+1}</h4>{steps.length>1&&<Button variant="ghost" className="h-11 w-11 p-0" aria-label={`Remove step ${index+1}`} onClick={del}><Trash2/></Button>}</div>
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
+        <div className="space-y-1.5">
+          <p className="text-xs text-muted-foreground">Direction</p>
+          {index>0&&<NativeSelect aria-label="Direction reference" value={step.direction.kind} onChange={e=>update({direction:e.target.value==='absolute'?{kind:'absolute',dir:'any-8'}:{kind:'relative',rel:'any-perp'}})}><option value="absolute">From the piece</option><option value="relative">Turn from last step</option></NativeSelect>}
+          {step.direction.kind==='absolute'?<><div role="group" aria-label="Step direction" className="grid grid-cols-3 gap-1">{DIRS.map(([d,n],i)=><button key={d} className="pick h-11 min-w-0 px-0" type="button" aria-label={n} title={n} aria-pressed={step.direction.kind==='absolute'&&step.direction.dir===d} onClick={()=>update({direction:{kind:'absolute',dir:d}})}>{arrows[i]}</button>)}</div><NativeSelect aria-label="Direction family" value={step.direction.dir} onChange={e=>update({direction:{kind:'absolute',dir:e.target.value as StepDirAbs}})}>{ABSOLUTE_DIR_OPTIONS.map(d=><option key={d.value} value={d.value}>{d.label}</option>)}</NativeSelect></>:<NativeSelect aria-label="Turn direction" value={step.direction.rel} onChange={e=>update({direction:{kind:'relative',rel:e.target.value as StepDirRel}})}>{RELATIVE_DIR_OPTIONS.map(d=><option key={d.value} value={d.value}>{d.label}</option>)}</NativeSelect>}
+        </div>
+        <div className="space-y-2">
+          <label className="block text-xs text-muted-foreground">Distance<NativeSelect aria-label="Step distance" value={String(step.distance)} onChange={e=>update({distance:e.target.value==='unlimited'?'unlimited':+e.target.value})}>{Array.from({length:MAX_RANGE},(_,i)=><option key={i} value={i+1}>{i+1} {i?'squares':'square'}</option>)}{(index===steps.length-1)&&<option value="unlimited">Any distance</option>}</NativeSelect></label>
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Step distance rule">
+            <button type="button" className="pick text-xs" aria-pressed={steps.length===1?!step.exact:!!step.each} onClick={()=>update(steps.length===1?{exact:undefined,each:undefined}:{each:true})}>Up to</button>
+            <button type="button" className="pick text-xs" aria-pressed={steps.length===1?!!step.exact:!step.each} onClick={()=>update(steps.length===1?{exact:true,each:undefined}:{each:undefined})}>Exactly</button>
+          </div>
+          <p className="text-xs text-muted-foreground">Pieces in the way</p><div className="flex flex-wrap gap-1"><button type="button" className="pick text-xs" aria-pressed={!step.jumps} onClick={()=>update({jumps:false})}>Block</button><button type="button" className="pick text-xs" aria-pressed={step.jumps} onClick={()=>update({jumps:true})}>Jump</button></div>
+        </div>
       </div>
-
-      {!isFirst && (
-        <div className="flex items-center gap-4 text-sm">
-          <label className="flex min-h-11 cursor-pointer items-center gap-1.5">
-            <input
-              type="radio"
-              checked={dirKind === "absolute"}
-              onChange={() => onChange({ direction: { kind: "absolute", dir: "any-8" } })}
-            />
-            Pick a direction
-          </label>
-          <label className="flex min-h-11 cursor-pointer items-center gap-1.5">
-            <input
-              type="radio"
-              checked={dirKind === "relative"}
-              onChange={() => onChange({ direction: { kind: "relative", rel: "any-perp" } })}
-            />
-            Turn from the last step
-          </label>
-        </div>
-      )}
-
-      <div className="grid sm:grid-cols-3 gap-2 text-sm">
-        <div>
-          <Label className="text-xs">Direction</Label>
-          {dirKind === "absolute" ? (
-            <NativeSelect
-              value={step.direction.kind === "absolute" ? step.direction.dir : "any-8"}
-              onChange={(e) => onChange({ direction: { kind: "absolute", dir: e.target.value as StepDirAbs } })}
-            >
-              {ABSOLUTE_DIR_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </NativeSelect>
-          ) : (
-            <NativeSelect
-              value={step.direction.kind === "relative" ? step.direction.rel : "same"}
-              onChange={(e) => onChange({ direction: { kind: "relative", rel: e.target.value as StepDirRel } })}
-            >
-              {RELATIVE_DIR_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </NativeSelect>
-          )}
-        </div>
-        <div>
-          <Label className="text-xs">Distance</Label>
-          <NativeSelect
-            value={typeof step.distance === "number" ? String(step.distance) : "unlimited"}
-            onChange={(e) => {
-              const v = e.target.value;
-              const distance = v === "unlimited" ? "unlimited" : Number(v);
-              onChange(typeof distance === "number" && distance > 1 ? { distance } : { distance, exact: undefined, over: undefined });
-            }}
-          >
-            {Array.from({ length: MAX_RANGE }, (_, i) => <option key={i} value={i + 1}>{i ? `${i + 1} squares` : "1 square"}</option>)}
-            {(!several || last) && <option value="unlimited">Any distance</option>}
-          </NativeSelect>
-        </div>
-        {!several && <div className="flex items-end pb-1">
-          <label className="flex items-center gap-2 text-xs cursor-pointer">
-            <input
-              type="checkbox"
-              checked={step.jumps}
-              onChange={(e) => onChange({ jumps: e.target.checked, exact: undefined, over: undefined })}
-            />
-            Jumps over pieces
-          </label>
-        </div>}
-      </div>
-      {several && last && typeof step.distance === "number" && step.distance > 1 && (
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-          <input type="checkbox" checked={!!step.each} onChange={(e) => onChange({ each: e.target.checked || undefined })} />
-          It can also stop sooner
-        </label>
-      )}
-      {!several && !step.jumps && typeof step.distance === "number" && step.distance > 1 && (
-        <div>
-          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={!!step.exact}
-              onChange={(e) => onChange({ exact: e.target.checked || undefined })}
-            />
-            Must go exactly {step.distance} squares
-          </label>
-          <p className="text-xs text-muted-foreground">
-            {step.exact ? "It can't go if a piece is in the way." : `Now it can also stop sooner.`}
-          </p>
-        </div>
-      )}
-      {!several && step.jumps && typeof step.distance === "number" && step.distance > 1 && (
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={!!step.over}
-            onChange={(e) => onChange({ over: e.target.checked || undefined })}
-          />
-          Only when there's a piece to jump over
-        </label>
-      )}
+      {steps.length>1&&index<steps.length-1&&<div><p className="mb-1 text-xs text-muted-foreground">On this step's last square</p><label className="inline-flex min-h-11 items-center gap-2 text-sm mr-3"><input type="checkbox" checked={!!step.stop} onChange={e=>update({stop:e.target.checked||undefined})}/>May stop here</label><label className="inline-flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={!!step.take} onChange={e=>update({take:e.target.checked||undefined})}/>May take here</label></div>}
+      {steps.length===1&&step.jumps&&<label className="flex min-h-11 gap-2 items-center text-sm"><input type="checkbox" checked={!!step.over} onChange={e=>update({over:e.target.checked||undefined})}/>Needs a piece to jump over</label>}
     </div>
-  );
+    {steps.length>1&&<label className="flex min-h-11 gap-2 items-center text-sm"><input type="checkbox" checked={again} disabled={steps.some(s=>!s.jumps||s.stop||s.take||s.each||s.distance==='unlimited')} onChange={e=>onChange(steps,e.target.checked)}/>Repeat this path in a line</label>}
+  </div>;
 }

@@ -226,9 +226,13 @@ function waysOfOptions(all: MoveOption[], fixed: boolean): Way[] | null {
 }
 
 /** One way made of several steps, as a sentence. `often` is how often it can, for one that rests. */
-export const pathInWords = (opt: MoveOption, often?: string): string => waysInWords([opt], false, often).join(" ") || "It has a path of its own.";
+export const pathInWords = (opt: MoveOption, often?: string): string => {
+  if(opt.steps.some(s=>s.stop||s.take)) return `It follows ${opt.steps.map((s,i)=>`step ${i+1}: ${s.distance==="unlimited"?"any distance":count(s.distance)} ${s.direction.kind==="absolute"?towards(each(s.direction.dir)):TURN[s.direction.rel]}${s.jumps?", jumping over pieces":", with a clear path"}${s.stop?", and may stop here":""}${s.take?", and may take here and continue":""}`).join("; ")}.`;
+  return waysInWords([opt], false, often).join(" ") || "It has a path of its own.";
+};
 /** Ways of moving, a sentence for each. */
 function waysInWords(options: MoveOption[], fixed: boolean, often?: string): string[] {
+  if(options.some(o=>o.steps.some(s=>s.stop||s.take))) return options.map(o=>pathInWords(o, often));
   return join(waysOfOptions(options, fixed) ?? []).map((w) => (often ? sentence(w, fixed).replace(/^It /, `${START_CASE(often)}, it `) : sentence(w, fixed)));
 }
 
@@ -300,6 +304,11 @@ const aroundWords = (dir?: string) => AROUND[dir ?? "orth"] ?? `next to it, ${wa
 
 /** What one ability does. `fixed` is for a piece that goes the same way on the board for both sides. */
 export function abilityInWords(p: Power, fixed = false): string[] {
+  const text=bareAbilityInWords(p,fixed);
+  const extra=[...(p.moveIds?[`This applies only to ${list(p.moveIds.map(id=>"move "+id.replace(/^move-/,"")))}.`]:[]),...(p.order?[`Extra action ${p.order}${p.count&&p.count>1?`, ${p.count} times`:""}${p.must?", required before the turn ends":"; optional"}.`]:[])];
+  return [...text,...extra];
+}
+function bareAbilityInWords(p: Power, fixed = false): string[] {
   const some = p.pieces?.length ? aPiece(p.pieces) : null;
   if (!isAction(p)) {
     const whose = p.whose === "self" ? "This piece" : `${p.whose === "both" ? "Pieces of both sides" : "Your own pieces"} beside it`;
@@ -459,7 +468,7 @@ export function movesInWords(def: PieceDef | undefined): string[] | null {
   const shots = shooting(def);
   const gifts = giftsInWords(def), rests = dashesOf(def).map(({ p }) => waysOfOptions(p.options!, !def.facesForward));
   if (!ways || !shots || (!ways.length && !shots.length && !gifts.length)) return null;
-  const lines = join(ways).map((w) => sentence(w, !def.facesForward));
+  const lines = def.options?.some(o=>o.steps.some(s=>s.stop||s.take)) ? def.options.map(o=>pathInWords(o)) : join(ways).map((w) => sentence(w, !def.facesForward));
   // The ones that rest come right after, and are in the way of the same pieces.
   const own = dashesOf(def).flatMap(({ p }) => abilityInWords(p, !def.facesForward));
   lines.push(...own);

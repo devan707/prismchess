@@ -23,6 +23,9 @@ export type StepDirRel =
   | "any-half";
 
 export interface MoveStep {
+  /** Opt-in landing rules for intermediate steps; absent keeps the legacy path. */
+  stop?: true;
+  take?: true;
   /** First step must be absolute. Subsequent steps may be absolute or relative. */
   direction:
     | { kind: "absolute"; dir: StepDirAbs }
@@ -83,6 +86,8 @@ export type MoveOptionKind = "move-or-capture" | "move-only" | "capture-only";
 export type MoveCondition = "none" | "from-starting-square";
 
 export interface MoveOption {
+  /** Stable authoring identity, shared by direction variants of one move. */
+  id?: string;
   /** One movement chain (1..4 steps) — same shape as before. */
   steps: MoveStep[];
   /** Whether this option moves only, captures only, or either. Replaces

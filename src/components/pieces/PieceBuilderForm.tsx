@@ -4,6 +4,9 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { Scope } from "./maker/Scope";
+import { ThenControls } from "./maker/ThenControls";
+import { MoveCard } from "./maker/MoveCard";
 import { ArtPickButton, type EditedArt } from "@/components/art/ArtEditor";
 import { ArtStatusNote } from "@/components/art/ArtStatusNote";
 import { PieceById } from "@/components/chess/PieceGlyph";
@@ -272,7 +275,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
     const named = new Set(lines.flatMap((l) => Object.values(l.v).flatMap((v) => v.split(",")).concat(l.raw?.pieces ?? [])));
     const needs = f.needs.filter((n) => named.has(n.id));
     return {
-      id, name: name.trim(), glyph: emoji || "♟", emoji: true, facesForward: true, description: description.trim(), builtinCustom: false,
+      id, name: name.trim(), glyph: emoji || "♟", emoji: true, ...(initDef && !initDef.facesForward ? {} : {facesForward: true as const}), description: description.trim(), builtinCustom: false,
       ...built, ...(needs.length ? { needs } : {}), ...(fx ? { fx } : {}),
       ...(iconMode === "upload" && picture ? { imageUrl: picture, ...(blackPicture ? { look: { from: "upload", white: picture, black: blackPicture } } : {}) } : look ? { look } : {}),
     } as PieceDef;
@@ -362,6 +365,9 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
   /** Changed by hand, so what the Wizard said last isn't about this any more. What he still asks may be. */
   const change = (next: Line[]) => {
     const left = asks.filter((a) => answered(next, a.answers[a.pick]));
+    let serial=1;
+    const existing = new Set(next.flatMap(l=>l.id?[l.id]:[]));
+    next = next.map(l=>{ if(!isWay(l)||l.id) return l; while(existing.has(`move-${serial}`))serial++;const id=`move-${serial++}`;existing.add(id);return {...l,id}; });
     set({ lines: next });
     setBefore(null);
     heSays(left.length && said ? { title: "", asks: left, log: said.log } : null, left);
@@ -415,15 +421,17 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
     openAt(0, l.k === "path" ? "steps" : far[0] === "L" ? null : far === "2" || far === "x2" ? "far" : "dir");
   };
   const addWay = (more: Line[]) => {
-    const fresh = more.filter((l) => !lines.some((x) => same(x, l))).slice(0, MAX_WAYS - ways.length);
+    const fresh = more.slice(0, MAX_WAYS - ways.length);
     change([...lines.filter(isWay), ...fresh, ...lines.filter((l) => !isWay(l))]);
     setAddingWay(false);
     return ways.length + fresh.length - 1;
   };
+  const [thenMove, setThenMove] = useState<string | null>(null);
   const addAbility = (k: AbilityKind | StructureKind) => {
-    const l = newLine(k), at = structure ? 0 : lines.length;
+    const l = newLine(k, thenMove ? { when: "after", moveIds: thenMove, order: String(Math.min(3,used+1)) } : {}), at = structure ? 0 : lines.length;
     change(structure ? [l, newLine("stand"), newLine("fall", k === "flip" ? { how: "never" } : {})] : [...lines, l]);
     setAdding(false);
+    setThenMove(null);
     setOpen({ i: at, part: KIND[k].first });
     if (structure) window.scrollTo({ top: 0 }); else show("[data-open]");
   };
@@ -899,50 +907,30 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
         {withHim && tell}
 
         {!structure && !said && (
-          <section className="space-y-2">
-            {startHeading}
+          <details className="rounded-lg border p-3"><summary className="flex min-h-8 items-center cursor-pointer text-sm">Starting piece: {like ? PIECE_LIBRARY[like]?.name : "Custom"} · Change</summary>
             {startRow((p) => void startFrom(p), f.from === SCRATCH || !ways.length ? SCRATCH : f.from && OUR_LINES[f.from] ? f.from : like)}
             {f.from !== SCRATCH && like && LIMITS[like] && <p className="text-sm text-muted-foreground">{LIMITS[like]}</p>}
-          </section>
+          </details>
         )}
 
         {!structure && !ways.length && howFar}
         {!structure && ways.length > 0 && (
-          <section className={cn(CARD, open && ways.includes(open.i) && "prism-edge")}>
-            <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> {withHim ? "How it moves" : "Set how it moves"}</h2>
-            <div className="divide-y [&>*]:py-1.5">
-              {ways.map((i) => (
-                <div key={i} data-then={`word:${i}`} data-open={open?.i === i || undefined} className={UNDER_BOARD}><Way
-                  line={lines[i]}
-                  open={open?.i === i}
-                  part={open?.i === i ? open.part : null}
-                  onOpen={(part) => openAt(i, part)}
-                  onChange={(l) => setLine(i, l)}
-                  onRemove={ways.length > 1 ? () => drop(i) : undefined}
-                  me={def}
-                  own={own}
-                  always={ways.length === 1 && !withHim}
-                /></div>
-              ))}
-            </div>
-            {addingWay ? (
-              <div id="more-ways" className={cn(UNDER_BOARD, "mt-2 space-y-2 border-t pt-3")}>
-                <h3 className="font-sans text-sm font-semibold tracking-normal">It also moves like a</h3>
-                {startRow((p) => { addWay(START_WAYS[p]); }, undefined, false)}
-                <button type="button" className={QUIET} onClick={() => { const at = addWay([newLine("own", { far: "2" })]); setOpen({ i: at, part: "far" }); show("[data-open]"); }}>Something else</button>
-              </div>
-            ) : ways.length < MAX_WAYS && (
-              <button type="button" data-then="way" className={cn(QUIET, "no-underline")} onClick={() => { setAddingWay(true); setAdding(false); setOpen(null); show("#more-ways"); }}><Plus className="h-4 w-4" /> Add another way to move</button>
-            )}
-          </section>
+          <div className="space-y-3">
+            <h2 className="text-base font-bold">Moves</h2>
+            {ways.map((i,n) => <MoveCard key={i} number={n+1} canAdd={used<MAX_ABILITIES} line={lines[i]} me={def} own={own} onChange={l=>setLine(i,l)} onRemove={ways.length>1?()=>drop(i):undefined} onThen={()=>{setAdding(true); setThenMove(lines[i].id ?? `move-${n+1}`); if(!lines[i].id) setLine(i,{...lines[i],id:`move-${n+1}`});}} />)}
+            {ways.length<MAX_WAYS && <Button variant="outline" className="h-12 w-full" onClick={()=>addWay([newLine("own")])}>+ Add another move</Button>}
+          </div>
         )}
 
         {!structure && ways.length > 0 && card(atBody, body, isTrain(def) ? "It moves only straight, like a train." : def.faces && !facingMatters(def) ? "All it does so far goes the same every way, so this changes nothing yet." : undefined)}
-        {others.map((i) => card(i))}
+        {["After a move", "Instead of moving", "Always"].map(group=>{
+          const indices=others.filter(i=>{const l=lines[i];return group==="After a move"?l.v.when==="after"||l.v.when==="cap" : group==="Instead of moving"?l.v.when==="turn"||l.v.when==="before" : !["after","cap","turn","before"].includes(l.v.when??"");});
+          return indices.length>0&&<section key={group} className="space-y-2"><h2 className="text-sm font-bold">{group}</h2>{indices.map(i=><div key={i}>{card(i)}{lines[i].k==="change" && lines[i].v.when==="cap" && <Scope line={lines[i]} lines={lines} onChange={l=>setLine(i,l)}/>} { ["attack","again","magic","place"].includes(lines[i].k)&&<ThenControls line={lines[i]} lines={lines} onChange={l=>setLine(i,l)}/>}</div>)}</section>;
+        })}
 
         {!structure && (adding ? (
           <section className={cn(UNDER_BOARD, "space-y-2")} id="ability-kinds">
-            <div className="flex items-center justify-between"><h2 className="title-card">What kind of ability?</h2><button type="button" className={QUIET} onClick={() => setAdding(false)}>Close</button></div>
+            <div className="flex items-center justify-between"><h2 className="title-card">{thenMove ? "What happens next?" : "What kind of ability?"}</h2><button type="button" className={QUIET} onClick={() => setAdding(false)}>Close</button></div>
             <KindPicker onPick={addAbility} me={def} />
             {!onUse && (
               <>
@@ -952,12 +940,14 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
             )}
           </section>
         ) : used < MAX_ABILITIES && (
-          <Button type="button" data-then="ability" variant="outline" className="h-12 w-full text-[0.95rem]" onClick={() => { setAdding(true); setAddingWay(false); setOpen(null); show("#ability-kinds"); }}><Plus /> Add an ability</Button>
+          <Button type="button" data-then="ability" variant="outline" className="h-12 w-full text-[0.95rem]" onClick={() => { setThenMove(null); setAdding(true); setAddingWay(false); setOpen(null); show("#ability-kinds"); }}><Plus /> Add an ability</Button>
         ))}
 
         {!withHim && (calling || onUse ? tell : (
           <button type="button" data-then="tell" className="act mx-auto flex underline underline-offset-4" onClick={callHim}>Ask the Wizard to change it</button>
         ))}
+
+        {!onUse && <section className="rounded-lg border p-3">{somethingNew.box}</section>}
 
         {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
 
@@ -987,7 +977,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
             </div>
             {!onUse && <AttackFxPicker value={fx} onChange={(next: PieceFx | undefined) => set({ fx: next })} piece={def} />}
             {!onUse && <PieceSounds value={fx} onChange={(next: PieceFx | undefined) => set({ fx: next })} piece={def} />}
-            {!onUse && somethingNew.box}
+
           </div>
         </details>
       </div>

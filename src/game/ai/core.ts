@@ -1153,6 +1153,7 @@ function promotionIds(state: GameState): PieceId[] {
 
 /** Can this core play the position exactly? If not, the older search is used. */
 export function coreSupports(state: GameState): boolean {
+  if (state.pendingActions) return false;
   if (state.rows * state.cols > 256 || state.rows < 1) return false;
   const ids = new Set<PieceId>(state.startingPieceIds ?? []);
   for (const row of state.board) for (const p of row) if (p) ids.add(p.id);
@@ -1168,6 +1169,7 @@ export function coreSupports(state: GameState): boolean {
   for (const id of ids) {
     const d = state.registry[id];
     if (!d) return false;
+    if (d.options?.some(o=>o.steps.some(s=>s.stop||s.take)) || abilitiesOf(d).some(p=>p.moveIds||p.order||p.count||p.must)) return false;
     if (d.royal && d.immobile) return false;
     const sp = d.special ? SPECIAL[d.special] : S_NONE;
     if (sp === undefined) return false;

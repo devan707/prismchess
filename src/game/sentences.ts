@@ -18,6 +18,9 @@ export type AbilityKind = "attack" | "change" | "place" | "magic" | "guard" | "a
 export type StructureKind = "block" | "carry" | "flip" | "boost";
 export type LineKind = "own" | "path" | "body" | AbilityKind | StructureKind | "stand" | "fall" | "kept";
 export interface Line {
+  id?: string;
+  /** An older ranged definition that no current picker expresses exactly. */
+  legacyShot?: PieceDef["rangedCapture"];
   k: LineKind;
   /** What each changeable word is set to. Pieces are their ids with commas between, and "" is any. */
   v: Record<string, string>;
@@ -553,6 +556,7 @@ export function tidy(l: Line): Line {
 
 /** One of its words changed. What goes with the old one starts over. */
 export function setPart(l: Line, part: string, value: string): Line {
+  if (l.legacyShot) { const {legacyShot:_,...current}=l; l=current; }
   if (l.k === "own" && part === "far" && value === "steps") return pathFrom(l);
   const v = { ...l.v, [part]: value };
   if (l.k === "team" && part === "then" && l.v.then !== value) Object.assign(v, KIND.team.start, TEAM[value], { then: value });
@@ -573,6 +577,7 @@ export function setPart(l: Line, part: string, value: string): Line {
 /** The words of a sentence, those that can be changed marked with what they are. */
 export function sayLine(l: Line, c: Context = {}, open = false): Word[] {
   if (l.k === "kept") return [abilityInWords(l.raw!).join(" ")];
+  if (l.k === "path" && l.steps!.some(s=>s.stop||s.take)) return ["It follows ",l.steps!.map((s,i)=>`step ${i+1}: ${s.distance === "unlimited" ? "any distance" : s.distance+" squares"}${s.jumps?", jumping":", blocked by pieces"}${s.stop?", may stop here":""}${s.take?", may take here":""}`).join("; "),"."];
   if (l.k === "path") return [pathInWords({ steps: l.steps!, kind: DOES[l.v.does], condition: l.v.when === "first" ? "from-starting-square" : "none" }, isResting(l) ? wordsFor(line("own", { when: l.v.when }), "when") : undefined)];
   return KIND[l.k].say(l.v, open).flatMap((w): Word[] => {
     const info = KIND[l.k as keyof typeof KIND].part(w, l.v, c);
@@ -621,8 +626,8 @@ const step = (dir: StepDirAbs, distance: number | "unlimited", more: Partial<Mov
 const bent = (n: number): MoveStep[] => [step("any-orth", n, { jumps: true }), { direction: { kind: "relative", rel: "any-perp" }, distance: 1, jumps: true, captures: true }];
 
 const HOPS: Record<string, Hop> = { hop: "behind", past: "past", take: "take", run: "run" };
-function optionsFrom(l: Line): MoveOption[] {
-  const { v } = l, base = { kind: DOES[v.does], condition: v.when === "first" ? "from-starting-square" as const : "none" as const };
+export function optionsFrom(l: Line): MoveOption[] {
+  const { v } = l, base = { ...(l.id ? { id: l.id } : {}), kind: DOES[v.does], condition: v.when === "first" ? "from-starting-square" as const : "none" as const };
   if (l.k === "path") return [{ ...base, steps: l.steps!, ...(v.again === "yes" ? { again: true as const } : {}) }];
   if (v.far === "steps") return [];
   if (v.far === "LL") return [{ ...base, steps: bent(2), again: true }];
@@ -646,11 +651,12 @@ function pathFrom(l: Line): Line {
     { ...first.steps[0], distance: first.steps[0].distance === "unlimited" ? 1 : first.steps[0].distance, jumps: true, exact: undefined, over: undefined, hop: undefined, whose: undefined, each: undefined },
     { direction: { kind: "relative" as const, rel: "any-perp" as const }, distance: 1, jumps: true, captures: true },
   ];
-  return { k: "path", v: { does: l.v.does, when: l.v.when }, steps: s };
+  return { ...(l.id ? { id: l.id } : {}), k: "path", v: { does: l.v.does, when: l.v.when }, steps: s };
 }
 
 /** An attack that the older form already has: one enemy, over anything, ready every turn. */
 function simpleShot(v: Line["v"]): boolean {
+  if (v.moveIds || v.order || v.count || v.must) return false;
   if (v.hit !== "one" || v.when !== "turn" || v.often !== "1" || v.over === "no" || v.far === "board") return false;
   const [, max] = rangeOf(v.far);
   return max !== undefined && max <= 10;
@@ -670,6 +676,10 @@ const reach = (v: string): Pick<Power, "reach" | "min" | "max"> => {
 
 /** The ability a sentence stands for. Nothing for one that's saved another way. */
 export function powerFrom(l: Line): Power | undefined {
+  const p = l.legacyShot ? undefined : barePowerFrom(l);
+  return !p ? p : { ...p, ...(l.v.moveIds ? { moveIds: l.v.moveIds.split(",") } : {}), ...(l.v.order ? { order: +l.v.order } : {}), ...(l.v.count ? { count: +l.v.count } : {}), ...(l.v.must === "yes" ? { must: true as const } : {}) };
+}
+function barePowerFrom(l: Line): Power | undefined {
   const { v } = l;
   if (isResting(l)) {
     const options = optionsFrom(l);
@@ -735,7 +745,8 @@ export function build(lines: Line[], structure: boolean): Built {
       ...kept,
     };
   }
-  const bands = lines.filter((l) => l.k === "attack" && simpleShot(l.v)).flatMap((l) => {
+  const legacyShot=lines.find(l=>l.legacyShot)?.legacyShot;
+  const bands = lines.filter((l) => l.k === "attack" && !l.legacyShot && simpleShot(l.v)).flatMap((l) => {
     const [minDistance, maxDistance] = rangeOf(l.v.far);
     return stepDirs(l.v.dir).map((direction) => ({ direction, minDistance, maxDistance: maxDistance! }));
   });
@@ -743,7 +754,8 @@ export function build(lines: Line[], structure: boolean): Built {
   const into = [...new Set(lines.flatMap((l) => (l.k === "change" && l.v.when === "end" ? ids(l.v.into) : [])))];
   return {
     options: lines.filter((l) => isWay(l) && !isResting(l)).flatMap(optionsFrom),
-    ...(bands.length ? { rangedCapture: { spec: { leaps: shotSquares(bands) }, timing: "replace" as const }, __rangedSource: { enabled: true, timing: "replace" as const, options: bands } } : {}),
+    ...(legacyShot?{rangedCapture:legacyShot}:{}),
+    ...(!legacyShot && bands.length ? { rangedCapture: { spec: { leaps: shotSquares(bands) }, timing: "replace" as const }, __rangedSource: { enabled: true, timing: "replace" as const, options: bands } } : {}),
     ...(into.length ? { promotes: into } : {}),
     ...(faces ? { faces } : {}),
     ...(size ? { size } : {}),
@@ -765,6 +777,11 @@ function shotSquares(bands: RangedAttack["options"]): Offset[] {
 
 /** What still has to be put right, or null. */
 export function problemWith(lines: Line[], structure: boolean): string | null {
+  if(abilityCount(lines)>MAX_ABILITIES) return `A piece has room for ${MAX_ABILITIES} abilities, including moves that rest.`;
+  const extras = lines.flatMap(l=>powerFrom(l)??[]).filter(p=>p.order !== undefined);
+  if (extras.reduce((n,p)=>n+(p.count??1),0)>3) return "A turn can have up to three extra actions.";
+  if (extras.some(p=>p.moveIds?.some(id=>!lines.some(l=>isWay(l)&&l.id===id)))) return "Choose an existing move for this ability.";
+  if (lines.some(l=>l.k==="path"&&l.steps?.some(s=>s.stop||s.take)) && lines.some(l=>l.k==="body"&&l.v.size!=="one")) return "Intermediate landings currently need a piece on one square.";
   if (structure) return lines.some((l) => isAbility(l)) ? null : "Pick what it does.";
   const ways = lines.filter(isWay);
   if (!ways.length) return "Pick how it moves.";
@@ -853,7 +870,7 @@ export function lineFor(p: Power, structure = false): Line {
       case "boost": return !structure || p.whose === "self" ? line("guard", { who: p.whose ?? "mine", gain: p.gain!, ...(p.breaks ? { strong: "once" } : {}), ...(p.sides ? { sides: p.sides } : {}) }) : line("boost", { who: p.whose ?? "mine", gain: p.gain!, ...(p.sides ? { sides: p.sides } : {}) });
     }
   })();
-  return made && samePower(powerFrom(made), p) ? made : { k: "kept", v: {}, raw: p };
+  return made && samePower(powerFrom(made), (({moveIds:_,order:_o,count:_c,must:_m,...rest})=>rest)(p)) ? made : { k: "kept", v: {}, raw: p };
 }
 
 /** The ways a piece moves as sentences. Those that differ only in direction are one, and so are a step
@@ -865,6 +882,11 @@ export function waysFrom(options: MoveOption[]): Line[] {
   // One without a distance goes nowhere.
   for (const opt of options.filter((x) => x.steps.every((s) => s.distance))) {
     const v = { does: Object.keys(DOES).find((k) => DOES[k] === opt.kind) ?? "both", when: opt.condition === "none" ? "any" : "first" };
+    if (opt.id || opt.steps.some(s=>s.stop||s.take)) {
+      const existing=out.find(x=>!isFound(x)&&x.id===opt.id&&opt.id);
+      if(existing) continue;
+      out.push({...(opt.id?{id:opt.id}:{}),k:"path",v:{...v,...(opt.again?{again:"yes"}:{})},steps:opt.steps});continue;
+    }
     const [s] = opt.steps;
     if (opt.steps.length > 1 || opt.again) {
       const squares = (steps: MoveStep[]) => flat((compileOption({ ...opt, again: undefined, steps }).spec.leaps ?? []).map((q) => `${q.dr},${q.dc};${q.via?.length ?? 0}`).sort());
@@ -921,23 +943,25 @@ export function linesOf(def: PieceDef): { structure: boolean; lines: Line[] } {
   const structure = !!def.immobile;
   const saved = (def as Built).__lines;
   if (Array.isArray(saved) && saved.every(sound) && sameRules(build(saved, structure), def)) return { structure, lines: saved };
-  const abilities = abilitiesOf(def).map((p) => lineFor(p, structure));
+  const abilities = abilitiesOf(def).map((p) => {
+    const l=lineFor(p, structure);
+    return {...l,v:{...l.v,...(p.moveIds?{moveIds:p.moveIds.join(",")}:{}),...(p.order?{order:String(p.order)}:{}),...(p.count?{count:String(p.count)}:{}),...(p.must?{must:"yes"}:{})}};
+  });
   if (structure) {
     const flip = def.special === "prism" ? [line("flip", { who: def.turnsOnly ?? "both" })] : [];
     const lines = [...flip, ...abilities];
-    return { structure, lines: [
-      ...(lines.length ? lines : [line("block")]),
-      line("stand", def.defaultReserve ? { n: String(def.defaultReserve), ...(def.inFront ? { spot: "front" } : {}) } : { from: "on" }),
-      line("fall", { how: def.falls ?? "side" }),
-    ] };
+    return {structure,lines:[...(lines.length?lines:[line("block")]),line("stand",def.defaultReserve?{n:String(def.defaultReserve),...(def.inFront?{spot:"front"}:{})}:{from:"on"}),line("fall",{how:def.falls??"side"})]};
   }
-  return { structure, lines: [
-    ...waysFrom(def.options ?? []),
-    ...shotsFrom(def),
-    ...abilities,
-    ...(def.promotes?.length ? [line("change", { when: "end", into: def.promotes.join(",") })] : []),
-    ...bodyOf(def),
-  ] };
+  const proposed: Line[] = [
+    ...waysFrom(def.options ?? []), ...shotsFrom(def), ...abilities,
+    ...(def.promotes?.length ? [line("change", { when: "end", into: def.promotes.join(",") })] : []), ...bodyOf(def),
+  ];
+  if(sameRules(build(proposed,false),def)) return {structure,lines:proposed};
+  // Exact source paths keep older representations, including order and unlimited jumps.
+  const paths:Line[]=(def.options??[]).map(o=>({k:"path",...(o.id?{id:o.id}:{}),v:{does:Object.keys(DOES).find(k=>DOES[k]===o.kind)??"both",when:o.condition==="from-starting-square"?"first":"any",...(o.again?{again:"yes"}:{})},steps:o.steps}));
+  const shown=shotsFrom(def);
+  const shots=def.rangedCapture ? [{...(shown[0]??line("attack")),legacyShot:def.rangedCapture}] : [];
+  return { structure, lines:[...paths,...shots,...abilities,...(def.promotes?.length?[line("change",{when:"end",into:def.promotes.join(",")})]:[]),...bodyOf(def)] };
 }
 const sound = (l: Line) => !!l && (l.k === "kept" ? !!knownPower(l.raw) : l.k === "path" ? Array.isArray(l.steps) : l.k in KIND) && !!l.v && typeof l.v === "object";
 /** Whether two sets of rules are the same, however they were written down. */

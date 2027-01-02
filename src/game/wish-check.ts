@@ -38,11 +38,11 @@ const WAYS: Record<string, string> = { all: "in any direction", orth: "straight"
 /** A move of several steps, one after the other. */
 function stepByStep(l: Line): string {
   let slant: boolean | undefined;
-  const steps = stepsSaid(l.steps!)!.map(({ dir, far }) => {
+  const steps = stepsSaid(l.steps!)!.map(({ dir, far, between, stop, take }) => {
     const turned = dir === "turn" || dir === "half", was = slant;
     slant = dir === "half" ? (was === undefined ? was : !was) : turned || dir === "on" ? was : dir === "all" ? undefined : /^(diag|NE|NW|SE|SW)$/.test(dir);
     const way = !turned ? WAYS[dir] : slant === undefined ? "to the side" : dir === "turn" ? (slant ? "on the other diagonal" : "straight to the side") : slant ? "diagonally" : "straight";
-    return `${far === "any" ? "any distance" : String(far).startsWith("1-") ? `up to ${String(far).slice(2)}` : far} ${way}`;
+    return `${far === "any" ? "any distance" : String(far).startsWith("1-") ? `up to ${String(far).slice(2)}` : far} ${way}${between === "jump" ? " (jumps)" : " (blocked)"}${stop ? ", may stop here" : ""}${take ? ", may take here" : ""}`;
   });
   const only = l.v.does === "move" ? ", but it can't capture that way" : l.v.does === "take" ? ", but only to capture" : "";
   return `In one move it goes ${steps.join(", then ")}, ${l.v.between === "block" || !l.steps![0].jumps ? "and pieces in the way block it" : "over anything in between"}${only}.`;

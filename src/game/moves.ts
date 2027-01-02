@@ -4,6 +4,7 @@ import { bodyAt, cellsOf, firstOf, FOE, FREE, GATE, goBig, goesOut, inBody, isFi
 import { counts, movesPer, otherSide } from "./game-rules";
 import { aheadBy, aroundWay, facesOf, facingTo, homeWay, sideOf, SIDES, specFacing, turnsTo, wayOf, wayTo } from "./facing";
 import { otherHalf } from "./juggernautPairs";
+import { pathsOf, advancedPath } from "./advanced-path";
 import { compileOption, type MoveOption } from "./customMovement";
 import {
   abilitiesOf, aroundPlaces, canBeBrought, canTeam, dashesOf, NEAREST, freshPiece, FROZEN_FOR, isAction, isPowerMove, isSteady, lostPieces, fireDirs, goesOn, MAX_ABILITIES, POWERS, powerPieces,
@@ -1135,6 +1136,30 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
   const goWays = (options: MoveOption[], onStartingSquare: boolean, more?: Partial<Move>) => {
     if (other) return goTogether(options, onStartingSquare, more);
     for (const opt of options) {
+      const provenance = opt.id && abilitiesOf(def).some(p=>p.moveIds) ? { moveId: opt.id } : {};
+      if (advancedPath(opt)) {
+        for (const path of pathsOf(opt)) {
+          const rotate = (o:Offset) => turnedToFace({leaps:[o]},def,piece).leaps![0];
+          const absolute = (o:Offset) => { const q=rotate(o);return {r:from.r+q.dr,c:from.c+q.dc}; };
+          const to=absolute(path.to), hits:{square:Square;piece:Piece}[]=[];
+          if (board[to.r]?.[to.c]===undefined) continue;
+          if (path.via.some(o=>{const q=absolute(o),p=board[q.r]?.[q.c];return p===undefined||!!p&&!isOpen(p,piece.color,state.registry)&&!same(q,from);}))continue;
+          let blocked=false;
+          for(const l of path.land){const q=absolute(l.at),p=board[q.r]?.[q.c];
+            if(p===undefined||p&&(!l.take||p.color===piece.color||isFixture(p,state.registry)||haltsRun(state,q,from,piece))){blocked=true;break;}
+            if(p&&!hits.some(h=>same(h.square,q))) hits.push({square:q,piece:p});
+          }
+          if(blocked)continue;
+          const occ=board[to.r][to.c];
+          if(occ&&(occ.color===piece.color||isFixture(occ,state.registry)))continue;
+          if(occ&&path.kind==='move-only'||!occ&&path.kind==='capture-only')continue;
+          if(occ&&!hits.some(h=>same(h.square,to)))hits.push({square:to,piece:occ});
+          const key=JSON.stringify([to,opt.id,path.key]);if(seen.has(key))continue;seen.add(key);
+          const [hit,...took]=hits;
+          push(to,hit?.piece??null,{...more,...provenance,pathKey:path.key,...(hit&&!same(hit.square,to)?{epCapture:hit.square}:{}),...(took.length?{took}:{})});
+        }
+        continue;
+      }
       if (opt.condition === "from-starting-square" && !onStartingSquare) continue;
       const compiled = compileOption(opt);
       if (compiled.error) continue;
@@ -1142,22 +1167,22 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
         opt.kind === "move-only" ? "move" : opt.kind === "capture-only" ? "capture" : "both";
       const targets = emitFromSpec(board, state.registry, from, piece, turnedToFace(compiled.spec, def, piece), mode, (at) => haltsRun(state, at, from, piece));
       for (const t of targets) {
-        const k = `${t.r},${t.c}`;
+        const k = `${t.r},${t.c}${provenance.moveId ? "|"+provenance.moveId : ""}`;
         if (t.ran) {
           const [first, ...took] = t.ran.map((square) => ({ square, piece: board[square.r][square.c]! }));
-          if (!seen.has(`${k}|r`)) push({ r: t.r, c: t.c }, first.piece, { kind: "run", epCapture: first.square, ...(took.length ? { took } : {}), ...more });
+          if (!seen.has(`${k}|r`)) push({ r: t.r, c: t.c }, first.piece, { kind: "run", epCapture: first.square, ...(took.length ? { took } : {}), ...more, ...provenance });
           seen.add(`${k}|r`);
           continue;
         }
         if (t.takes) {
-          if (!seen.has(`${k}|j`)) push({ r: t.r, c: t.c }, board[t.takes.r][t.takes.c], { kind: "jumpTake", epCapture: t.takes, ...more });
+          if (!seen.has(`${k}|j`)) push({ r: t.r, c: t.c }, board[t.takes.r][t.takes.c], { kind: "jumpTake", epCapture: t.takes, ...more, ...provenance });
           seen.add(`${k}|j`);
           continue;
         }
         if (seen.has(k)) continue;
         seen.add(k);
         const occ = board[t.r][t.c];
-        push(t, occ && occ.color !== piece.color ? occ : null, more);
+        push(t, occ && occ.color !== piece.color ? occ : null, {...more,...provenance});
       }
     }
   };
@@ -1572,6 +1597,7 @@ function withTraits(state: GameState, moves: Move[]): Move[] {
   if (bite) {
     const done = new Set<string>();
     out = out.flatMap((m) => {
+      if(bite.moveIds&&!bite.moveIds.includes(m.moveId??""))return [m];
       const own = !m.kind || m.kind === "archerShoot";
       const id = own && m.captured && m.captured.color !== piece.color ? (powerPieces(def, bite)?.[0] ?? m.captured.id) : undefined;
       if (!id || registry[m.captured!.id]?.royal || !canBeBrought(registry[id]) || stuckAt(state, id, m.to, piece.color)) return [m];
@@ -1585,6 +1611,7 @@ function withTraits(state: GameState, moves: Move[]): Move[] {
   }
   if (grow)
     out = out.flatMap((m) => {
+      if (grow.moveIds&&!grow.moveIds.includes(m.moveId??""))return [m];
       if (!m.captured || m.captured.color === piece.color || m.promotion || (!goes(m) && m.kind !== "archerShoot")) return [m];
       const at = goes(m) ? m.to : m.from!;
       const into = [...new Set(powerPieces(def, grow)!.map((id) => (id === TOOK ? m.captured!.id : id)))]
@@ -2160,8 +2187,34 @@ function abilityNext(state: GameState, m: Move, board: Board): number | undefine
   if (m.kind === "powerFire" && list[m.ability ?? 0]?.when === "before")
     return pastArmor(next, pseudoMovesFrom(next, at).filter(goes)).length ? -1 : undefined;
   const took = !!m.captured && (went || m.kind === "archerShoot" || m.kind === "volley" || m.kind === "bite");
-  const i = list.findIndex((a, n) => (a.when === "take" ? took : a.when === "after" && went) && usesFrom(next, at, n).length > 0);
+  const i = list.findIndex((a, n) => (!a.moveIds || a.moveIds.includes(m.moveId??"")) && (a.when === "take" ? took : a.when === "after" && went) && usesFrom(next, at, n).length > 0);
   return i < 0 ? undefined : i;
+}
+
+/** Ordered follow-ups are opt-in, so all old pieces retain their previous turn semantics. */
+function actionsAfter(state:GameState,m:Move,board:Board):GameState["pendingActions"] {
+  const list=abilitiesOf(state.registry[m.piece.id]);
+  let queue=state.pendingActions;
+  if(queue){
+    const entry=queue.entries[queue.index];
+    if(!entry)return undefined;
+    const remaining=m.kind==="handPass"?0:queue.remaining-1;
+    queue=remaining>0?{...queue,remaining}:{...queue,index:queue.index+1,remaining:queue.entries[queue.index+1]?.count??0};
+  }else{
+    if(!m.from)return undefined;
+    const entries=list.flatMap((p,use)=>(p.when === "take" || p.when === "after") && readyAt(m.piece,use) && (!p.moveIds||p.moveIds.includes(m.moveId??"")) && (p.when==="take"?!!m.captured:p.when==="after"?goes(m):false)?[{use,count:p.count??1,must:!!p.must,order:p.order??(use+1)}]:[]).sort((a,b)=>a.order-b.order);
+    if(!entries.length)return undefined;
+    queue={entries,index:0,remaining:entries[0].count,moveId:m.moveId};
+  }
+  const at=goes(m)||["powerSwap","powerTeleport","teamCastle"].includes(m.kind??"")?m.to:m.from;
+  if(!at||board[at.r]?.[at.c]?.id!==m.piece.id||board[at.r]?.[at.c]?.color!==m.piece.color)return undefined;
+  while(queue.index<queue.entries.length){
+    const entry=queue.entries[queue.index];
+    const next={...state,board,history:[...state.history,m],pendingHand:at,pendingUse:entry.use,pendingActions:queue};
+    if(entry.must||usesFrom(next,at,entry.use).length)return queue;
+    queue={...queue,index:queue.index+1,remaining:queue.entries[queue.index+1]?.count??0};
+  }
+  return undefined;
 }
 
 /** The first step of a King's Hand, a Regent or a Lich King leaves the turn with the same player. */
@@ -2309,7 +2362,9 @@ function fallenAfter(state: GameState, move: Move): Corpse[] {
 
 function afterMove(state: GameState, move: Move, lastMove: boolean): GameState {
   const board = applyMoveToBoard(state.board, move);
-  const use = hasWaiting(state) ? followUp(state, move, board) : undefined;
+  const actions=actionsAfter(state,move,board);
+  const advanced=!!state.pendingActions||abilitiesOf(state.registry[move.piece.id]).some(p=>p.order!==undefined);
+  const use=advanced ? actions?.entries[actions.index]?.use : hasWaiting(state) ? followUp(state, move, board) : undefined;
   const whole = use === undefined && endsTurn(state, move);
   // With more than one move in a turn, a check ends it: nobody takes a king with the second one.
   const goesOnTurn = whole && !lastMove && (state.left ?? 1) > 1 && !inCheck({ ...state, board, enPassant: null, pendingHand: null, history: [...state.history, move] }, otherSide(state.turn));
@@ -2348,6 +2403,7 @@ function afterMove(state: GameState, move: Move, lastMove: boolean): GameState {
     ...(state.left !== undefined ? { left: flipTurn ? movesPer(state.rules, otherSide(state.turn)) : goesOnTurn ? state.left - 1 : state.left } : {}),
     turn: flipTurn ? (state.turn === "w" ? "b" : "w") : state.turn,
     pendingHand: nextPendingHand,
+    pendingActions: actions,
     ...(use !== undefined || state.pendingUse !== undefined ? { pendingUse: use } : {}),
   };
   applyPrismFlips(next.board, move, state.registry, flipTurn);
@@ -2482,6 +2538,7 @@ const afterLine = (state: GameState) => {
 
 /** What to do after the first step of a piece that takes two. Null when no one is between steps. */
 export function secondStepLine(state: GameState): string | null {
+  if (state.pendingActions) { const q=state.pendingActions,e=q.entries[q.index];return `${e?.must?"Required action":"Next action"} ${q.index+1}: ${q.remaining} left${e?.must?"":". Tap the piece to skip"}`; }
   if (!state.pendingHand) return null;
   if (state.pendingUse !== undefined) return state.pendingUse < 0 ? "Now move it, or tap it to stay" : `${afterLine(state)}, or end your turn`;
   if (!mayStay(state)) return "Take a second step";
@@ -2552,7 +2609,7 @@ const raisesThere = (state: GameState, m: Move): boolean =>
 function usesFrom(state: GameState, from: Square, i: number): Move[] {
   const { board, registry } = state;
   const piece = board[from.r]?.[from.c];
-  if (!piece || !readyAt(piece, i)) return [];
+  if (!piece || (!readyAt(piece, i) && state.pendingActions?.entries[state.pendingActions.index]?.use!==i)) return [];
   const turn = piece.color, def = registry[piece.id], power = abilitiesOf(def)[i];
   if (!power) return [];
   if (power.does === "again")
@@ -2725,8 +2782,17 @@ function hasToTake(state: GameState): boolean {
   return on;
 }
 export function legalMovesFrom(state: GameState, from: Square): Move[] {
-  const all = freeMovesFrom(state, from);
+  const all = freeMovesFrom(state, from).filter(m=>completesRequired(state,m));
   return all.length && hasToTake(state) ? all.filter(takes) : all;
+}
+/** Bounded to three extras. A mandatory sequence must have a legal completion. */
+function completesRequired(state:GameState,m:Move,depth=0):boolean {
+  if(depth>3)return false;
+  if(!state.pendingActions&&!abilitiesOf(state.registry[m.piece.id]).some(p=>p.order!==undefined&&p.must))return true;
+  const next=played(state,m),q=next.pendingActions;
+  if(!q||!q.entries.slice(q.index).some(e=>e.must))return true;
+  if(!next.pendingHand)return false;
+  return freeMovesFrom(next,next.pendingHand).some(x=>completesRequired(next,x,depth+1));
 }
 function freeMovesFrom(state: GameState, from: Square): Move[] {
   if (state.pendingHand && state.pendingUse !== undefined) return secondStepFrom(state, from, state.pendingUse);
@@ -2753,7 +2819,7 @@ function secondStepFrom(state: GameState, from: Square, use: number): Move[] {
     ? withTraits(state, pastArmor(state, pseudoMovesFrom(state, from).filter(goes))).filter((m) => obeysRules(state, m))
     : allowed(state, usesFrom(state, from, use));
   out.push(...rotationsFrom(state, from));
-  out.push({ from, to: { ...from }, piece, kind: "handPass" });
+  if (!state.pendingActions?.entries[state.pendingActions.index]?.must) out.push({ from, to: { ...from }, piece, kind: "handPass" });
   return out;
 }
 

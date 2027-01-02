@@ -16,6 +16,7 @@
  * depth cap or the time budget is hit, and always return the best move found
  * at the deepest *completed* iteration.
  */
+import { coreSupports } from "./core";
 import { SIDEWAYS } from "../board";
 import type { Difficulty, GameState, Move } from "../types";
 import { allLegalMoves, applyMoveToState, inCheck, isSquareAttacked } from "../moves";
@@ -230,15 +231,15 @@ class Searcher {
     this.nodes++;
     this.checkTime();
     const standPat = evaluate(state, state.turn);
-    if (depthLeft <= 0) return standPat;
-    if (standPat >= beta) return beta;
-    if (standPat > alpha) alpha = standPat;
+    if (depthLeft <= 0 && !state.pendingActions) return standPat;
+    if (!state.pendingActions) { if (standPat >= beta) return beta;
+    if (standPat > alpha) alpha = standPat; }
     const moves = allLegalMoves(state);
     const loud: Move[] = [];
     const loudNexts: GameState[] = [];
     const loudKeys: bigint[] = [];
     for (const m of moves) {
-      if (isLoud(m)) {
+      if (state.pendingActions || isLoud(m)) {
         const next = applyMoveToState(state, m);
         loud.push(m); loudNexts.push(next);
         loudKeys.push(this.nextKey(key, state, next, m));
@@ -255,7 +256,7 @@ class Searcher {
     if (loud.length === 0) return standPat;
     const order = loud.map((_, i) => i).sort((a, b) => orderingScore(state, loud[b]) - orderingScore(state, loud[a]));
     for (const i of order) {
-      const score = -this.qsearch(loudNexts[i], loudKeys[i], -beta, -alpha, depthLeft - 1, ply + 1);
+      const score = loudNexts[i].turn === state.turn ? this.qsearch(loudNexts[i], loudKeys[i], alpha, beta, depthLeft - 1, ply + 1) : -this.qsearch(loudNexts[i], loudKeys[i], -beta, -alpha, depthLeft - 1, ply + 1);
       if (score >= beta) return beta;
       if (score > alpha) alpha = score;
     }
@@ -319,7 +320,7 @@ class Searcher {
     }
 
     const isInCheck = inCheck(state, state.turn);
-    if (depth === 0) {
+    if (depth <= 0) {
       if (isInCheck) depth = 1;
       else return this.qsearch(state, key, alpha, beta, 8, ply);
     }
@@ -332,7 +333,7 @@ class Searcher {
       const childKey = this.nextKey(key, state, next, m);
       const gaveCheck = inCheck(next, next.turn);
       const ext = gaveCheck ? 1 : 0;
-      const score = -this.search(next, childKey, depth - 1 + ext, -beta, -alpha, null, ply + 1);
+      const score = next.turn === state.turn ? this.search(next, childKey, depth - 1 + ext, alpha, beta, null, ply + 1) : -this.search(next, childKey, depth - 1 + ext, -beta, -alpha, null, ply + 1);
       if (score > best) { best = score; bestMove = m; }
       if (best > alpha) alpha = best;
       if (alpha >= beta) {
@@ -370,7 +371,7 @@ class Searcher {
       const childKey = this.nextKey(rootKey, state, next, m);
       const gaveCheck = inCheck(next, next.turn);
       const ext = gaveCheck ? 1 : 0;
-      const score = -this.search(next, childKey, depth - 1 + ext, -beta, -alpha, null, 1);
+      const score = next.turn === state.turn ? this.search(next, childKey, depth - 1 + ext, alpha, beta, null, 1) : -this.search(next, childKey, depth - 1 + ext, -beta, -alpha, null, 1);
       scored.push({ move: m, score });
       this.rootMovesTriedThisIter++;
       if (score > bestScore + 0.5) {
@@ -578,7 +579,7 @@ export function runSearch(state: GameState, opts: SearchOptions): SearchResult {
   const start = Date.now();
   const deadline = start + Math.max(20, opts.budgetMs);
   const salt = computeVariantSalt(state);
-  const tt = opts.tt ?? null;
+  const tt = coreSupports(state) ? opts.tt ?? null : null;
   if (tt) {
     tt.newGeneration();
     tt.resetCounters();

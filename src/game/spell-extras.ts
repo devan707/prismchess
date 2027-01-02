@@ -22,6 +22,7 @@ export const PATH_WORDS = `path (a way to move made of 2 to ${MAX_STEPS} steps i
   between, a word of v: "jump" over whatever stands on the way, as usual; "block" every square on the way has to be free, such as a horse in Chinese chess
   again, a word of v: "yes" the same jump again and again in one line. Only with "jump"
   steps, dir of the others: any of those, or "on" the same way again, or "turn" a quarter turn either way, or "half" half a turn either way, so straight becomes diagonal
+  steps may individually set "between":"block" or "jump", "stop":true (may stop at this step), "take":true (may capture here and continue).
   steps, far: 1 to ${MAX_RANGE}. The last step can also be "any" any distance, or "1-4" up to 4. One square diagonally and then on in a straight line is [{"dir":"diag","far":1},{"dir":"half","far":"any"}] with "between" "block"`;
 
 /** The steps he sends, or null when they're no steps at all. */
@@ -29,7 +30,7 @@ export function pathLine(v: Record<string, unknown> | undefined, steps: unknown)
   if (!Array.isArray(steps) || !steps.length || steps.length > MAX_STEPS) return null;
   const out: MoveStep[] = [], jumps = v?.between !== "block" || steps.length < 2;
   for (const [i, x] of steps.entries()) {
-    const s = x as { dir?: unknown; far?: unknown; direction?: MoveStep["direction"]; distance?: unknown } | null;
+    const s = x as { dir?: unknown; far?: unknown; direction?: MoveStep["direction"]; distance?: unknown; between?: unknown; stop?: unknown; take?: unknown } | null;
     const said = String(s?.far ?? s?.distance), last = i === steps.length - 1, any = last && said === "any", to = last && said.match(/^1-(\d+)$/)?.[1];
     const far = Math.round(Number(to || said)), dir = String(s?.dir ?? "");
     const direction: MoveStep["direction"] | null =
@@ -37,7 +38,7 @@ export function pathLine(v: Record<string, unknown> | undefined, steps: unknown)
       : i > 0 && Object.hasOwn(NEXT, dir) ? { kind: "relative", rel: NEXT[dir] }
       : null;
     if (!direction || !(any || (far >= 1 && far <= MAX_RANGE))) return null;
-    out.push({ direction, distance: any ? "unlimited" : far, ...(to && far > 1 ? { each: true as const } : {}), jumps, captures: true });
+    out.push({ direction, distance: any ? "unlimited" : far, ...(to && far > 1 ? { each: true as const } : {}), jumps: s?.between === "block" ? false : s?.between === "jump" ? true : jumps, captures: true, ...(s?.stop === true ? { stop: true as const } : {}), ...(s?.take === true ? { take: true as const } : {}) });
   }
   const does = ["both", "move", "take"].includes(String(v?.does)) ? String(v!.does) : "both";
   const when = String(v?.when);
@@ -45,14 +46,14 @@ export function pathLine(v: Record<string, unknown> | undefined, steps: unknown)
 }
 
 /** The other way around, so he can change it. Null when it holds something he has no word for. */
-export function stepsSaid(steps: MoveStep[]): { dir: string; far: number | string }[] | null {
+export function stepsSaid(steps: MoveStep[]): { dir: string; far: number | string; between?: string; stop?: boolean; take?: boolean }[] | null {
   const word = (from: Record<string, string>, x: string) => Object.keys(from).find((k) => from[k] === x);
-  if (steps.some((s) => s.jumps !== steps[0].jumps || s.hop) || (steps.length < 2 && (!steps[0]?.jumps || steps[0].over || steps[0].each || steps[0].distance === "unlimited"))) return null;
+  if (steps.some((s) => s.hop) || (steps.length < 2 && (!steps[0]?.jumps || steps[0].over || steps[0].each || steps[0].distance === "unlimited"))) return null;
   const out = steps.map((s) => {
     const dir = s.direction.kind === "absolute" ? word(FIRST, s.direction.dir) : word(NEXT, s.direction.rel);
-    return dir ? { dir, far: s.distance === "unlimited" ? "any" : s.each ? `1-${s.distance}` : s.distance } : null;
+    return dir ? { dir, far: s.distance === "unlimited" ? "any" : s.each ? `1-${s.distance}` : s.distance, between: s.jumps ? "jump" : "block", ...(s.stop?{stop:true}:{}), ...(s.take?{take:true}:{}) } : null;
   });
-  return out.every(Boolean) ? (out as { dir: string; far: number | string }[]) : null;
+  return out.every(Boolean) ? (out as { dir: string; far: number | string; between?: string; stop?: boolean; take?: boolean }[]) : null;
 }
 
 // ── How it looks and sounds when it does something ─────────────────────────
