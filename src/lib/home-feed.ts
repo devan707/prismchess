@@ -32,7 +32,7 @@ export type Entry =
   | { kind: "pieces"; id: string; at: string; pieces: FeedPiece[] }
   | { kind: "news"; id: string; news: NewsItem }
   | { kind: OursKind; id: string };
-/** Cards that ask for something. Each goes to whoever hasn't done it yet, and can be put away. */
+/** Feature invitations remain useful after a first try, and can be put away. */
 export const INVITES = ["make-piece", "make-game", "talk", "show"] as const;
 export type Invite = (typeof INVITES)[number];
 /** Cards of our own. */
@@ -41,13 +41,13 @@ export type OursKind = Invite | "dark-prism" | "chest" | "people" | "soon-3d" | 
 /** What a player did before, as far as Home knows. */
 export interface Did { pieces: number; games: number; lastPost: string | null; showed: boolean }
 const DAY = 86_400_000;
-/** The invitations that fit somebody, without the ones they put away. */
+/** Untried features first; returning makers can still discover another way to create. */
 export function invitesFor(did: Did, off: readonly string[] = [], now = Date.now()): Invite[] {
   const fits: Record<Invite, boolean> = {
     "make-piece": did.pieces === 0, "make-game": did.pieces > 0 && did.games === 0,
     talk: !did.lastPost || now - Date.parse(did.lastPost) > 7 * DAY, show: !did.showed,
   };
-  return INVITES.filter((i) => fits[i] && !off.includes(i));
+  return INVITES.filter((i) => !off.includes(i)).sort((a, b) => Number(fits[b]) - Number(fits[a]));
 }
 
 /** Only what's true of it: fresh for two weeks, on the real Popular list, picked by us. */
@@ -205,14 +205,23 @@ export function grow(slots: Slot[], pool: Entry[], n: number, o: Grow = {}): Slo
       if (theirs.length && c.every((e) => e.kind === "game")) c = theirs;
       return c.map((e) => ({ e, w: score(e) })).sort((a, b) => b.w - a.w)[0]?.e;
     };
+    // Every other community slot invites a feature: about once per twenty cards.
+    // Keep this inside the existing rhythm, rather than adding more interruptions.
+    const oursBefore = out.filter((s) => !s.extra && laneOf(byId.get(s.id)!) === "ours").length;
+    const featureTurn = lane === "ours" && oursBefore % 2 === 0;
+    const invitation = (e: Entry) => INVITES.some((kind) => kind === e.kind);
+    const preferFeature = (all: Entry[]) => {
+      const wanted = featureTurn ? all.filter(invitation) : [];
+      return wanted.length ? wanted : all;
+    };
     // News and our other cards take turns.
     const told = lane === "ours" && [...out].reverse().map((s) => byId.get(s.id)).find((e) => e && laneOf(e) === "ours")?.kind === "news";
     const unseen = (l: Lane) => {
       const all = pool.filter((e) => laneOf(e) === l && !shown.has(e.id));
       const others = l === "ours" && told ? all.filter((e) => e.kind !== "news") : [];
-      return others.length ? others : all;
+      return preferFeature(others.length ? others : all);
     };
-    const back = (l: Lane) => pool.filter((e) => laneOf(e) === l && shown.has(e.id) && out.length - last.get(e.id)! > (l === "ours" ? OURS_GAP : gap));
+    const back = (l: Lane) => preferFeature(pool.filter((e) => laneOf(e) === l && shown.has(e.id) && out.length - last.get(e.id)! > (l === "ours" ? OURS_GAP : gap)));
     const orders: Lane[] = [...new Set<Lane>([lane, "game", "piece", "forum"])];
     let next: Entry | undefined;
     for (const strict of [true, false]) for (const l of orders) next ??= best(unseen(l), strict) ?? (repeat && l === "ours" ? best(back(l), strict) : undefined);

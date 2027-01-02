@@ -32,8 +32,8 @@ export function InviteCard({ kind, onAway }: { kind: Invite; onAway: () => void 
   switch (kind) {
     case "make-piece": return <MakePiece onAway={onAway} />;
     case "make-game": return (
-      <Frame icon={<Hammer />} title="Turn your piece into a game" line="Put it on a board, choose who stands where, and play it against the computer or a friend." onAway={onAway}>
-        <Button asChild className="min-h-11 w-full"><Link to="/create">Make a game with it</Link></Button>
+      <Frame icon={<Hammer />} title="What would your chess game look like?" line="Start with a board you know. Change the pieces or rules, then try your variant." onAway={onAway}>
+        <Button asChild className="min-h-11 w-full"><Link to="/create">Create a variant</Link></Button>
       </Frame>
     );
     case "talk": return <Talk onAway={onAway} />;
@@ -50,11 +50,12 @@ function MakePiece({ onAway }: { onAway: () => void }) {
     void navigate({ to: "/pieces/new", search: { way: "wizard" } });
   };
   return (
-    <Frame picture={wizard} title="Make your own piece" line="Say what it should do. The Wizard builds it, and you can play with it right away." onAway={onAway}>
+    <Frame picture={wizard} title="Make your own piece" line="Got a new idea? Tell the Wizard, or start with a piece from the library and make it your own." onAway={onAway}>
       <form onSubmit={send} className="flex gap-2">
         <Input aria-label="Your idea for a piece" maxLength={400} placeholder="A piece that..." value={idea} onChange={(e) => setIdea(e.target.value)} className="h-11 min-w-0 flex-1" />
         <Button type="submit" className="h-11 shrink-0"><Sparkles /> Make it</Button>
       </form>
+      <Button asChild variant="outline" className="min-h-11 w-full"><Link to="/create" search={{ make: "piece" }}>Start from a piece</Link></Button>
     </Frame>
   );
 }

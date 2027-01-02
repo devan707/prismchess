@@ -121,12 +121,24 @@ test("it learns what somebody likes from what they stop at and do", () => {
   expect(wins).toBeGreaterThan(32);
 });
 
-test("an invitation goes to whoever hasn't done it yet, and not while it's put away", () => {
+test("invitations include returning makers, prefer untried features, and respect Not now", () => {
   const nobody = { pieces: 0, games: 0, lastPost: null, showed: false };
-  expect(invitesFor(nobody, [], NOW)).toEqual(["make-piece", "talk", "show"]);
-  expect(invitesFor({ pieces: 2, games: 0, lastPost: ago(2), showed: true }, [], NOW)).toEqual(["make-game"]);
-  expect(invitesFor({ pieces: 2, games: 1, lastPost: ago(9), showed: true }, [], NOW)).toEqual(["talk"]);
-  expect(invitesFor(nobody, ["talk"], NOW)).toEqual(["make-piece", "show"]);
+  expect(invitesFor(nobody, [], NOW)).toEqual(["make-piece", "talk", "show", "make-game"]);
+  expect(invitesFor({ pieces: 2, games: 0, lastPost: ago(2), showed: true }, [], NOW)).toEqual(["make-game", "make-piece", "talk", "show"]);
+  expect(invitesFor({ pieces: 2, games: 1, lastPost: ago(9), showed: true }, [], NOW)).toEqual(["talk", "make-piece", "make-game", "show"]);
+  expect(invitesFor(nobody, ["talk"], NOW)).toEqual(["make-piece", "show", "make-game"]);
+});
+
+test("long scrolling gets feature invitations within the existing ten-card rhythm", () => {
+  const invitations = ["make-piece", "make-game", "talk", "show"];
+  const pool = [...many, ...invitations.filter((id) => !OURS.includes(id)).map((kind) => ({ kind, id: kind }) as Entry)];
+  for (const seed of SEEDS) {
+    const first = grow([], pool, 20, { now: NOW, seed, repeat: true });
+    const slots = grow(first, pool, 80, { now: NOW, seed, repeat: true });
+    expect(slots.slice(0, 20)).toEqual(first);
+    for (const at of [6, 26, 46, 66, 86]) expect(invitations).toContain(slots[at]!.id);
+    slots.forEach((s, i) => { if (invitations.includes(s.id)) expect(i % 10).toBe(6); });
+  }
 });
 
 test("a demo and its post are one thing in All", () => {
