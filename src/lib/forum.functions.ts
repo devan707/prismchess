@@ -1,3 +1,4 @@
+import { stageIn } from "./stage-post";
 import { looksIn } from "@/looks/strip";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -77,7 +78,7 @@ async function blockedBy(ctx: Ctx): Promise<Set<string>> {
 
 /** The start of a post as one line of plain text, without the marks for bold and lists. */
 export const preview = (body: string, length = 240) =>
-  looksIn(body).words.replaceAll("**", "").replace(/^\s*[-*] +/gm, "").replace(/\s+/g, " ").trim().slice(0, length);
+  looksIn(stageIn(body).words).words.replaceAll("**", "").replace(/^\s*[-*] +/gm, "").replace(/\s+/g, " ").trim().slice(0, length);
 
 /** My reactions in one topic: to it, and to its replies. */
 async function myReactions(ctx: Ctx, topicId: string, replyIds: string[]): Promise<(id: string) => ReactionCode[]> {

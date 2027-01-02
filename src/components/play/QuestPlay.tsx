@@ -29,6 +29,7 @@ import { countIt, recordsOf, syncRecords, type QuestRecord } from "@/quests/reco
 import { giveSave, keeper, syncSaves } from "@/quests/saves";
 import { chestOfWin, MOST_MOVES, setWaitingWin, waitingWins, type Win } from "@/quests/wins";
 
+const PostStage = lazy(() => import("./PostStage"));
 const StageLeadersSheet = lazy(() => import("@/components/leaders/StageLeadersSheet"));
 
 /** What the quest's page may say. It only says it: what's true is checked here and on the server. */
@@ -62,6 +63,7 @@ interface Said {
   rate?: number;
   /** Tapped "Stage leaderboard" on this level. */
   leaders?: Level;
+  postStage?: Level;
 }
 
 /** Pages of their own, see src/quests/castle/page.ts. */
@@ -99,7 +101,8 @@ export function QuestPlay({ quest }: { quest: Quest }) {
   // What lies over the quest: the share box, the comments, or the ask to sign in. Its clock waits.
   const social = useSocial();
   const [ranks, setRanks] = useState<Level | null>(null);
-  const over = !!(ranks || social.sharing || social.sheet || social.join || social.rating);
+  const [sharingStage, setSharingStage] = useState<Level | null>(null);
+  const over = !!(sharingStage || ranks || social.sharing || social.sheet || social.join || social.rating);
   useEffect(() => tell({ hold: over }), [over]);
   const post = useMemo(() => builtinPost(quest), [quest]);
   const { liked, ...counts } = usePost(post);
@@ -217,7 +220,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
 
     const hear = (e: MessageEvent<Said>) => {
       if (!e.source || e.source !== frame.current?.contentWindow || e.data?.quest !== quest.id) return;
-      const { open, begun, won, next, again, on, badge, flip, kept, level, share, like: heart, talk, rate, leaders } = e.data;
+      const { open, begun, won, next, again, on, badge, flip, kept, level, share, like: heart, talk, rate, leaders, postStage } = e.data;
       if (typeof open === "boolean") setSheet(open);
       if (kept) later.current ??= setTimeout(() => { later.current = undefined; void giveSave(quest.id); }, 4000);
       const count = (l: Level, more: Partial<QuestRecord>) => { countIt(quest.id, l, more); showRecords(); void syncRecords().then(showRecords, () => { /* it waits here */ }); };
@@ -229,6 +232,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       if (talk) openComments(post);
       if (rate && [1, 2, 3, 4, 5].includes(rate)) void openRating(post, rate);
       if (leaders && levelsOf(quest.id).includes(leaders)) setRanks(leaders);
+      if (postStage && levelsOf(quest.id).includes(postStage)) setSharingStage(postStage);
       if (badge) void navigate({ to: "/badge" });
       if (next && questOf(next) && realmWith(next)) leave(() => void navigate({ to: "/quests/$id", params: { id: next } }));
       const realm = on && realmWith(quest.id);
@@ -246,10 +250,11 @@ export function QuestPlay({ quest }: { quest: Quest }) {
         // The place comes once the server has gone over the win, so it can't change a moment later.
         void keepIt(mine, setWaitingWin(mine)).then(async (kept) => {
           if (!kept) return;
+          if (alive && win.current === mine) tell({ beat: { ...beat, canPost: true } });
           void queries.invalidateQueries({ queryKey: ["leaders"] });
           const [places] = await Promise.all([getMyPlaces({ data: { quest: quest.id, level: won.level } }), readTops()]);
           const place = places && placesLine(places);
-          if (alive && win.current === mine && place) tell({ beat: { ...beat, place } });
+          if (alive && win.current === mine && place) tell({ beat: { ...beat, place, canPost: true } });
         }).catch(() => { /* their own record shows all the same */ });
       }
       if (again && win.current) void keepIt(win.current, true);
@@ -298,6 +303,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       ) : (
         <p role="status" className="py-16 text-center text-sm text-muted-foreground">Opening {quest.name}…</p>
       )}
+      {sharingStage && <Suspense><PostStage quest={quest} level={sharingStage} onClose={() => setSharingStage(null)} /></Suspense>}
       {ranks && <Suspense><StageLeadersSheet quest={quest.id} level={ranks} onClose={() => setRanks(null)} /></Suspense>}
     </div>
   );

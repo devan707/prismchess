@@ -1,3 +1,5 @@
+import { stageIn } from "@/lib/stage-post";
+import { StagePost } from "@/components/community/StagePost";
 import { Fragment, type ReactNode } from "react";
 import { MessageText } from "@/components/social/MessageText";
 import { PostVideoPlayer } from "@/components/community/PostMedia";
@@ -18,7 +20,8 @@ function inline(text: string, links: boolean): ReactNode {
  *  `links` is only for the team's own updates. What players post stays plain. */
 export function PostBody({ body, pictures, links = false, showVideo = false }: { body: string; pictures?: unknown; links?: boolean; showVideo?: boolean }) {
   const pics = readPictures(pictures);
-  const { video, words } = showVideo ? videoIn(body) : { video: null, words: body };
+  const { words: text, stage } = stageIn(body);
+  const { video, words } = showVideo ? videoIn(text) : { video: null, words: text };
   return (
     <div className="space-y-3 text-sm leading-relaxed">
       {words.trim().split(/\n{2,}/).map((block, i) => {
@@ -39,6 +42,7 @@ export function PostBody({ body, pictures, links = false, showVideo = false }: {
         }
         return <p key={i} className="whitespace-pre-wrap break-words">{inline(block, links)}</p>;
       })}
+      {stage && <StagePost {...stage} />}
       {video && <PostVideoPlayer video={video} />}
       {pics.length > 0 && (
         <div className={pics.length > 1 ? "grid gap-2 sm:grid-cols-2" : ""}>

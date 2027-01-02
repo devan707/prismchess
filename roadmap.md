@@ -159,3 +159,8 @@
 - [x] Records before a stage, after a win, a stage leaderboard, and a record card in the feed
 - [x] Remove the temporary check setting and check the castle stages
 - [x] Explain the Jan 1 notifications, keep tests off Devan's phone, and put the daily check's notice away on phones that list it late
+
+## A small Dark Prism invitation
+- [x] Optional win-screen post preview with saved bests, editable challenge, stage cover and links
+- [x] Reuse Dark Prism discussions in the feed; repeat shares reuse today’s post
+- [x] Checked a referee-accepted win, posting and repeat sharing, phone feed and stage leaderboard, and desktop visitor card with a temporary account; 107 related tests pass; test rows removed

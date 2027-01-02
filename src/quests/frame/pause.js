@@ -28,10 +28,12 @@ function marksTable() {
 }
 /** Nothing at all for somebody who hasn't won it yet, while there's nobody to beat either. */
 const marksToBeat = () => `<div class="to-beat" data-marks>${marksTable()}</div>`;
-const beatWords = () => BEAT ? `<p><b>${plainly(BEAT.now)}</b></p><p class="best">${plainly(BEAT.said)}</p>${BEAT.place ? `<p>${plainly(BEAT.place)}</p>` : ""}${toLeaders()}` : "";
+const beatWords = () => BEAT ? `<p><b>${plainly(BEAT.now)}</b></p><p class="best">${plainly(BEAT.said)}</p>${BEAT.place ? `<p>${plainly(BEAT.place)}</p>` : ""}${toLeaders()}${BEAT.canPost ? `<button class="btn" data-post-stage>Post to feed</button>` : ""}` : "";
 const beatLine = () => `<div id="beat" role="status">${beatWords()}</div>`;
 function showMarks() { for (const e of document.querySelectorAll("[data-marks]")) e.innerHTML = marksTable(); const b = document.getElementById("beat"); if (b) b.innerHTML = beatWords(); }
 addEventListener("click", e => { if (!e.target.closest("[data-leaders]")) return; e.stopPropagation(); parent.postMessage({ quest: HOST.quest, leaders: nowOn() }, window.origin); }, true);
+
+addEventListener("click", e => { if (!e.target.closest("[data-post-stage]")) return; e.stopPropagation(); parent.postMessage({ quest: HOST.quest, postStage: nowOn() }, window.origin); }, true);
 
 const recordSheet = () => `<div class="top"><h2>Your records</h2></div><div id="marks-of">${recordTable()}</div><button class="btn main" data-do="menu">Back</button>`;
 addEventListener("click", e => { const b = e.target.closest("[data-flip]"); if (b) parent.postMessage({ quest: HOST.quest, flip: b.dataset.flip }, window.origin); });
