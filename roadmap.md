@@ -1,9 +1,21 @@
 # Roadmap
 
+## The wrap-up update (January 1)
+- [x] Opponents have a name and a chat that builds on what was said; makers put them in their game
+- [x] A picture for the opponent, drawn by the Wizard
+- [x] Training builds on the last level, starts from sensible moves, learns where pieces belong; practice checked on 8 games. No claim of a measured strength gain
+- [x] A translated page no longer crashes: move, computer answer and takeback checked
+- [x] "Build it yourself" on Create goes to the boards
+- [x] Home jumping on phones: signed-in first opening went from 0.66 to 0.002 in the measured run. Early translation reproduced the loading warning; it is not eliminated before the page loads, but translated play works
+- [x] The slow automatic test has time for the work it does
+- [x] Announcement draft for opponents, next to the library draft
+- [x] All eight old admin pages are in the dashboard menu; Clear old open games is back
+- [x] The menu is a side drawer on a phone, sidebar on a computer; Ignore and Already done have Undo
+
 ## Training the computer opponent (January 1)
 - [x] Levels, playing styles, orders in the player's own words, kept with their account
 - [x] Training takes 8 shards a level, back when it couldn't get better; own words take 8
-- [ ] Devan decides whether the free AI extras (first guide, ability check, fixes) should take shards too
+- [x] The free AI extras stay free (Devan, January 1)
 
 ## Library looks, notices and a smoother feed (January 1)
 - [x] Notices for the staff go to the desk; the bell is only about Devan's own games, pieces and posts
@@ -40,7 +52,7 @@
 - [x] Side menu fits the new layout
 - [x] Full check on phone and computer
 - [x] Announcements can upload pictures and add a YouTube video; the first picture becomes the Home thumbnail
-- [ ] Devan: start Founding makers on the Numbers page and publish the remaining drafts under Updates
+- [x] Founding makers runs until March 2
 
 - [x] First cover per game free until January 15, including drawing and upload
 - [x] New games stay private until their cover is approved and the maker publishes; clear About → Cover → Publish steps
@@ -55,7 +67,7 @@
 - [x] Ready-made posts for Reddit, Discord and X, and links that say where they were shared
 - [x] Showcase for everyone: games here, on other sites, and ideas, with testers, limits and the Community feed rule
 - [x] Credit for a game first made on another site
-- [ ] Announce Showcase: the app is published; the announcement draft waits for Devan's approval to post
+- [x] Showcase is announced
 
 - [x] Campfire slides have their own warm, uneasy music with smooth fades and separate music controls
 - [x] Check music ownership across games and stories; shared music yields to Dark Prism and outgoing levels close their audio
@@ -102,7 +114,7 @@
 - [ ] Alien Invasion cover: Devan asks the Jester in the chat and okays the comment (waits for Devan)
 - [x] Leaderboards: points, makers (also on Create), and Dark Prism (also on its map), each showing itself once it's big enough
 - [x] Online now and total players, private on the Numbers page until they're high enough
-- [ ] Announce the leaderboard: the app is published; the announcement draft waits for Devan's approval to post
+- [x] The leaderboard is announced
 
 ## Build list (not ready to build yet)
 

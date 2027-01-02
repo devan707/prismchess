@@ -7,4 +7,6 @@
 - Keep what one person saw and likes in their own browser; the server only gets per-card daily totals (`feed_stats`), so the feed learns from everyone without profiles of anyone.
 - Let `inFeed()` in `src/lib/showcase.ts` alone decide which posts reach everyone's feed, so Home and Community can't disagree.
 - Gather everything the owner acts on at `/admin` through the same server functions and cards as the separate admin pages; a second copy of a rule would let the two disagree. Staff-only summaries and approvals live in `desk_notes`, never on the player's own row, because players can read that row.
+- Drawn opponent pictures reach `game_opponents` only through `shipGameOpponent`, which checks them first; a trigger drops them from direct writes, because everyone who plays the game sees them.
+- Wrap every staff page in `AdminShell`; its `GROUPS` list is the only admin menu, so no page or tool can drop out of reach.
 - Opponent practice runs on the player's device and syncs to their account through `mergeTraining()`; the server only takes and returns its price, because the games cost us nothing and players shouldn't lose a level on a new phone.

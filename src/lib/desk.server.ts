@@ -5,7 +5,7 @@ import type { Line } from "@/game/sentences";
 import { checkSpell, vocabulary } from "@/game/wish";
 import { pieceInWords } from "@/game/wish-check";
 import { askAi, LOOKS } from "@/lib/ask-ai.server";
-import { placeOfAsk, readNote, type AskKind, type DeskAsk, type DeskNote } from "@/lib/desk";
+import { placeOfAsk, readNote, setAsideAs, type AsideWas, type AskKind, type DeskAsk, type DeskNote } from "@/lib/desk";
 import { wrongWith, type Talk } from "@/lib/npc-voice";
 import { deliverNpc, npcDb as db, type NpcRow } from "@/lib/npcs.server";
 import { npcOf } from "@/lib/npcs";
@@ -206,6 +206,20 @@ export async function closeAsk(id: string, built: boolean, message: string, staf
     throw new Error("It's saved, but the message didn't go out. It's with your drafts now.");
   }
   fail(await db.from("desk_notes").upsert({ kind: "request", target_id: id, build_state: built ? "built" : null, built_at: built ? now : null, updated_at: now }, { onConflict: "kind,target_id" }));
+}
+
+/** Takes a request off the desk without a word to the player. What it was before comes back, for Undo. */
+export async function setAside(id: string, how: "ignore" | "done", staffId: string): Promise<AsideWas> {
+  const { data: r } = await db.from("piece_ability_requests").select("status, list_state, list_told_at").eq("id", id).maybeSingle();
+  if (!r || r.list_told_at) throw new Error("That one is settled already.");
+  const now = new Date().toISOString();
+  fail(await db.from("piece_ability_requests").update(setAsideAs(how, now)).eq("id", id).is("list_told_at", null));
+  // A helper's draft about it has nothing left to answer.
+  fail(await db.from("npc_replies").update({ status: "dropped", decided_by: staffId, decided_at: now }).eq("kind", "request").eq("target_id", id).in("status", ["waiting", "ready"]));
+  return { status: r.status as AsideWas["status"], list_state: r.list_state as AsideWas["list_state"] };
+}
+export async function bringBack(id: string, was: AsideWas): Promise<void> {
+  fail(await db.from("piece_ability_requests").update({ ...was, list_told_at: null }).eq("id", id).is("list_state", null));
 }
 
 export async function supportBuilt(id: string): Promise<void> {

@@ -165,7 +165,7 @@ export const PRICES = [
   { what: "Have a picture or a cover drawn", n: SHARDS.drawing, line: "Or a picture changed" },
   { what: "Ask the coach about a game", n: SHARDS.coach },
   { what: "Train your computer opponent up a level", n: SHARDS.training, line: "You get them back if it can't get better" },
-  { what: "Tell it how to play in your own words", n: SHARDS.training },
+  { what: "Each message that tells it how to play", n: SHARDS.training },
   { what: "Have a game's guide written again", n: SHARDS.guide },
   { what: "Have a line or an emoji picked for you", n: SHARDS.small },
   { what: "Use a picture of your own", n: SHARDS.picture },

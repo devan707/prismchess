@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ChevronRight, MessageCircle } from "@/components/icons";
 import { About, Answers, clock, Face, Held, Liked, problem, Waiting } from "@/components/admin/NpcDrafts";
 import { TalkAbout } from "@/components/npcs/NpcChat";
-import { AppShell } from "@/components/shell/AppShell";
+import { AdminShell } from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Switch } from "@/components/ui/switch";
@@ -27,10 +27,10 @@ function NpcsPage() {
     markLinkRead({ data: { link: "/admin/npcs" } }).catch(() => {});
   }, [load]);
 
-  if (desk === undefined) return <AppShell title="NPCs" back="/more"><p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p></AppShell>;
-  if (!desk) return <AppShell title="NPCs" back="/more"><p className="py-10 text-center text-sm">This page is for admins.</p></AppShell>;
+  if (desk === undefined) return <AdminShell title="NPCs" back="/more"><p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p></AdminShell>;
+  if (!desk) return <AdminShell title="NPCs" back="/more"><p className="py-10 text-center text-sm">This page is for admins.</p></AdminShell>;
   return (
-    <AppShell title="NPCs" back="/more">
+    <AdminShell title="NPCs" back="/more">
       <div className="space-y-8 py-2">
         <ul className="space-y-2">{desk.npcs.map((n) => <Who key={n.key} who={n} onChange={load} />)}</ul>
         <section aria-labelledby="waiting">
@@ -73,7 +73,7 @@ function NpcsPage() {
           </section>
         )}
       </div>
-    </AppShell>
+    </AdminShell>
   );
 }
 

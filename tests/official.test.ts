@@ -91,8 +91,8 @@ test("training goes along when a game is saved or shared, and nothing is shipped
     games: 10,
     learned: { worth: { N: 1.1 } },
   });
-  expect(opponentInWords(loadTraining("saved:1", design), null)).toContain("your own copy");
-  expect(opponentInWords(freshTraining(board), official(1))).toContain("900 games against itself");
+  expect(opponentInWords(loadTraining("saved:1", design), null)).toContain("You trained it");
+  expect(opponentInWords(freshTraining(board), official(1))).toBe("Ready to play. It comes trained for this game.");
 });
 
 test("saving over a game keeps what it learned since", () => {

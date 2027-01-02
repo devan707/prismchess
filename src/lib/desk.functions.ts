@@ -48,6 +48,21 @@ export const finishRequest = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Ignored, or done already. The player isn't told. With `was` it comes back the way it stood. */
+export const setRequestAside = createServerFn({ method: "POST" })
+  .middleware([adminOnly])
+  .inputValidator((i: unknown) => z.union([
+    z.object({ id: z.string().uuid(), how: z.enum(["ignore", "done"]) }),
+    z.object({ id: z.string().uuid(), was: z.object({ status: z.enum(["pending", "answered", "approved", "declined"]), list_state: z.enum(["asked", "building"]).nullable() }) }),
+  ]).parse(i))
+  .handler(async ({ data, context }) => {
+    const desk = await import("@/lib/desk.server");
+    if ("was" in data) await desk.bringBack(data.id, data.was);
+    const was = "how" in data ? await desk.setAside(data.id, data.how, context.userId) : null;
+    await log(context, "how" in data ? `desk.${data.how}` : "desk.bring_back", "request", data.id);
+    return { was };
+  });
+
 /** What came in through support is built. The answer itself goes out through the support message. */
 export const finishSupport = createServerFn({ method: "POST" })
   .middleware([adminOnly])

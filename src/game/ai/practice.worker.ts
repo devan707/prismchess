@@ -16,7 +16,7 @@ export type PracticeRequest =
   | { type: "start"; design: Design; seed: number }
   | { type: "game"; learned: Learned | null }
   | { type: "pair"; learned: Learned; old: Learned | null }
-  | { type: "learn"; samples: Sample[] };
+  | { type: "learn"; samples: Sample[]; from: Learned | null };
 export type PracticeMessage =
   | { type: "ready" }
   | { type: "game"; sample: Sample; ms: number }
@@ -40,7 +40,7 @@ ctx.addEventListener("message", (ev: MessageEvent<PracticeRequest>) => {
     if (!practice) throw new Error("Practice hasn't started");
     if (q.type === "learn") {
       const { design } = practice;
-      const learned = learnFrom(q.samples, practicePieces(design), ownValues(design));
+      const learned = learnFrom(q.samples, practicePieces(design), ownValues(design), q.from);
       return say({ type: "learned", learned });
     }
     const out =

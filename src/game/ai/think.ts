@@ -191,6 +191,7 @@ export class Thinker {
     if (!this.brain || this.key !== key) {
       const brain = new Brain(new Rules(state.rows, state.cols, state), weightsFor(known));
       brain.coach(known.worth, pb.squareDefenseBonuses ?? {}, state.turn === "w" ? 0 : 1);
+      brain.settle(known.place ?? {});
       this.brain = brain;
       this.key = key;
     }

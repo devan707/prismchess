@@ -1,6 +1,7 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { PracticePanel } from "@/components/designer/PracticePanel";
+import { OpponentFace } from "./OpponentFace";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,18 +13,20 @@ import {
 import { Card } from "@/components/ui/card";
 import { keepOfficial, officialFor } from "@/game/ai/official";
 import { stopPractice } from "@/game/ai/practice-run";
-import { boardCode, loadTraining, opponentInWords } from "@/game/ai/training";
+import { boardCode, loadTraining, opponentFace, opponentInWords, opponentName } from "@/game/ai/training";
 import { useMyOpponent } from "@/hooks/useMyOpponent";
 import { getAccountUser } from "@/lib/guest";
 import { getGameOpponent } from "@/lib/opponent.functions";
 import type { PlayableGame } from "@/lib/playable";
 
-/** The computer opponent for this game: what it has learned, and a way to train it further. */
+/** The computer opponent for this game: who it is, and a way to make it your own. */
 export function OpponentCard({ game }: { game: PlayableGame }) {
   const fetchOpponent = useServerFn(getGameOpponent);
   const [open, setOpen] = useState(false);
   const [mine, setMine] = useState(false);
   const [words, setWords] = useState("");
+  const [name, setName] = useState<string>();
+  const [face, setFace] = useState<string>();
   const { turn } = useMyOpponent(game.id, game.design);
   const gameId = game.id.startsWith("published:") ? game.id.slice("published:".length) : null;
 
@@ -32,6 +35,8 @@ export function OpponentCard({ game }: { game: PlayableGame }) {
     const say = () => {
       const came = officialFor(game.id);
       const fits = came?.board === boardCode(game.design) ? came : null;
+      setName(opponentName(game.id));
+      setFace(opponentFace(game.id));
       setWords(opponentInWords(loadTraining(game.id, game.design), fits));
     };
     say();
@@ -59,18 +64,21 @@ export function OpponentCard({ game }: { game: PlayableGame }) {
     <section className="space-y-2">
       <h2 className="title-section">Your opponent</h2>
       <Card className="flex items-center justify-between gap-3 p-3">
-        <p className="text-sm">{words}</p>
+        <span className="h-12 w-12 shrink-0"><OpponentFace face={face} /></span>
+        <div className="min-w-0 flex-1 space-y-0.5 text-sm [overflow-wrap:anywhere]">
+          {name && <p className="title-card">{name}</p>}
+          <p className="text-muted-foreground">{words}</p>
+        </div>
         <Button variant="outline" className="shrink-0" onClick={() => setOpen(true)}>
-          Train it
+          Make it yours
         </Button>
       </Card>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Train your opponent</DialogTitle>
+            <DialogTitle>Make it yours</DialogTitle>
             <DialogDescription>
-              This is your own copy of the computer for {game.name}. Training it doesn't change
-              anyone else's. It's kept with your account.
+              {mine ? `Your opponent for ${game.name}. Only you get what you change here, until you put it in the game.` : `Your own opponent for ${game.name}. What you change here is only for you.`}
             </DialogDescription>
           </DialogHeader>
           <PracticePanel

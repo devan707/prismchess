@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
 
-import { AppShell } from "@/components/shell/AppShell";
+import { AdminShell } from "@/components/admin/AdminShell";
 import { ask, askText } from "@/components/ui/ask";
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -44,8 +44,8 @@ function UsersPage() {
   const reload = () => list({ data: { q } }).then(setRows).catch((e) => toast.error(String(e?.message ?? e)));
   useEffect(() => { if (allowed) reload(); }, [allowed]);
 
-  if (allowed === null) return <AppShell title="Players" back="/more"><p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p></AppShell>;
-  if (!allowed) return <AppShell title="Players" back="/more"><p className="py-10 text-center text-sm">This page is for staff.</p></AppShell>;
+  if (allowed === null) return <AdminShell title="Players" back="/more"><p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p></AdminShell>;
+  if (!allowed) return <AdminShell title="Players" back="/more"><p className="py-10 text-center text-sm">This page is for staff.</p></AdminShell>;
 
   const toggleRole = async (u: User, role: "admin" | "moderator") => {
     const has = u.roles.includes(role);
@@ -90,7 +90,7 @@ function UsersPage() {
   };
 
   return (
-    <AppShell title="Players" back="/more" width="wide"><div className="space-y-3">
+    <AdminShell title="Players" back="/more"><div className="space-y-3">
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void reload(); }}>
         <Input
           aria-label="Search players"
@@ -134,6 +134,6 @@ function UsersPage() {
           );
         })}
       </ul>
-    </div></AppShell>
+    </div></AdminShell>
   );
 }

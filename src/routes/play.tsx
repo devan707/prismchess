@@ -23,6 +23,8 @@ import { secondStepLine } from "@/game/moves";
 import { loadDesign, loadCurrentMeta, type CurrentGameMeta } from "@/game/design";
 import { END_REASON_LABEL } from "@/game/rules";
 import { isStandardChess, STANDARD_NAME } from "@/game/standard";
+import { OpponentFace } from "@/components/play/OpponentFace";
+import { opponentFace, opponentName } from "@/game/ai/training";
 import { CHESS_LEVELS, levelName, variantLevel } from "@/game/chess/levels";
 import { timeLeft, type ClockSetting } from "@/game/chess/clock";
 import { PlayerStrip, type StripPlayer } from "@/components/chess/PlayerStrip";
@@ -472,7 +474,9 @@ function GameView({ humanColor, me, both, turnBoard, setTurnBoard, difficulty, c
     if (answer === "accept") toast.success(DRAW_WORDS.accept);
     else toast.message(DRAW_WORDS[answer]);
   };
-  const names = both ? SIDE : ({ [humanColor]: "You", [OTHER[humanColor]]: "Computer" } as Record<Color, string>);
+  const called = useMemo(() => (standard ? null : opponentName(loadCurrentMeta()?.id ?? "")) ?? "Computer", [standard]);
+  const face = useMemo(() => (standard || both ? undefined : opponentFace(loadCurrentMeta()?.id ?? "")), [standard, both]);
+  const names = both ? SIDE : ({ [humanColor]: "You", [OTHER[humanColor]]: called } as Record<Color, string>);
   const canDraw = both || standard;
   // The computer looks at a game of ours to learn from it, and here it had no part in it.
   const canReview = standard || !both;
@@ -500,6 +504,7 @@ function GameView({ humanColor, me, both, turnBoard, setTurnBoard, difficulty, c
         )}
         <PlayerStrip
           name={names[far]}
+          player={face ? { face: null, picture: <OpponentFace face={face} /> } : undefined}
           note={checksNote(displayedState, far) ?? (both ? undefined : levelName(difficulty))}
           isTurn={!terminal && state.turn === far}
           running={!!clock?.since && clock.side === far}

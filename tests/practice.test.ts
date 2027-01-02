@@ -26,7 +26,7 @@ test("practice plays whole games on a board full of special pieces", () => {
   const g = p.game(null);
   expect([0, 0.5, 1]).toContain(g.r);
   expect(g.plies).toBeGreaterThan(8);
-  const width = practicePieces(menagerie).length + TUNABLE.length + 1;
+  const width = 3 * practicePieces(menagerie).length + TUNABLE.length + 1;
   for (const s of g.snaps) expect(s.length).toBe(width);
   // The same start gives the same game, so a result can be checked again.
   expect(new Practice(menagerie, randomFrom(5)).game(null)).toEqual(g);
@@ -125,4 +125,13 @@ test("it only says a side has an edge when the games show it", () => {
   expect(edgeFrom({ w: 50, b: 50, d: 0 }).give).toBeCloseTo(0.098, 2);
   expect(resultInWords(t(100, 100, 0))).toBe("");
   expect(resultInWords({ ...t(100, 100, 0), misses: 2, done: true })).toMatch(/^No\./);
+});
+
+
+test("a board with only game-ending first moves doesn't loop forever looking for an opening", () => {
+  const design = { rows: 3, cols: 3, reserves: { w: {}, b: {} }, placements: [{ pieceId: "K", color: "w", r: 0, c: 0 }, { pieceId: "K", color: "b", r: 2, c: 2 }], rules: { win: "capture" } } as Design;
+  const p = new Practice(design, randomFrom(19));
+  const g = p.game(null);
+  expect(g.plies).toBeLessThanOrEqual(200);
+  expect([0, 0.5, 1]).toContain(g.r);
 });

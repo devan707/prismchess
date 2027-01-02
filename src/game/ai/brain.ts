@@ -12,6 +12,7 @@
  */
 import type { GameState } from "../types";
 import { broad, cellsOf, FREE, goBig, OFF, shapeOf } from "../big";
+import type { Place } from "./learned";
 import { atOnce, POWER_WORTH, powerReach, traitPoints, TURNED, usesOf } from "../pieceValue";
 import { abilitiesOf, isTrait, type Action } from "../powers";
 import {
@@ -393,6 +394,27 @@ export class Brain {
         this.ring[((i + 1) << 1) | c] = g;
       }
     }
+  }
+
+  /** How near the center a square is and how far forward for `color`, each around 0 and 1 from end to end. */
+  spot(s: number, color: number): [mid: number, ahead: number] {
+    const { rows, cols, wide } = this.R, r = (s / cols) | 0, f = s % cols;
+    const off = (x: number, n: number) => (n > 1 ? Math.abs(x - (n - 1) / 2) / ((n - 1) / 2) : 0);
+    const along = (wide ? f : r) / Math.max(1, (wide ? cols : rows) - 1);
+    return [0.5 - (off(r, rows) + off(f, cols)) / 2, (color === 0 ? along : 1 - along) - 0.5];
+  }
+
+  /** Where practice or a player says each piece should stand. Kings keep to what they know. */
+  settle(place: Record<string, Place>): void {
+    this.R.types.forEach((t, i) => {
+      const p = place[t.id];
+      if (!p || t.royal || t.immobile) return;
+      for (const c of [0, 1]) for (let s = 0; s < this.N; s++) {
+        const [mid, ahead] = this.spot(s, c), at = (((i + 1) << 1) | c) * this.N + s, add = Math.round(mid * p.mid + ahead * p.ahead);
+        this.pos.pstM[at] += add;
+        this.pos.pstE[at] += add;
+      }
+    });
   }
 
   /** Lessons a player taught the computer after a game: piece worth, and squares to guard. */

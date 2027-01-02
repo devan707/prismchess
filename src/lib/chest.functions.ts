@@ -284,6 +284,17 @@ export const drawCover = createServerFn({ method: "POST" })
     return drawing(context.userId, data.id, data.again, (key) => [drawCoverOf(key, game, data.text, data.style, data.again?.wrong)]);
   });
 
+/** Two portraits for a player's computer opponent. It's checked again before anyone else sees it. */
+export const drawFace = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ text: z.string().trim().min(2).max(200), name: z.string().trim().max(24).optional(), id: z.string().uuid(), again: Again }).parse(i))
+  .handler(async ({ data, context }): Promise<Drawn> => {
+    if (context.claims.is_anonymous) return { ok: false, error: ACCOUNT, chest: null };
+    const { drawFaceOf } = await import("@/lib/drawing.server");
+    const one = (key: string, take: number) => drawFaceOf(key, data.text, take, data.name, data.again?.wrong);
+    return drawing(context.userId, data.id, data.again, (key) => [one(key, 0), one(key, 1)]);
+  });
+
 /** The answer never came: the phone lost its connection, or the page was closed. What it cost goes back, or the free redraw does,
  *  a few times a day at most, because only the page knows that the pictures didn't arrive. */
 export const lostDrawing = createServerFn({ method: "POST" })

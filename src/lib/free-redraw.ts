@@ -7,7 +7,8 @@ export type DrawnJob =
   | { is: "piece"; text: string; look: DrawingLook; piece: { name: string; wish?: string } }
   | { is: "change"; text: string; of: string }
   | { is: "black"; of: string }
-  | { is: "cover"; text: string; style: CoverStyle };
+  | { is: "cover"; text: string; style: CoverStyle }
+  | { is: "face"; text: string };
 /** `id` is the number of the drawing that's paid for. */
 export type Redraw = { id: string; at: number; job: DrawnJob };
 

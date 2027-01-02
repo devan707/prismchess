@@ -22,6 +22,9 @@ declare global {
   interface Window { __pcOpening?: Opening }
 }
 
+/** On <html> until Home is ready, for somebody who is signed in. Their Home starts without the welcome, so the page doesn't jump when it goes. */
+export const KNOWN = "data-pc-known";
+
 /** What the loading screen still has to wait once the game is ready. */
 export function holdLeft(o: Opening | undefined, now: number): number {
   if (!o?.fresh || !o.first) return 0;
@@ -54,6 +57,7 @@ function here(){try{w.sessionStorage.setItem(k,String(Date.now()))}catch(e){}}
 try{last=Number(w.sessionStorage.getItem(k))||0}catch(e){}
 o.fresh=l.pathname==="/"&&!l.search&&!l.hash&&Date.now()-last>${SAME_VISIT_MS};
 if(!o.fresh)h.setAttribute("data-pc-again","");
+try{for(var i=0;i<w.localStorage.length;i++)if(/^sb-.+-auth-token/.test(w.localStorage.key(i)))h.setAttribute("${KNOWN}","")}catch(e){}
 here();w.addEventListener("pagehide",here);d.addEventListener("visibilitychange",function(){if(d.hidden)here()});
 w.requestAnimationFrame(function(t){o.first=t});
 [["pc-art","art"],["pc-title",""]].forEach(function(p){

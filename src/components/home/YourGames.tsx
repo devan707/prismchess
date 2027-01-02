@@ -33,13 +33,16 @@ function useCovers(games: RecentGame[]) {
 /** Games with a page of their own that only this player can see. */
 function usePrivateGames(signedIn: boolean) {
   const [games, setGames] = useState<(PrivateGame & { src?: string })[]>([]);
+  const [known, setKnown] = useState(!signedIn);
   useEffect(() => {
     if (!signedIn) return;
     let alive = true;
     const urls: string[] = [];
     (async () => {
       const mine = await myPrivateGames();
-      if (!alive || mine.length === 0) return;
+      if (!alive) return;
+      setKnown(true);
+      if (mine.length === 0) return;
       setGames(mine);
       for (const g of mine) {
         const src = await coverUrl(g).catch(() => null); // the plain cover does
@@ -48,11 +51,14 @@ function usePrivateGames(signedIn: boolean) {
         urls.push(src);
         setGames((all) => all.map((x) => (x.id === g.id ? { ...x, src } : x)));
       }
-    })().catch(() => { /* the rest of the page stands without them */ });
+    })().catch(() => { if (alive) setKnown(true); /* the rest of the page stands without them */ });
     return () => { alive = false; urls.forEach((u) => URL.revokeObjectURL(u)); };
   }, [signedIn]);
-  return games;
+  return { games, known };
 }
+
+/** Holds the place, so nothing jumps under a thumb when the games arrive. */
+export const GamesPlace = () => <div role="status" aria-label="Loading your games" className="prism-panel h-60 animate-pulse rounded-xl border motion-reduce:animate-none" />;
 
 type Tab = "recent" | "made";
 
@@ -63,7 +69,7 @@ export function YourGames({ matches, recent, made, drafts, signedIn }: {
   const [off, setOff] = useState<string[]>(gamesOff);
   const [picked, setPicked] = useState<Tab | null>(null);
   const [editing, setEditing] = useState(false);
-  const own = usePrivateGames(signedIn);
+  const { games: own, known } = usePrivateGames(signedIn);
   const progress = useQuestProgress();
   const realms = playedRealms(progress);
   const realmsShown = realms.filter((r) => !off.includes(`realm:${r.id}`)), realmsHidden = realms.filter((r) => off.includes(`realm:${r.id}`));
@@ -80,6 +86,7 @@ export function YourGames({ matches, recent, made, drafts, signedIn }: {
 
   const recentCount = played.shown.length + realmsShown.length;
   const madeCount = mine.shown.length + ownShown.length, all = played.shown.length + played.hidden.length + mine.shown.length + mine.hidden.length + own.length + realms.length;
+  if (!known) return <GamesPlace />;
   if (all === 0) return null;
   const tab = picked ?? (recentCount || !madeCount ? "recent" : "made");
   const put = (key: string, show: boolean) => {

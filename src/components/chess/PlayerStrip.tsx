@@ -14,6 +14,8 @@ export interface StripPlayer {
   /** Left out for someone without an account. */
   level?: number;
   badge?: Badge | null;
+  /** In place of the usual round picture: a computer opponent's own. */
+  picture?: ReactNode;
 }
 
 interface Props {
@@ -82,13 +84,16 @@ export function PlayerStrip({ name, player, note, isTurn, timeLeft, running = fa
 const FITS = ["all", "level", "short", "name", "bare"] as const;
 const NAME_KEEPS = 9;
 
-function Who({ name, player: { face, loaded, level, badge }, note, under }: Pick<Props, "name" | "note" | "under"> & { player: StripPlayer }) {
+function Who({ name, player: { face, loaded, level, badge, picture }, note, under }: Pick<Props, "name" | "note" | "under"> & { player: StripPlayer }) {
   const all = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
   const nameAt = useRef<HTMLSpanElement>(null);
   const seen = useRef("");
   const fit = () => {
-    const el = all.current, text = nameAt.current?.firstChild;
+    const el = all.current;
+    // A browser that translates the page puts the words deeper inside.
+    let text: Node | null | undefined = nameAt.current?.firstChild;
+    while (text && text.nodeType !== 3) text = text.firstChild;
     if (!el || !text || !nameAt.current) return;
     // Its words say what's in it, captured pieces too. The same again needs no measuring.
     const now = `${el.clientWidth} ${window.innerHeight} ${badge?.id} ${el.textContent}`;
@@ -121,7 +126,7 @@ function Who({ name, player: { face, loaded, level, badge }, note, under }: Pick
   }, []);
   return (
     <div ref={all} data-fit="all" className="group/who flex min-w-0 flex-1 items-center gap-2">
-      <Avatar author={face} loaded={loaded} className="-my-1 h-9 w-9 text-sm group-data-[fit=bare]/who:hidden short:h-7 short:w-7 short:text-xs" />
+      {picture ? <span className="-my-1 h-9 w-9 shrink-0 group-data-[fit=bare]/who:hidden short:h-7 short:w-7">{picture}</span> : <Avatar author={face} loaded={loaded} className="-my-1 h-9 w-9 text-sm group-data-[fit=bare]/who:hidden short:h-7 short:w-7 short:text-xs" />}
       <div ref={words} className="min-w-0 flex-1 short:flex short:items-center short:gap-2">
         <div className="flex h-5 min-w-0 items-center gap-1.5 leading-5 short:min-w-[min(var(--needs,2.25rem),70%)]">
           <span ref={nameAt} className="min-w-0 truncate font-display font-semibold group-data-[fit=bare]/who:min-w-9 group-data-[fit=bare]/who:shrink-[999]">{name}</span>

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { cleanOfficial, type Official } from "@/game/ai/official";
-import { readStyle, STYLE_WORDS_MOST, styleRules, type PlayStyle } from "@/game/ai/style";
+import { cleanStyle, NAME_MOST, readStyle, STYLE_WORDS_MOST, styleRules, type PlayStyle } from "@/game/ai/style";
 import { cleanTraining, forAccount, type Training } from "@/game/ai/training";
 import { helpNotNow, SHARDS, type Chest } from "@/lib/shards";
 
@@ -25,7 +25,17 @@ export const getGameOpponent = createServerFn({ method: "POST" })
     return cleanOfficial(row?.training);
   });
 
-/** Ships an opponent with a game. The database only lets the game's own maker do this. */
+const PICTURES_A_DAY = 40;
+async function pictureIsFine(user: string, face: string): Promise<void> {
+  const { withinLimit } = await import("@/lib/rate-limit.server");
+  if (!(await withinLimit(`opponent:face:${user}`, PICTURES_A_DAY, 86_400))) throw new Error("That's a lot of pictures for today. Try again tomorrow.");
+  const { checkPicture } = await import("@/lib/picture-check.server");
+  const { answer } = await checkPicture(Uint8Array.from(atob(face.slice(face.indexOf(",") + 1)), (c) => c.charCodeAt(0)), "image/jpeg");
+  if (answer === "failed") throw new Error("We couldn't check its picture just now. Try again in a moment.");
+  if (answer !== "fine") throw new Error("That picture can't go in a game for everyone. Pick another one.");
+}
+
+/** Ships an opponent with a game. Only the game's own maker can. */
 export const shipGameOpponent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) =>
@@ -34,10 +44,18 @@ export const shipGameOpponent = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const training = cleanOfficial(data.opponent);
     if (!training) throw new Error("There's nothing trained to add yet.");
-    const { error } = await context.supabase
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: made } = await db.from("published_games").select("id").eq("id", data.gameId).eq("author_id", context.userId).maybeSingle();
+    if (!made || context.claims.is_anonymous) throw new Error("Only the maker of this game can change its opponent.");
+    if (training.face?.startsWith("data:")) {
+      const { data: had } = await db.from("game_opponents").select("training").eq("game_id", data.gameId).maybeSingle();
+      // Everyone who plays it will see the picture, so it's looked at first, like any other.
+      if (cleanOfficial(had?.training)?.face !== training.face) await pictureIsFine(context.userId, training.face);
+    }
+    const { error } = await db
       .from("game_opponents")
       .upsert({ game_id: data.gameId, training: training as never }, { onConflict: "game_id" });
-    if (error) throw new Error("Only the maker of this game can change its opponent.");
+    if (error) throw new Error("Couldn't add it. Try again.");
     return { ok: true as const };
   });
 
@@ -105,17 +123,26 @@ export const endTraining = createServerFn({ method: "POST" })
     return shards<Chest & { back: number }>("end_training", { _user: context.userId, _back: !data.better });
   });
 
-/** How it should play, in the player's own words. */
+/** How it should play, in the player's own words. It builds on how it plays now and what was said before. */
 export const styleInWords = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => z.object({
     words: z.string().trim().min(3).max(STYLE_WORDS_MOST),
     pieces: z.array(z.object({ id: z.string().max(80), name: z.string().max(60), how: z.string().max(400) })).min(1).max(40),
+    name: z.string().max(NAME_MOST).optional(),
+    now: z.record(z.string(), z.unknown()).nullish(),
+    before: z.array(z.object({ you: z.string().max(STYLE_WORDS_MOST), it: z.string().max(300) })).max(6).default([]),
   }).parse(i))
   .handler(async ({ data }) => {
     const { paidHelp } = await import("@/lib/paid-help.server");
     return paidHelp<{ style: PlayStyle }>(SHARDS.training, async () => {
-      const { askAi, HE } = await import("@/lib/ask-ai.server");
-      const style = readStyle(await askAi(HE, styleRules, JSON.stringify({ pieces: data.pieces, player_says: data.words }), 1500, AbortSignal.timeout(25_000)), data.words, data.pieces.map((p) => p.id));
+      const { streamChatCompletion } = await import("@lovable.dev/ai-gateway");
+      const stream = await streamChatCompletion({
+        model: "google/gemini-3-flash-preview", max_tokens: 1500, temperature: 0.3,
+        messages: [{ role: "system", content: styleRules }, { role: "user", content: JSON.stringify({ pieces: data.pieces, its_name: data.name, now: cleanStyle(data.now)?.learned, before: data.before, player_says: data.words }) }],
+      });
+      let text = "";
+      for await (const event of stream) for (const choice of event.choices ?? []) text += choice.delta.content ?? "";
+      const style = readStyle(JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)), data.words, data.pieces.map((p) => p.id));
       return typeof style === "string" ? style : { style };
     });
   });

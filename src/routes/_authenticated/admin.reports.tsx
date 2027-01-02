@@ -19,7 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 
 import { EmptyState } from "@/components/ui/empty-state";
-import { AppShell } from "@/components/shell/AppShell";
+import { AdminShell } from "@/components/admin/AdminShell";
 import { RefreshCw } from "@/components/icons";
 export const Route = createFileRoute("/_authenticated/admin/reports")({
   validateSearch: (search: Record<string, unknown>): { tab?: "abilities" | "support" } => ({
@@ -63,8 +63,8 @@ function ReportsPage() {
   };
   useEffect(() => { if (allowed) reload(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [allowed, tab]);
 
-  if (allowed === null) return <AppShell title="Reports and messages" back="/more"><p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p></AppShell>;
-  if (!allowed) return <AppShell title="Reports and messages" back="/more"><p className="py-10 text-center text-sm">This page is for staff.</p></AppShell>;
+  if (allowed === null) return <AdminShell title="Reports and messages" back="/more"><p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p></AdminShell>;
+  if (!allowed) return <AdminShell title="Reports and messages" back="/more"><p className="py-10 text-center text-sm">This page is for staff.</p></AdminShell>;
 
   const open = abilities.filter((r) => r.status === "pending").sort(firstToAnswer);
   // One with a reply waits for the player, not for the staff.
@@ -89,7 +89,7 @@ function ReportsPage() {
   );
 
   return (
-    <AppShell
+    <AdminShell
       title="Reports and messages"
       back="/more"
       actions={<Button variant="ghost" size="icon" aria-label="Load again" onClick={reload}><RefreshCw /></Button>}
@@ -166,7 +166,7 @@ function ReportsPage() {
           )}
         </>
       )}
-    </div></AppShell>
+    </div></AdminShell>
   );
 }
 

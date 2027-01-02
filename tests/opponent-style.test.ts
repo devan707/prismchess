@@ -3,7 +3,9 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { cleanTraining, forAccount, freshTraining, mergeTraining } from "../src/game/ai/training";
 import { officialFrom } from "../src/game/ai/official";
-import { readStyle, styleCalled, withStyle } from "../src/game/ai/style";
+import { learnFrom } from "../src/game/ai/practice";
+import { PLACE_MOST, normalizeLearned, TUNABLE } from "../src/game/ai/learned";
+import { cleanFace, cleanName, NAME_MOST, readStyle, styleCalled, withStyle } from "../src/game/ai/style";
 import { PRICES, SHARDS } from "../src/lib/shards";
 
 const at = (level: number, when: number, more = {}) => ({ ...freshTraining("b"), level, at: when, ...more });
@@ -72,4 +74,57 @@ test("a training is paid once, goes on for free, and comes back when nothing got
   await pay(); await end(false); await pay(); await end(false);
   expect((await pay()).may).toBe(false);
   expect(await left()).toBe(4);
+}, 30_000);
+
+test("a name is one short line, follows the newest device and goes along with the game", () => {
+  expect(cleanName("  Grim\u202eble\n the  Bold ")).toBe("Grim ble the Bold");
+  expect(cleanName("x".repeat(99))).toHaveLength(NAME_MOST);
+  expect([cleanName("  "), cleanName(7)]).toEqual([undefined, undefined]);
+  expect(mergeTraining(at(3, 10, { name: "Old" }), at(0, 20, { name: "New" })).name).toBe("New");
+  expect(cleanTraining({ ...at(0, 1), name: "Grimble" })?.name).toBe("Grimble");
+  // A name is enough to put in a game, and a maker who trains on keeps the one it has.
+  const sent = officialFrom({ ...freshTraining("b"), name: "Grimble" })!;
+  expect(sent.name).toBe("Grimble");
+  expect(officialFrom(freshTraining("b"), { ...sent, style: styleCalled("attack") })).toMatchObject({ name: "Grimble", style: { id: "attack" } });
+});
+
+test("where a piece likes to stand stays within limits, and adds to what practice taught", () => {
+  const s = readStyle({ place: { Q: { mid: 900, ahead: -5 }, hack: { mid: 3 } }, says: "It keeps its Queen central." }, "Queen in the middle", ["Q"]);
+  expect((s as { learned: { place: object } }).learned.place).toEqual({ Q: { mid: PLACE_MOST, ahead: -5 } });
+  const both = withStyle({ worth: {}, judgement: {}, place: { Q: { mid: -10, ahead: 10 } } }, s as never);
+  expect(both?.place).toEqual({ Q: { mid: 30, ahead: 5 } });
+  expect(normalizeLearned({ worth: {}, judgement: {} })).not.toHaveProperty("place");
+});
+
+test("the next level starts from what the last one proved", () => {
+  const from = { worth: {}, judgement: { mobility: 1.5 }, place: { N: { mid: 20, ahead: -10 } } };
+  const even = Array.from({ length: 40 }, (_, i) => ({ r: i % 2, plies: 9, snaps: [[i % 4 < 2 ? 1 : -1, ...TUNABLE.map(() => 0), 0, 0, 0]] }));
+  const next = learnFrom(even, ["N"], [300], from);
+  expect(next.judgement.mobility).toBeGreaterThan(1.1);
+  expect(next.place?.N?.mid).toBeGreaterThan(5);
+  expect(learnFrom(even, ["N"], [300]).judgement.mobility).toBeCloseTo(1, 1);
+});
+
+test("a picture is one of our pieces or a small drawing, and goes along with the game", () => {
+  const drawn = `data:image/jpeg;base64,${"A".repeat(400)}`;
+  expect([cleanFace("piece:w:animals/lion"), cleanFace(drawn)]).toEqual(["piece:w:animals/lion", drawn]);
+  for (const bad of ["https://x.example/a.jpg", "data:image/svg+xml;base64,AAAA", `data:image/jpeg;base64,${"A".repeat(40_000)}`, 7]) expect(cleanFace(bad)).toBeUndefined();
+  expect(officialFrom({ ...freshTraining("b"), face: drawn })?.face).toBe(drawn);
+  expect(mergeTraining(at(3, 10, { face: "piece:w:K" }), at(0, 20, { face: drawn })).face).toBe(drawn);
+});
+
+test("a drawn picture only reaches other players through the server, which looks at it first", async () => {
+  const db = new PGlite();
+  await db.exec(`create role anon; create role authenticated; create role service_role; create table public.game_opponents(game_id integer, training jsonb);
+    grant all on public.game_opponents to authenticated, service_role; ${readFileSync("drizzle/migrations/0020_opponent_pictures.sql", "utf8")}`);
+  const put = async (role: string, face: string) => {
+    await db.exec(`set role ${role}; delete from public.game_opponents;`);
+    await db.query("insert into public.game_opponents values (1, $1)", [JSON.stringify({ name: "Grimble", face })]);
+    const { rows } = await db.query<{ training: { name: string; face?: string } }>("select training from public.game_opponents");
+    await db.exec("reset role");
+    return rows[0]!.training;
+  };
+  expect(await put("authenticated", "data:image/jpeg;base64,AAAA")).toEqual({ name: "Grimble" });
+  expect((await put("authenticated", "piece:w:K")).face).toBe("piece:w:K");
+  expect((await put("service_role", "data:image/jpeg;base64,AAAA")).face).toBe("data:image/jpeg;base64,AAAA");
 }, 30_000);

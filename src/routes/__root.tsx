@@ -1,3 +1,4 @@
+import "@/lib/translated"; // before React touches the page
 import "@/lib/install"; // listens for the browser's install offer, which comes early
 import { cameToReset, RESET_PATH } from "@/lib/password-reset"; // reads the address before the sign-in service clears it
 import { PAGE_DESCRIPTION, PAGE_TITLE, SLOGAN_LINE } from "@/lib/slogan";

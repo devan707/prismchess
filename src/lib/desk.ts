@@ -106,6 +106,11 @@ For each number, say whether it's built, was there already, or can't be done, an
 For each number: what they most likely mean in one sentence, whether the game can do it already and how, how much work it is, what could break, and whether you'd build it. If it isn't clear, give one short question to ask the player.`}`;
 }
 
+/** How a request stood before it was set aside, so it can come back the same. */
+export interface AsideWas { status: "pending" | "answered" | "approved" | "declined"; list_state: "asked" | "building" | null }
+/** Ignored, or done already. Nobody is told: it only leaves the desk. It counts as told, so no helper writes about it later. */
+export const setAsideAs = (how: "ignore" | "done", now: string) => ({ status: how === "done" ? "answered" : "declined", list_state: null, list_unclear: false, list_told_at: now }) as const;
+
 /** What the Blacksmith tells the player, until the owner writes something better. */
 export const builtLine = (bug: boolean) => bug
   ? "That's fixed now. Thanks for telling us."

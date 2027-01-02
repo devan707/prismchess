@@ -33,7 +33,7 @@ import { MAX_PICTURES, UPDATE_KINDS, readPictures, updateLabel, updatePictureSrc
 import { ArrowLeft, ImagePlus, Pin, Plus, Trash2, MessageSquare, Pencil } from "@/components/icons";
 import { toast } from "sonner";
 
-import { AppShell } from "@/components/shell/AppShell";
+import { AdminShell } from "@/components/admin/AdminShell";
 import { ask } from "@/components/ui/ask";
 import { OwnWork } from "@/components/art/OwnWork";
 import { PostVideoPlayer } from "@/components/community/PostMedia";
@@ -183,7 +183,7 @@ function AnnouncementsAdmin() {
   };
 
   return (
-    <AppShell
+    <AdminShell
       title="Announcements"
       back="/more"
       intro="A published post pops up once for signed-in players. The newest “What's new” post also shows on Home."
@@ -379,6 +379,6 @@ function AnnouncementsAdmin() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </AppShell>
+    </AdminShell>
   );
 }

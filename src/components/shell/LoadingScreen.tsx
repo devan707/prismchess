@@ -6,7 +6,7 @@ import tall from "@/assets/loading/tall.webp";
 import titleTall from "@/assets/loading/title-tall.webp";
 import titleWide from "@/assets/loading/title-wide.webp";
 import wide from "@/assets/loading/wide.webp";
-import { firstScreen, holdLeft } from "@/lib/opening";
+import { firstScreen, holdLeft, KNOWN } from "@/lib/opening";
 import { TALL_PREVIEW, WIDE_PREVIEW } from "./loading-preview";
 import { LOADING_TAGLINE, LOADING_TAGLINE_HEIGHT } from "./loading-tagline";
 
@@ -35,6 +35,7 @@ const WIDEST = Math.max(...LOADING_TAGLINE.map((part) => part.width));
  * phones keep them and never mix old and new.
  */
 export const LOADING_SCREEN_CSS = `
+html[${KNOWN}] #pc-welcome{display:none}#pc-place{display:none}html[${KNOWN}] #pc-place{display:block}
 html{background:#0c1113;color-scheme:dark}html.light{background:#fbf9f3;color-scheme:light}
 #pc-loading{position:fixed;inset:0;z-index:2147483646;background:#0c1113;overflow:hidden;opacity:1;transition:opacity .22s ease-out,visibility 0s linear .22s;animation:pc-giveup 0s linear 12s forwards}
 #pc-loading picture,#pc-loading picture img{position:absolute;inset:0;width:100%;height:100%;display:block}

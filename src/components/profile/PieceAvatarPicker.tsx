@@ -11,10 +11,11 @@ const SAMPLES = ["piece:w:animals/lion", "piece:b:D", "piece:w:K"];
 const COLORS: { id: Color; name: string }[] = [{ id: "w", name: "Light" }, { id: "b", name: "Dark" }];
 
 /** Opens every piece the game has art for. A tap on one wears it. */
-export function PieceAvatarPicker({ value, onPick, disabled }: {
+export function PieceAvatarPicker({ value, onPick, disabled, line = "It shows next to your name right away." }: {
   value?: string | null;
   onPick: (avatar: string) => void;
   disabled?: boolean;
+  line?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -29,7 +30,7 @@ export function PieceAvatarPicker({ value, onPick, disabled }: {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-display">Pick a piece</DialogTitle>
-            <DialogDescription>It shows next to your name right away.</DialogDescription>
+            <DialogDescription>{line}</DialogDescription>
           </DialogHeader>
           <Grid value={value} onPick={(a) => { setOpen(false); onPick(a); }} />
         </DialogContent>

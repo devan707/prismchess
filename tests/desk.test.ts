@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { agentPrompt, placeOfAsk, readNote, type DeskAsk, deskSpot } from "../src/lib/desk";
+import { agentPrompt, placeOfAsk, readNote, type DeskAsk, deskSpot, setAsideAs } from "../src/lib/desk";
 import { mayGoAlone } from "../src/lib/npc-chat";
 
 const ask = (more: Partial<DeskAsk> = {}): DeskAsk => ({
@@ -63,4 +63,13 @@ describe("while the owner is away", () => {
 test("a notice for the staff opens the right part of the desk", () => {
   expect(["/admin/reports?tab=abilities", "/admin/reports?tab=support", "/admin/reports", "/admin/npcs", "/admin/art", "/admin"].map(deskSpot))
     .toEqual(["/admin?show=requests", "/admin?show=support", "/admin?show=reports", "/admin?show=helpers", "/admin?show=pictures", "/admin"]);
+});
+
+test("ignoring a request or calling it done takes it off the desk, and no helper tells the player", () => {
+  for (const how of ["ignore", "done"] as const) {
+    const now = setAsideAs(how, "2027-01-01T00:00:00Z");
+    expect(placeOfAsk({ status: now.status, answered: false, list_state: now.list_state, wroteBack: false })).toBeNull();
+    // The helpers' closing round only writes about what nobody was told yet.
+    expect(now.list_told_at).toBeTruthy();
+  }
 });

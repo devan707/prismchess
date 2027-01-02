@@ -91,7 +91,7 @@ test("the reports screens keep the typed reply and add Assign", () => {
   const ui = readFileSync("src/components/admin/AssignNpc.tsx", "utf8");
   expect(ticket).toContain("AssignNpc");
   expect(ticket).toContain("Send answer");
-  expect(ticket).toContain("Mark as done");
+  expect(ticket).toContain("Already done");
   expect(reports).toContain("AssignNpc");
   expect(reports).toContain("Send reply");
   expect(reports).toContain("Approve");

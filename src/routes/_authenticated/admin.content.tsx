@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import { PromoteAnnouncementDialog, type PromotionTarget } from "@/components/admin/PromoteAnnouncementDialog";
 
 import { EmptyState } from "@/components/ui/empty-state";
-import { AppShell } from "@/components/shell/AppShell";
+import { AdminShell } from "@/components/admin/AdminShell";
 import { ask, askText } from "@/components/ui/ask";
 export const Route = createFileRoute("/_authenticated/admin/content")({
   head: () => ({ meta: [{ title: "Games and pieces · Prism Chess" }, { name: "robots", content: "noindex" }] }),
@@ -73,8 +73,8 @@ function ContentPage() {
 
   useEffect(() => { void reload(); }, [reload]);
 
-  if (allowed === null) return <AppShell title="Games and pieces" back="/more" width="wide"><EmptyState title="Loading…" /></AppShell>;
-  if (!allowed) return <AppShell title="Games and pieces" back="/more" width="wide"><EmptyState art="lost" title="This page is for the team" /></AppShell>;
+  if (allowed === null) return <AdminShell title="Games and pieces" back="/more"><EmptyState title="Loading…" /></AdminShell>;
+  if (!allowed) return <AdminShell title="Games and pieces" back="/more"><EmptyState art="lost" title="This page is for the team" /></AdminShell>;
 
   const filters: { v: Filter; label: string }[] = [
     { v: "all", label: "All" },
@@ -84,7 +84,7 @@ function ContentPage() {
   ];
 
   return (
-    <AppShell title="Games and pieces" back="/more" width="wide">
+    <AdminShell title="Games and pieces" back="/more">
       <div className="space-y-4">
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-1.5">
@@ -160,7 +160,7 @@ function ContentPage() {
         )}
       </div>
       <PromoteAnnouncementDialog target={promoTarget} onClose={() => setPromoTarget(null)} />
-    </AppShell>
+    </AdminShell>
   );
 }
 

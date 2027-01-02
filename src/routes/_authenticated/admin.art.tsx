@@ -5,7 +5,7 @@ import { ArtCard } from "@/components/admin/ArtCard";
 import { toast } from "sonner";
 import { listArtForReview, recheckArt, reviewArt, type ArtReviewItem, type ArtStatus } from "@/lib/art.functions";
 
-import { AppShell } from "@/components/shell/AppShell";
+import { AdminShell } from "@/components/admin/AdminShell";
 export const Route = createFileRoute("/_authenticated/admin/art")({
   head: () => ({ meta: [{ title: "Pictures to approve | Prism Chess" }] }),
   component: ArtReviewPage,
@@ -69,11 +69,11 @@ function ArtReviewPage() {
     }
   };
 
-  if (refused) return <AppShell title="Pictures" back="/more"><p className="py-10 text-center text-sm">{refused}</p></AppShell>;
+  if (refused) return <AdminShell title="Pictures" back="/more"><p className="py-10 text-center text-sm">{refused}</p></AdminShell>;
   const current = TABS.find((t) => t.key === tab)!;
 
   return (
-    <AppShell title="Pictures" back="/more" width="wide" intro="Players' own art. Pictures that pass the automatic check show right away. The rest wait here with the reason, and nobody else sees them.">
+    <AdminShell title="Pictures" back="/more" intro="Players' own art. Pictures that pass the automatic check show right away. The rest wait here with the reason, and nobody else sees them.">
       <div className="space-y-4">
       <div role="tablist" aria-label="Pictures" className="flex gap-1.5">
         {TABS.map((t) => (
@@ -97,6 +97,6 @@ function ArtReviewPage() {
         ))}
       </ul>
       </div>
-    </AppShell>
+    </AdminShell>
   );
 }

@@ -6,7 +6,7 @@ import { SHOWS_AT } from "@/lib/leaders";
 import { adminGetStats } from "@/lib/admin.functions";
 
 import { FeedReport, SpecialSwitch } from "@/components/admin/FeedAdmin";
-import { AppShell } from "@/components/shell/AppShell";
+import { AdminShell } from "@/components/admin/AdminShell";
 export const Route = createFileRoute("/_authenticated/admin/stats")({
   head: () => ({ meta: [{ title: "Stats · Prism Chess" }] }),
   component: StatsPage,
@@ -36,12 +36,12 @@ function StatsPage() {
   }, [fetchRole]);
   useEffect(() => { if (allowed) fetchStats({}).then(setS).catch(() => {}); }, [allowed]);
 
-  if (allowed === null) return <AppShell title="Numbers" back="/more"><p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p></AppShell>;
-  if (!allowed) return <AppShell title="Numbers" back="/more"><p className="py-10 text-center text-sm">This page is for staff.</p></AppShell>;
-  if (!s) return <AppShell title="Numbers" back="/more"><p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p></AppShell>;
+  if (allowed === null) return <AdminShell title="Numbers" back="/more"><p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p></AdminShell>;
+  if (!allowed) return <AdminShell title="Numbers" back="/more"><p className="py-10 text-center text-sm">This page is for staff.</p></AdminShell>;
+  if (!s) return <AdminShell title="Numbers" back="/more"><p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p></AdminShell>;
 
   return (
-    <AppShell title="Numbers" back="/more" width="wide"><div className="space-y-4">
+    <AdminShell title="Numbers" back="/more"><div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Players" value={s.users} />
         <Stat label="New this week" value={s.signups7} />
@@ -79,6 +79,6 @@ function StatsPage() {
           </ul>
         </div>
       </div>
-    </div></AppShell>
+    </div></AdminShell>
   );
 }

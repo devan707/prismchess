@@ -4,7 +4,7 @@ import { normalizeLearned, type Learned } from "./learned";
 import type { Replies } from "./losses";
 import { cleanOfficial, officialFor, type Official } from "./official";
 import type { Sample } from "./practice";
-import { cleanStyle, withStyle, type PlayStyle } from "./style";
+import { cleanFace, cleanName, cleanStyle, STYLES, withStyle, type PlayStyle } from "./style";
 import { edgeFrom, type Tally } from "./verdict";
 
 export interface Training {
@@ -30,6 +30,10 @@ export interface Training {
   done: boolean;
   /** How often practice made it better. It starts at level 1, and each time is a level. */
   level: number;
+  /** What the player calls it. */
+  name?: string;
+  /** Its picture. */
+  face?: string;
   /** How the player wants it to play. Null is the way it came. */
   style: PlayStyle | null;
   /** When it last changed, and when practice was last forgotten, so two devices can tell which is newer. */
@@ -108,6 +112,8 @@ function read(id: string): Training | null {
       samples: Array.isArray(x.samples) ? x.samples : [],
       level: x.level ?? (x.learned && x.proof ? 1 : 0),
       style: cleanStyle(x.style),
+      name: cleanName(x.name),
+      face: cleanFace(x.face),
     };
   } catch {
     return null;
@@ -137,8 +143,8 @@ export function loadTraining(id: string, design: Design): Training {
   if (!t) return freshTraining(board);
   if (t.board === board) return t;
   // Old positions can't come up on a changed board more than by chance, and those still count.
-  const { learned, proof, replies, losses, level, style, at, forgot } = t;
-  return { ...freshTraining(board), learned, proof, replies, losses, level, style, at, forgot };
+  const { learned, proof, replies, losses, level, style, name, face, at, forgot } = t;
+  return { ...freshTraining(board), learned, proof, replies, losses, level, style, name, face, at, forgot };
 }
 
 /**
@@ -159,6 +165,12 @@ export function learnedFor(
   };
 }
 
+/** What to call it: the player's own name for it, or the one it came with. */
+export const opponentName = (id: string): string | undefined => read(id)?.name ?? officialFor(id)?.name;
+
+/** Its picture, the same way. */
+export const opponentFace = (id: string): string | undefined => read(id)?.face ?? officialFor(id)?.face;
+
 /** The same without its style. Practice improves this part, and is played in the style. */
 export function knowsFor(id: string, design: Design): { learned: Learned | null; style: PlayStyle | null } {
   const own = read(id), came = officialFor(id), official = came?.board === boardCode(design) ? came : null;
@@ -174,9 +186,9 @@ export function cleanTraining(x: unknown): Training | null {
   const t = x as Partial<Training>, board = typeof t.board === "string" && t.board.length <= 20 ? t.board : null;
   if (!board) return null;
   const n = (v: unknown, most = 1e9) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(most, v)) : 0);
-  const same = cleanOfficial({ ...t, board, games: 0 });
+  const same = cleanOfficial({ ...t, board, games: 0 }), name = cleanName(t.name), face = cleanFace(t.face);
   return {
-    ...freshTraining(board), learned: normalizeLearned(t.learned), proof: same?.proof ?? null, replies: same?.replies ?? {}, style: cleanStyle(t.style),
+    ...freshTraining(board), ...(name ? { name } : {}), ...(face ? { face } : {}), learned: normalizeLearned(t.learned), proof: same?.proof ?? null, replies: same?.replies ?? {}, style: cleanStyle(t.style),
     misses: n(t.misses, 99), sides: { w: n(t.sides?.w), b: n(t.sides?.b), d: n(t.sides?.d) }, plies: n(t.plies), losses: n(t.losses, 1e6),
     speed: { games: n(t.speed?.games), seconds: n(t.speed?.seconds) }, done: t.done === true, level: Math.round(n(t.level, 999)), at: n(t.at, 1e14), forgot: n(t.forgot, 1e14),
   };
@@ -187,7 +199,7 @@ export function mergeTraining(a: Training, b: Training): Training {
   const first = a.forgot > b.at ? a : b.forgot > a.at ? b : a.level !== b.level ? (a.level > b.level ? a : b) : a.at >= b.at ? a : b;
   const other = first === a ? b : a, newer = a.at >= b.at ? a : b;
   return {
-    ...first, style: newer.style,
+    ...first, style: newer.style, name: newer.name, face: newer.face,
     replies: { ...other.replies, ...first.replies }, losses: Math.max(a.losses, b.losses), at: Math.max(a.at, b.at), forgot: Math.max(a.forgot, b.forgot),
     samples: first.samples.length || other.board !== first.board || first.forgot > other.at ? first.samples : other.samples,
   };
@@ -199,7 +211,7 @@ export function mergeTraining(a: Training, b: Training): Training {
  */
 export function copyTraining(from: string, to: string): void {
   const t = read(from);
-  if (!t || !(t.learned || t.speed.games || t.losses || t.style)) return;
+  if (!t || !(t.learned || t.speed.games || t.losses || t.style || t.name || t.face)) return;
   const there = read(to);
   if (!there) return saveTraining(to, t);
   const ahead =
@@ -211,6 +223,8 @@ export function copyTraining(from: string, to: string): void {
     proof: ahead ? there.proof : t.learned ? t.proof : there.proof,
     level: ahead || !t.learned ? there.level : t.level,
     style: t.style ?? there.style,
+    name: t.name ?? there.name,
+    face: t.face ?? there.face,
     replies: { ...there.replies, ...t.replies },
     losses: Math.max(there.losses, t.losses),
   });
@@ -227,7 +241,7 @@ export function forgetTraining(id: string): void {
 /** Drops practice, and keeps what it remembers from games people beat it in. */
 export function forgetPractice(id: string): void {
   const t = read(id);
-  if (t) saveTraining(id, { ...freshTraining(t.board), replies: t.replies, losses: t.losses, style: t.style, forgot: Date.now() });
+  if (t) saveTraining(id, { ...freshTraining(t.board), replies: t.replies, losses: t.losses, style: t.style, name: t.name, face: t.face, forgot: Date.now() });
 }
 
 // ── In words ───────────────────────────────────────────────────────────────
@@ -268,15 +282,16 @@ export function lengthInWords(t: Training): string {
 
 const games = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "game" : "games"}`;
 
-/** Who a player is about to face, in a sentence or two. */
+/** How it likes to play, in a sentence. */
+export const styleInWords = (style: PlayStyle | null | undefined): string => (style?.id === "own" ? style.says : STYLES.find((s) => s.id === style?.id)?.line) ?? "";
+
+/** Who a player is about to face, in a sentence or two. It can always be played as it is. */
 export function opponentInWords(own: Training, official: Official | null): string {
-  const practiced = own.sides.w + own.sides.b + own.sides.d;
-  const first = own.learned
-    ? `This is your own copy, and it trained up to level ${own.level + 1}.`
-    : official?.learned
-      ? `It trained for this game over ${games(official.games)} against itself.`
-      : practiced
-        ? "It practiced this game, and plays best the way it always has."
-        : "It hasn't practiced this game yet.";
-  return own.losses ? `${first} It also learned from ${games(own.losses)} you won.` : first;
+  const style = own.style ?? official?.style;
+  return [
+    "Ready to play.",
+    own.learned ? `You trained it up to level ${own.level + 1}.` : official?.learned ? "It comes trained for this game." : "",
+    style && style.id !== "even" ? styleInWords(style) : "",
+    own.losses ? `It learned from ${games(own.losses)} you won.` : "",
+  ].filter(Boolean).join(" ");
 }

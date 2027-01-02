@@ -22,7 +22,7 @@ import { HeroClip } from "@/components/home/HeroClip";
 import type { MyGame, MyPiece } from "@/components/home/MadeByYou";
 import { People } from "@/components/home/People";
 import { WizardCard } from "@/components/home/WizardCard";
-import { YourGames } from "@/components/home/YourGames";
+import { GamesPlace, YourGames } from "@/components/home/YourGames";
 import { ChevronRight, Hammer, Play, Search, X } from "@/components/icons";
 import { menuPicture } from "@/components/menuPicture";
 import { RealmCard } from "@/components/realm/RealmCard";
@@ -47,7 +47,7 @@ import { asOne, grow, invitesFor, laneOf, pick, SHOWS, tagsOf, takeTurns, type D
 import type { Leader } from "@/lib/leaders";
 import { getLeaders } from "@/lib/leaders.functions";
 import { listMyMatches } from "@/lib/multiplayer.functions";
-import { beforeOpening } from "@/lib/opening";
+import { beforeOpening, KNOWN } from "@/lib/opening";
 import { myPosting } from "@/lib/outside.functions";
 import { listMyPieces } from "@/lib/piece-builder.functions";
 import { builtinPost, gamePost } from "@/lib/post";
@@ -109,7 +109,7 @@ function Home() {
   const [mine, setMine] = useState<Mine | null>(null);
   const [account, setAccount] = useState<"unknown" | "none" | "guest" | "player">("unknown");
   const [stepsShown, setStepsShown] = useState(false);
-  useBeforePaint(() => setHere(lookHere()), []);
+  useBeforePaint(() => { setHere(lookHere()); document.documentElement.removeAttribute(KNOWN); }, []);
 
   useEffect(() => {
     let alive = true;
@@ -155,9 +155,8 @@ function Home() {
           {/* First until its steps are done or it's closed, whatever else has something to say. */}
           <GetStarted progress={mine?.progress ?? null} loading={!known} signedIn={here.signedIn} onShow={setStepsShown} />
           <PlayButton className="mx-auto w-[28rem]" />
-          {here.signedIn && !known
-            // Holds the place, so nothing jumps under a thumb when the games arrive.
-            ? <div role="status" aria-label="Loading your games" className="prism-panel h-28 animate-pulse rounded-xl border motion-reduce:animate-none" />
+          {here.signedIn && (!known || !questProgress)
+            ? <GamesPlace />
             : <YourGames matches={matches} recent={here.recent} made={mine?.games ?? []} drafts={here.saved} signedIn={account === "player"} />}
           {/* Get started has making a piece in it already. */}
           {newHere && !stepsShown && <WizardCard />}
@@ -166,7 +165,9 @@ function Home() {
           <AddToHomeScreenCard />
         </div>
       ) : (
-        <section aria-label="Welcome to Prism Chess" className="space-y-4">
+        <>
+        <div id="pc-place" aria-hidden className="h-60" />
+        <section id="pc-welcome" aria-label="Welcome to Prism Chess" className="space-y-4">
           <div className="space-y-4 lg:grid lg:grid-cols-[5fr_7fr] lg:items-center lg:gap-8 lg:space-y-0">
             <div className="space-y-2 text-center lg:text-left">
               <h1 className="font-display text-2xl font-bold leading-tight text-balance sm:text-4xl">{SLOGAN}</h1>
@@ -185,6 +186,7 @@ function Home() {
           </div>
           <Doors />
         </section>
+        </>
       )}
       <Feed player={account === "player"} people={known && (here.back || storyPlayed) ? people : null} did={did} back={here.back || storyPlayed} />
     </AppShell>

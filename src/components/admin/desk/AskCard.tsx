@@ -3,11 +3,12 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { AssignNpc } from "@/components/admin/AssignNpc";
 import { MessageTranslation, ReplyTranslation } from "@/components/admin/MessageTranslation";
+import { Check, X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { adminResolveAbilityRequest } from "@/lib/admin.functions";
 import { agentPrompt, NO_FIT_LINE, type DeskAsk } from "@/lib/desk";
-import { approveForBuild, finishRequest } from "@/lib/desk.functions";
+import { approveForBuild, finishRequest, setRequestAside } from "@/lib/desk.functions";
 import { when } from "@/lib/when";
 import { AskNote } from "./AskNote";
 import { PromptButtons } from "./PromptButtons";
@@ -29,7 +30,7 @@ export function TheirWords({ ask: a }: { ask: DeskAsk }) {
 
 /** One thing a player asked for: what it comes down to, and everything to do about it. */
 export function AskCard({ ask: a, summing, onSumUp, onChange }: { ask: DeskAsk; summing: boolean; onSumUp: () => void; onChange: () => Promise<unknown> }) {
-  const approve = useServerFn(approveForBuild), finish = useServerFn(finishRequest), reply = useServerFn(adminResolveAbilityRequest);
+  const approve = useServerFn(approveForBuild), finish = useServerFn(finishRequest), reply = useServerFn(adminResolveAbilityRequest), aside = useServerFn(setRequestAside);
   const [open, setOpen] = useState<Open>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,6 +41,16 @@ export function AskCard({ ask: a, summing, onSumUp, onChange }: { ask: DeskAsk; 
       const got = (await work()) as { emailed?: string | null } | undefined;
       if (got?.emailed === "failed") toast.warning("They have it in the game, but the email didn't go out."); else toast.success(done);
       setOpen(null);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "That didn't work. Try again."); }
+    await onChange();
+    setBusy(false);
+  };
+  const putAside = async (how: "ignore" | "done") => {
+    setBusy(true);
+    try {
+      const { was } = await aside({ data: { id: a.id, how } });
+      const undo = () => void aside({ data: { id: a.id, was: was! } }).then(onChange).catch(() => toast.error("That didn't come back. Try again."));
+      toast.success(how === "done" ? "Marked as already done" : "Ignored", { description: "The player wasn't told.", action: { label: "Undo", onClick: undo } });
     } catch (e) { toast.error(e instanceof Error ? e.message : "That didn't work. Try again."); }
     await onChange();
     setBusy(false);
@@ -56,6 +67,11 @@ export function AskCard({ ask: a, summing, onSumUp, onChange }: { ask: DeskAsk; 
         <Button className="min-h-11" disabled={busy} onClick={() => void run(() => approve({ data: { kind: "request", id: a.id, on: true } }), "On the list to build")}>Approve to build</Button>
         <Button variant="outline" className="min-h-11" aria-expanded={open === "reply"} disabled={busy} onClick={() => show("reply")}>Reply</Button>
         <Button variant="outline" className="min-h-11" aria-expanded={open === "no_fit"} disabled={busy} onClick={() => show("no_fit")}>Doesn&rsquo;t fit</Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="ghost" className="min-h-11" disabled={busy} onClick={() => void putAside("done")}><Check /> Already done</Button>
+        <Button variant="ghost" className="min-h-11" disabled={busy} onClick={() => void putAside("ignore")}><X /> Ignore</Button>
+        <span className="text-xs text-muted-foreground">The player isn&rsquo;t told.</span>
       </div>
       {open && (
         <div className="space-y-2 rounded-lg border p-3">

@@ -1,13 +1,13 @@
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Play, RotateCcw, Sparkles } from "@/components/icons";
+import { Play, RotateCcw } from "@/components/icons";
 import { ask } from "@/components/ui/ask";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Shards } from "@/components/levels/Shards";
 import { usePaid } from "@/components/pieces/maker/Paid";
+import { OpponentTalk } from "@/components/designer/OpponentTalk";
 import { keepOfficial, officialFor, officialFrom } from "@/game/ai/official";
 import {
   practicing,
@@ -15,8 +15,6 @@ import {
   type Doing,
   type Progress as PracticeProgress,
 } from "@/game/ai/practice-run";
-import { piecesFor } from "@/game/ai/coach-facts";
-import { STYLE_WORDS_MOST, styleCalled, STYLES, type PlayStyle } from "@/game/ai/style";
 import {
   boardCode,
   edgeInWords,
@@ -25,10 +23,11 @@ import {
   loadTraining,
   resultInWords,
   saveTraining,
+  type Training,
 } from "@/game/ai/training";
 import type { Design } from "@/game/types";
 import { useMyOpponent } from "@/hooks/useMyOpponent";
-import { endTraining, payForTraining, shipGameOpponent, styleInWords } from "@/lib/opponent.functions";
+import { endTraining, payForTraining, shipGameOpponent } from "@/lib/opponent.functions";
 import { SHARDS } from "@/lib/shards";
 
 interface Props {
@@ -52,7 +51,7 @@ const NOW: Record<PracticeProgress["doing"], string> = {
   failed: "",
 };
 
-/** Train the computer for this game: a level at a time by playing itself, and how it likes to play. */
+/** The opponent for this game: its name, how it likes to play, and training it a level at a time. */
 export function PracticePanel({ id, design, problem, shipTo, shipsOnShare }: Props) {
   const ship = useServerFn(shipGameOpponent);
   const pay = useServerFn(payForTraining), end = useServerFn(endTraining);
@@ -82,9 +81,10 @@ export function PracticePanel({ id, design, problem, shipTo, shipsOnShare }: Pro
   const came = officialFor(id);
   const trained = officialFrom(training, came);
   const style = training.style ?? (came?.board === board ? came.style : null) ?? null;
-  const pick = (next: PlayStyle) => {
+  const name = training.name ?? came?.name;
+  const change = (next: Partial<Pick<Training, "name" | "face" | "style">>) => {
     run?.stop();
-    saveTraining(id, { ...loadTraining(id, design), style: next });
+    saveTraining(id, { ...loadTraining(id, design), ...next });
     setRun(null);
     setLive(null);
     setForgot((n) => n + 1);
@@ -99,7 +99,7 @@ export function PracticePanel({ id, design, problem, shipTo, shipsOnShare }: Pro
       .then(({ back, ...chest }) => {
         shop.setChest(chest);
         setPaid(false);
-        if (how === "better") toast.success(`Your opponent is level ${loadTraining(id, design).level + 1} now.`);
+        if (how === "better") toast.success(`${loadTraining(id, design).name ?? "Your opponent"} is level ${loadTraining(id, design).level + 1} now.`);
         else if (back) toast.message("It couldn't get better this time", { description: `Your ${back} shards are back in your chest.` });
       })
       // It stays paid for, so the next training is free.
@@ -124,8 +124,8 @@ export function PracticePanel({ id, design, problem, shipTo, shipsOnShare }: Pro
   const shipIt = async () => {
     if (!shipTo || !trained) return;
     const yes = await ask({
-      title: "Put this opponent in the game?",
-      line: `Everyone who plays ${shipTo.name} starts with it. Players who trained their own keep theirs.`,
+      title: `Put ${name ?? "this opponent"} in the game?`,
+      line: `Everyone who plays ${shipTo.name} starts with it. Players who changed their own keep theirs.`,
       yes: "Put it in",
     });
     if (!yes) return;
@@ -133,6 +133,7 @@ export function PracticePanel({ id, design, problem, shipTo, shipsOnShare }: Pro
     try {
       await ship({ data: { gameId: shipTo.gameId, opponent: { ...trained } } });
       keepOfficial(`published:${shipTo.gameId}`, trained);
+      keepOfficial(id, trained);
       toast.success("Everyone who plays it now gets this opponent.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't add it. Try again.");
@@ -157,9 +158,11 @@ export function PracticePanel({ id, design, problem, shipTo, shipsOnShare }: Pro
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm">It plays this game against itself until it's a level better.</p>
-        <p className="title-card shrink-0">Level {training.level + 1}</p>
+      {!problem && !running && <OpponentTalk id={id} name={name} face={training.face ?? came?.face} onFace={(face) => change({ face })} level={training.level} style={style} design={design} onName={(n) => change({ name: n })} onStyle={(s) => change({ style: s })} />}
+
+      <div className="space-y-1">
+        <h3 className="title-card">Make it stronger</h3>
+        <p className="text-sm text-muted-foreground">You don't have to. It's ready to play, and training is for when you want a tougher one. It plays this game against itself until it's a level better.</p>
       </div>
 
       {running ? (
@@ -178,6 +181,7 @@ export function PracticePanel({ id, design, problem, shipTo, shipsOnShare }: Pro
       ) : (
         <div className="space-y-2">
           <Button
+            variant="outline"
             className="w-full"
             disabled={!!problem || paying || shop.guest === null || (shop.short && !paid)}
             onClick={() => void train()}
@@ -197,7 +201,6 @@ export function PracticePanel({ id, design, problem, shipTo, shipsOnShare }: Pro
         </div>
       )}
 
-      {!problem && !running && <HowItPlays style={style} design={design} onPick={pick} />}
       {shop.sheet}
 
       {games > 0 && (
@@ -214,11 +217,6 @@ export function PracticePanel({ id, design, problem, shipTo, shipsOnShare }: Pro
               <p className="text-sm">{result}</p>
             </section>
           )}
-          {trained && shipsOnShare && (
-            <p className="text-sm text-muted-foreground">
-              When you share this game, this opponent goes along.
-            </p>
-          )}
           {!running && (
             <Button size="sm" variant="ghost" onClick={forget}>
               <RotateCcw /> Forget this practice
@@ -227,53 +225,12 @@ export function PracticePanel({ id, design, problem, shipTo, shipsOnShare }: Pro
         </div>
       )}
       {!running && trained && shipTo && (
-        <Button variant="outline" className="w-full" disabled={shipping} onClick={shipIt}>
-          {shipping ? "One moment…" : "Put this opponent in the game"}
+        <Button className="w-full" disabled={shipping} onClick={shipIt}>
+          {shipping ? "One moment…" : `Put ${name ?? "this opponent"} in the game`}
         </Button>
       )}
+      {trained && shipsOnShare && <p className="text-sm text-muted-foreground">When you share this game, {name ?? "this opponent"} goes along.</p>}
     </div>
-  );
-}
-
-/** What it likes to do: one of ours for free, or in the player's own words. */
-function HowItPlays({ style, design, onPick }: { style: PlayStyle | null; design: Design; onPick: (style: PlayStyle) => void }) {
-  const ask = useServerFn(styleInWords);
-  const shop = usePaid(SHARDS.training, "You can tell the computer how to play, in your own words.");
-  const [words, setWords] = useState(style?.words ?? "");
-  const [busy, setBusy] = useState(false);
-  const on = style?.id ?? "even";
-  const tell = async (e: FormEvent) => {
-    e.preventDefault();
-    if (busy || words.trim().length < 3 || shop.short || !shop.begin()) return;
-    setBusy(true);
-    try {
-      const res = await ask({ data: { words: words.trim(), pieces: piecesFor(design) } });
-      if (res.chest) shop.setChest(res.chest);
-      if (res.ok) onPick(res.style); else toast.error(res.error);
-    } catch {
-      toast.error("That didn't go through. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <section className="space-y-2">
-      <h3 className="title-card">How it plays</h3>
-      <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="How it plays">
-        {STYLES.map((s) => (
-          <button key={s.id} type="button" aria-pressed={on === s.id} onClick={() => onPick(styleCalled(s.id))} className="pick px-2">{s.name}</button>
-        ))}
-      </div>
-      <p className="text-sm text-muted-foreground" aria-live="polite">{on === "own" ? style?.says : STYLES.find((s) => s.id === on)?.line}</p>
-      <form onSubmit={(e) => void tell(e)} className="space-y-2">
-        <label htmlFor="opponent-words" className="block text-sm font-medium">Or tell it in your own words</label>
-        <Input id="opponent-words" value={words} onChange={(e) => setWords(e.target.value)} maxLength={STYLE_WORDS_MOST} autoComplete="off" placeholder="Attack early, but keep your Queen safe" className="h-12 text-base md:text-base" />
-        <Button type="submit" variant="outline" className="h-11 w-full" disabled={busy || words.trim().length < 3 || shop.short}>
-          <Sparkles /> {busy ? "One moment…" : <>Tell it <Shards n={SHARDS.training} takes /></>}
-        </Button>
-      </form>
-      {shop.sheet}
-    </section>
   );
 }
 

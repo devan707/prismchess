@@ -39,7 +39,8 @@ export interface Sample {
   /** 1 White won, 0 Black won, 0.5 a draw. */
   r: number;
   plies: number;
-  /** Per snapshot: the difference in pieces, then in each part of its judgement, then the rest. */
+  /** Per snapshot: the difference in pieces, then in each part of its judgement, then the rest,
+   *  then in how near the center and how far forward each kind of piece stands. */
   snaps: number[][];
 }
 
@@ -83,13 +84,23 @@ function pick(state: GameState, brain: Brain, nodes: number, legal: Move[]): Mov
   return map.get(best.m) ?? null;
 }
 
-/** A few random moves, so no two games are the same. Null when they ended the game. */
-function opening(start: GameState, random: Random): GameState | null {
+/** How much worse than the best a first move may look, in hundredths of a pawn. */
+const SENSIBLE = 60;
+
+/** A few sensible first moves, so no two games are the same and none starts with a piece thrown away. Null when they ended the game. */
+function opening(start: GameState, random: Random, brain: Brain): GameState | null {
   let s = start;
   for (let i = 2 + Math.floor(random() * 7); i > 0; i--) {
     const legal = allLegalMoves(s);
     if (!legal.length) return null;
-    s = applyMove(s, legal[Math.floor(random() * legal.length)]);
+    const map = new Map<number, Move>();
+    const { moves } = brain.think(s, { ms: 4000, depth: 1, nodes: 1e5, exactRoot: true }, (m) => {
+      const x = matchMove(m, legal, brain.R);
+      if (x) map.set(m, x);
+      return !!x;
+    });
+    const good = moves.filter((m) => m.score >= moves[0].score - SENSIBLE);
+    s = applyMove(s, good.length ? map.get(good[Math.floor(random() * good.length)].m)! : legal[Math.floor(random() * legal.length)]);
   }
   return outcomeOf(gameStatus(s)) ? null : s;
 }
@@ -123,7 +134,7 @@ export class Practice {
     const key = seat + JSON.stringify(learned);
     let b = this.brains.get(key);
     if (!b) {
-      if (this.brains.size > 2) this.brains.clear();
+      if (this.brains.size > 3) this.brains.clear();
       b = brainWith(this.start, learned, 16);
       this.brains.set(key, b);
     }
@@ -131,22 +142,35 @@ export class Practice {
   }
 
   private snap(s: GameState): number[] {
-    const count = this.ids.map(() => 0);
-    for (const row of s.board)
-      for (const p of row) {
-        const i = p ? this.ids.indexOf(p.id) : -1;
-        if (i >= 0) count[i] += p!.color === "w" ? 1 : -1;
-      }
+    const count = this.ids.map(() => 0), mid = [...count], ahead = [...count];
+    s.board.forEach((row, r) => row.forEach((p, c) => {
+      const i = p ? this.ids.indexOf(p.id) : -1;
+      if (i < 0) return;
+      const side = p!.color === "w" ? 1 : -1, [m, a] = this.judges[0].spot(r * s.cols + c, side > 0 ? 0 : 1);
+      count[i] += side;
+      mid[i] += side * m;
+      ahead[i] += side * a;
+    }));
     const all = this.judges[0].judgeFor(s);
     const parts = TUNABLE.map((_, i) => Math.round(this.judges[i + 1].judgeFor(s) - all));
     const value = this.judges[0].pos.mat[0] - this.judges[0].pos.mat[1];
-    return [...count, ...parts, Math.round(all - value - parts.reduce((a, b) => a + b, 0))];
+    const short = (x: number) => Math.round(x * 100) / 100;
+    return [...count, ...parts, Math.round(all - value - parts.reduce((a, b) => a + b, 0)), ...mid.map(short), ...ahead.map(short)];
+  }
+
+  /** Some unusual boards end from every opening we try. Start at the board itself rather than loop forever. */
+  private fromOpening(): GameState {
+    for (let tries = 0; tries < 12; tries++) {
+      const from = opening(this.start, this.random, this.brain(null, "open"));
+      if (from) return from;
+    }
+    return this.start;
   }
 
   /** One quick game of the computer against itself. `seen` hears about every move, with the board after it. */
   game(learned: Learned | null, seen?: (m: Move, after: GameState) => void): Sample {
-    let s: GameState | null = null;
-    while (!s) s = opening(this.start, this.random);
+    const s0 = this.fromOpening();
+    let s = s0;
     const brain = this.brain(learned, "");
     const snaps: number[][] = [];
     let plies = s.history.length,
@@ -177,8 +201,7 @@ export class Practice {
 
   /** Two games from the same opening, new against old, each side once. */
   pair(learned: Learned, old: Learned | null): Pair {
-    let from: GameState | null = null;
-    while (!from) from = opening(this.start, this.random);
+    const from = this.fromOpening();
     const out: Pair = { score: 0, white: [], plies: [] };
     for (const side of ["w", "b"] as Color[]) {
       let s = from,
@@ -214,13 +237,24 @@ export interface Pair {
 
 // ── Working out what the games say ─────────────────────────────────────────
 
-/** Gradient descent on "how surprising was the result", starting from what the computer thinks now. */
-export function learnFrom(samples: Sample[], ids: string[], own: number[]): Learned {
+/** How hard favorite squares are held back. They need more games to show than what a piece is worth. */
+const PLACE_PULL = 20;
+
+/** Gradient descent on "how surprising was the result", starting from what practice has proven so far. */
+export function learnFrom(samples: Sample[], ids: string[], own: number[], from: Learned | null = null): Learned {
   const games = samples.filter((g) => g.snaps.length);
   const P = ids.length,
     T = TUNABLE.length;
   // Everything in pawns. `x` holds how far each piece and part has moved from where it started.
-  const x = new Float64Array(P + T + 2);
+  // After them, for each piece, how much it likes the center and the far side.
+  const at = P + T + 2, x = new Float64Array(at + 2 * P);
+  ids.forEach((id, i) => {
+    x[i] = ((from?.worth[id] ?? 1) - 1) * own[i] / 100;
+    x[at + i] = (from?.place?.[id]?.mid ?? 0) / 100;
+    x[at + P + i] = (from?.place?.[id]?.ahead ?? 0) / 100;
+  });
+  TUNABLE.forEach((k, j) => (x[P + j] = (from?.judgement[k] ?? 1) - 1));
+  const was = x.slice();
   x[P + T] = Math.log(0.4);
   const m = new Float64Array(x.length),
     v = new Float64Array(x.length);
@@ -235,15 +269,19 @@ export function learnFrom(samples: Sample[], ids: string[], own: number[]): Lear
       let e = s[P + T] / 100;
       for (let i = 0; i < P; i++) if (s[i]) e += s[i] * (own[i] / 100 + x[i]);
       for (let j = 0; j < T; j++) e += (s[P + j] / 100) * (1 + x[P + j]);
+      // Games from before this was counted have nothing here.
+      for (let i = 0; i < 2 * P; i++) if (s[P + T + 1 + i]) e += s[P + T + 1 + i] * x[at + i];
       const d = ((1 / (1 + Math.exp(-(k * e + x[P + T + 1]))) - r) * w) / n;
       for (let i = 0; i < P; i++) if (s[i]) g[i] += d * k * s[i];
       for (let j = 0; j < T; j++) g[P + j] += (d * k * s[P + j]) / 100;
+      for (let i = 0; i < 2 * P; i++) if (s[P + T + 1 + i]) g[at + i] += d * k * s[P + T + 1 + i];
       g[P + T] += d * k * e;
       g[P + T + 1] += d;
     }
     // A gentle pull back to the start, so a handful of games can't swing anything far.
-    for (let i = 0; i < P; i++) g[i] += x[i] / n;
-    for (let j = 0; j < T; j++) g[P + j] += (4 * x[P + j]) / n;
+    for (let i = 0; i < P; i++) g[i] += (x[i] - was[i]) / n;
+    for (let j = 0; j < T; j++) g[P + j] += (4 * (x[P + j] - was[P + j])) / n;
+    for (let i = at; i < x.length; i++) g[i] += (PLACE_PULL * (x[i] - was[i])) / n;
     for (let i = 0; i < x.length; i++) {
       m[i] = 0.9 * m[i] + 0.1 * g[i];
       v[i] = 0.999 * v[i] + 0.001 * g[i] * g[i];
@@ -268,7 +306,16 @@ export function learnFrom(samples: Sample[], ids: string[], own: number[]): Lear
   });
   const judgement: Learned["judgement"] = {};
   TUNABLE.forEach((k, j) => (judgement[k] = (1 + x[P + j]) * even));
-  return normalizeLearned({ worth, judgement })!;
+  const place: Learned["place"] = {};
+  ids.forEach((id, i) => {
+    if (seen[i] >= 20) place[id] = { mid: Math.round(100 * x[at + i] * even), ahead: Math.round(100 * x[at + P + i] * even) };
+    // Too few of them in these games to say, so what was proven stays.
+    else {
+      if (from?.worth[id] !== undefined) worth[id] = from.worth[id];
+      if (from?.place?.[id]) place[id] = from.place[id];
+    }
+  });
+  return normalizeLearned({ worth, judgement, place })!;
 }
 
 /** What the computer thinks each piece is worth here before any practice, in hundredths of a pawn. */

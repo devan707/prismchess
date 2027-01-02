@@ -15,7 +15,7 @@ import { Held, Waiting } from "@/components/admin/NpcDrafts";
 import { ReportCard } from "@/components/admin/ReportCard";
 import { SupportTicket, type SupportMessage } from "@/components/admin/SupportTicket";
 import { ChevronRight, RefreshCw } from "@/components/icons";
-import { AppShell } from "@/components/shell/AppShell";
+import { AdminShell } from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -27,7 +27,7 @@ import { approveForBuild, readDesk, sumUpAsk } from "@/lib/desk.functions";
 import { FIRST_CHECKED, npcOf } from "@/lib/npcs";
 import { readNpcDesk } from "@/lib/npcs.functions";
 import { unreadDmCount } from "@/lib/social.functions";
-import { adminListSupportMessages } from "@/lib/support.functions";
+import { adminListSupportMessages, adminSetSupportStatus } from "@/lib/support.functions";
 import { inbox } from "@/lib/support-inbox";
 
 const SHOW = ["support", "reports", "pictures", "requests", "helpers"] as const;
@@ -39,14 +39,10 @@ export const Route = createFileRoute("/_authenticated/admin/")({
     const show = SHOW.find((s) => s === search["show"]);
     return show ? { show } : {};
   },
-  head: () => ({ meta: [{ title: "Your desk · Prism Chess" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Admin · Prism Chess" }, { name: "robots", content: "noindex" }] }),
   component: DeskPage,
 });
 
-const MORE = [
-  ["/admin/announcements", "Announcements"], ["/admin/content", "Games and pieces"], ["/admin/users", "Players"], ["/admin/stats", "All numbers"],
-  ["/admin/npcs", "NPCs"], ["/admin/reports", "Old reports and messages"], ["/admin/art", "All pictures"], ["/admin/audit", "Staff log"],
-] as const;
 /** At most this many summaries are made while the page is open. The rest come by themselves. */
 const SUMS_A_VISIT = 8;
 
@@ -62,7 +58,7 @@ function DeskPage() {
   // The role comes in a moment later. Nobody reads "not for you" before it does.
   useEffect(() => { const t = setTimeout(() => setSlow(true), 6000); return () => clearTimeout(t); }, []);
   if (isAdmin) return <Desk />;
-  return <AppShell title="Your desk" back="/more"><p role="status" className="py-10 text-center text-sm text-muted-foreground">{isModOrAdmin || slow ? "This page is for admins." : "Loading…"}</p></AppShell>;
+  return <AdminShell title="Admin" back="/more"><p role="status" className="py-10 text-center text-sm text-muted-foreground">{isModOrAdmin || slow ? "This page is for admins." : "Loading…"}</p></AdminShell>;
 }
 
 function Desk() {
@@ -118,13 +114,13 @@ function Desk() {
 
   const on = (s: Show) => counts[s] > 0 && (!show || show === s);
   return (
-    <AppShell title="Your desk" back="/more" actions={<Button variant="ghost" size="icon" aria-label="Load again" onClick={() => void reload()}><RefreshCw /></Button>}>
+    <AdminShell title="Admin" back="/more" actions={<Button variant="ghost" size="icon" aria-label="Load again" onClick={() => void reload()}><RefreshCw /></Button>}>
       <div className="space-y-8 py-2">
         <Numbers s={stats.data} failed={stats.isError} />
 
         <section aria-labelledby="needs-you" className="space-y-4">
           <h2 id="needs-you" className="title-section">{!ready ? "Looking…" : total ? `${total} ${total === 1 ? "thing needs" : "things need"} you` : "Nothing needs you"}</h2>
-          {broken && <div role="alert" className="prism-panel flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm">Part of your desk didn&rsquo;t load, so something may be missing. <Button variant="outline" className="min-h-11" onClick={() => void reload()}>Try again</Button></div>}
+          {broken && <div role="alert" className="prism-panel flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm">Part of this page didn&rsquo;t load, so something may be missing. <Button variant="outline" className="min-h-11" onClick={() => void reload()}>Try again</Button></div>}
           {ready && total > 0 && (
             <nav aria-label="What to show" className="flex flex-wrap gap-1.5">
               <Link to="/admin" search={{}} replace resetScroll={false} className="pick px-3" activeOptions={{ exact: true, includeSearch: true }}>All</Link>
@@ -167,15 +163,8 @@ function Desk() {
           <CoverOffer />
           <SpecialSwitch />
         </section>
-
-        <nav aria-labelledby="more-tools">
-          <h2 id="more-tools" className="title-section mb-2">Everything else</h2>
-          <ul className="prism-panel divide-y rounded-xl border">{MORE.map(([to, name]) => (
-            <li key={to}><Link to={to} className="flex min-h-11 items-center justify-between gap-3 px-4 text-sm hover:bg-accent">{name}<ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden /></Link></li>
-          ))}</ul>
-        </nav>
       </div>
-    </AppShell>
+    </AdminShell>
   );
 }
 
@@ -189,7 +178,7 @@ function CoverOffer() {
 }
 
 function Numbers({ s, failed }: { s: Awaited<ReturnType<typeof adminGetStats>> | undefined; failed: boolean }) {
-  if (failed) return <p className="text-sm text-muted-foreground">The numbers didn&rsquo;t load. The rest of your desk still works.</p>;
+  if (failed) return <p className="text-sm text-muted-foreground">The numbers didn&rsquo;t load. The rest of this page still works.</p>;
   const [right = 0, wrong = 0] = s?.wizard.week ?? [], said = right + wrong;
   const all = [["Players", s?.users], ["New this week", s?.signups7], ["Online now", s?.sizes.online], ["Games going on", s?.activeMatches], ["Games this week", s?.finished7], ["Wizard got it right", s && (said ? `${right} of ${said}` : "–")]] as const;
   return (
@@ -202,7 +191,7 @@ function Numbers({ s, failed }: { s: Awaited<ReturnType<typeof adminGetStats>> |
 }
 
 function SupportItem({ message: m, kept, summing, onSumUp, onChange }: { message: SupportMessage; kept: { note: DeskAsk["note"]; ownerNote: string | null } | undefined; summing: boolean; onSumUp: () => void; onChange: () => Promise<unknown> }) {
-  const approve = useServerFn(approveForBuild);
+  const approve = useServerFn(approveForBuild), close = useServerFn(adminSetSupportStatus);
   const [busy, setBusy] = useState(false);
   const ask = asAsk(m, kept, "needs");
   const build = async () => {
@@ -212,12 +201,21 @@ function SupportItem({ message: m, kept, summing, onSumUp, onChange }: { message
     await onChange();
     setBusy(false);
   };
+  const ignore = async () => {
+    setBusy(true);
+    try {
+      await close({ data: { id: m.id, status: "closed" } });
+      toast.success("Ignored", { description: "The player wasn't told.", action: { label: "Undo", onClick: () => void close({ data: { id: m.id, status: "open" } }).then(onChange) } });
+    } catch (e) { toast.error(e instanceof Error ? e.message : "That didn't work. Try again."); }
+    await onChange();
+    setBusy(false);
+  };
   // Accounts, privacy and copied work are for a person, never for a prompt.
   const mayBuild = m.topic !== "account" && m.topic !== "copyright";
   return (
     <li className="space-y-2">
       <div className="space-y-3 px-1"><AskNote note={ask.note} busy={summing} onAgain={onSumUp} />
-        {mayBuild && <div className="flex flex-wrap gap-2"><Button variant="secondary" className="min-h-11" disabled={busy} onClick={() => void build()}>Approve to build</Button><PromptButtons label="Copy a prompt to look into it" text={() => agentPrompt([ask], "look")} /></div>}
+        <div className="flex flex-wrap gap-2">{mayBuild && <><Button variant="secondary" className="min-h-11" disabled={busy} onClick={() => void build()}>Approve to build</Button><PromptButtons label="Copy a prompt to look into it" text={() => agentPrompt([ask], "look")} /></>}<Button variant="ghost" className="min-h-11" disabled={busy} onClick={() => void ignore()}>Ignore</Button></div>
       </div>
       <ul><SupportTicket message={m} onChange={() => void onChange()} /></ul>
     </li>

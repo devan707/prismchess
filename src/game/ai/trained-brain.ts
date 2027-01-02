@@ -13,5 +13,6 @@ export function weightsFor(learned: Learned | null): Weights {
 export function brainWith(state: GameState, learned: Learned | null, ttBits?: number): Brain {
   const b = new Brain(new Rules(state.rows, state.cols, state), weightsFor(learned), ttBits);
   b.coach(learned?.worth ?? {}, {}, 0);
+  b.settle(learned?.place ?? {});
   return b;
 }

@@ -15,7 +15,7 @@ export function ReportCard({ report: r, onChange }: { report: Report; onChange: 
   const act = async (id: string, status: "resolved" | "dismissed") => {
     try {
       await resolve({ data: { reportId: id, status } });
-      toast.success(`Marked ${status}`);
+      toast.success(status === "resolved" ? "Marked as done" : "Ignored");
       onChange();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
@@ -53,8 +53,8 @@ export function ReportCard({ report: r, onChange }: { report: Report; onChange: 
         ) : r.status === "open" ? (
           <div className="mt-2 flex gap-2">
             {r.post ? <Button size="sm" onClick={() => decide(r, false)}>Hide it</Button> : null}
-            <Button size="sm" variant={r.post ? "outline" : "default"} onClick={() => act(r.id, "resolved")}>Resolve</Button>
-            <Button size="sm" variant="outline" onClick={() => act(r.id, "dismissed")}>Dismiss</Button>
+            <Button size="sm" variant={r.post ? "outline" : "default"} onClick={() => act(r.id, "resolved")}>Already done</Button>
+            <Button size="sm" variant="outline" onClick={() => act(r.id, "dismissed")}>Ignore</Button>
           </div>
         ) : (
           <p className="mt-1 text-xs text-muted-foreground">

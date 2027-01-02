@@ -133,7 +133,7 @@ export function SupportTicket({ message: m, onChange }: { message: SupportMessag
             disabled={busy}
             onClick={() => void run(() => setStatus({ data: { id: m.id, status: m.status === "open" ? "closed" : "open" } }))}
           >
-            {m.status === "open" ? "Mark as done" : "Reopen"}
+            {m.status === "open" ? "Already done" : "Reopen"}
           </Button>
         </div>
       )}

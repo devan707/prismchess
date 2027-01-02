@@ -5,7 +5,7 @@ import { Personality } from "@/components/npcs/Personality";
 import { Rules } from "@/components/npcs/Rules";
 import { whatWentWrong } from "@/components/npcs/words";
 import { AvatarFace } from "@/components/profile/AvatarFace";
-import { AppShell } from "@/components/shell/AppShell";
+import { AdminShell } from "@/components/admin/AdminShell";
 import { NpcTag } from "@/components/social/NpcTag";
 import { Button } from "@/components/ui/button";
 import { readNpcBook, type NpcBook } from "@/lib/npc-teach.functions";
@@ -18,8 +18,8 @@ export const Route = createFileRoute("/_authenticated/admin/npcs_/$key")({
 
 function NpcPage() {
   const { key } = Route.useParams(), npc = NPCS.find((n) => n.key === key);
-  if (!npc) return <AppShell title="NPCs" back="/admin/npcs"><p className="py-10 text-center text-sm">There's no NPC here.</p></AppShell>;
-  return <AppShell title={npc.name} back="/admin/npcs"><Book key={npc.key} npc={npc} /></AppShell>;
+  if (!npc) return <AdminShell title="NPCs" back="/admin/npcs"><p className="py-10 text-center text-sm">There's no NPC here.</p></AdminShell>;
+  return <AdminShell title={npc.name} back="/admin/npcs"><Book key={npc.key} npc={npc} /></AdminShell>;
 }
 
 /** What the owner teaches one of them: how it talks, and the rules it keeps. */

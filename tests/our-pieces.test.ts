@@ -262,7 +262,8 @@ for (const id of Object.keys(OUR_LINES)) test(`a new piece that starts as our ${
     for (const turn of ["w", "b"] as const) { const [a, b] = [after(id, turn), after("u:Me", turn)]; expect(b).toEqual(a); same += a.length; }
   }
   expect(same).toBeGreaterThan(40);
-});
+  // Plenty of boards for each piece, so it takes longer when every other test runs beside it.
+}, 60_000);
 
 test("the Wizard hears what one of ours does when a wish names it", async () => {
   expect(oursIn("a piece like your Archer, but it can't shoot backwards")).toBe("A");

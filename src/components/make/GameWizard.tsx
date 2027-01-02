@@ -143,6 +143,17 @@ export function MakeGame() {
   const [tried, setTried] = useState(false);
   const [going, setGoing] = useState<[string, string][]>([]);
   const [way, setWay] = useState<MakeWay>("hand");
+  const boards = useRef<HTMLDivElement>(null);
+  /** It starts on "Build it yourself", so a tap there goes to the boards. Otherwise nothing seems to happen. */
+  const pick = (to: MakeWay) => {
+    setWay(to);
+    if (to !== "hand") return;
+    requestAnimationFrame(() => {
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      boards.current?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+      boards.current?.querySelector("a")?.focus({ preventScroll: true });
+    });
+  };
   const here = useRef(true);
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const look = () => setGoing(Object.entries(openDrafts()).filter(([id]) => isOwn(id)).sort(([a], [b]) => (a < b ? 1 : -1)));
@@ -185,8 +196,8 @@ export function MakeGame() {
   return (
     <section className="space-y-3">
       <h2 className="title-section">Make a game</h2>
-      <TwoWays makes="game" label="How do you want to make it?" on={way} onPick={setWay} />
-      {way === "hand" ? <Templates /> : <WizardCard
+      <TwoWays makes="game" label="How do you want to make it?" on={way} onPick={pick} />
+      {way === "hand" ? <div ref={boards} className="scroll-mt-20"><Templates /></div> : <WizardCard
         makes="game"
         seen
         title="What game do you want to make?"

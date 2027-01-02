@@ -109,7 +109,7 @@ export class Run {
     this.doing = "playing";
     if (!this.learning && t.samples.length >= this.wanted) {
       this.learning = true;
-      return this.tell(w, { type: "learn", samples: t.samples });
+      return this.tell(w, { type: "learn", samples: t.samples, from: t.learned ?? this.base });
     }
     this.tell(w, { type: "game", learned: this.now });
   }
