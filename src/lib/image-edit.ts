@@ -254,6 +254,20 @@ export async function wholePicture(file: File, most: number): Promise<Blob> {
   throw new Error("That picture is too big. Try a smaller one.");
 }
 
+/** Load a picture by URL and turn it into a small JPEG data URL (e.g. a library look for the Wizard). */
+export async function pictureUrlAsJpeg(url: string, most = 512): Promise<string> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("We couldn't open that picture.");
+  const blob = await res.blob();
+  const jpeg = await wholePicture(new File([blob], "look.webp", { type: blob.type || "image/webp" }), most);
+  return new Promise<string>((ok, no) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result));
+    r.onerror = () => no(new Error("We couldn't open that picture."));
+    r.readAsDataURL(jpeg);
+  });
+}
+
 export async function exportView(
   src: HTMLCanvasElement, v: View, size: { width: number; height: number }, type: "image/png" | "image/jpeg", round?: boolean, edge?: boolean,
 ): Promise<Blob> {

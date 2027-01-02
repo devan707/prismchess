@@ -47,6 +47,7 @@ interface Props {
 /** Everything a player can change about one kind of piece in their game. */
 export function PieceSheet({ design, slot, first, drawings, asked, onAccount, noCastling, onClose, onLook, onSwap, onPutBack }: Props) {
   const [step, setStep] = useState<"menu" | "look" | "draw" | "swap" | "moves">(first ?? "menu");
+  const [startLook, setStartLook] = useState<{ look: PieceLook; seq: number } | null>(null);
   const { id, def, each, was } = slot;
   const { load } = drawings, drawn = drawings.made[id] ?? [];
   useEffect(() => { void load(id); }, [load, id]);
@@ -80,6 +81,7 @@ export function PieceSheet({ design, slot, first, drawings, asked, onAccount, no
         <Drawing
           fresh
           words={asked ?? ""}
+          startFrom={startLook}
           about={{ name: def.name, wish: PIECE_LIBRARY[def.id] ? FIGURE[def.id] : def.description }}
           made={drawn}
           onMade={(more) => drawings.add(id, more)}
@@ -142,7 +144,13 @@ export function PieceSheet({ design, slot, first, drawings, asked, onAccount, no
           </>
         )}
 
-        {step === "look" && <LookPicker value={look} onChange={onLook} />}
+        {step === "look" && (
+          <LookPicker
+            value={look}
+            onChange={onLook}
+            onCustomize={(chosen) => { setStartLook({ look: chosen, seq: Date.now() }); setStep("draw"); }}
+          />
+        )}
 
         {step === "swap" && (
           <div className="space-y-4">

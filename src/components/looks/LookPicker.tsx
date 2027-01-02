@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { PieceById } from "@/components/chess/PieceGlyph";
+import { Sparkles } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,13 +12,15 @@ import {
 import { Input } from "@/components/ui/input";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import type { PieceDef } from "@/game/types";
-import { LIBRARY, MATCHABLE_PIECES } from "@/looks/catalog";
+import { DEFAULT_SET, drawingFor, findSet, LIBRARY, MATCHABLE_PIECES } from "@/looks/catalog";
 import { groupName } from "@/looks/strip";
-import type { PieceLook } from "@/looks/types";
+import type { PieceLook, PieceSet } from "@/looks/types";
 
 export interface LookPickerProps {
   value: PieceLook | null | undefined;
   onChange: (look: PieceLook) => void;
+  /** Sends the selected look straight into the Wizard as a starting picture. */
+  onCustomize?: (look: PieceLook) => void;
   /** On a page of its own that scrolls: a few first, then all of them, and no scrolling inside. */
   flat?: boolean;
 }
@@ -65,8 +68,16 @@ export function sampleDef(look: PieceLook, name = "Piece"): PieceDef {
   return { id: "u:sample", name, glyph: "❓", emoji: true, look };
 }
 
+/** Name and picture URL for a ready-made look, so the Wizard can start from it. */
+export function lookReference(look: PieceLook, set: PieceSet): { name: string; src: string } | null {
+  const choice = CHOICES.find((c) => c.key === keyOf(look));
+  if (!choice) return null;
+  const shown = drawingFor({ id: "u:sample", color: "w" }, sampleDef(look, choice.name), set.symbols ? (findSet(DEFAULT_SET) ?? set) : set);
+  return shown.kind === "symbol" ? null : { name: choice.name, src: shown.src };
+}
+
 /** Grid of ready-made looks. Saves only the choice; it uploads nothing. */
-export function LookPicker({ value, onChange, flat }: LookPickerProps) {
+export function LookPicker({ value, onChange, onCustomize, flat }: LookPickerProps) {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState(GROUPS[0]);
   const q = query.trim().toLowerCase();
@@ -75,6 +86,7 @@ export function LookPicker({ value, onChange, flat }: LookPickerProps) {
     [q, group],
   );
   const current = keyOf(value);
+  const picked = CHOICES.find((c) => c.key === current);
   const [all, setAll] = useState(false);
   // The one that's picked is always among the first.
   const few = flat && !all && shown.length > FIRST + 3;
@@ -108,6 +120,11 @@ export function LookPicker({ value, onChange, flat }: LookPickerProps) {
         <p className="text-xs text-muted-foreground">
           These change with the chess set, so the piece always fits in.
         </p>
+      )}
+      {picked && onCustomize && (
+        <Button type="button" variant="outline" className="h-11 w-full font-semibold" onClick={() => onCustomize(picked.look)}>
+          <Sparkles className="h-4 w-4" aria-hidden /> Customize {picked.name} with the Wizard
+        </Button>
       )}
       <div className={`grid grid-cols-3 gap-2 p-0.5 sm:grid-cols-4 ${flat ? "" : "max-h-[50vh] overflow-y-auto"}`}>
         {list.map((c) => {

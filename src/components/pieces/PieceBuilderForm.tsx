@@ -316,6 +316,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   const [gate, setGate] = useState<{ then: string; again?: boolean } | null>(null);
   const [drawing, setDrawing] = useState("");
   const [drawings, setDrawings] = useState<string[]>([]);
+  const [startLook, setStartLook] = useState<{ look: PieceLook; seq: number } | null>(null);
   /** On "Pick a look", under the Wizard. */
   const [other, setOther] = useState<"ready" | "picture" | "emoji">("ready");
   const [drawBusy, setDrawBusy] = useState(false);
@@ -977,6 +978,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
               key={drawing}
               words={drawing}
               about={{ name, wish: f.wish || description }}
+              startFrom={startLook}
               made={drawings}
               onMade={(more) => setDrawings((was) => withDrawn(more, was))}
               piece={draftKey}
@@ -994,7 +996,14 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
                   <button key={way} type="button" className="pick whitespace-nowrap px-1.5" aria-pressed={other === way} onClick={() => setOther(way)}>{called}</button>
                 ))}
               </div>
-              {other === "ready" && <LookPicker flat value={iconMode === "library" ? look : null} onChange={(next) => set({ look: next, iconMode: "library" })} />}
+              {other === "ready" && (
+                <LookPicker
+                  flat
+                  value={iconMode === "library" ? look : null}
+                  onChange={(next) => set({ look: next, iconMode: "library" })}
+                  onCustomize={(next) => setStartLook({ look: next, seq: Date.now() })}
+                />
+              )}
               {other === "picture" && (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-3">

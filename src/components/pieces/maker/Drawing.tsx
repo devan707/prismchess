@@ -5,14 +5,17 @@ import cardUrl from "@/assets/wizard/card.webp";
 import faceUrl from "@/assets/wizard/face.webp";
 import { ArtEditor, type EditedArt } from "@/components/art/ArtEditor";
 import { Sparkles } from "@/components/icons";
+import { LookPickerDialog, lookReference } from "@/components/looks/LookPicker";
 import { MoreShards } from "@/components/levels/MoreShards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { beforeDrawing, changeDrawing, drawBlack, drawPiece } from "@/lib/chest.functions";
 import { drawnAs, drawnChoices, FIRST_LOOK, sealOf, styleOf, type DrawAsk, type DrawingLook } from "@/lib/drawing-looks";
-import { contentBox, drawView, openDrawing, standView } from "@/lib/image-edit";
+import { contentBox, drawView, openDrawing, pictureUrlAsJpeg, standView } from "@/lib/image-edit";
 import { inChest, SHARDS, type Chest } from "@/lib/shards";
 import { Shards } from "@/components/levels/Shards";
+import { useLooks } from "@/looks/context";
+import type { PieceLook } from "@/looks/types";
 import { KeepStyle, StylePicker } from "./Styles";
 import { LikeThis } from "./LikeThis";
 import { NotWhatIMeant } from "./NotWhatIMeant";
@@ -42,13 +45,15 @@ function Cut({ url, black }: { url: string; black?: boolean }) {
 const LIKE_IT = "Like the picture I sent";
 
 /** The first thing on "Pick a look": say what it looks like, get two pictures, and take one into the editor. */
-export function Drawing({ words, about, fresh, made, onMade, piece, busy, onBusy, chest, onChest, onDone, onAccount }: {
+export function Drawing({ words, about, fresh, startFrom, made, onMade, piece, busy, onBusy, chest, onChest, onDone, onAccount }: {
   /** What the player asked the Wizard to draw, or nothing yet. */
   words: string;
   /** The piece itself. He has to know what "it" is. */
   about: { name: string; wish?: string };
   /** It has a look already and gets another one, so they say what. */
   fresh?: boolean;
+  /** A ready-made look handed in from the library to customize. */
+  startFrom?: { look: PieceLook; seq: number } | null;
   /** The pictures he made last. The page keeps them, so closing this doesn't lose what was paid for. */
   made: string[];
   onMade: (pictures: string[]) => void;
@@ -71,6 +76,10 @@ export function Drawing({ words, about, fresh, made, onMade, piece, busy, onBusy
   const [wish, setWish] = useState("");
   /** Pictures they show him: one for a new drawing, and one for what should change. */
   const [like, setLike] = useState<string | null>(null), [wishLike, setWishLike] = useState<string | null>(null);
+  const [likeName, setLikeName] = useState<string | null>(null);
+  const [pickingLook, setPickingLook] = useState(false);
+  const { set: pieceSet } = useLooks();
+  const askInput = useRef<HTMLInputElement>(null);
   /** What he asks when he can't tell what it looks like. */
   const [question, setQuestion] = useState<DrawAsk | null>(null);
   const [thinking, setThinking] = useState(false);
@@ -89,6 +98,27 @@ export function Drawing({ words, about, fresh, made, onMade, piece, busy, onBusy
 
   const { redraw, pay, free } = usePaidDrawing({ keep: piece, onMade, onBusy, onChest, onAccount: () => onAccount(text.trim()) });
   const called = about.name.trim(), wait = busy || thinking;
+  const startWithLook = async (chosen: PieceLook) => {
+    const ref = lookReference(chosen, pieceSet);
+    if (!ref) { toast.error("We couldn't open that look."); return; }
+    try {
+      const jpeg = await pictureUrlAsJpeg(ref.src, 512);
+      setLike(jpeg);
+      setLikeName(ref.name);
+      setMine(null);
+      setQuestion(null);
+      setAgain(true);
+      setText((cur) => (cur.trim().toLowerCase() === called.toLowerCase() ? "" : cur));
+      toTop();
+      requestAnimationFrame(() => askInput.current?.focus({ preventScroll: true }));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "We couldn't open that look.");
+    }
+  };
+  useEffect(() => {
+    if (startFrom) void startWithLook(startFrom.look);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startFrom?.seq]);
   const thePiece = () => ({ name: called.slice(0, 60), wish: about.wish?.trim().slice(0, 400) });
   /** `sure`: he asked already, or they'd rather he just draws. */
   const go = async (words: string, sure = false) => {
@@ -206,9 +236,9 @@ export function Drawing({ words, about, fresh, made, onMade, piece, busy, onBusy
       {(!choices.length || again) && !busy && (
         <form onSubmit={(e) => { e.preventDefault(); void go(text.trim() || (like ? LIKE_IT : ""), !!question); }} className="space-y-3">
           <div className="space-y-1.5">
-            <label htmlFor="what-to-draw" className="block text-sm font-medium">What should it look like?</label>
-            <Input id="what-to-draw" value={text} onChange={(e) => setText(e.target.value)} maxLength={200} autoComplete="off" placeholder="A dragon made of glass" className="h-12 text-base md:text-base" />
-            <LikeThis value={like} onChange={setLike} />
+            <label htmlFor="what-to-draw" className="block text-sm font-medium">{likeName ? `How should we change ${likeName}?` : "What should it look like?"}</label>
+            <Input ref={askInput} id="what-to-draw" value={text} onChange={(e) => setText(e.target.value)} maxLength={200} autoComplete="off" placeholder={likeName ? "Give it armor, wings, or a crown" : "A dragon made of glass"} className="h-12 text-base md:text-base" />
+            <LikeThis value={like} label={likeName} onChange={(v) => { setLike(v); if (!v) setLikeName(null); }} onPickLook={() => setPickingLook(true)} />
           </div>
           {question ? (
             <div className="space-y-2" role="group" aria-label={question.q}>
@@ -230,6 +260,7 @@ export function Drawing({ words, about, fresh, made, onMade, piece, busy, onBusy
       {!busy && <ShardsLeft chest={chest} none={none} />}
       {chest && none && <MoreShards chest={chest} />}
       {source && <ArtEditor drawn kind="piece" source={source.white} black={source.black} onClose={() => setSource(null)} onDone={(art) => { setSource(null); onDone(art); }} />}
+      <LookPickerDialog open={pickingLook} onOpenChange={setPickingLook} title="Start from the library" value={null} onChange={(chosen) => { setPickingLook(false); void startWithLook(chosen); }} />
     </section>
   );
 }
