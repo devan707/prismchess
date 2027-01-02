@@ -19,18 +19,15 @@ test("the two jobs under the cards use the short button words", () => {
   expect(ability).not.toContain("—");
 });
 
-test("the pair sits under the structure cards and under the character ability cards", () => {
-  const start = form.slice(form.indexOf("What are you making?"), form.indexOf("By hand, he's only there"));
-  const structure = start.slice(start.indexOf("What does it do?"), start.indexOf("{startHeading}"));
-  expect(structure).toContain("KindPicker structure");
+test("the pair sits under what a structure does, and under both shelves of a character", () => {
+  const structure = form.slice(form.indexOf("What does your structure do?"), form.indexOf("Make a piece that moves instead"));
+  expect(structure).toContain("KindPicker onPick={addStructure}");
   expect(structure).toContain("AbilityAskPair");
   expect(structure).toContain("WIZARD_MAKE_FROM_THESE");
-  expect(start).toContain("Ask the Wizard instead");
-  expect(start.slice(start.indexOf("{startHeading}"), start.indexOf("Ask the Wizard instead"))).not.toContain("AbilityAskPair");
-  const picker = form.slice(form.indexOf("What kind of ability?"), form.indexOf("Ask the Wizard to change it"));
-  expect(picker).toContain("KindPicker onPick={addAbility}");
-  expect(picker).toContain("AbilityAskPair");
-  expect(picker).toContain("WIZARD_ADD_FROM_THESE");
+  const shelf = form.slice(form.indexOf("const shelf ="), form.indexOf("const worthBox ="));
+  expect(shelf).toContain("<Tiles shelf={which} onPick={addIdea} />");
+  expect(shelf).toContain("AbilityAskPair");
+  expect(shelf).toContain("WIZARD_ADD_FROM_THESE");
   expect(form).toContain("somethingNew.box");
   const save = form.slice(form.indexOf("Said together with the save"), form.indexOf("if (isEdit)"));
   expect(save).toMatch(/somethingNew\.afterSave\(row\.id\)/);
@@ -38,7 +35,7 @@ test("the pair sits under the structure cards and under the character ability ca
   expect(save.indexOf("somethingNew.afterSave(row.id)")).toBeLessThan(save.search(/sentGeneral\s*\|\|\s*sentAbility/));
   expect(save.indexOf("abilityNew.afterSave(row.id)")).toBeLessThan(save.search(/sentGeneral\s*\|\|\s*sentAbility/));
   expect(form).toContain('what === "abilityask"');
-  expect(form).toContain("if (!structure) setAdding(true)");
+  expect(form).toContain('if (!structure) setTabTo("abilities")');
 });
 
 test("an ability the game already has is not kept as a new request, and is not built", () => {

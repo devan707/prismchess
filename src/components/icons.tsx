@@ -5,7 +5,7 @@ import type { LucideIcon, LucideProps } from "lucide-react";
 
 export type { LucideIcon, LucideProps };
 // Not drawn yet.
-export { ArrowRight, Box, ChevronUp, Circle, Download, Gift, GripVertical, ImagePlus, Images, LifeBuoy, Loader2, Megaphone, MessageSquarePlus, Minus, Moon, MoreHorizontal, MoreVertical, PackageOpen, PanelLeft, Pause, ShieldAlert, ShieldOff, Snowflake, Sun, ThumbsUp, Twitter, UserCheck, UserX } from "lucide-react";
+export { ArrowRight, Box, ChevronUp, Circle, Crosshair, Download, Flame, Gift, GripVertical, ImagePlus, Images, LifeBuoy, Loader2, Megaphone, MessageSquarePlus, Minus, Moon, MoreHorizontal, MoreVertical, PackageOpen, PanelLeft, Pause, ShieldAlert, ShieldOff, Snowflake, Sun, ThumbsUp, Twitter, UserCheck, UserX } from "lucide-react";
 
 function icon(name: string, parts: string[]): LucideIcon {
   const Icon = forwardRef<SVGSVGElement, LucideProps>(

@@ -56,12 +56,14 @@ interface AppShellProps {
   /** Asks a player to finish their account or about news. Only on the tab pages,
    *  unless told otherwise. */
   prompts?: boolean;
+  /** A tool that needs the whole phone, such as the piece maker: the arrow leads out, and the four tabs stay away. */
+  whole?: boolean;
   className?: string;
 }
 
 /** The frame around every screen except a running game: a bar at the top, the
  *  page, and the four tabs. */
-export function AppShell({ children, title, back, aside, intro, actions, tools, width = "normal", themeSwitch = false, prompts = !back, className }: AppShellProps) {
+export function AppShell({ children, title, back, aside, intro, actions, tools, width = "normal", themeSwitch = false, prompts = !back, whole = false, className }: AppShellProps) {
   const max = WIDTHS[width];
   // The editors fill the screen, so their name stays in the bar.
   const named = !!back && !!title && width !== "full";
@@ -114,7 +116,7 @@ export function AppShell({ children, title, back, aside, intro, actions, tools, 
         {children}
       </main>
 
-      <BottomTabs />
+      {!whole && <BottomTabs />}
     </div>
   );
 }

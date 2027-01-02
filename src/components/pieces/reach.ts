@@ -67,7 +67,7 @@ export function reachOf({ options: ways = [], resting: now = [], movement, captu
       }
       for (const { dr, dc, max, exact, hop, whose } of spec.slides ?? []) {
         const most = max && max > 0 ? max : Infinity;
-        if (hop) {
+        if (hop && hop !== "through") {
           // The piece in its way can stand anywhere on the line. A square between shows that.
           const land = exact ? most : Math.min(most, 3), over = hop === "past" && exact ? 1 : land - 1;
           const lands = [land];
@@ -107,6 +107,8 @@ export function reachOf({ options: ways = [], resting: now = [], movement, captu
   };
 
   for (const o of options) {
+    // An extra move starts from wherever the first one ended.
+    if (o.later) continue;
     const c = compileOption(o);
     if (c.error) error ??= c.error;
     else add(c.spec, o.kind === "move-only" ? "move" : o.kind === "capture-only" ? "capture" : "attack", o.condition !== "none");
@@ -173,7 +175,10 @@ export function powersOn(def: PieceDef | undefined, size: number) {
     // What it does after a move starts from another square, so nothing is drawn round this one.
     const later = p.when === "take" || p.when === "after";
     const when = p.when === "take" ? " when it takes" : "";
-    if (p.does === "fire") {
+    if (p.does === "fire" && p.hits === "ring") {
+      if (!later) paint(all.filter((o) => !stood(o) && reaches({ ...p, reach: "near" }, body.map((b) => ({ r: b.dr, c: b.dc })), o.dr, o.dc)));
+      say(later ? "power" : "area", `Bursts all around${when}${rest}`);
+    } else if (p.does === "fire") {
       if (later || p.dir === "any") { say("power", `Attacks${p.dir === "any" ? " anywhere" : ""}${when}${rest}`); continue; }
       const dirs = ways(fireDirs(p.dir) ?? [...(p.dir !== "diag" ? [0, 1, 2, 3] : []), ...(p.dir !== "orth" ? [4, 5, 6, 7] : [])]);
       const steady = isSteady(p);

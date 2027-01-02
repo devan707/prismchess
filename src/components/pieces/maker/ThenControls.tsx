@@ -1,10 +1,29 @@
-import { NativeSelect } from '@/components/ui/input';
-import { isWay, type Line } from '@/game/sentences';
-export function ThenControls({ line,lines,onChange }: { line:Line;lines:Line[];onChange:(l:Line)=>void }) {
-  const v=line.v,set=(p:string,value:string)=>onChange({...line,v:{...v,[p]:value}});
-  const active=v.when==='after'||v.when==='cap';
-  return <div className="grid grid-cols-2 gap-2 mt-2 rounded-md border p-2">
-    <label className="text-xs text-muted-foreground">Timing<NativeSelect aria-label="Ability timing" value={v.when??'turn'} onChange={e=>{const when=e.target.value; const {order:_,count:_c,must:_m,moveIds:_i,...rest}=v;onChange({...line,v:when==='after'||when==='cap'?{...v,when}:{...rest,when}});}}><option value="turn">Instead of moving</option><option value="before">Before moving</option><option value="after">After moving</option><option value="cap">When it takes</option><option value="hit">When it's taken</option><option value="end">At the far end</option></NativeSelect></label>
-    {active&&<><label className="text-xs text-muted-foreground">Applies to<NativeSelect aria-label="Applies to move" value={v.moveIds??''} onChange={e=>set('moveIds',e.target.value)}><option value="">All moves</option>{lines.filter(isWay).map((l,i)=><option key={l.id??i} value={l.id??`move-${i+1}`}>Move {i+1}</option>)}</NativeSelect></label><label className="text-xs text-muted-foreground">Order<NativeSelect aria-label="Extra action order" value={v.order||'legacy'} onChange={e=>set('order',e.target.value==='legacy'?'':e.target.value)}><option value="legacy">One follow-up</option>{[1,2,3].map(n=><option key={n} value={n}>{n===1?'First':n===2?'Second':'Third'}</option>)}</NativeSelect></label><label className="text-xs text-muted-foreground">Extra actions<NativeSelect aria-label="Extra action count" value={v.count??'1'} onChange={e=>onChange({...line,v:{...v,count:e.target.value,order:v.order||'1'}})}>{[1,2,3].map(n=><option key={n} value={n}>{n}</option>)}</NativeSelect></label><label className="col-span-2 flex gap-2 items-center min-h-11 text-sm"><input type="checkbox" checked={v.must==='yes'} onChange={e=>onChange({...line,v:{...v,must:e.target.checked?'yes':'',order:v.order||'1'}})}/>Required before the turn ends</label></>}
-  </div>;
+import { NativeSelect } from "@/components/ui/input";
+import { isWay, type Line } from "@/game/sentences";
+import { isNext } from "./ideas";
+
+const ASK = "block text-xs text-muted-foreground";
+/** For what happens in the same turn as a move: after which one, and in what order. */
+export function ThenControls({ line, lines, onChange }: { line: Line; lines: Line[]; onChange: (l: Line) => void }) {
+  const v = line.v, next = isNext(line), takes = line.k === "change" && v.when === "cap", ways = lines.filter(isWay);
+  const set = (more: Record<string, string>) => onChange({ ...line, v: { ...v, ...more } });
+  const named = (l: Line) => `Move ${ways.indexOf(l) + 1}`;
+  if (!next && !takes) return null;
+  const starts = ways.filter((l) => l.v.when !== "then"), several = lines.filter(isNext).length > 1;
+  return (
+    <div className="mt-2.5 space-y-2.5">
+      <div className="grid grid-cols-2 gap-2">
+        {(starts.length > 1 || v.moveIds) && <label className={ASK}><span className="mb-1 block">After which move?</span><NativeSelect value={v.moveIds ?? ""} onChange={(e) => set({ moveIds: e.target.value })}><option value="">Any of its moves</option>{starts.filter((l) => l.id).map((l) => <option key={l.id} value={l.id}>{named(l)}</option>)}</NativeSelect></label>}
+        {line.k === "again" && (ways.length > 1 || v.use) && <label className={ASK}><span className="mb-1 block">Which way does it go then?</span><NativeSelect value={v.use ?? ""} onChange={(e) => set({ use: e.target.value })}><option value="">Any way it moves</option>{ways.filter((l) => l.id).map((l) => <option key={l.id} value={l.id}>{named(l)}</option>)}</NativeSelect></label>}
+        {next && several && <label className={ASK}><span className="mb-1 block">Its turn</span><NativeSelect value={v.order || "1"} onChange={(e) => set({ order: e.target.value })}>{["First", "Second", "Third"].map((n, i) => <option key={n} value={i + 1}>{n}</option>)}</NativeSelect></label>}
+        {next && <label className={ASK}><span className="mb-1 block">How many times?</span><NativeSelect value={v.count ?? "1"} onChange={(e) => set({ count: e.target.value, order: v.order || "1" })}>{["Once", "Twice", "Three times"].map((n, i) => <option key={n} value={i + 1}>{n}</option>)}</NativeSelect></label>}
+      </div>
+      {next && (
+        <div className="flex gap-1.5" role="group" aria-label="Does it have to?">
+          <button type="button" className="pick flex-1 px-1 text-xs" aria-pressed={v.must !== "yes"} onClick={() => set({ must: "" })}>You can skip it</button>
+          <button type="button" className="pick flex-1 px-1 text-xs" aria-pressed={v.must === "yes"} onClick={() => set({ must: "yes", order: v.order || "1" })}>It has to</button>
+        </div>
+      )}
+    </div>
+  );
 }

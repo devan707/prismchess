@@ -5,15 +5,14 @@ import type { Side } from "@/game/facing";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import { MAX_RANGE, SELF } from "@/game/powers";
 import {
-  ABILITY_KINDS, armoredSides, COMPASS, dirFrom, dirsOf, KIND, partOf, partsOf, plainLine, rangeOf, setPart, settingOf, squareKinds, valueOf, STRUCTURE_KINDS, TEAM_KINDS, line as newLine,
-  type AbilityKind, type Context, type Line, type LineKind, type StructureKind,
+  armoredSides, COMPASS, dirFrom, dirsOf, KIND, partOf, partsOf, plainLine, rangeOf, setPart, settingOf, valueOf, STRUCTURE_KINDS, TEAM_KINDS, line as newLine,
+  type Context, type Line, type LineKind, type StructureKind,
 } from "@/game/sentences";
 import type { PieceDef } from "@/game/types";
 import { cn } from "@/lib/utils";
 import { squareStyle, useLooks } from "@/looks/context";
 import { PieceChoice, QUIET, type OwnPieces } from "./PieceChoice";
-import { AttackQuick } from "./AttackQuick";
-import { StepsEditor } from "./StepsEditor";
+import { titleOf } from "./ideas";
 
 const ICON: Partial<Record<LineKind, LucideIcon>> = {
   body: Compass, attack: Swords, change: Sparkles, place: Plus, magic: Wand2, guard: Shield, again: RefreshCw, team: Users, boost: Zap, block: Shield, carry: Shuffle, flip: Undo, kept: Sparkles,
@@ -28,7 +27,7 @@ const Result = ({ line, me }: { line: Line; me: PieceDef }) => (
 );
 
 /** What a line is mostly about. Its choices are there right away, and the rest is a tap away. */
-const MAIN: Partial<Record<LineKind, string[]>> = { own: ["far", "dir"] };
+const MAIN: Partial<Record<LineKind, string[]>> = { attack: ["dir", "far"], again: [], guard: ["gain", "sides"] };
 const mainOf = (l: Line) => MAIN[l.k] ?? [KIND[l.k as "own"].first];
 
 /** Every setting of a line, its choices right under it when it's open. Each one opens and closes by itself,
@@ -90,7 +89,6 @@ function Choices({ line, part, me, context, onChange, own }: { line: Line; part:
           ))}
         </div>
       )}
-      {info.squares && <Squares ask={info.ask} value={value} onChange={set} />}
       {info.number && <Stepper value={+value} from={info.number[0]} to={info.number[1]} onChange={(n) => set(String(n))} />}
       {info.compass && <Directions ask={info.ask} value={value} options={info.options!} onChange={set} />}
       {info.sides && <Sides ask={info.ask} sides={armoredSides(line)} most={info.sides} onChange={set} me={me} />}
@@ -118,25 +116,6 @@ function Stepper({ value, from, to, onChange }: { value: number; from: number; t
       <button type="button" className="pick w-11 px-0" aria-label="One square less" disabled={value <= from} onClick={() => onChange(value - 1)}><Minus className="h-4 w-4" /></button>
       <span role="status" className="min-w-[5.5rem] text-center font-semibold tabular-nums">{squares(value)}</span>
       <button type="button" className="pick w-11 px-0" aria-label="One square more" disabled={value >= to} onClick={() => onChange(value + 1)}><Plus className="h-4 w-4" /></button>
-    </div>
-  );
-}
-
-/** How far it goes: any number of squares, up to that many or exactly. */
-export function Squares({ ask, value, onChange }: { ask: string; value: string; onChange: (v: string) => void }) {
-  const { shown, others } = squareKinds(), n = Number(value.replace("x", "")) || 0;
-  const [more, setMore] = useState(others.some((o) => o.value === value));
-  const upTo = /^\d+$/.test(value) && n > 1, exact = value[0] === "x";
-  const on = (v: string) => (v === "2" ? upTo : v === "x2" ? exact : v === value);
-  return (
-    <div className="space-y-2.5">
-      <div role="group" aria-label={ask} className="flex flex-wrap gap-2">
-        {[...shown, ...(more ? others : [])].map((o) => (
-          <button key={o.value} type="button" className="pick" aria-pressed={on(o.value)} onClick={() => { if (!on(o.value)) onChange(o.value === "2" && n > 1 ? String(n) : o.value === "x2" && n > 1 ? `x${n}` : o.value); }}>{o.label}</button>
-        ))}
-        {!more && <button type="button" className="pick" onClick={() => setMore(true)}>More</button>}
-      </div>
-      {(upTo || exact) && <Stepper value={n} from={2} to={MAX_RANGE} onChange={(k) => onChange(`${exact ? "x" : ""}${k}`)} />}
     </div>
   );
 }
@@ -246,26 +225,6 @@ interface CardProps {
   own: OwnPieces;
 }
 
-/** One way to move, inside the card of how it moves. With `always`, its settings stay in view. */
-export function Way({ line, part, open, onOpen, onChange, onRemove, me, own, always }: CardProps & { always?: boolean }) {
-  const path = line.k === "path", shown = open || always;
-  // A path has the same settings, and its steps under them.
-  const flat = path ? newLine("own", { far: "steps", does: line.v.does, when: line.v.when }) : line;
-  const change = (next: Line) => onChange(path && next.v.far === "steps" ? { ...line, v: { ...line.v, does: next.v.does, when: next.v.when } } : next);
-  return (
-    <div>
-      {!shown && <Head words={plainLine(line, { name: me.name })} open={open} onOpen={onOpen} what="this way to move" />}
-      {shown && (
-        <>
-          <Settings line={flat} parts={path ? ["far", "does", "when"] : partsOf(line)} part={open ? part : null} onPart={onOpen} onChange={change} me={me} own={own} />
-          {path && <div className="mt-2.5"><StepsEditor steps={line.steps!} again={line.v.again === "yes"} onChange={(steps, again) => { const { again: _, ...v } = line.v; onChange({ ...line, v: again && steps.length > 1 ? { ...v, again: "yes" } : v, steps }); }} /></div>}
-          {always ? <Result line={line} me={me} /> : <Head open={open} onOpen={onOpen} onRemove={onRemove} what="this way to move"><Result line={line} me={me} /></Head>}
-        </>
-      )}
-    </div>
-  );
-}
-
 /** What it says now, with a button to change it. Open, there's one to close it and one to take it off. */
 function Head({ words, open, onOpen, onRemove, what, children }: { words?: string; open: boolean; onOpen: (part: string | null) => void; onRemove?: () => void; what: string; children?: ReactNode }) {
   return (
@@ -282,19 +241,17 @@ function Head({ words, open, onOpen, onRemove, what, children }: { words?: strin
 }
 
 /** Scrolled to, it stops under the board that stays in view. */
-export const UNDER_BOARD = "scroll-mt-[calc(min(27dvh,13.5rem)+6rem)] lg:scroll-mt-24";
-/** That board on a phone. It leaves room for the settings under it. */
-export const BOARD_WIDTH = "w-[min(43%,22dvh,10rem)]";
+export const UNDER_BOARD = "scroll-mt-[calc(min(21dvh,9.25rem)+9.5rem)] lg:scroll-mt-24";
 export const CARD = "prism-panel relative rounded-lg border px-3.5 pb-3 pt-2.5";
 
 /** One ability, or one thing about a structure. */
-export function AbilityCard({ line, part, open, onOpen, onChange, onRemove, me, own, note }: CardProps & { /** What to know about it as it is now. */ note?: string }) {
+export function AbilityCard({ line, part, open, onOpen, onChange, onRemove, me, own, note, more, after, words }: CardProps & { /** What it says closed, when its own words don't say enough. */ words?: string; /** More to set, while it's open. */ more?: ReactNode; /** What it follows, when it goes with one move. */ after?: string; /** What to know about it as it is now. */ note?: string }) {
   const Icon = ICON[line.k], kept = line.k === "kept";
-  const name = kept ? "Ability" : KIND[line.k as "own"].name;
+  const name = kept ? "Ability" : titleOf(line) ?? KIND[line.k as "own"].name;
   const title = (
     <h2 className="flex items-center gap-2 text-[0.95rem] font-bold">
       {Icon && <Icon className="h-[1.1rem] w-[1.1rem] shrink-0 text-muted-foreground" />}
-      {name}
+      <span>{name}{after && <span className="ml-1.5 font-sans text-xs font-normal normal-case tracking-normal text-muted-foreground">{after}</span>}</span>
     </h2>
   );
   if (kept) return (
@@ -307,9 +264,9 @@ export function AbilityCard({ line, part, open, onOpen, onChange, onRemove, me, 
   );
   return (
     <section data-open={open || undefined} className={cn(CARD, UNDER_BOARD, open && "prism-edge")}>
-      <Head words={open ? undefined : plainLine(line, { name: me.name })} open={open} onOpen={onOpen} onRemove={onRemove} what={name}>{title}</Head>
-      {line.k==="attack"&&<AttackQuick line={line} onChange={onChange}/>}
+      <Head words={open ? undefined : words ?? plainLine(line, { name: me.name })} open={open} onOpen={onOpen} onRemove={onRemove} what={name}>{title}</Head>
       {open && <Settings line={line} parts={partsOf(line)} part={part} onPart={onOpen} onChange={onChange} me={me} own={own} />}
+      {open && more}
       {open && <Result line={line} me={me} />}
       {note && <p className="mt-1.5 text-sm text-muted-foreground">{note}</p>}
       {line.k === "team" && !open && <div className="mt-1.5"><TeamPicture line={line} me={me} /></div>}
@@ -317,17 +274,16 @@ export function AbilityCard({ line, part, open, onOpen, onChange, onRemove, me, 
   );
 }
 
-/** What kind of ability to add, or what a structure does. */
-export function KindPicker({ structure, onPick, me }: { structure?: boolean; onPick: (k: AbilityKind | StructureKind) => void; me: PieceDef }) {
+/** What a structure does. */
+export function KindPicker({ onPick }: { onPick: (k: StructureKind) => void }) {
   return (
     <div className="grid grid-cols-2 gap-2">
-      {(structure ? STRUCTURE_KINDS : ABILITY_KINDS).map((k) => {
+      {STRUCTURE_KINDS.map((k) => {
         const Icon = ICON[k]!;
         return (
-          <button key={k} type="button" onClick={() => onPick(k)} className={cn("pick flex-col items-start justify-start gap-1 p-3 text-left", k === "team" && "col-span-2")}>
+          <button key={k} type="button" onClick={() => onPick(k)} className="pick flex-col items-start justify-start gap-1 p-3 text-left">
             <span className="flex items-center gap-2"><Icon className="h-5 w-5 shrink-0" /><span className="font-display text-base font-bold text-foreground">{KIND[k].name}</span></span>
             <span className="text-sm font-normal leading-snug">{KIND[k].line}</span>
-            {k === "team" && <span className="mt-1 w-full"><TeamPicture line={newLine("team")} me={me} /></span>}
           </button>
         );
       })}

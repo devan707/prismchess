@@ -5,7 +5,9 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Scope } from "./maker/Scope";
+import { freeId, lastWay, nextWords, shelfOf, withIdea, withNextMove, type Idea } from "./maker/ideas";
+import { Tiles } from "./maker/Tiles";
+import { MakerTabs, SoFar, StartStrip, type MakerTab } from "./maker/Outline";
 import { ThenControls } from "./maker/ThenControls";
 import { MoveCard } from "./maker/MoveCard";
 import { ArtPickButton, type EditedArt } from "@/components/art/ArtEditor";
@@ -13,11 +15,11 @@ import { ArtStatusNote } from "@/components/art/ArtStatusNote";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { AttackFxPicker } from "@/components/fx/AttackFxPicker";
 import { PieceSounds } from "@/components/fx/PieceSounds";
-import { ChevronDown, Pencil, Play, Plus, Sparkles } from "@/components/icons";
+import { ChevronDown, Play } from "@/components/icons";
 import { LookPicker } from "@/components/looks/LookPicker";
 import { lookFor } from "@/components/looks/look-for";
 import { FullScreen } from "@/components/make/FullScreen";
-import { TwoWays, type MakeWay } from "@/components/make/TwoWays";
+import type { MakeWay } from "@/components/make/TwoWays";
 import { EmojiFinder } from "@/components/pieces/EmojiFinder";
 import { ask } from "@/components/ui/ask";
 import { Button } from "@/components/ui/button";
@@ -31,8 +33,8 @@ import { PIECE_LIBRARY, rememberNames } from "@/game/pieces";
 import { estimatePiecePoints, facingMatters } from "@/game/pieceValue";
 import { MAX_ABILITIES } from "@/game/powers";
 import {
-  abilityCount, build, FAR_END, isAbility, isWay, KIND, line as newLine, linesOf, MAX_WAYS, partOf, plainLine, problemWith, setPart, START_WAYS, stillLike, STRUCTURE_KINDS,
-  type AbilityKind, type Line, type StructureKind,
+  abilityCount, build, FAR_END, isAbility, isWay, KIND, line as newLine, linesOf, MAX_WAYS, plainLine, problemWith, START_WAYS, stillLike, STRUCTURE_KINDS,
+  type Line, type StructureKind,
 } from "@/game/sentences";
 import type { PieceDef } from "@/game/types";
 import { pictureWish } from "@/game/spell-extras";
@@ -62,7 +64,7 @@ import { ChestButton, useChest } from "./maker/Chest";
 import { Drawing } from "./maker/Drawing";
 import { settleLost } from "./maker/usePaidDrawing";
 import type { OwnPieces } from "./maker/PieceChoice";
-import { AbilityCard, BOARD_WIDTH, CARD, KindPicker, QUIET, Squares, UNDER_BOARD, Way } from "./maker/Sentence";
+import { AbilityCard, CARD, KindPicker, QUIET, UNDER_BOARD } from "./maker/Sentence";
 import { SceneBoard } from "./maker/SceneBoard";
 import { AbilityAskPair } from "./maker/AbilityAsk";
 import { useSomethingNew } from "./maker/SomethingNew";
@@ -108,11 +110,14 @@ const EMPTY: PieceFields = { name: "", description: "", emoji: "", iconMode: "li
 const snapshot = (f: PieceFields, picture: boolean) =>
   JSON.stringify([f.name, f.description, f.look, f.emoji, f.iconMode, f.structure, f.lines, f.overrideEnabled, f.overridePts, f.fx, picture]);
 
-const STARTS = [["K", "King"], ["Q", "Queen"], ["R", "Rook"], ["B", "Bishop"], ["N", "Knight"], ["P", "Pawn"]] as const;
 /** What a visitor is told about the piece he made them. It goes once they have an account. */
+/** With every place taken. */
+const FULL = `That's all ${MAX_ABILITIES} attacks and abilities it can have. Take one off first.`;
 const FREE_LINE = "With a free account you can try it, change it and keep it.";
 /** Starting from nothing. */
 const SCRATCH = "";
+/** What it does then: one square any way, so there's a piece on the board to change from the first look. */
+const BLANK = (): Line[] => [{ ...newLine("own"), id: "move-1" }];
 /** What a piece that starts from this one can't do. En passant and being the king belong to the game's own. */
 const LIMITS: Record<string, string> = {
   K: "It's a normal piece, not your king. To let it castle, add Team up.",
@@ -297,10 +302,12 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
 
   // ── What's open, and every change ──
   const [open, setOpen] = useState<{ i: number; part: string } | null>(null);
-  /** A new piece that moves like none of the six: how far it goes is asked next. */
-  const [unlike, setUnlike] = useState(false), [showOurs, setShowOurs] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const [addingWay, setAddingWay] = useState(false);
+  /** What a maker can work on. All of it is in view the whole time, and this one is open. */
+  const [tab, setTabTo] = useState<MakerTab>("moves");
+  /** The move that something comes right after, while they pick what. */
+  const [thenMove, setThenMove] = useState<string | null>(null);
+  /** The moves that are open, by their place. The only one it has is, and of several they pick. */
+  const [openWays, setOpenWays] = useState<number[] | null>(null);
   const [sheet, setSheet] = useState<"look" | "save" | "try" | null>(null);
   // Where the notice about a picture that was turned down leads.
   useEffect(() => { if (window.location.hash === "#look") setSheet("look"); }, []);
@@ -315,7 +322,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
   const [asked, setAsked] = useState(false);
   /** Building by hand, and they want his help. */
   const [calling, setCalling] = useState(false);
-  const top = useRef<HTMLDivElement>(null), pinned = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLDivElement>(null), panel = useRef<HTMLDivElement>(null), pinned = useRef<HTMLDivElement>(null);
   /** His answer is at the top, on the page and inside a game. */
   const toTop = () => requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
   const [ideas, setIdeas] = useState<ReturnType<typeof freshIdeas>>([]);
@@ -341,7 +348,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
     const it = document.querySelector(what);
     if (!it) return;
     const { top: from, bottom: to } = it.getBoundingClientRect(), wide = matchMedia("(min-width: 1024px)").matches;
-    const ceiling = wide ? 80 : pinned.current?.getBoundingClientRect().bottom ?? 56, floor = window.innerHeight - (wide ? 0 : 60);
+    const ceiling = wide ? 80 : pinned.current?.getBoundingClientRect().bottom ?? 56, floor = window.innerHeight;
     if (from >= ceiling && (to <= floor || from <= (ceiling + floor) / 2)) return;
     it.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   });
@@ -360,8 +367,12 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
     const edge = part === null && lines[i] && isWay(lines[i]) ? "bottom" : "top", at = cardAt(i)?.getBoundingClientRect()[edge];
     if (at !== undefined) hold.current = { i, edge, at };
     setOpen(part === null ? null : { i, part });
-    setAdding(false);
-    setAddingWay(false);
+  };
+  const setTab = (next: MakerTab) => {
+    if (next === tab) return;
+    setTabTo(next); setOpen(null); setPreviewMove(null); setAbilityAsk(false);
+    // A new page of settings starts at its top, right under the board.
+    requestAnimationFrame(() => { const at = panel.current?.getBoundingClientRect().top, under = pinned.current?.getBoundingClientRect().bottom ?? 0; if (at !== undefined && at < under && !matchMedia("(min-width: 1024px)").matches) scrollerOf(panel.current!).scrollBy({ top: at - under - 12, behavior: "instant" }); });
   };
   /** Changed by hand, so what the Wizard said last isn't about this any more. What he still asks may be. */
   const change = (next: Line[]) => {
@@ -390,9 +401,13 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
   const drop = async (i: number) => {
     const next=withoutLine(lines,i),linked=lines.length-next.length-1;
     if(linked && !(await ask({title:"Remove this move and its linked abilities?",line:`This removes ${linked} linked ${linked===1?"ability":"abilities"} too. Other moves stay as they are.`,yes:"Remove them",danger:true}))) return;
-    setOpen(null);setPreviewMove(null);change(next);
+    setOpen(null);setPreviewMove(null);if(isWay(lines[i]))setOpenWays(next.filter(isWay).length>1?[]:null);change(next);
   };
   const ways = lines.flatMap((l, i) => (isWay(l) ? [i] : [])), others = lines.flatMap((l, i) => (isWay(l) || l.k === "body" ? [] : [i]));
+  const waysOpen = openWays ?? (ways.length === 1 ? [0] : []);
+  const numberOf = (id?: string) => ways.findIndex((i) => lines[i].id === id) + 1;
+  /** Nothing of their own yet: as it was opened, with one square any way. */
+  const untouchedBlank = !seed && !structure && same(lines, BLANK());
   /** Which way it faces has a card of its own. Until it's changed it's in none of its lines. */
   const bodyAt = lines.findIndex((l) => l.k === "body"), body = lines[bodyAt] ?? newLine("body"), atBody = bodyAt < 0 ? lines.length : bodyAt;
   const used = abilityCount(lines);
@@ -400,47 +415,72 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
   /** Fills in the moves of a normal piece. Moves of the player's own stay, unless they say so. */
   const startFrom = async (from: string) => {
     // One of ours that nobody has changed yet is nothing of the player's own.
-    const ours = OUR_LINES[from]?.(), untouched = !!f.from && !!OUR_LINES[f.from] && same(lines, OUR_LINES[f.from]());
+    const ours = OUR_LINES[from]?.(), untouched = untouchedBlank || (!!f.from && !!OUR_LINES[f.from] && same(lines, OUR_LINES[f.from]()));
+    setOpenWays(null); setPreviewMove(null);
     if (ours && !untouched && lines.some((l) => !isWay(l) && !same(l, FAR_END())) && !(await ask({ title: `Start from the ${PIECE_LIBRARY[from].name}?`, line: "What your piece does now goes away.", yes: "Start from it", danger: true }))) return;
     if (!ours && !untouched && ways.length && (!like || f.from === SCRATCH) && !(await ask({
-      title: from === SCRATCH ? "Start with no moves?" : `Start from the ${PIECE_LIBRARY[from].name}?`, line: "The moves you set go away. Everything else you made stays.", yes: "Replace my moves", danger: true,
+      title: from === SCRATCH ? "Start from nothing?" : `Start from the ${PIECE_LIBRARY[from].name}?`, line: "The moves you set go away. Everything else you made stays.", yes: "Replace my moves", danger: true,
     }))) return;
     if (ours) {
       set({ structure: false, from, lines: ours });
-      setOpen(null); heSays(null); setBefore(null); setShowOurs(false);
+      setOpen(null); heSays(null); setBefore(null);
       if (!begun) window.scrollTo({ top: 0 });
       return;
     }
     const rest = untouched ? [] : lines.filter((l) => !isWay(l) && !(f.from === "P" && same(l, FAR_END())));
     // With nothing left of it, it isn't the Wizard's piece any more.
-    set({ structure: false, from, ...(from === SCRATCH && !rest.length ? { wizard: false, wish: undefined } : {}), lines: [...(START_WAYS[from] ?? []), ...rest, ...(from === "P" && rest.filter(isAbility).length < MAX_ABILITIES ? [FAR_END()] : [])] });
+    set({ structure: false, from, ...(from === SCRATCH && !rest.length ? { wizard: false, wish: undefined } : {}), lines: [...(START_WAYS[from] ?? BLANK()), ...rest, ...(from === "P" && rest.filter(isAbility).length < MAX_ABILITIES ? [FAR_END()] : [])] });
     setOpen(null); heSays(null); setBefore(null);
     if (!begun) window.scrollTo({ top: 0 });
-  };
-  /** From scratch: how far it goes is the first word, and which way comes next. */
-  const firstWay = (far: string) => {
-    const l = setPart(newLine("own"), "far", far);
-    change([l, ...lines]);
-    if (!begun) set({ structure: false, from: SCRATCH });
-    // Up to and Exactly still want a number.
-    openAt(0, l.k === "path" ? "steps" : far[0] === "L" ? null : far === "2" || far === "x2" ? "far" : "dir");
   };
   const addWay = (more: Line[]) => {
     const fresh = more.slice(0, MAX_WAYS - ways.length);
     change([...lines.filter(isWay), ...fresh, ...lines.filter((l) => !isWay(l))]);
-    setAddingWay(false);
-    return ways.length + fresh.length - 1;
+    setPreviewMove(null);
+    // One that's filled in says what it does. An empty one is there to be set.
+    setOpenWays(fresh.length === 1 ? [...waysOpen.filter((n) => n < ways.length), ways.length] : waysOpen);
   };
-  const [previewMove,setPreviewMove]=useState<number|null>(null);
-  const [bigBoard,setBigBoard]=useState(false);
-  const [thenMove, setThenMove] = useState<string | null>(null);
-  const addAbility = (k: AbilityKind | StructureKind) => {
-    const l = newLine(k, thenMove ? { when: "after", moveIds: thenMove, order: String(Math.min(3,1+Math.max(0,...lines.filter(l=>l.v.order&&(!l.v.moveIds||l.v.moveIds===thenMove)).map(l=>+l.v.order)))) } : {}), at = structure ? 0 : lines.length;
-    change(structure ? [l, newLine("stand"), newLine("fall", k === "flip" ? { how: "never" } : {})] : [...lines, l]);
-    setAdding(false);
+  const toggleWay = (n: number) => {
+    const i = ways[n], at = cardAt(i)?.getBoundingClientRect().top, on = waysOpen.includes(n);
+    if (at !== undefined) hold.current = { i, edge: "top", at };
+    setOpenWays(on ? waysOpen.filter((x) => x !== n) : [...waysOpen, n]);
+    setPreviewMove(on ? null : i);
+  };
+  const [previewMove, setPreviewMove] = useState<number | null>(null);
+  const [bigBoard, setBigBoard] = useState(false);
+  /** Everything with its own name first, so that what follows a move can say which. */
+  const withIds = (all: Line[]) => all.reduce<Line[]>((done, l, i) => [...done, isWay(l) && !l.id ? { ...l, id: freeId([...done, ...all.slice(i)]) } : l], []);
+  const addIdea = (idea: Idea) => {
+    const next = withIdea(withIds(lines), idea, thenMove ?? undefined);
+    if (!next) return void toast.message(FULL);
+    change(next);
+    setOpen({ i: next.length - 1, part: next[next.length - 1].k === "attack" ? "dir" : KIND[next[next.length - 1].k as "own"].first });
+    setPreviewMove(null);
     setThenMove(null);
-    setOpen({ i: at, part: KIND[k].first });
-    if (structure) window.scrollTo({ top: 0 }); else show("[data-open]");
+    show("[data-open]");
+  };
+  /** "Then it jumps to the side": a second move in the same turn, open to be set. */
+  const addNextMove = () => {
+    const next = thenMove && withNextMove(withIds(lines), thenMove);
+    setThenMove(null);
+    if (!next) return void toast.message(FULL);
+    if (ways.length >= MAX_WAYS) return void toast.message(`A piece has room for ${MAX_WAYS} moves.`);
+    change(next);
+    setOpen(null);
+    setOpenWays([ways.length]);
+    setPreviewMove(lastWay(next));
+    show(`[data-then="word:${lastWay(next)}"]`);
+  };
+  const addStructure = (k: StructureKind) => {
+    change([newLine(k), newLine("stand"), newLine("fall", k === "flip" ? { how: "never" } : {})]);
+    setOpen({ i: 0, part: KIND[k].first });
+    window.scrollTo({ top: 0 });
+  };
+  /** From a piece that moves to one that stays put, and back. */
+  const setStill = async (still: boolean) => {
+    if (!untouchedBlank && begun && !(await ask({ title: still ? "Make a structure?" : "Make a piece that moves?", line: "What your piece does now goes away. Its name and its look stay.", yes: still ? "Make a structure" : "Make one that moves", danger: true }))) return;
+    setOpen(null); setOpenWays(null); setPreviewMove(null); setTabTo("moves"); heSays(null); setBefore(null);
+    set({ structure: still, lines: still ? [] : BLANK(), from: still ? undefined : SCRATCH, wizard: false, wish: undefined });
   };
 
   // ── The Wizard ──
@@ -452,7 +492,11 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
   const [toMaker, setToMaker] = useState<ForMaker | null>(null);
   const [sentTo, setSentTo] = useState<Said | null>(null);
   const tellBox = () => requestAnimationFrame(() => { const box = document.getElementById("tell-wizard"); box?.scrollIntoView({ block: "center" }); box?.focus({ preventScroll: true }); });
-  const callHim = () => { setCalling(true); tellBox(); };
+  const callHim = () => {
+    // There's nothing of their own to change yet, so he makes one.
+    if (untouchedBlank && !onUse && !said) { beginning.current = true; setF({ ...EMPTY, name }); setResumed(false); heSays(null); onWay?.("wizard", true); window.scrollTo({ top: 0 }); return; }
+    setCalling(true); tellBox();
+  };
   const wrong = async (ask: AskMade) => {
     if (ask.left > 0) { heSays(whatsWrong(ask)); toTop(); return tellBox(); }
     const got = await giveUp({ data: { id: ask.id, wish: ask.wish, makes: "piece", made: { structure, lines } } }).catch(() => null);
@@ -702,7 +746,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
   const locked = guest === true && !onUse && !!f.wizard;
   const THINGS = "button, a, input, textarea, summary, label, [data-then]";
   const stop = (e: MouseEvent) => {
-    const at = locked && (e.target as Element).closest?.(THINGS);
+    const at = locked && !(e.target as Element).closest?.("[data-free]") && (e.target as Element).closest?.(THINGS);
     if (!at) return;
     e.preventDefault();
     e.stopPropagation();
@@ -733,7 +777,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
     const [what, ...more] = then.split(":"), rest = more.join(":");
     if (what === "wrong") { if (begun) void wrong({ id: more[0], wish: more.slice(1).join(":"), left: FIXES.each }); }
     else if (what === "wish") { if (!begun) onWay?.("wizard", true); void wish(rest); }
-    else if (what === "abilityask") { if (!structure) setAdding(true); toAbilityAsk(); void abilityNew.send(rest); }
+    else if (what === "abilityask") { if (!structure) setTabTo("abilities"); toAbilityAsk(); void abilityNew.send(rest); }
     else if (!begun) return;
     else if (what === "say") answer(Number(rest) || 0);
     else if (what === "try" || what === "look") setSheet(what);
@@ -741,9 +785,9 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
     else if (what === "save") askSave();
     else if (what === "new") { toNew(); void somethingNew.send(rest); }
     else if (what === "tell") document.getElementById("tell-wizard")?.focus();
-    else if (what === "ability") setAdding(true);
-    else if (what === "way") setAddingWay(true);
-    else if (what === "word" && +more[0] <= lines.length && more[1]) openAt(+more[0], more[1]);
+    else if (what.startsWith("tab-")) setTabTo(what.slice(4) as MakerTab);
+    else if (what === "ability") setTabTo("abilities");
+    else if (what === "word" && +more[0] <= lines.length && more[1]) { const l = lines[+more[0]]; if (l && !structure) setTabTo(shelfOf(l)); openAt(+more[0], more[1]); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guest, ready]);
 
@@ -753,99 +797,48 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
-  // They picked a piece to start from on Create.
+  const beginning = useRef(false);
+  // A new piece made by hand is there from the first look: the one they picked on Create, or one that goes a square
+  // any way. Nothing of it is theirs yet, so leaving it keeps nothing.
   useEffect(() => {
-    if (!ready || !start || begun || onUse) return;
-    if (start === FROM_NOTHING) setUnlike(true);
-    else if (START_WAYS[start] || OUR_LINES[start]) void startFrom(start);
-    onStarted?.();
+    // The address changes before the piece is there, which would bring this round again.
+    if (begun || way === "wizard") { beginning.current = false; return; }
+    if (!ready || beginning.current || seed || onUse || structure || wordsFor("piece")) return;
+    beginning.current = true;
+    if (start && (START_WAYS[start] || OUR_LINES[start])) void startFrom(start);
+    else { const blank = { ...f, structure: false, from: SCRATCH, lines: BLANK() }; clean.current = snapshot(blank, !!art); setF(blank); }
+    if (start) onStarted?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, start]);
+  }, [ready, start, way, begun, structure]);
 
   // ── The page ──
   const bar = useBar();
-  const startRow = (pick: (from: string) => void, on?: string, fresh = true) => (
-    <div role="group" aria-label={fresh ? "My custom piece moves most like a" : "Moves like a"} className="grid grid-cols-6 gap-1.5">
-      {STARTS.map(([p, called]) => (
-        <button key={p} type="button" aria-pressed={on === p} onClick={() => pick(p)} className="pick min-w-0 flex-col gap-1 px-0 py-1.5 text-xs">
-          <span aria-hidden className="flex h-10 w-[85%] max-w-10 items-center justify-center rounded-sm bg-piece-tile text-[1.8rem]"><PieceById id={p} color="w" def={PIECE_LIBRARY[p]} /></span>
-          {called}
-        </button>
-      ))}
-      {fresh && <button type="button" aria-expanded={showOurs} aria-pressed={!!on && !!OUR_LINES[on]} onClick={() => setShowOurs((x) => !x)} className="pick col-span-3 px-1.5">{on && OUR_LINES[on] ? `Our ${PIECE_LIBRARY[on].name}` : "Our own pieces"} <ChevronDown aria-hidden className={cn("h-4 w-4 text-muted-foreground transition-transform", showOurs && "rotate-180")} /></button>}
-      {fresh && <button type="button" aria-pressed={on === SCRATCH} onClick={() => pick(SCRATCH)} className="pick col-span-3 px-1.5">Nothing like these</button>}
-      {fresh && showOurs && (
-        <div role="group" aria-label="Our own pieces" className="col-span-6 grid grid-cols-5 gap-1.5">
-          {Object.keys(OUR_LINES).map((p) => (
-            <button key={p} type="button" aria-pressed={on === p} onClick={() => pick(p)} className="pick min-w-0 flex-col justify-start gap-1 px-0.5 py-1.5 text-xs leading-tight">
-              <span aria-hidden className="flex h-10 w-[85%] max-w-10 items-center justify-center rounded-sm bg-piece-tile text-[1.8rem]"><PieceById id={p} color="w" def={PIECE_LIBRARY[p]} /></span>
-              {PIECE_LIBRARY[p].name}
-            </button>
-          ))}
-          <p className="col-span-5 text-sm text-muted-foreground">Your piece starts with everything it can do. Change anything next.</p>
-        </div>
-      )}
-    </div>
-  );
-  const startHeading = (
-    <h2><span className="block text-sm font-normal text-muted-foreground">My custom piece</span><span className="block font-display text-[1.35rem] font-bold leading-tight">moves most like a</span></h2>
-  );
   const price = guest === true ? (begun || wizardTried() || onUse ? undefined : "Your first one needs no account.")
     : said?.fix ? FIX_FREE : chest ? <AskPrice chest={chest} change={begun} /> : undefined;
-  /** With no way to move yet, how far it goes is the first thing to say. */
-  const howFar = (
-    <section data-how-far className={cn(CARD, "scroll-mt-24 space-y-2.5 pb-3.5")}>
-      <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> How far does it move?</h2>
-      <Squares ask="How far does it move?" value="" onChange={firstWay} />
-    </section>
-  );
-
   const chestButton = bar && !onUse && (chest || guest) && <ChestButton chest={chest} onLook={() => void lookInChest()} />;
 
   if (!begun && !seed) return (
     <div className="mx-auto max-w-xl space-y-3">
       {chestButton && createPortal(chestButton, bar!)}
-      {!onUse && !way ? (
+      {way === "wizard" && !onUse ? (
         <>
-          <h2 className="font-display text-[1.35rem] font-bold leading-tight">How do you want to make it?</h2>
-          <TwoWays label="How do you want to make it?" onPick={(w) => { onWay?.(w); window.scrollTo({ top: 0 }); }} />
+          <WizardCard makes="piece" ideas={ideas} onWish={(t) => void wish(t)} busy={busy} said={said} price={price} />
+          <button type="button" className="act mx-auto flex underline underline-offset-4" onClick={() => { heSays(null); onWay?.("hand", true); }}>Build it yourself instead</button>
         </>
-      ) : way === "wizard" && !onUse ? (
-        <WizardCard makes="piece" ideas={ideas} onWish={(t) => void wish(t)} busy={busy} said={said} price={price} />
-      ) : (
-        <>
-          <div role="group" aria-label="What are you making?" className="grid grid-cols-2 gap-2">
-            {([[false, "Character", { from: "set", piece: "N" }], [true, "Structure", STILL_LOOKS.boost]] as const).map(([still, called, its]) => (
-              <button key={called} type="button" className="pick text-[0.95rem]" aria-pressed={structure === still} onClick={() => set({ structure: still })}>
-                <span aria-hidden className="text-[1.15rem]"><PieceById id="u:sample" color="w" def={{ id: "u:sample", name: called, glyph: "♟", emoji: true, look: its as PieceLook }} /></span> {called}
-              </button>
-            ))}
-          </div>
-          {structure ? (
-            <section className="space-y-2">
-              <h2 className="title-card">What does it do?</h2>
-              <KindPicker structure onPick={addAbility} me={{ ...def, look: STILL_LOOKS.boost }} />
-              {!onUse && (
-                <>
-                  <AbilityAskPair wizard={WIZARD_MAKE_FROM_THESE} onAsk={toAbilityAsk} onWizard={() => { heSays(null); onWay?.("wizard", true); }} />
-                  {abilityAsk && abilityNew.box}
-                </>
-              )}
-            </section>
-          ) : (
-            <section className="space-y-2">
-              {startHeading}
-              {startRow((p) => { if (p === SCRATCH) { setUnlike(true); show("[data-how-far]"); } else void startFrom(p); }, unlike ? SCRATCH : undefined)}
-              {unlike && howFar}
-            </section>
+      ) : structure ? (
+        <section className="space-y-2">
+          <h2 className="title-card">What does your structure do?</h2>
+          <p className="text-sm text-muted-foreground">It stays where it is and changes what happens around it.</p>
+          <KindPicker onPick={addStructure} />
+          {!onUse && (
+            <>
+              <AbilityAskPair wizard={WIZARD_MAKE_FROM_THESE} onAsk={toAbilityAsk} onWizard={() => { heSays(null); onWay?.("wizard", true); }} />
+              {abilityAsk && abilityNew.box}
+            </>
           )}
-        </>
-      )}
-      {way && !onUse && !(way === "hand" && structure) && (
-        <button type="button" className="act mx-auto flex underline underline-offset-4" onClick={() => { heSays(null); onWay?.(way === "hand" ? "wizard" : "hand", true); }}>
-          {way === "hand" ? "Ask the Wizard instead" : "Build it yourself instead"}
-        </button>
-      )}
+          <button type="button" className="act mx-auto flex underline underline-offset-4" onClick={() => void setStill(false)}>Make a piece that moves instead</button>
+        </section>
+      ) : <p role="status" className="min-h-[70vh] py-10 text-center text-sm text-muted-foreground">Setting up the board…</p>}
       {account}
     </div>
   );
@@ -865,21 +858,69 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
       onRemove={isAbility(it) ? () => (structure ? (setOpen(null), change([])) : drop(i)) : undefined}
       me={def}
       own={own}
+      words={nextWords(it, lines)}
+      after={it.v.moveIds && numberOf(it.v.moveIds) ? `${it.v.when === "cap" ? "when move" : "after move"} ${numberOf(it.v.moveIds)}${it.v.when === "cap" ? " takes" : ""}` : undefined}
+      more={structure ? undefined : <ThenControls line={it} lines={lines} onChange={(l) => setLine(i, l)} />}
     /></div>
   );
+  const shelf = (which: "attacks" | "abilities") => {
+    const here = others.filter((i) => shelfOf(lines[i]) === which);
+    return (
+      <div className="space-y-3">
+        {which === "attacks" && <p className="text-sm text-muted-foreground">It takes what it lands on. {ways.length > 1 ? "Each move" : "Its move"} says if it can, under <button type="button" className="underline underline-offset-4" onClick={() => setTab("moves")}>Moves</button>. Here's what else it can do to an enemy.</p>}
+        {here.map((i) => card(i))}
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="title-card">{which === "attacks" ? "Add an attack" : "Add an ability"}</h2>
+          <p className="shrink-0 text-xs text-muted-foreground">{used} of {MAX_ABILITIES} used</p>
+        </div>
+        {used >= MAX_ABILITIES ? <p className="text-sm text-muted-foreground">{FULL}</p> : <div data-then={`tab-${which}`}><Tiles shelf={which} onPick={addIdea} /></div>}
+        {!onUse && (
+          <>
+            <AbilityAskPair wizard={WIZARD_ADD_FROM_THESE} onAsk={toAbilityAsk} onWizard={callHim} />
+            {abilityAsk && abilityNew.box}
+          </>
+        )}
+      </div>
+    );
+  };
+  const worthBox = (
+    <section className={cn(CARD, "space-y-1.5")}>
+      <h2 className="text-[0.95rem] font-bold">What it's worth</h2>
+      <p className="text-sm text-muted-foreground">Our guess is {guess}. A Pawn is 1, a Knight 3, a Rook 5, a Queen 9.</p>
+      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+        <input type="checkbox" checked={f.overrideEnabled} onChange={(e) => set({ overrideEnabled: e.target.checked, ...(e.target.checked ? { overridePts: guess } : {}) })} /> Set it myself
+      </label>
+      {f.overrideEnabled && (
+        <div className="flex items-center gap-3">
+          <input type="range" aria-label="Worth" min={0.5} max={14} step={0.5} value={f.overridePts} onChange={(e) => set({ overridePts: Number(e.target.value) })} className="h-11 flex-1" />
+          <span className="w-8 text-right text-sm font-semibold tabular-nums">{f.overridePts}</span>
+        </div>
+      )}
+    </section>
+  );
+  const tabs: MakerTab[] = structure ? (onUse ? ["moves"] : ["moves", "style"]) : ["moves", "attacks", "abilities", "body", ...(onUse ? [] : ["style" as const])];
+  const on = tabs.includes(tab) ? tab : "moves";
+  const count = (which: "attacks" | "abilities") => others.filter((i) => shelfOf(lines[i]) === which).length;
+  const tabRow = <MakerTabs tabs={tabs} on={on} structure={structure} counts={{ moves: ways.length, attacks: count("attacks"), abilities: count("abilities") }} onTab={setTab} />;
+  const soFar = (
+    <SoFar lines={lines} structure={structure} name={name} body={bodyAt < 0 ? undefined : bodyAt} worth={worth}
+      onOpen={(i) => {
+        if (!structure) setTab(shelfOf(lines[i]));
+        if (isWay(lines[i])) { const n = ways.indexOf(i); if (!waysOpen.includes(n)) setOpenWays([...waysOpen, n]); setPreviewMove(i); } else setOpen({ i, part: "all" });
+        setTimeout(() => show(`[data-then="word:${i}"]`), 60);
+      }} />
+  );
+  const boardAt = open?.i ?? previewMove;
   return (
-    <div ref={top} className="scroll-mt-40 [overflow-anchor:none] lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+    <div ref={top} className="scroll-mt-40 [overflow-anchor:none] lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-8">
       {bar && !onUse && createPortal(<div className="flex items-center">{chestButton}<Button type="button" size="sm" variant="ghost" className="h-11 underline underline-offset-4" onClick={() => void onStartOver()}>Start over</Button></div>, bar)}
       <div className="contents" onMouseDownCapture={stop} onClickCapture={stop}>
       {/* The board stays in view while the settings change. */}
-      <div ref={pinned} className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-3 -mt-4 mb-3 flex gap-3.5 border-b bg-background/85 px-3 py-3 backdrop-blur-xl sm:-mx-4 sm:px-4 lg:top-20 lg:mx-0 lg:mt-0 lg:block lg:space-y-3 lg:rounded-lg lg:border lg:p-4">
-        <div data-then={locked ? "try" : undefined} className={cn(BOARD_WIDTH, "shrink-0 self-start lg:w-full")}><button type="button" aria-label="Enlarge movement board" className="block w-full" onClick={()=>setBigBoard(true)}><SceneBoard def={def} lines={lines} open={previewMove??open?.i ?? null} /></button></div>
-        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 lg:gap-3">
-          <div>
+      <div ref={pinned} className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-3 -mt-4 mb-3 border-b bg-background/85 px-3 pb-2 pt-2.5 backdrop-blur-xl sm:-mx-4 sm:px-4 lg:top-20 lg:mx-0 lg:mt-0 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:rounded-lg lg:border lg:p-4">
+        <div className="flex gap-3 lg:block lg:space-y-3">
+          <div data-then={locked ? "try" : undefined} className="w-[min(40%,21dvh,9.25rem)] shrink-0 self-start lg:w-full"><button type="button" aria-label="Enlarge movement board" className="block w-full" onClick={() => setBigBoard(true)}><SceneBoard def={def} lines={lines} open={boardAt} /></button></div>
+          <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5 lg:gap-3">
             <Input id="piece-name" value={name} onChange={(e) => set({ name: e.target.value })} aria-label="Name" placeholder="Name it" maxLength={60} autoComplete="off" className="h-11 px-2.5 text-base font-semibold md:text-base" />
-            <p className="mt-1 px-0.5 text-sm text-muted-foreground">Worth about {worth}</p>
-          </div>
-          <div className="space-y-2">
             <div className="flex gap-2">
               {!onUse && <Button type="button" data-then="look" variant="outline" aria-label="Pick a look" className="h-11 min-w-0 flex-1 gap-1.5 px-1" onClick={() => setSheet("look")}><span aria-hidden className="text-[1.35rem]"><PieceById id={def.id} color="w" def={def} /></span> Look</Button>}
               <Button type="button" data-then="try" variant="outline" aria-label="Try it" className="h-11 min-w-0 flex-1 gap-1 px-1" disabled={!!problem} onClick={() => setSheet("try")}><Play /> Try</Button>
@@ -887,6 +928,8 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
             <Button type="button" data-then="save" className="h-11 w-full px-1 font-bold" disabled={saving} onClick={askSave}>{saving ? "Saving…" : onUse ? "Put it in my game" : "Save"}</Button>
           </div>
         </div>
+        {tabs.length > 1 && <div className="mt-2 lg:hidden">{tabRow}</div>}
+        <div className="mt-4 hidden lg:block">{soFar}</div>
       </div>
 
       <div className="min-w-0 space-y-3">
@@ -913,88 +956,80 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
         {busy && <p role="status" className="text-sm text-muted-foreground">The Wizard is thinking…</p>}
         {withHim && tell}
 
-        {!structure && !said && (
-          <details className="rounded-lg border p-3"><summary className="flex min-h-8 items-center cursor-pointer text-sm">Starting piece: {like ? PIECE_LIBRARY[like]?.name : "Custom"} · Change</summary>
-            {startRow((p) => void startFrom(p), f.from === SCRATCH || !ways.length ? SCRATCH : f.from && OUR_LINES[f.from] ? f.from : like)}
-            {f.from !== SCRATCH && like && LIMITS[like] && <p className="text-sm text-muted-foreground">{LIMITS[like]}</p>}
-          </details>
-        )}
-
-        {!structure && !ways.length && howFar}
-        {!structure && ways.length > 0 && (
-          <div className="space-y-3">
-            <h2 className="text-base font-bold">Moves</h2>
-            {ways.map((i,n) => <MoveCard key={i} number={n+1} canAdd={used<MAX_ABILITIES} onFocus={()=>setPreviewMove(i)} line={lines[i]} me={def} own={own} onChange={l=>setLine(i,l)} onRemove={ways.length>1?()=>drop(i):undefined} onThen={()=>{setAdding(true); setThenMove(lines[i].id ?? `move-${n+1}`); if(!lines[i].id) setLine(i,{...lines[i],id:`move-${n+1}`});}}>
-              {others.filter(a=>lines[a].v.moveIds===lines[i].id).map(a=><div key={a} className="space-y-2 border-t pt-2"><h4 className="text-sm font-semibold">Then / when it takes</h4>{card(a)}{lines[a].k==="change"&&<Scope line={lines[a]} lines={lines} onChange={l=>setLine(a,l)}/>} {["attack","again","magic","place"].includes(lines[a].k)&&<ThenControls line={lines[a]} lines={lines} onChange={l=>setLine(a,l)}/>}</div>)}
-            </MoveCard>)}
-            {ways.length<MAX_WAYS && <Button variant="outline" className="h-12 w-full" onClick={()=>addWay([newLine("own")])}>+ Add another move</Button>}
-          </div>
-        )}
-
-        {!structure && ways.length > 0 && card(atBody, body, isTrain(def) ? "It moves only straight, like a train." : def.faces && !facingMatters(def) ? "All it does so far goes the same every way, so this changes nothing yet." : undefined)}
-        {["After a move", "Instead of moving", "Always"].map(group=>{
-          const indices=others.filter(i=>{const l=lines[i]; if(l.v.moveIds && ways.some(w=>lines[w].id===l.v.moveIds)) return false;return group==="After a move"?l.v.when==="after"||l.v.when==="cap" : group==="Instead of moving"?l.v.when==="turn"||l.v.when==="before" : !["after","cap","turn","before"].includes(l.v.when??"");});
-          return indices.length>0&&<section key={group} className="space-y-2"><h2 className="text-sm font-bold">{group}</h2>{indices.map(i=><div key={i}>{card(i)}{lines[i].k==="change" && lines[i].v.when==="cap" && <Scope line={lines[i]} lines={lines} onChange={l=>setLine(i,l)}/>} { ["attack","again","magic","place"].includes(lines[i].k)&&<ThenControls line={lines[i]} lines={lines} onChange={l=>setLine(i,l)}/>}</div>)}</section>;
-        })}
-
-        {!structure && (adding ? (
-          <FullScreen title={thenMove?"What happens next?":"What kind of ability?"} line="Choose what it does. You can change its range, targets and timing next." onClose={()=>setAdding(false)} narrow>
-
-            <KindPicker onPick={addAbility} me={def} />
-            {!onUse && (
-              <>
-                <AbilityAskPair wizard={WIZARD_ADD_FROM_THESE} onAsk={toAbilityAsk} onWizard={callHim} />
-                {abilityAsk && abilityNew.box}
-              </>
-            )}
-          </FullScreen>
-        ) : used < MAX_ABILITIES && (
-          <Button type="button" data-then="ability" variant="outline" className="h-12 w-full text-[0.95rem]" onClick={() => { setThenMove(null); setAdding(true); setAddingWay(false); setOpen(null); }}><Plus /> Add an ability</Button>
-        ))}
-
-        {!withHim && (calling || onUse ? tell : (
-          <button type="button" data-then="tell" className="act mx-auto flex underline underline-offset-4" onClick={callHim}>Ask the Wizard to change it</button>
-        ))}
-
-        {!onUse && <section className="rounded-lg border p-3">{somethingNew.box}</section>}
-
+        {tabs.length > 1 && <div className="hidden lg:block">{tabRow}</div>}
         {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
 
-        <details className="group rounded-lg border" open={more} onToggle={(e) => setMore(e.currentTarget.open)}>
-          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-3.5 text-[0.95rem] font-medium [&::-webkit-details-marker]:hidden">
-            {onUse ? "Its worth" : "Animations, sounds and more"} <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform group-open:rotate-180" />
-          </summary>
-          <div className="space-y-5 border-t p-3.5">
-            {!onUse && (
+        <div ref={panel} role="tabpanel" aria-label={on} className="space-y-3">
+          {on === "moves" && structure && others.map((i) => card(i))}
+          {on === "moves" && !structure && (
+            <>
+              {!seed && !said && !f.wizard && <StartStrip on={f.from === SCRATCH || !like ? f.from ?? SCRATCH : like} onPick={(p) => void startFrom(p)} onStill={() => void setStill(true)} note={f.from !== SCRATCH && like ? LIMITS[like] : undefined} />}
+              {ways.map((i, n) => {
+                const mine = others.filter((a) => lines[a].v.moveIds && lines[a].v.moveIds === lines[i].id), later = lines[i].v.when === "then", from = later ? lines.find((l) => l.k === "again" && l.v.use?.split(",").includes(lines[i].id ?? "")) : undefined;
+                return (
+                  <div key={lines[i].id ?? n} data-then={`word:${i}`} className={UNDER_BOARD}>
+                    <MoveCard
+                      number={n + 1} name={name} line={lines[i]} open={waysOpen.includes(n)} full={used >= MAX_ABILITIES}
+                      after={later ? (from && numberOf(from.v.moveIds) ? `Right after move ${numberOf(from.v.moveIds)}, in the same turn` : "An extra move in the same turn") : undefined}
+                      onOpen={() => toggleWay(n)} onFocus={() => { setPreviewMove(i); if (open && !mine.includes(open.i)) setOpen(null); }}
+                      onChange={(l) => setLine(i, l)} onRemove={ways.length > 1 ? () => void drop(i) : undefined}
+                      onThen={later ? undefined : () => { const named = withIds(lines); if (!lines[i].id) change(named); setThenMove(named[i].id!); }}
+                    >
+                      {mine.length > 0 && mine.map((a) => card(a))}
+                    </MoveCard>
+                  </div>
+                );
+              })}
+              {ways.length < MAX_WAYS && <StartStrip add onPick={(p) => addWay(p === SCRATCH ? [newLine("own")] : START_WAYS[p])} />}
+            </>
+          )}
+          {on === "attacks" && shelf("attacks")}
+          {on === "abilities" && shelf("abilities")}
+          {on === "body" && (
+            <>
+              {card(atBody, body, isTrain(def) ? "It moves only straight, like a train." : def.faces && !facingMatters(def) ? "All it does so far goes the same every way, so this changes nothing yet." : undefined)}
+              {worthBox}
+            </>
+          )}
+          {on === "style" && (
+            <>
+              <button type="button" data-then="look" className={cn(CARD, "flex w-full cursor-pointer items-center gap-3 py-3 text-left")} onClick={() => setSheet("look")}>
+                <span aria-hidden className="flex shrink-0 gap-1 rounded-md bg-piece-tile px-1.5 py-1 text-[2.6rem]"><PieceById id={def.id} color="w" def={def} /><PieceById id={def.id} color="b" def={def} /></span>
+                <span><span className="block font-semibold">Change how it looks</span><span className="block text-sm text-muted-foreground">From the gallery, your own picture, or drawn by the Wizard.</span></span>
+              </button>
+              <AttackFxPicker value={fx} onChange={(next: PieceFx | undefined) => set({ fx: next })} piece={def} />
+              <PieceSounds value={fx} onChange={(next: PieceFx | undefined) => set({ fx: next })} piece={def} />
               <div className="space-y-1.5">
                 <Label htmlFor="piece-desc">A short description</Label>
                 <Input id="piece-desc" value={description} onChange={(e) => set({ description: e.target.value })} placeholder="What makes it special?" maxLength={400} />
               </div>
-            )}
-            <div className="space-y-1.5">
-              <p className="text-sm font-medium">Worth</p>
-              <p className="text-sm text-muted-foreground">Our guess is {guess}. A Pawn is 1, a Knight 3, a Rook 5, a Queen 9.</p>
-              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-                <input type="checkbox" checked={f.overrideEnabled} onChange={(e) => set({ overrideEnabled: e.target.checked, ...(e.target.checked ? { overridePts: guess } : {}) })} /> Set it myself
-              </label>
-              {f.overrideEnabled && (
-                <div className="flex items-center gap-3">
-                  <input type="range" aria-label="Worth" min={0.5} max={14} step={0.5} value={f.overridePts} onChange={(e) => set({ overridePts: Number(e.target.value) })} className="h-11 flex-1" />
-                  <span className="w-8 text-right text-sm font-semibold tabular-nums">{f.overridePts}</span>
-                </div>
-              )}
-            </div>
-            {!onUse && <AttackFxPicker value={fx} onChange={(next: PieceFx | undefined) => set({ fx: next })} piece={def} />}
-            {!onUse && <PieceSounds value={fx} onChange={(next: PieceFx | undefined) => set({ fx: next })} piece={def} />}
+              {structure && worthBox}
+            </>
+          )}
+        </div>
 
-          </div>
-        </details>
+        <div className="lg:hidden">{soFar}</div>
+
+        {!withHim && (calling || onUse ? tell : (
+          <button type="button" data-then="tell" className="act mx-auto flex underline underline-offset-4" onClick={callHim}>{untouchedBlank ? "Or describe it to the Wizard" : "Ask the Wizard to change it"}</button>
+        ))}
+        {!onUse && (
+          <details className="group rounded-lg border" open={more} onToggle={(e) => setMore(e.currentTarget.open)}>
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-3.5 text-[0.95rem] font-medium [&::-webkit-details-marker]:hidden">Missing something? Ask for it <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform group-open:rotate-180" /></summary>
+            <div className="border-t p-3.5">{somethingNew.box}</div>
+          </details>
+        )}
       </div>
       </div>
       {account}
 
+      {thenMove && (
+        <FullScreen title={`After move ${numberOf(thenMove)}`} line="What does it do right after that, in the same turn? You can set how far, who and how often next." onClose={() => setThenMove(null)} narrow>
+          <Tiles after onPick={addIdea} onNextMove={addNextMove} />
+        </FullScreen>
+      )}
       <ToMaker it={toMaker} onClose={() => setToMaker(null)} onSent={() => setSentTo(said ?? null)} />
-      {bigBoard && <FullScreen title="Movement preview" line="Numbered squares show the steps of the move you are editing." onClose={()=>setBigBoard(false)} narrow><SceneBoard def={def} lines={lines} open={previewMove??open?.i??null}/></FullScreen>}
+      {bigBoard && <FullScreen title="Movement preview" line="Numbered squares show the steps of the move you are editing." onClose={()=>setBigBoard(false)} narrow><SceneBoard def={def} lines={lines} open={boardAt} /></FullScreen>}
       {sheet === "try" && <TryPiece def={{ ...def, name: name.trim() || "it" }} onClose={() => setSheet(null)} back={!!onUse} />}
       {sheet === "look" && (
         <FullScreen title="Pick a look" line={`How should your ${name.trim() || "piece"} look?`} onClose={() => setSheet(null)} narrow

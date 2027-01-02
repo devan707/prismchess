@@ -97,6 +97,8 @@ export interface MoveOption {
   condition: MoveCondition;
   /** The same jump again and again in one line, as long as it lands on empty squares. */
   again?: true;
+  /** Only as an extra move, for a "go again" that names it in `use`. It's never how a turn starts. */
+  later?: true;
 }
 
 export interface CompiledOption {
@@ -211,7 +213,7 @@ export function compileMovement(steps: MoveStep[]): CompiledMovement {
     const dirs = absDirOffsets(s.direction.dir);
     let moveSpec: MovementSpec;
     if (s.hop && !s.jumps) {
-      const far = typeof s.distance === "number" ? { max: s.hop === "run" ? s.distance : Math.max(2, s.distance), ...(s.exact ? { exact: true } : {}) } : {};
+      const far = typeof s.distance === "number" ? { max: s.hop === "run" || s.hop === "through" ? s.distance : Math.max(2, s.distance), ...(s.exact ? { exact: true } : {}) } : {};
       moveSpec = { slides: dirs.map((d) => ({ dr: d.dr, dc: d.dc, ...far, hop: s.hop, ...(s.whose && (s.hop === "behind" || s.hop === "past") ? { whose: s.whose } : {}) })) };
     } else if (s.distance === "unlimited" && !s.jumps) {
       const slides: SlideDir[] = dirs.map((d) => ({ dr: d.dr, dc: d.dc }));

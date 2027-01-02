@@ -64,3 +64,19 @@ The inline prototype beats the bottom panel on direct movement access but not on
 - Wizard prompt/parser checks passed; no paid Wizard call was made.
 - The referee tests distinguish same-square alternatives; no live online match was played.
 - No actual final save was sent, and no first-time human maker trial has occurred.
+
+
+## From the first screen (January 2)
+Every build starts at the blank piece. Run `python3 scripts/qa/creation-benchmark.py`. Phone, 411 x 738:
+
+| Idea | Taps | Page moves under the thumb |
+| --- | --- | --- |
+| Bishop that jumps over its own pieces | 3 | no |
+| Knight that then hits diagonally | 3 | no |
+| Leaps ahead, bursts, jumps to the side | 8 | no |
+| Up to 3 straight, then a turn | 4 | no |
+| Queen that freezes | 3 | no |
+| Moves straight, takes diagonally | 5 | no |
+| Armor, on four squares | 5 | no |
+
+Still to do: watch new makers use it.

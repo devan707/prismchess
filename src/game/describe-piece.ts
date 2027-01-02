@@ -21,6 +21,7 @@ const HOPS: Record<Hop, string> = {
   past: "only over the first piece in its way, to any square behind it",
   take: "only over an enemy, which it takes, to the square right behind it",
   run: "taking every enemy in its way",
+  through: "past its own side, until an enemy is in its way",
 };
 
 /** `dr` counts squares ahead and `dc` squares to the right. */
@@ -119,7 +120,7 @@ export function describePiece(def: PieceDef): string {
             ? "To capture only"
             : "To move or capture";
       said.push(
-        `${what}${o.condition === "from-starting-square" ? ", from its starting square" : ""}: ${how}.`,
+        `${what}${o.condition === "from-starting-square" ? ", from its starting square" : ""}${o.later ? ", only as an extra move right after another one" : ""}: ${how}.`,
       );
     }
   } else {

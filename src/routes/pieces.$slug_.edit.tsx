@@ -72,6 +72,7 @@ function EditPiece() {
       title={`Edit ${data.name}`}
       back="/create"
       width="wide"
+      whole
       intro="Your own shared games that use it change too. Other players' games keep their copy."
       actions={<><MyChest /><Button asChild size="sm" variant="outline" className="h-11"><Link to="/pieces/$slug" params={{ slug }}>View</Link></Button></>}
     >

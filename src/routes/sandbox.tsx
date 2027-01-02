@@ -54,7 +54,7 @@ import { startProblem } from "@/game/rules";
 import { buildRegistry, PIECE_LIBRARY, STANDARD_PIECE_IDS, BUILTIN_CUSTOM_IDS } from "@/game/pieces";
 import type { Color, Design, PieceId, Placement, Square } from "@/game/types";
 import { AppShell } from "@/components/shell/AppShell";
-import { Play, Save, Sparkles, Wand2, Share2 } from "@/components/icons";
+import { Bot, Box, Flag, Pencil, Play, Save, Sparkles, Swords, Wand2, Share2 } from "@/components/icons";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { MyChest } from "@/components/pieces/maker/Chest";
@@ -67,13 +67,19 @@ import { getMyPublishedGame, getPublishedGame } from "@/lib/social.functions";
 import { PieceLibraryPanel } from "@/components/pieces/PieceLibraryPanel";
 import { BoardBeside } from "@/components/looks/BoardBeside";
 import { LOOKS_LINE, LooksPanel, type Audience } from "@/components/looks/LooksPanel";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { GameSoFar } from "@/components/make/GameSoFar";
+import { PartTabs, type Part } from "@/components/make/PartTabs";
 import { VariantLooks } from "@/looks/context";
 
 type Tab = "pieces" | "board" | "rules" | "looks" | "practice" | "save";
 
 /** What counts as the maker's work. The guide is written for them. */
 const snapshot = (name: string, description: string, design: Design) => JSON.stringify([name, description, design]);
+
+const PARTS: Part<Tab>[] = [
+  { id: "pieces", name: "Pieces", icon: Swords }, { id: "board", name: "Board", icon: Box }, { id: "rules", name: "Rules", icon: Flag },
+  { id: "looks", name: "Looks", icon: Wand2 }, { id: "practice", name: "Opponent", icon: Bot }, { id: "save", name: "About", icon: Pencil },
+];
 
 export const Route = createFileRoute("/sandbox")({
   validateSearch: (search: Record<string, unknown>): { edit?: string; duplicate?: string; remix?: string; open?: "work" | "blank"; tab?: string } => ({
@@ -105,7 +111,7 @@ function Sandbox() {
   // What mirroring did since its note came up. Empty: no note.
   const [mirrored, setMirrored] = useState<MirroredStep[]>([]);
   const tab = (["pieces", "board", "rules", "looks", "practice", "save"].includes(search.tab ?? "") ? search.tab : "pieces") as Tab;
-  const setTab = (tab: Tab) => void navigate({ to: "/sandbox", search: { ...search, tab }, replace: true });
+  const setTab = (tab: Tab) => void navigate({ to: "/sandbox", search: { ...search, tab }, replace: true, resetScroll: false });
   const [audience, setAudience] = useState<Audience>("everyone");
   const [saveName, setSaveName] = useState("");
   const [description, setDescription] = useState("");
@@ -424,7 +430,7 @@ function Sandbox() {
   const turnMirrorOff = () => {
     setPlacements(undoMirrored(design.placements, mirrored));
     changeMirror(false);
-    toast.message("Black no longer mirrors White. You can turn it back on under Rules.");
+    toast.message("Black no longer mirrors White. You can turn it back on under Pieces.");
   };
 
   /** Click-to-edit orchestration */
@@ -588,6 +594,7 @@ function Sandbox() {
       title="Design a game"
       back="/create"
       width="full"
+      whole
       className="pt-0"
       actions={<><MyChest /><Button onClick={startGame} disabled={!!validationError}><Play /> Play</Button></>}
     >
@@ -595,6 +602,8 @@ function Sandbox() {
           rows={design.rows}
           cols={design.cols}
           big={cutting || !!marking}
+          page={tab}
+          tabs={<PartTabs label="Parts of your game" parts={PARTS.map((x) => (x.id === "pieces" ? { ...x, n: piecesInGame.length } : x))} on={tab} onPick={(t) => { setTab(t); changeCutting(false); if (marking && t !== "rules") changeMarking(false); if (t !== "pieces") { setSelectedPiece(null); setSelectedSquare(null); } }} />}
           bar={
             <div className="flex items-center gap-2">
               <Input aria-label="Name" value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="Name it" className="h-11 min-w-0 flex-1" />
@@ -622,20 +631,19 @@ function Sandbox() {
           }
           note={
             <>
-              <QuickPieces pieces={allPieceDefs} color={paletteColor} selected={selectedPiece} onColor={changeColor} onSelect={handleSelectPiece} />
+              {tab === "pieces" && !cutting && !marking && <QuickPieces pieces={allPieceDefs} color={paletteColor} selected={selectedPiece} onColor={changeColor} onSelect={handleSelectPiece} />}
+              {/* One line that's always there, so picking a piece up moves nothing. */}
+              {tab === "pieces" && !cutting && !marking && (
+                <div role="status" className="flex h-9 items-center justify-between gap-2 text-sm leading-tight">
+                  {selectedSquare ? <><span className="min-w-0 flex-1">Pick a piece for that square</span><button type="button" className="act h-9 min-h-9 underline underline-offset-4" onClick={clearSelectedSquare}>Empty it</button><button type="button" className="act h-9 min-h-9" onClick={() => setSelectedSquare(null)}>Cancel</button></>
+                    : selectedPiece ? <><span className="min-w-0 flex-1">{selectedPiece === "erase" ? "Tap every square to clear." : `Tap every square for a ${paletteColor === "w" ? "white" : "black"} ${registry[selectedPiece]?.name ?? "piece"}.`}</span><button type="button" className="act h-9 min-h-9 font-semibold text-foreground underline underline-offset-4" onClick={() => setSelectedPiece(null)}>Done</button></>
+                    : <span className={validationError ? "text-destructive" : "text-muted-foreground"}>{validationError ?? "Pick a piece, then tap squares to place it."}</span>}
+                </div>
+              )}
               {resumed && (
                 <div role="status" className="flex items-center justify-between gap-2 text-sm">
                   <span className="text-muted-foreground">You left this one without saving it.</span>
                   <Button size="sm" variant="ghost" className="min-h-11" onClick={() => void startFresh()}>Start fresh</Button>
-                </div>
-              )}
-              {selectedSquare && (
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="text-muted-foreground">
-                    Pick a piece, or
-                  </span>
-                  <Button size="sm" variant="outline" onClick={clearSelectedSquare}>Clear square</Button>
-                  <Button size="sm" variant="ghost" onClick={() => setSelectedSquare(null)}>Cancel</Button>
                 </div>
               )}
               {cutting && (
@@ -650,14 +658,7 @@ function Sandbox() {
                   <Button className="min-h-11" onClick={() => changeMarking(false)}>Done</Button>
                 </div>
               )}
-              {selectedPiece && !selectedSquare && (
-                <div role="status" className="flex items-center justify-between gap-2 text-sm">
-                  <span>{selectedPiece === "erase" ? "Tap every square to clear." : `Tap every square for a ${paletteColor === "w" ? "white" : "black"} ${registry[selectedPiece]?.name ?? "piece"}.`}</span>
-                  <Button className="min-h-11" onClick={() => setSelectedPiece(null)}>Done</Button>
-                </div>
-              )}
-
-              {validationError && !cutting && !marking && (
+              {validationError && !cutting && !marking && tab !== "pieces" && (
                 <div className="text-xs text-destructive flex items-center gap-1">
                   <Sparkles className="h-3 w-3" /> {validationError}
                 </div>
@@ -667,16 +668,19 @@ function Sandbox() {
         >
           <>
           <div className="mb-3"><MirrorNote steps={mirrored} onTurnOff={turnMirrorOff} onKeep={() => changeMirror(true)} /></div>
-          <Tabs value={tab} onValueChange={(v) => { setTab(v as Tab); changeCutting(false); }}>
-            <TabsList>
-              <TabsTrigger value="pieces">Pieces</TabsTrigger>
-              <TabsTrigger value="board">Board</TabsTrigger>
-              <TabsTrigger value="rules">Rules</TabsTrigger>
-              <TabsTrigger value="looks">Looks</TabsTrigger>
-              <TabsTrigger value="practice">More</TabsTrigger>
-              <TabsTrigger value="save">Save</TabsTrigger>
-            </TabsList>
-            <TabsContent value="pieces" className="mt-4 space-y-3">
+            {tab === "pieces" && <div role="tabpanel" aria-label="pieces" className="space-y-3">
+              {justMade && selectedPiece === justMade
+                ? <p role="status" className="text-sm font-semibold">Your {registry[justMade]?.name ?? "piece"} is ready. Tap a square to put it on the board.</p>
+                : null}
+              <div className="w-full flex min-h-11 items-center justify-between text-sm">
+                <span className="text-muted-foreground">
+                  {sizeInWords(design)}, {pieceCount(design)} pieces
+                </span>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <Checkbox checked={mirror} onCheckedChange={(v) => changeMirror(v === true)} />
+                  Black mirrors White
+                </label>
+              </div>
                 <aside className="space-y-3">
                   <PiecePalette
                     pieces={allPieceDefs}
@@ -727,14 +731,22 @@ function Sandbox() {
                     }}
                   />
                   <div className="prism-panel space-y-2 rounded-xl border p-3">
-                    <h3 className="title-card">Our special pieces</h3>
+                    <h3 className="title-card">Pawn swap</h3>
                     <p className="text-xs text-muted-foreground">
-                      {list(BUILTIN_CUSTOM_IDS.map((id) => PIECE_LIBRARY[id].name), "and")}.
+                      Turn every pawn on the board into a Shapeshifter Pawn, or back.
                     </p>
+                    <div className="flex flex-col gap-1.5">
+                      <Button size="sm" variant="outline" onClick={() => swapPawns("P", "S")}>
+                        Pawns to Shapeshifters
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => swapPawns("S", "P")}>
+                        Shapeshifters to pawns
+                      </Button>
+                    </div>
                   </div>
                 </aside>
-            </TabsContent>
-            <TabsContent value="board" className="mt-4 space-y-3">
+            </div>}
+            {tab === "board" && <div role="tabpanel" aria-label="board" className="space-y-3">
                   <BoardSizePicker
                     rows={design.rows}
                     cols={design.cols}
@@ -752,45 +764,19 @@ function Sandbox() {
                     onDeleteUserPreset={removeUserPreset}
                   />
 
-            </TabsContent>
-            <TabsContent value="rules" className="mt-4 space-y-3">
-              {justMade && selectedPiece === justMade
-                ? <p role="status" className="text-sm font-semibold">Your {registry[justMade]?.name ?? "piece"} is ready. Tap a square to put it on the board.</p>
-                : <p className="text-sm">Choose the board, the rules, the pieces and where they start.</p>}
-              <div className="w-full flex min-h-11 items-center justify-between text-sm">
-                <span className="text-muted-foreground">
-                  {sizeInWords(design)}, {pieceCount(design)} pieces
-                </span>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <Checkbox checked={mirror} onCheckedChange={(v) => changeMirror(v === true)} />
-                  Black mirrors White
-                </label>
-              </div>
+            </div>}
+            {tab === "rules" && <div role="tabpanel" aria-label="rules" className="space-y-3">
               <div className="space-y-3">
                 <aside className="space-y-3">
                   <div className="prism-panel space-y-3 rounded-lg border p-3">
                     <h3 className="title-card">How it's played</h3>
                     <GameRules design={design} onDesign={setDesign} mirror={mirror} marking={{ on: !!marking, whose: marking?.whose, sides: true, set: changeMarking }} />
                   </div>
-                  <div className="prism-panel space-y-2 rounded-xl border p-3">
-                    <h3 className="title-card">Pawn swap</h3>
-                    <p className="text-xs text-muted-foreground">
-                      Turn every pawn on the board into a Shapeshifter Pawn, or back.
-                    </p>
-                    <div className="flex flex-col gap-1.5">
-                      <Button size="sm" variant="outline" onClick={() => swapPawns("P", "S")}>
-                        Pawns to Shapeshifters
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => swapPawns("S", "P")}>
-                        Shapeshifters to pawns
-                      </Button>
-                    </div>
-                  </div>
                 </aside>
 
               </div>
-            </TabsContent>
-            <TabsContent value="looks" className="mt-4 space-y-5">
+            </div>}
+            {tab === "looks" && <div role="tabpanel" aria-label="looks" className="space-y-5">
               <p className="text-sm">{LOOKS_LINE}</p>
               <LooksPanel
                 art={design.art}
@@ -801,8 +787,8 @@ function Sandbox() {
                   pieces: piecesInGame,
                 }}
               />
-            </TabsContent>
-            <TabsContent value="practice" className="mt-4">
+            </div>}
+            {tab === "practice" && <div role="tabpanel" aria-label="practice" className="mt-4">
               <PracticePanel
                 id={draftId(design)}
                 design={design}
@@ -810,8 +796,8 @@ function Sandbox() {
                 shipTo={publishedGameId ? { gameId: publishedGameId, name: saveName.trim() || "this game" } : null}
                 shipsOnShare={!publishedGameId}
               />
-            </TabsContent>
-            <TabsContent value="save" className="space-y-4">
+            </div>}
+            {tab === "save" && <div role="tabpanel" aria-label="save" className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="game-name">Name</Label>
                 <Input id="game-name" value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="What's it called?" />
@@ -843,8 +829,8 @@ function Sandbox() {
                   <Share2 /> {publishing ? "One moment…" : publishedGameId ? "Update the shared game" : "Share with everyone"}
                 </Button>
               </div>
-            </TabsContent>
-          </Tabs>
+            </div>}
+          {tab !== "practice" && <div className="mt-4"><GameSoFar design={design} onOpen={setTab} /></div>}
           </>
         </BoardBeside>
         <ShareGame

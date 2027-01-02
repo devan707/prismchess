@@ -148,6 +148,17 @@ function emitFromSpec(
         }
         continue;
       }
+      if (d.hop === "through") {
+        // Its own side never stops it. Anything else does, as for a plain line.
+        for (; inB(r, c) && steps < max; r += d.dr, c += d.dc, steps++) {
+          const t = board[r][c], here = !d.exact || steps + 1 === max;
+          if (isOpen(t, piece.color, registry)) continue;
+          if (t && isFriendly(t, piece.color) && !isFixture(t, registry) && !isImmobileBarricade(t, registry)) continue;
+          if (here && accept({ r, c }, t)) out.push({ r, c });
+          if (t) break;
+        }
+        continue;
+      }
       if (d.hop) {
         // Up to the first piece, which it goes over, and then the squares behind that.
         while (inB(r, c) && steps < max && (!board[r][c] || isOpen(board[r][c], piece.color, registry))) { r += d.dr; c += d.dc; steps++; }
@@ -496,6 +507,18 @@ function firesFrom(state: GameState, from: Square, p: Power, i: number): Move[] 
     const cracks = hasBreaking(registry) ? armored(to, more) : [];
     out.push({ from, to, piece, captured: cracks[0] && same(cracks[0].square, to) ? null : captured, kind, ability: i, ...(blown.length ? { blown } : {}), ...(cracks.length ? { cracks } : {}) });
   };
+  if (p.hits === "ring") {
+    const body = bodyAt(board, from), all: Square[] = [], own: Square[] = [];
+    board.forEach((row, r) => row.forEach((t, c) => {
+      const sq = { r, c };
+      if (!t || body.some((q) => same(q, sq)) || !body.some((q) => Math.max(Math.abs(q.r - r), Math.abs(q.c - c)) <= (p.max ?? 1))) return;
+      if (hit(sq) === 1) all.push(sq);
+      else if (p.whose === "both" && t.color === piece.color && !t.shield && !isFixture(t, registry) && !registry[t.id]?.royal) own.push(sq);
+    }));
+    // The same whichever enemy is tapped.
+    for (const to of all) add(to, [...all, ...own]);
+    return out;
+  }
   if (p.dir === "any") {
     board.forEach((row, r) => row.forEach((t, c) => {
       const to = { r, c };
@@ -530,8 +553,11 @@ function firesFrom(state: GameState, from: Square, p: Power, i: number): Move[] 
   return out;
 }
 const splash = (at: Square, hit: (sq: Square) => number) => [...STRAIGHT, ...SLANTED].map((o) => plus(at, o)).filter((sq) => hit(sq) === 1);
-/** Pseudo-legal moves for the piece at `from`. */
-export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
+/** The ways a turn can start with, or for an extra move only those it names. */
+const openWays = (options: MoveOption[] | undefined, only?: string[]): MoveOption[] =>
+  (options ?? []).filter((o) => (only ? !!o.id && only.includes(o.id) : !o.later));
+/** Pseudo-legal moves for the piece at `from`. With `only`, just by the ways to move with those ids. */
+export function pseudoMovesFrom(state: GameState, from: Square, only?: string[]): Move[] {
   const board = state.board;
   const piece = board[from.r][from.c];
   if (!piece) return [];
@@ -1104,7 +1130,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
 
 
 
-  if (piece.part) return bigMovesFrom(state, from, piece, def);
+  if (piece.part) return bigMovesFrom(state, from, piece, def, only);
 
   const promos = turnsInto(def, state.registry), follows = facesOf(def)?.how === "moved";
   const push = (to: Square, captured: Piece | null, more: Partial<Move> = {}) => {
@@ -1187,7 +1213,8 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
     }
   };
   if (def.options && def.options.length > 0) {
-    goWays(def.options, untouched(state, from));
+    goWays(openWays(def.options, only), untouched(state, from));
+    if (only) return moves;
   } else if (def.movement || def.capture) {
     const moveSpec = turnedToFace(def.movement ?? {}, def, piece);
     const captureSpec = def.capture ? turnedToFace(def.capture, def, piece) : moveSpec;
@@ -1246,7 +1273,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
 
 /** The same for a piece on more than one square: see big.ts. Whichever of its squares is tapped, it's the same
  *  moves, and `to` is where that square goes. */
-function bigMovesFrom(state: GameState, from: Square, piece: Piece, def: PieceDef): Move[] {
+function bigMovesFrom(state: GameState, from: Square, piece: Piece, def: PieceDef, only?: string[]): Move[] {
   const { board, registry } = state, { color } = piece, moves: Move[] = [];
   const size = sizeOf(def)!, way = wayOf(piece, def), body = bodyAt(board, from), [first] = body, shape = piece.part! >> 2, at = body.findIndex((q) => same(q, from));
   const train = isTrain(def), follows = facesOf(def)?.how === "moved", seen = new Set<string>();
@@ -1284,7 +1311,8 @@ function bigMovesFrom(state: GameState, from: Square, piece: Piece, def: PieceDe
       stops: (r, c) => haltsRun(state, { r, c }, from, piece),
     });
   };
-  goWays(def.options ?? [], untouched(state, from));
+  goWays(openWays(def.options, only), untouched(state, from));
+  if (only) return moves;
   for (const { p, i } of dashesOf(def)) if (rested(piece, i)) goWays(p.options!, false, { ability: i, rest: restAfter(p, waitAt(piece, i)) });
   addShots(state, from, piece, def, moves);
   return moves;
@@ -2614,7 +2642,7 @@ function usesFrom(state: GameState, from: Square, i: number): Move[] {
   const turn = piece.color, def = registry[piece.id], power = abilitiesOf(def)[i];
   if (!power) return [];
   if (power.does === "again")
-    return pastArmor(state, pseudoMovesFrom(state, from).filter(goes)).filter((m) => (m.captured ? !registry[m.captured.id]?.royal && !m.took?.some((x) => registry[x.piece.id]?.royal) && (!power.only || m.captured.color !== turn) : !power.only));
+    return pastArmor(state, pseudoMovesFrom(state, from, power.use).filter(goes)).filter((m) => (m.captured ? !registry[m.captured.id]?.royal && !m.took?.some((x) => registry[x.piece.id]?.royal) && (!power.only || m.captured.color !== turn) : !power.only));
   if (!isAction(power)) return [];
   const { does } = power;
   const { kind, brings, on, self } = POWERS[does];

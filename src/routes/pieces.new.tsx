@@ -109,6 +109,7 @@ function NewPiece() {
       title={!template ? "New piece" : `${isRemix ? "Remix" : "Copy"} ${sourceName}`}
       back="/create"
       width="wide"
+      whole
       actions={<div id={MAKER_BAR} />}
       intro={template && "Saved as your own new piece. The original stays as it is."}
     >

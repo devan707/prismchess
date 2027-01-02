@@ -1,5 +1,11 @@
 # Roadmap
 
+## Both makers: the front door and the whole picture (January 2)
+- [x] Piece maker opens as one visible outline (moves, attacks, abilities, size, look, animations); starting pieces are shortcuts, not a gate
+- [x] Jumping over only your own pieces while sliding (the bishop idea)
+- [x] Devan's three ideas and a few more built from the first tap on a phone
+- [x] Variant maker gets the same: the whole game visible at a glance, every part one tap away
+
 ## Creation tools: moves and steps
 - [x] Repeatable creation benchmarks and complete ability checklist
 - [x] Shared board zoom, view size and reachable piece controls

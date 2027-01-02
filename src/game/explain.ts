@@ -103,6 +103,7 @@ function sentence(w: Way, fixed: boolean): string {
     how = w.hop === "take" ? `jumps over an enemy ${to} and takes it, landing right behind it${w.far === "unlimited" || (w.far === 2 && !w.exact) ? "" : within}`
       : w.hop === "behind" ? `goes ${to} up to ${whom} and lands right behind it${w.far === "unlimited" || (w.far === 2 && !w.exact) ? "" : within}`
       : w.hop === "run" ? `goes ${w.far === "unlimited" ? "any distance" : `${w.exact ? "exactly" : "up to"} ${count(w.far as number)}`} ${to}, taking every enemy in its way`
+      : w.hop === "through" ? `goes ${w.far === "unlimited" ? "any distance" : `${w.exact ? "exactly" : "up to"} ${count(w.far as number)}`} ${to}, jumping over its own side's pieces`
       : w.hop === "past" ? `goes ${to} to any square past ${whom} on its way${within}`
       : w.each ? `goes ${w.far === "unlimited" ? "any distance" : `up to ${count(w.far as number)}`} ${to}, over anything in between`
       : w.over ? `hops exactly ${squaresAway(w.jumps!)} ${to}, only when there's a piece to hop over`
@@ -289,6 +290,7 @@ const reachOf = (p: Power) =>
     : REACHES[p.reach].words;
 function fireLines(p: Power): string[] {
   const { max } = p;
+  if (p.hits === "ring") return [`${whenOf(p)} it can burst and take every ${p.whose === "both" ? "piece" : "enemy"} ${max === 1 ? "right around it" : `within ${count(max!)} all around it`}${p.whose === "both" ? ", your own too" : ""}. It stays where it is, unharmed. Kings are safe from that, and there has to be an enemy in reach.`];
   const far = p.dir === "any" ? "anywhere on the board" : farAway(p.min, max);
   const where = [far, wayWords(p.dir)].filter(Boolean).join(" ");
   const what = p.hits === "line" ? "every enemy in the line at once" : p.hits === "blast" ? "an enemy and the enemies right beside it" : "an enemy";
@@ -305,7 +307,7 @@ const aroundWords = (dir?: string) => AROUND[dir ?? "orth"] ?? `next to it, ${wa
 /** What one ability does. `fixed` is for a piece that goes the same way on the board for both sides. */
 export function abilityInWords(p: Power, fixed = false): string[] {
   const text=bareAbilityInWords(p,fixed);
-  const extra=[...(p.moveIds?[`This applies only to ${list(p.moveIds.map(id=>"move "+id.replace(/^move-/,"")))}.`]:[]),...(p.order?[`Extra action ${p.order}${p.count&&p.count>1?`, ${p.count} times`:""}${p.must?", required before the turn ends":"; optional"}.`]:[])];
+  const extra=[...(p.moveIds?[`This applies only to ${list(p.moveIds.map(id=>"move "+id.replace(/^move-/,"")))}.`]:[]),...(p.use?[`That extra move is ${list(p.use.map(id=>"move "+id.replace(/^move-/,"")))}.`]:[]),...(p.order?[`Extra action ${p.order}${p.count&&p.count>1?`, ${p.count} times`:""}${p.must?", required before the turn ends":"; optional"}.`]:[])];
   return [...text,...extra];
 }
 function bareAbilityInWords(p: Power, fixed = false): string[] {
@@ -383,7 +385,8 @@ function structureInWords(def: PieceDef): string[] {
 }
 
 function waysOf(def: PieceDef): Way[] | null {
-  if (def.options?.length) return waysOfOptions(isTrain(def) ? straightOnly(def.options) : def.options, !def.facesForward);
+  const first = def.options?.filter((o) => !o.later);
+  if (first?.length) return waysOfOptions(isTrain(def) ? straightOnly(first) : first, !def.facesForward);
   if (def.movement && def.capture) {
     const [go, take] = [waysOfSpec(def.movement, "move-only"), waysOfSpec(def.capture, "capture-only")];
     return go && take ? [...go, ...take] : null;
@@ -438,7 +441,7 @@ export function inShort(def: PieceDef): string {
     const to = w.dirs && towards(w.dirs, !def.facesForward);
     const how = w.bent ? (isKnight(w) ? "jumps in an L" : "jumps in a long L")
       : !to ? (w.words?.startsWith("goes") ? "goes along a path" : "jumps along a path")
-      : w.hop ? (w.hop === "take" ? `jumps over an enemy ${to} to take it` : w.hop === "run" ? `runs over enemies ${to}` : `hops over a piece ${to}`)
+      : w.hop ? (w.hop === "take" ? `jumps over an enemy ${to} to take it` : w.hop === "through" ? `${w.far === "unlimited" ? "any distance" : `up to ${count(w.far as number)}`} ${to}` : w.hop === "run" ? `runs over enemies ${to}` : `hops over a piece ${to}`)
       : w.jumps ? `${w.over ? "hops" : "jumps"} ${squaresAway(w.jumps)} ${to}`
       : w.far === "unlimited" ? `any distance ${to}`
       : `${w.far === 1 ? "" : w.exact ? "exactly " : "up to "}${count(w.far as number)} ${to}`;
@@ -464,6 +467,11 @@ export function movesInWords(def: PieceDef | undefined): string[] | null {
     return shots && [...PIECE_LINES.P, ...shots];
   }
   if (def.special) return null;
+  const later = def.options?.filter((o) => o.later) ?? [];
+  if (later.length) {
+    const lines = movesInWords({ ...def, options: def.options!.filter((o) => !o.later) });
+    return lines && [...lines, ...later.map((o) => `As its extra move only: ${pathInWords(o).replace(/^It /, "it ")}`)];
+  }
   const ways = waysOf(def);
   const shots = shooting(def);
   const gifts = giftsInWords(def), rests = dashesOf(def).map(({ p }) => waysOfOptions(p.options!, !def.facesForward));

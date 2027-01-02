@@ -50,6 +50,7 @@ export const powerReach = (p: Action) =>
 const WAYS: Record<string, number> = { fwd: 0.3, back: 0.2, side: 0.4, fdiag: 0.45, bdiag: 0.35, orth: 0.65, diag: 0.65, all: 0.9, any: 1 };
 /** The same for an attack: the ways it goes, how far, and how much it hits. */
 function fireReach(p: Power): number {
+  if (p.hits === "ring") return [0.45, 0.8, 1.1][(p.max ?? 1) - 1] ?? 1.2;
   const far = Math.min(8, p.max ?? 8), from = p.min ?? 1;
   const ways = WAYS[p.dir ?? "orth"] ?? Math.min(0.9, (p.dir!.split(",").length) * 0.18);
   const line = p.dir === "any" ? 1 : Math.min(1, 0.35 + 0.1 * (far - from + 1));
@@ -190,7 +191,7 @@ function waysWorth(options: MoveOption[]): number {
     const over = !!(s.each && s.jumps), most = over ? 1.6 : s.jumps || opt.steps.length > 1 ? 9 : 1.1;
     let optScore = dirCount * (s.distance === "unlimited" ? (over ? 1.6 : 1.1) : Math.min(most, 0.35 * distScore));
     if (exact && (s.distance as number) > 3) optScore *= Math.max(0.3, 1.36 - 0.12 * (s.distance as number));
-    if (s.hop && !s.jumps) optScore *= { behind: 0.25, past: 0.45, take: 0.3, run: 1.2 }[s.hop];
+    if (s.hop && !s.jumps) optScore *= { behind: 0.25, past: 0.45, take: 0.3, run: 1.2, through: 1.15 }[s.hop];
     // A path that pieces can block, or one that ends anywhere on a line, is worth the squares it reaches.
     if (opt.steps.length > 1 && opt.steps.some((x) => !x.jumps || x.each || x.distance === "unlimited" || (x.direction.kind === "relative" && x.direction.rel.includes("half")) || (x.distance as number) > 3))
       optScore = (compileOption(opt).spec.leaps ?? []).reduce((sum, q) => { const n = Math.max(Math.abs(q.dr), Math.abs(q.dc)); return sum + (n > 7 ? 0 : (0.35 * (q.via ? 0.8 : 1)) / Math.max(1, n - 1)); }, 0);
@@ -199,6 +200,7 @@ function waysWorth(options: MoveOption[]): number {
     if (opt.kind === "capture-only") optScore *= 0.5;
     if (opt.kind === "move-only") optScore *= 0.85;
     if (opt.condition === "from-starting-square") optScore *= 0.25;
+    if (opt.later) optScore *= 0.3;
     est += optScore;
   }
   return est;

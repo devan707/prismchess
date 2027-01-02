@@ -9,7 +9,7 @@ import { ShareGame } from "@/components/designer/ShareGame";
 import { noteShared } from "@/game/library";
 import { noteAnswer, shareNext } from "@/lib/share-ask";
 import { GONE_LINE, SHARED_COPY_GONE, useKeepGame } from "@/components/designer/useKeepGame";
-import { Hammer, Play, RotateCcw, Save, Share2 } from "@/components/icons";
+import { Box, Flag, Hammer, Play, RotateCcw, Save, Share2, Swords, Wand2 } from "@/components/icons";
 import { BoardBeside } from "@/components/looks/BoardBeside";
 import { CaptureStylePicker } from "@/components/fx/CaptureStylePicker";
 import { exitName } from "@/fx/catalog";
@@ -17,6 +17,8 @@ import { tidyArt } from "@/components/looks/LooksPanel";
 import { BoardPicker, SetPicker } from "@/components/looks/SetPicker";
 import { useGameWizard } from "@/components/make/GameWizard";
 import { Fold } from "@/components/make/Fold";
+import { GameSoFar } from "@/components/make/GameSoFar";
+import { PartTabs, type Part } from "@/components/make/PartTabs";
 import { GameRules } from "@/components/make/GameRules";
 import { PieceSheet } from "@/components/make/PieceSheet";
 import { useLookDrawings } from "@/components/make/useLookDrawings";
@@ -57,6 +59,11 @@ import { saveWork } from "@/lib/sandbox-work";
 import { DEFAULT_SET, findBoard, findSet } from "@/looks/catalog";
 import { useLooks, VariantLooks } from "@/looks/context";
 import type { PieceLook, VariantArt } from "@/looks/types";
+
+type MakePart = "pieces" | "board" | "rules" | "looks" | "keep";
+const PARTS: Part<MakePart>[] = [
+  { id: "pieces", name: "Pieces", icon: Swords }, { id: "board", name: "Board", icon: Box }, { id: "rules", name: "Rules", icon: Flag }, { id: "looks", name: "Looks", icon: Wand2 }, { id: "keep", name: "Save", icon: Save },
+];
 
 export const Route = createFileRoute("/make")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -123,6 +130,8 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
   const [marking, setMarking] = useState(false);
   const [busy, setBusy] = useState(false);
   const keep = useKeepGame();
+
+  const [part, setPart] = useState<MakePart>("pieces");
 
   const { design } = draft;
   const registry = useMemo(() => buildRegistry(design.customPieces), [design.customPieces]);
@@ -197,7 +206,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
   // A visitor sees all of the game he made, and any tap on it asks for an account.
   const locked = wizard.guest === true && !!draft.wizard && isOwn(template.id);
   const stop = (e: MouseEvent) => {
-    const at = locked && (e.target as Element).closest?.("button, a, input, textarea, label, [data-then]");
+    const at = locked && !(e.target as Element).closest?.("[data-free]") && (e.target as Element).closest?.("button, a, input, textarea, label, [data-then]");
     if (!at) return;
     e.preventDefault();
     e.stopPropagation();
@@ -309,7 +318,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
   const fullEditor = async () => {
     if (!(await mayReplaceWork())) return;
     saveWork({ name: draft.name, description: about, design, guide: draft.guide, savedId: draft.savedId, publishedId: draft.sharedId, make: template.id });
-    navigate({ to: "/sandbox", search: { open: "work" } });
+    navigate({ to: "/sandbox", search: { open: "work", tab: "board" } });
   };
   const startOver = async () => {
     if (!(await ask({ title: "Start over?", line: "Your changes on this page go away. Games you saved or shared stay.", yes: "Start over", danger: true }))) return;
@@ -324,11 +333,13 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
   const tellHim = <div data-then="tell"><WizardLine onWish={(t) => void tell(t)} busy={wizard.busy} price={draft.said?.fix ? FIX_FREE : wizard.price(false)} asking={!!draft.asks?.length} fixing={!!draft.said?.fix} /></div>;
   return (
     <VariantLooks art={design.art} asMade>
-      <AppShell title={isOwn(template.id) ? "Your game" : template.name} back="/create" width="full" className="pt-0" actions={<MyChest />}>
+      <AppShell title={isOwn(template.id) ? "Your game" : template.name} back="/create" width="full" whole className="pt-0" actions={<><MyChest /><Button data-then="play" onClick={play} disabled={!!problem}><Play aria-hidden /> Play</Button></>}>
         <div className="contents" onMouseDownCapture={stop} onClickCapture={stop}>
         <BoardBeside
           rows={design.rows}
           cols={design.cols}
+          page={part}
+          tabs={<PartTabs label="Parts of your game" parts={PARTS.map((x) => (x.id === "pieces" ? { ...x, n: slots.length } : x))} on={part} onPick={(t) => { setPart(t); if (t !== "rules") setMarking(false); }} />}
           bar={
             <Input aria-label="Name of your game" value={draft.name} maxLength={80} onChange={(e) => { change({ name: e.target.value }); setBefore(null); }} placeholder="Name your game" className="h-11" />
           }
@@ -349,7 +360,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
             </div>
           ) : problem ? <p className="text-center text-xs text-destructive">{problem}</p> : undefined}
         >
-          <div ref={top} inert={wizard.busy || undefined} className="scroll-mt-[55svh] space-y-6 beside:scroll-mt-20">
+          <div ref={top} inert={wizard.busy || undefined} className="scroll-mt-[65svh] space-y-5 beside:scroll-mt-20">
             {(draft.said || wizard.busy || draft.wizard) && (
               <section className="space-y-3">
                 {wizard.busy ? <p role="status" className="px-1 text-sm text-muted-foreground">The Wizard is changing it. This can take half a minute.</p>
@@ -358,7 +369,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
               </section>
             )}
 
-            <section className="space-y-2">
+            {part === "pieces" && <section className="space-y-2">
               <div>
                 <h2 className="title-section">Tap a piece to change it</h2>
                 <p className="px-1 text-sm text-muted-foreground">Its look, your own picture, or how it moves.</p>
@@ -367,39 +378,40 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
                 {slots.map((s) => <PieceTile key={s.id} slot={s} changed={s.was.length > 0 || !!design.art?.looks?.[s.id]} onClick={() => setOpen(s.id)} />)}
               </div>
               {noCastling && <p className="px-1 text-sm text-muted-foreground">No castling in this one. It needs the normal King and Rook.</p>}
-            </section>
+            </section>}
+            {part === "board" && (
+              <section className="space-y-3">
+                <h2 className="title-section">The board and where pieces stand</h2>
+                <p className="px-1 text-sm text-muted-foreground">Change its size, cut squares out, and add, move or take away single pieces. Everything you changed so far comes along.</p>
+                <Button className="h-12 w-full" onClick={() => void fullEditor()}><Hammer /> Open the board editor</Button>
+              </section>
+            )}
 
-            <section className="space-y-2">
-              <h2 className="title-section">How it's played</h2>
-              <GameRules design={design} onDesign={setDesign} marking={{ on: marking, set: setMarking }} />
-            </section>
-
-            <Looks art={design.art ?? {}} onArt={setArt} />
-
+            {part === "rules" && (
+              <section className="space-y-2">
+                <h2 className="title-section">How it's played</h2>
+                <GameRules design={design} onDesign={setDesign} marking={{ on: marking, set: setMarking }} />
+              </section>
+            )}
+            {part === "looks" && <Looks art={design.art ?? {}} onArt={setArt} />}
+            {part === "keep" && (
+              <section className="space-y-2">
+                <h2 className="title-section">Keep it</h2>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button variant="outline" data-then="save" onClick={() => void save()} disabled={!!problem}><Save /> Save</Button>
+                  <Button variant="outline" data-then="share" onClick={() => void askShare()} disabled={!!problem}><Share2 /> {draft.sharedId ? "Update" : "Share"}</Button>
+                </div>
+                <p className="px-1 text-sm text-muted-foreground">Save keeps it on this device. Share puts it in the feed on Home for everyone.</p>
+                <Button variant="ghost" onClick={() => void startOver()}><RotateCcw /> Start over</Button>
+              </section>
+            )}
             {!draft.wizard && (
               <section className="space-y-2">
                 <h2 className="title-section">Or tell the Wizard</h2>
                 {tellHim}
               </section>
             )}
-
-            <section className="space-y-2">
-              <h2 className="title-section">Keep it</h2>
-              <div className="grid grid-cols-2 gap-2">
-                <Button variant="outline" data-then="save" onClick={() => void save()} disabled={!!problem}><Save /> Save</Button>
-                <Button variant="outline" data-then="share" onClick={() => void askShare()} disabled={!!problem}><Share2 /> {draft.sharedId ? "Update" : "Share"}</Button>
-                <Button variant="ghost" onClick={() => void fullEditor()}><Hammer /> Full editor</Button>
-                <Button variant="ghost" onClick={() => void startOver()}><RotateCcw /> Start over</Button>
-              </div>
-              <p className="px-1 text-sm text-muted-foreground">
-                Save keeps it on this device. Share puts it in the feed on Home for everyone. The full editor changes single squares and the size of the board.
-              </p>
-            </section>
-
-            {/* While he asks something, it doesn't stand in front of the answers. */}
-            <div className={draft.asks?.length ? "lg:sticky lg:bottom-4 lg:z-20" : "sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 lg:bottom-4"}>
-              <Button data-then="play" onClick={play} disabled={!!problem} className="h-14 w-full text-base font-bold [&_svg]:size-5"><Play aria-hidden /> Play it</Button>
-            </div>
+            <GameSoFar design={design} onOpen={setPart} />
           </div>
         </BoardBeside>
         </div>

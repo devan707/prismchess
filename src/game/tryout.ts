@@ -31,7 +31,7 @@ export function roomFor(def: PieceDef): number {
 const movesOnly = (def: PieceDef): PieceDef => ({ ...def, abilities: abilitiesOf(def).filter((p) => p.does === "dash"), power: undefined, rangedCapture: undefined, promotes: undefined });
 /** Where it starts from: the usual square, or one it can go somewhere from. */
 export function startOf(def: PieceDef): Square {
-  const size = roomFor(def), ways = everyWay(def).filter((o) => o.steps.every((s) => !s.hop && !s.over));
+  const size = roomFor(def), ways = everyWay(def).filter((o) => !o.later && o.steps.every((s) => (!s.hop || s.hop === "through") && !s.over));
   if (!ways.length || def.immobile) return ME;
   const all = [ME, ...Array.from({ length: size * size }, (_, i) => ({ r: Math.floor(i / size), c: i % size })).filter((q) => q.r > 0 && q.r < size - 1 && q.c > 0 && q.c < size - 1), ...Array.from({ length: size }, (_, c) => ({ r: size - 1, c }))];
   const only = { ...movesOnly(def), options: ways, abilities: undefined };
@@ -118,6 +118,8 @@ export function tryState(def: PieceDef): GameState {
   if (everyWay(def).some((o) => o.steps.some((s) => s.hop || s.over))) put.push(["P", "b", 2, 3], ["P", "w", 2, 4], ["P", "b", 2, 2]);
   const foe = list.find((p) => (p.does === "take" || p.does === "freeze" || p.does === "turn") && (p.pieces?.length || p.reach === "next"));
   if (foe) put.push([foe.pieces?.[0] ?? "B", "b", 2, 4]);
+  // A burst wants somebody close by, and the move before it lands among them too.
+  if (list.some((p) => p.hits === "ring")) put.push(["N", "b", 2, 4], ["B", "b", 3, 4]);
   const back = has("return");
   const state = start(def, put);
   return !back ? state : back.whose || back.fell ? { ...state, ...fallen(back, named(back, me, "Q"), ME, put) }
@@ -162,9 +164,11 @@ function oneSentence(def: PieceDef, lines: Line[], open: number | null): Scene {
   };
   if (!l || isWay(l) || l.k === "body" || l.k === "stand" || l.k === "fall") {
     // Only the moves: a way to move that's open is shown by itself.
-    const only = movesOnly(l && isWay(l) ? { ...def, abilities: undefined, ...build([l], false) } : def);
+    const only = movesOnly(l && isWay(l) ? { ...def, abilities: undefined, ...build([l.v.when === "then" ? { ...l, v: { ...l.v, when: "any" } } : l], false) } : def);
     const from = startOf(only), show = (put: Put[]): Scene => { const state = start(only, put); return { state, from, marks: marksFrom(state, from), lit: [] }; };
     const scene = show(near(from, ME) ? basic : [[me, "w", from.r, from.c], ...show([[me, "w", from.r, from.c]]).marks.slice(0, 1).map((m): Put => ["P", "b", m.square.r, m.square.c])]), hop = everyWay(only).flatMap((o) => o.steps).find((s) => s.hop || s.over);
+    // A friend in its way shows that it goes on past it.
+    if (hop?.hop === "through") return show([...basic.filter(([, , r, c]) => !(r === 2 && c === 1)), ["P", "w", 2, 2], ["P", "w", 2, 3], ["P", "w", 2, 4], ["P", "w", 1, 4]]);
     if (!hop && scene.marks.length) return scene;
     // It needs something to jump over, so there's a piece in its way. Whose and where shows the most is the one.
     const at = [1, ...(hop?.exact || hop?.over ? [Number(hop.distance) - 1] : [])], room = scene.state.rows;
@@ -195,6 +199,7 @@ function oneSentence(def: PieceDef, lines: Line[], open: number | null): Scene {
         const s = played([[me, "w", 3, 3], ["R", "b", 5, 3], ["P", "b", 2, 2], ["N", "b", 4, 4], ["P", "b", 2, 6]], { r: 5, c: 3 }, (m) => near(m.to, { r: 3, c: 3 }), "b");
         return s ? { ...s, lit: [{ r: 3, c: 3 }, ...(l.v.hit === "taker" ? [] : [{ r: 2, c: 2 }, { r: 4, c: 4 }])] } : moving();
       }
+      if (p?.hits === "ring") return using([...basic, ["N", "b", 2, 4], ["P", "b", 2, 3], ["R", "b", 1, 5]]);
       if (!p || isSteady({ ...p, when: undefined })) {
         const state = start({ ...now, options: [] }, basic);
         return { state, from: ME, marks: marksFrom(state, ME), lit: [] };

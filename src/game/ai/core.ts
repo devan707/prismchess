@@ -21,6 +21,7 @@ import {
   hasSides,
   sharesLife,
   swapsKing,
+  everyWay,
 } from "../powers";
 import { aheadBy, aroundWay, facesOf, homeWay, sideOf, SIDES, specFacing, turnsTo, wayBy, wayOf, WAYS, type Faces } from "../facing";
 import { canBeHeld, oneFurther, turnsInto } from "../moves";
@@ -641,7 +642,7 @@ export class Rules {
     if (team && !t.shares) t.team = { mirror: team.does === "mirror", all: !!team.all, near: !!team.near, ok: this.teammates(t, team) };
     t.boosts = list.filter((p) => p.does === "boost" && !p.breaks && (hasSides(p.gain) || p.gain === "far")).map((p) => ({ gain: p.gain!, both: p.whose === "both", self: p.whose === "self", sides: sidesOf(p).reduce((x, s) => x | (1 << SIDES.indexOf(s)), 0) }));
     t.breaks = t.royal ? 0 : list.filter((p) => p.breaks).flatMap((p) => [...sidesOf(p)]).reduce((x, s) => x | (1 << SIDES.indexOf(s)), 0);
-    t.burst = { one: 1, line: 0, blast: 2 }[traitOf(t.def, "burst")?.hits ?? "line"];
+    t.burst = { one: 1, line: 0, ring: 0, blast: 2 }[traitOf(t.def, "burst")?.hits ?? "line"];
     t.door = !!traitOf(t.def, "door");
   }
 
@@ -1169,7 +1170,7 @@ export function coreSupports(state: GameState): boolean {
   for (const id of ids) {
     const d = state.registry[id];
     if (!d) return false;
-    if (d.options?.some(o=>o.steps.some((s,i)=>s.stop||s.take||i<o.steps.length-1&&s.each)) || abilitiesOf(d).some(p=>p.moveIds||p.order||p.count||p.must)) return false;
+    if (everyWay(d).some(o=>o.later||o.steps.some((s,i)=>s.hop==="through"||s.stop||s.take||i<o.steps.length-1&&s.each)) || abilitiesOf(d).some(p=>p.moveIds||p.order||p.count||p.must||p.use||p.hits==="ring")) return false;
     if (d.royal && d.immobile) return false;
     const sp = d.special ? SPECIAL[d.special] : S_NONE;
     if (sp === undefined) return false;

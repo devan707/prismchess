@@ -74,12 +74,12 @@ export interface SlideDir extends Offset {
   exact?: boolean;
   /** Goes only over the first piece in its way: to the square right behind it, on from there as far as
    *  it likes, or right behind an enemy that it takes by jumping over it. Or it doesn't stop at the first
-   *  one and takes every enemy in its way. */
+   *  one and takes every enemy in its way. Or its own side never stops it: it goes on past those. */
   hop?: Hop;
   /** Only over a piece of its own side, or of the other. */
   whose?: "mine" | "foes";
 }
-export type Hop = "behind" | "past" | "take" | "run";
+export type Hop = "behind" | "past" | "take" | "run" | "through";
 
 export interface MovementSpec {
   slides?: SlideDir[];

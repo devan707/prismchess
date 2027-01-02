@@ -30,6 +30,8 @@ export interface Power {
   /** Extra actions in this turn, not uses per game. */
   count?: number;
   must?: true;
+  /** Again: only with these ways to move, by their ids. Left out: with any it has. */
+  use?: string[];
   does: PowerAction | Trait;
   /** Which pieces. Left out means any, and a summon always names them. SELF is the piece itself, and
    *  TOOK the one it just took. */
@@ -61,9 +63,10 @@ export interface Power {
    *  others they go with the reach: `max` in place of the 3 of "near", and `min` with any of them. */
   min?: number;
   max?: number;
-  /** Fire: one enemy, every enemy in the line, or one enemy and those beside it. Burst: only what took
+  /** Fire: one enemy, every enemy in the line, or one enemy and those beside it. A ring is everything within
+   *  `max` squares all around, its own side too when `whose` is "both", and it stays alive itself. Burst: only what took
    *  it, or everything around as well. */
-  hits?: "one" | "line" | "blast";
+  hits?: "one" | "line" | "blast" | "ring";
   /** Fire: a piece in the way stops it. Otherwise it goes over. */
   blocked?: true;
   /** Castle and throw: how many squares. */
@@ -416,9 +419,9 @@ export function knownPower(p: Power | undefined): Power | undefined {
     case "freeze":
     case "shield": return (p.all === undefined || p.all === true) && (p.turns === undefined || whole(p.turns, 1, MAX_TURNS)) ? p : undefined;
     case "burst": return ["one", "blast"].includes(p.hits!) && !p.when ? p : undefined;
-    case "again": return (p.when === "take" || p.when === "after") && (p.only === undefined || p.only === "take") ? p : undefined;
+    case "again": return (p.when === "take" || p.when === "after") && (p.only === undefined || p.only === "take") && (p.use === undefined || (Array.isArray(p.use) && p.use.length > 0 && p.use.length <= 10 && p.use.every((x) => typeof x === "string"))) ? p : undefined;
     case "fire":
-      return (["orth", "diag", "all", "any"].includes(p.dir!) || !!fireDirs(p.dir)) && ["one", "line", "blast"].includes(p.hits!) && !(p.dir === "any" && p.hits === "line") ? p : undefined;
+      return (["orth", "diag", "all", "any"].includes(p.dir!) || !!fireDirs(p.dir)) && ["one", "line", "blast", "ring"].includes(p.hits!) && !(p.dir === "any" && (p.hits === "line" || p.hits === "ring")) && (p.hits !== "ring" || whole(p.max, 1, 3)) ? p : undefined;
     case "boost": return (["far", "shot", "front"].includes(p.gain!) || (["pierce", "prism"].includes(p.gain!) && p.whose === "self")) && (p.sides === undefined || (hasSides(p.gain) && p.sides === sidesText(p.gain!, sidesIn(p.sides), p.breaks))) && (p.breaks === undefined || (p.breaks === true && p.gain === "front" && p.whose === "self")) ? p : undefined;
     case "mirror": return p.bound === undefined || (p.bound === true && p.pieces?.length === 1 && p.pieces[0] === SELF) ? p : undefined;
     default: return p;
@@ -505,7 +508,7 @@ const NO_DASH: { p: Power; i: number }[] = [];
 
 /** An attack that is always ready and that the piece makes instead of moving. It counts as one of its
  *  moves, so it gives check and has no button. */
-export const isSteady = (p: Power) => p.does === "fire" && p.every === 1 && !p.times && !p.when && p.dir !== "any";
+export const isSteady = (p: Power) => p.does === "fire" && p.hits !== "ring" && p.every === 1 && !p.times && !p.when && p.dir !== "any";
 /** Abilities with a button of their own under the board. */
 export const buttonsOf = (def: PieceDef | undefined) =>
   abilitiesOf(def).flatMap((p, i) => (isAction(p) && !isSteady(p) && (!p.when || p.when === "before") ? [{ power: p, i }] : []));
