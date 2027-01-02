@@ -15,6 +15,7 @@ import type { Color, Design, GameState, Move, PieceId, Square } from "@/game/typ
 import { boardAt } from "@/lib/board-post";
 import { recordCreationPlays } from "@/lib/player-email.functions";
 import { VariantLooks } from "@/looks/context";
+import { usePieceInHand } from "./PieceInHand";
 
 const NO_MOVES: Move[] = [];
 /** So the computer doesn't answer before the player's piece is there. */
@@ -114,6 +115,7 @@ function Playing({ start, design, puzzle, countsAs, keep }: { start: GameState; 
   const legalFor = useCallback((sq: Square | null) => (sq ? moveTargetsFrom(state, sq) : []), [state]);
   const again = () => { setState(start); setAdding(null); setPromoting(null); };
 
+  const hand = usePieceInHand(state);
   const between = mine ? secondStepLine(state) : null;
   const line = over ? ending(status, me, puzzle)
     : missed ? "Not that one. Have another go."
@@ -132,6 +134,7 @@ function Playing({ start, design, puzzle, countsAs, keep }: { start: GameState; 
         disabled={!mine}
         explore={over ? "This game is over." : missed ? "Tap Try again to have another go." : undefined}
         allowEnemyInspect
+        onSelectionChange={hand.onSelectionChange}
         legalFor={legalFor}
         onMove={move}
         dropPiece={adding}
@@ -140,7 +143,7 @@ function Playing({ start, design, puzzle, countsAs, keep }: { start: GameState; 
       />
       {hasReserves && <div className="flex flex-wrap gap-1.5 pt-2.5"><BarReserves state={state} color={me} selectedDrop={adding} onSelectDrop={setAdding} disabled={!mine} /></div>}
       <div className="flex min-h-12 items-center justify-between gap-2 pt-1">
-        <p role="status" className="text-sm text-foreground/85">{line}</p>
+        {(!over && !missed && !between && hand.tip) || <p role="status" className="text-sm text-foreground/85">{line}</p>}
         {moved && <Button variant="ghost" size="sm" className="h-11 shrink-0" onClick={again}><RotateCcw /> {puzzle && !(over && "winner" in status && status.winner === me) ? "Try again" : "Start over"}</Button>}
       </div>
       {promoting && (

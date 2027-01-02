@@ -34,7 +34,7 @@ export function CreateChest() {
           <span className="block text-sm text-muted-foreground">
             {guest ? "All players share it. It pays for what the Wizard makes."
               : all === 0 ? "The community chest is empty until players fill it, or we do on the 1st."
-              : <>The community chest fills it {chest?.fills_at ? `on ${fullOn(chest.fills_at, true)}` : "every week"}.{all !== null && <> {count(all)} left.</>}</>}
+              : <>Yours fills up {chest?.fills_at ? `on ${fullOn(chest.fills_at, true)}` : "every week"}.{all !== null && <> The community chest has {count(all)}.</>}</>}
           </span>
         </span>
         <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-muted-foreground" />
