@@ -17,7 +17,7 @@ I ran the December 27 version and today's version side by side and made the same
 | Freezes enemies | 6 / 6.8 | 5 / 1.4 |
 | Find "ask for something new" | 2 / 4.5 | 2 / 1.4 |
 
-Choosing from a drop-down counts as two taps. Today's count starts after "Build it yourself". These are scripted runs, so they measure effort, not whether a real beginner is confused.
+Choosing from a drop-down counts as two taps. Today's count starts after "Build it yourself". These scripted runs measure effort, not whether a real beginner is confused.
 
 **So your feeling was right about some of it.** Steps and shooting after a move both got harder. Scrolling got much better.
 
@@ -25,7 +25,7 @@ Choosing from a drop-down counts as two taps. Today's count starts after "Build 
 |---|---|
 | **Bring back from December** | Numbered moves with their steps in plain sight. Direction and distance next to each other. "Add step" always visible. Short labels instead of questions. |
 | **Keep from today** | The board, name, Try and Save always in view. Starting from a known piece. The compass, any distance, and every newer ability. The Wizard. |
-| **Was wrong in both** | Move or take is set for a whole path, not per step. Abilities belong to the whole piece. Only one extra action can follow a move. |
+| **Was wrong in both** | Move or take is set for a whole path, not per step. Abilities belong to the whole piece. Only one kind of extra action can follow a move. |
 
 Players are already running into this:
 
@@ -38,7 +38,7 @@ Players are already running into this:
 
 ## The new piece maker
 
-One page that reads top to bottom, like the December version, but short.
+One short page that reads top to bottom, like December's.
 
 ```text
 PHONE
@@ -100,13 +100,13 @@ If two moves reach the same square but lead to different things, the game asks t
 ## Order of work
 
 1. **Turn the comparison into a repeatable test.** Ten pieces from simple to deep, with taps, scrolling and how many taps deep each setting is. Record a checklist of every ability that exists today.
-2. **Board maker zoom, size and piece row.** It stands alone, so you get it first.
+2. **Board maker zoom, size and piece row.** You get this first.
 3. **The new layout, with today's rules.** I build the step settings two ways, inside the card and as a panel from the bottom, run the ten pieces through both, and keep the better one.
 4. **Settings per step:** mixed jumps, stopping and taking partway, and Draw it.
 5. **Abilities per move, and turns with several actions.** This is the riskiest part, because online games and the computer opponent must follow the same rules.
 6. **The Wizard, piece cards and the ask box** learn all of it. Then the full comparison runs again and I show you the scorecard.
 
-Each stage works on its own, so you can try it on your phone before the next one.
+You can try each stage on your phone before the next one.
 
 ## How we'll know it's better
 
@@ -126,7 +126,7 @@ If a stage misses its target or makes another task worse, I fix that before movi
 
 - Saved pieces and games keep their exact rules, and open in the new maker without changing. I check every saved piece before each stage goes live.
 - Unfinished pieces on someone's device still open.
-- Prices, sharing, looks, sounds and animations stay as they are.
+- Prices, sharing, looks, sounds and animations don't change.
 
 ## Technical details
 
@@ -136,11 +136,11 @@ If a stage misses its target or makes another task worse, I fix that before movi
 - **Same square, two moves.** `goWays` drops duplicate destinations. Keep both when their follow-ups differ, add the move to `choiceKey` in `src/lib/match-rules.ts`, and add a chooser to the board.
 - **Computer opponent.** `src/game/ai/core.ts` mirrors the rules with packed 32-bit moves and three ability slots. Stage 5 starts by proving the extra information fits. `coreCheck.ts` and `tests/every-ability.test.ts` must agree before any of it is offered.
 - **Saved pieces.** A test rebuilds every stored definition through `linesOf` and `build`, and compares it with `sameRules`.
-- **UI.** New `MoveCard`, `StepChips`, `StepPad`, `ThenList` and `DrawPath` replace `Settings`, `Way` and `StepsEditor`. `SceneBoard` gains numbered paths. The form for changing a piece inside a game uses the same parts.
+- **UI.** New `MoveCard`, `StepChips`, `StepPad`, `ThenList` and `DrawPath` replace `Settings`, `Way` and `StepsEditor`. `SceneBoard` gains numbered paths. Changing a piece inside a game uses the same parts.
 - **Zoom.** One `BoardViewport` wraps `DesignerBoard` in `/make` and `/sandbox`. It zooms around the pointer, uses a non-passive wheel listener, and keeps cutting and marking accurate at any zoom.
 - **Wizard.** Update `wizard-rules.ts`, `wish.ts` and `wish-check.ts` together, so he only offers what the rules can play.
 
 ## Optional ideas
 
-- Ask three to five of your active makers to try the new maker before everyone gets it. It's the only real test of "can a beginner work it out".
+- Ask three to five of your active makers to try the new maker before everyone gets it. It's the only real test of whether a beginner gets it.
 - Raise the limit of three abilities later, if players hit it.
