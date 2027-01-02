@@ -10,3 +10,4 @@
 - Drawn opponent pictures reach `game_opponents` only through `shipGameOpponent`, which checks them first; a trigger drops them from direct writes, because everyone who plays the game sees them.
 - Wrap every staff page in `AdminShell`; its `GROUPS` list is the only admin menu, so no page or tool can drop out of reach.
 - Opponent practice runs on the player's device and syncs to their account through `mergeTraining()`; the server only takes and returns its price, because the games cost us nothing and players shouldn't lose a level on a new phone.
+- Keep advanced paths and ordered extra actions in the shared chess rules, carry their move identities through online choices, and gate them out of packed computer search; old pieces must keep their turn semantics and exact saved rules.

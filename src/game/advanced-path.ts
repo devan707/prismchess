@@ -1,11 +1,12 @@
 import type { MoveOption, MoveStep } from './customMovement';
 import type { Offset } from './types';
-import { compileMovement } from './customMovement';
+import { compileMovement, pathBranches, MAX_PATH_BRANCHES } from './customMovement';
 /** Ordered exact step endpoints plus transit squares. Legacy definitions bypass this. */
 export interface Path { to: Offset; via: Offset[]; land: { at: Offset; take: boolean }[]; key: string; kind: MoveOption['kind'] }
-export const advancedPath = (o:MoveOption) => o.steps.some(s=>s.stop||s.take);
+export const advancedPath = (o:MoveOption) => o.steps.some((s,i)=>s.stop||s.take||i<o.steps.length-1&&s.each);
 export function pathsOf(o:MoveOption):Path[] {
   const out:Path[]=[];
+  if(pathBranches(o.steps)>MAX_PATH_BRANCHES)return out;
   const walk=(i:number,at:Offset,prev:Offset|null,via:Offset[],land:Path['land'])=>{
     const s=o.steps[i]; if(!s)return;
     // Reuse the compiler's absolute and relative direction expansion.

@@ -775,12 +775,18 @@ function shotSquares(bands: RangedAttack["options"]): Offset[] {
   return [...out.values()];
 }
 
+/** Removing a move also removes its explicitly linked abilities; never turn those into global ones. */
+export function withoutLine(lines:Line[],index:number):Line[] {
+ const id=isWay(lines[index])?lines[index].id:undefined;
+ return lines.filter((l,i)=>i!==index&&(!id||!l.v.moveIds?.split(',').includes(id)));
+}
+
 /** What still has to be put right, or null. */
 export function problemWith(lines: Line[], structure: boolean): string | null {
-  if(abilityCount(lines)>MAX_ABILITIES) return `A piece has room for ${MAX_ABILITIES} abilities, including moves that rest.`;
+  if(abilityCount(lines)>MAX_ABILITIES) return `A piece has room for ${MAX_ABILITIES} abilities${lines.some(isResting)?", and a move that rests is one of them.":"."}`;
   const extras = lines.flatMap(l=>powerFrom(l)??[]).filter(p=>p.order !== undefined);
   if (extras.reduce((n,p)=>n+(p.count??1),0)>3) return "A turn can have up to three extra actions.";
-  if (extras.some(p=>p.moveIds?.some(id=>!lines.some(l=>isWay(l)&&l.id===id)))) return "Choose an existing move for this ability.";
+  if (lines.flatMap(l=>powerFrom(l)??[]).some(p=>p.moveIds?.some(id=>!lines.some(l=>isWay(l)&&l.id===id)))) return "Choose an existing move for this ability.";
   if (lines.some(l=>l.k==="path"&&l.steps?.some(s=>s.stop||s.take)) && lines.some(l=>l.k==="body"&&l.v.size!=="one")) return "Intermediate landings currently need a piece on one square.";
   if (structure) return lines.some((l) => isAbility(l)) ? null : "Pick what it does.";
   const ways = lines.filter(isWay);

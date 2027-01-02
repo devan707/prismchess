@@ -656,7 +656,7 @@ function Sandbox() {
                   <Button className="min-h-11" onClick={() => setSelectedPiece(null)}>Done</Button>
                 </div>
               )}
-              <MirrorNote steps={mirrored} onTurnOff={turnMirrorOff} onKeep={() => changeMirror(true)} />
+
               {validationError && !cutting && !marking && (
                 <div className="text-xs text-destructive flex items-center gap-1">
                   <Sparkles className="h-3 w-3" /> {validationError}
@@ -665,6 +665,8 @@ function Sandbox() {
             </>
           }
         >
+          <>
+          <div className="mb-3"><MirrorNote steps={mirrored} onTurnOff={turnMirrorOff} onKeep={() => changeMirror(true)} /></div>
           <Tabs value={tab} onValueChange={(v) => { setTab(v as Tab); changeCutting(false); }}>
             <TabsList>
               <TabsTrigger value="pieces">Pieces</TabsTrigger>
@@ -843,6 +845,7 @@ function Sandbox() {
               </div>
             </TabsContent>
           </Tabs>
+          </>
         </BoardBeside>
         <ShareGame
           open={sharing}

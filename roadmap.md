@@ -1,13 +1,15 @@
 # Roadmap
 
 ## Creation tools: moves and steps
-- [ ] Repeatable creation benchmarks and complete ability checklist
-- [ ] Shared board zoom, view size and reachable piece controls
-- [ ] Numbered moves, visible step settings and draw-a-path
-- [ ] Per-step landing and mixed blocking rules
-- [ ] Scoped abilities and ordered, optional or required extra actions
-- [ ] Wizard, descriptions, requests and legacy compatibility
-- [ ] Phone and desktop comparison, engine tests and final checks
+- [x] Repeatable creation benchmarks and complete ability checklist
+- [x] Shared board zoom, view size and reachable piece controls
+- [x] Numbered moves, visible step settings and draw-a-path
+- [x] Per-step landing and mixed blocking rules
+- [x] Scoped abilities and ordered, optional or required extra actions
+- [x] Wizard, descriptions, requests and legacy compatibility
+- [x] Phone and desktop comparison, engine tests and final checks
+
+- [ ] First-time maker trial; waits for Devan and 3–5 makers to try it
 
 ## Create makeover (January 2)
 - [x] A game or a piece on top, with everything to start from right under it; own work on the first screen, each game once

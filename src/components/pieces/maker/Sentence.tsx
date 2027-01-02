@@ -12,6 +12,7 @@ import type { PieceDef } from "@/game/types";
 import { cn } from "@/lib/utils";
 import { squareStyle, useLooks } from "@/looks/context";
 import { PieceChoice, QUIET, type OwnPieces } from "./PieceChoice";
+import { AttackQuick } from "./AttackQuick";
 import { StepsEditor } from "./StepsEditor";
 
 const ICON: Partial<Record<LineKind, LucideIcon>> = {
@@ -307,6 +308,7 @@ export function AbilityCard({ line, part, open, onOpen, onChange, onRemove, me, 
   return (
     <section data-open={open || undefined} className={cn(CARD, UNDER_BOARD, open && "prism-edge")}>
       <Head words={open ? undefined : plainLine(line, { name: me.name })} open={open} onOpen={onOpen} onRemove={onRemove} what={name}>{title}</Head>
+      {line.k==="attack"&&<AttackQuick line={line} onChange={onChange}/>}
       {open && <Settings line={line} parts={partsOf(line)} part={part} onPart={onOpen} onChange={onChange} me={me} own={own} />}
       {open && <Result line={line} me={me} />}
       {note && <p className="mt-1.5 text-sm text-muted-foreground">{note}</p>}

@@ -1,3 +1,4 @@
+import { withoutLine } from "@/game/sentences";
 import { isTrain } from "@/game/big";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -386,7 +387,11 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
     heSays(left.length ? { title: "", asks: left, log } : { title: "That's all I wanted to know", line: "Try it. Change anything you like, or tell me what else it does.", log }, left);
   };
   const setLine = (i: number, l: Line) => change(i === lines.length ? [...lines, l] : lines.map((x, k) => (k === i ? l : x)));
-  const drop = (i: number) => { setOpen(null); change(lines.filter((_, k) => k !== i)); };
+  const drop = async (i: number) => {
+    const next=withoutLine(lines,i),linked=lines.length-next.length-1;
+    if(linked && !(await ask({title:"Remove this move and its linked abilities?",line:`This removes ${linked} linked ${linked===1?"ability":"abilities"} too. Other moves stay as they are.`,yes:"Remove them",danger:true}))) return;
+    setOpen(null);setPreviewMove(null);change(next);
+  };
   const ways = lines.flatMap((l, i) => (isWay(l) ? [i] : [])), others = lines.flatMap((l, i) => (isWay(l) || l.k === "body" ? [] : [i]));
   /** Which way it faces has a card of its own. Until it's changed it's in none of its lines. */
   const bodyAt = lines.findIndex((l) => l.k === "body"), body = lines[bodyAt] ?? newLine("body"), atBody = bodyAt < 0 ? lines.length : bodyAt;
@@ -426,9 +431,11 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
     setAddingWay(false);
     return ways.length + fresh.length - 1;
   };
+  const [previewMove,setPreviewMove]=useState<number|null>(null);
+  const [bigBoard,setBigBoard]=useState(false);
   const [thenMove, setThenMove] = useState<string | null>(null);
   const addAbility = (k: AbilityKind | StructureKind) => {
-    const l = newLine(k, thenMove ? { when: "after", moveIds: thenMove, order: String(Math.min(3,used+1)) } : {}), at = structure ? 0 : lines.length;
+    const l = newLine(k, thenMove ? { when: "after", moveIds: thenMove, order: String(Math.min(3,1+Math.max(0,...lines.filter(l=>l.v.order&&(!l.v.moveIds||l.v.moveIds===thenMove)).map(l=>+l.v.order)))) } : {}), at = structure ? 0 : lines.length;
     change(structure ? [l, newLine("stand"), newLine("fall", k === "flip" ? { how: "never" } : {})] : [...lines, l]);
     setAdding(false);
     setThenMove(null);
@@ -866,7 +873,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
       <div className="contents" onMouseDownCapture={stop} onClickCapture={stop}>
       {/* The board stays in view while the settings change. */}
       <div ref={pinned} className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-3 -mt-4 mb-3 flex gap-3.5 border-b bg-background/85 px-3 py-3 backdrop-blur-xl sm:-mx-4 sm:px-4 lg:top-20 lg:mx-0 lg:mt-0 lg:block lg:space-y-3 lg:rounded-lg lg:border lg:p-4">
-        <div data-then={locked ? "try" : undefined} className={cn(BOARD_WIDTH, "shrink-0 self-start lg:w-full")}><SceneBoard def={def} lines={lines} open={open?.i ?? null} /></div>
+        <div data-then={locked ? "try" : undefined} className={cn(BOARD_WIDTH, "shrink-0 self-start lg:w-full")}><button type="button" aria-label="Enlarge movement board" className="block w-full" onClick={()=>setBigBoard(true)}><SceneBoard def={def} lines={lines} open={previewMove??open?.i ?? null} /></button></div>
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 lg:gap-3">
           <div>
             <Input id="piece-name" value={name} onChange={(e) => set({ name: e.target.value })} aria-label="Name" placeholder="Name it" maxLength={60} autoComplete="off" className="h-11 px-2.5 text-base font-semibold md:text-base" />
@@ -917,20 +924,22 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
         {!structure && ways.length > 0 && (
           <div className="space-y-3">
             <h2 className="text-base font-bold">Moves</h2>
-            {ways.map((i,n) => <MoveCard key={i} number={n+1} canAdd={used<MAX_ABILITIES} line={lines[i]} me={def} own={own} onChange={l=>setLine(i,l)} onRemove={ways.length>1?()=>drop(i):undefined} onThen={()=>{setAdding(true); setThenMove(lines[i].id ?? `move-${n+1}`); if(!lines[i].id) setLine(i,{...lines[i],id:`move-${n+1}`});}} />)}
+            {ways.map((i,n) => <MoveCard key={i} number={n+1} canAdd={used<MAX_ABILITIES} onFocus={()=>setPreviewMove(i)} line={lines[i]} me={def} own={own} onChange={l=>setLine(i,l)} onRemove={ways.length>1?()=>drop(i):undefined} onThen={()=>{setAdding(true); setThenMove(lines[i].id ?? `move-${n+1}`); if(!lines[i].id) setLine(i,{...lines[i],id:`move-${n+1}`});}}>
+              {others.filter(a=>lines[a].v.moveIds===lines[i].id).map(a=><div key={a} className="space-y-2 border-t pt-2"><h4 className="text-sm font-semibold">Then / when it takes</h4>{card(a)}{lines[a].k==="change"&&<Scope line={lines[a]} lines={lines} onChange={l=>setLine(a,l)}/>} {["attack","again","magic","place"].includes(lines[a].k)&&<ThenControls line={lines[a]} lines={lines} onChange={l=>setLine(a,l)}/>}</div>)}
+            </MoveCard>)}
             {ways.length<MAX_WAYS && <Button variant="outline" className="h-12 w-full" onClick={()=>addWay([newLine("own")])}>+ Add another move</Button>}
           </div>
         )}
 
         {!structure && ways.length > 0 && card(atBody, body, isTrain(def) ? "It moves only straight, like a train." : def.faces && !facingMatters(def) ? "All it does so far goes the same every way, so this changes nothing yet." : undefined)}
         {["After a move", "Instead of moving", "Always"].map(group=>{
-          const indices=others.filter(i=>{const l=lines[i];return group==="After a move"?l.v.when==="after"||l.v.when==="cap" : group==="Instead of moving"?l.v.when==="turn"||l.v.when==="before" : !["after","cap","turn","before"].includes(l.v.when??"");});
+          const indices=others.filter(i=>{const l=lines[i]; if(l.v.moveIds && ways.some(w=>lines[w].id===l.v.moveIds)) return false;return group==="After a move"?l.v.when==="after"||l.v.when==="cap" : group==="Instead of moving"?l.v.when==="turn"||l.v.when==="before" : !["after","cap","turn","before"].includes(l.v.when??"");});
           return indices.length>0&&<section key={group} className="space-y-2"><h2 className="text-sm font-bold">{group}</h2>{indices.map(i=><div key={i}>{card(i)}{lines[i].k==="change" && lines[i].v.when==="cap" && <Scope line={lines[i]} lines={lines} onChange={l=>setLine(i,l)}/>} { ["attack","again","magic","place"].includes(lines[i].k)&&<ThenControls line={lines[i]} lines={lines} onChange={l=>setLine(i,l)}/>}</div>)}</section>;
         })}
 
         {!structure && (adding ? (
-          <section className={cn(UNDER_BOARD, "space-y-2")} id="ability-kinds">
-            <div className="flex items-center justify-between"><h2 className="title-card">{thenMove ? "What happens next?" : "What kind of ability?"}</h2><button type="button" className={QUIET} onClick={() => setAdding(false)}>Close</button></div>
+          <FullScreen title={thenMove?"What happens next?":"What kind of ability?"} line="Choose what it does. You can change its range, targets and timing next." onClose={()=>setAdding(false)} narrow>
+
             <KindPicker onPick={addAbility} me={def} />
             {!onUse && (
               <>
@@ -938,9 +947,9 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
                 {abilityAsk && abilityNew.box}
               </>
             )}
-          </section>
+          </FullScreen>
         ) : used < MAX_ABILITIES && (
-          <Button type="button" data-then="ability" variant="outline" className="h-12 w-full text-[0.95rem]" onClick={() => { setThenMove(null); setAdding(true); setAddingWay(false); setOpen(null); show("#ability-kinds"); }}><Plus /> Add an ability</Button>
+          <Button type="button" data-then="ability" variant="outline" className="h-12 w-full text-[0.95rem]" onClick={() => { setThenMove(null); setAdding(true); setAddingWay(false); setOpen(null); }}><Plus /> Add an ability</Button>
         ))}
 
         {!withHim && (calling || onUse ? tell : (
@@ -985,6 +994,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, start, onSta
       {account}
 
       <ToMaker it={toMaker} onClose={() => setToMaker(null)} onSent={() => setSentTo(said ?? null)} />
+      {bigBoard && <FullScreen title="Movement preview" line="Numbered squares show the steps of the move you are editing." onClose={()=>setBigBoard(false)} narrow><SceneBoard def={def} lines={lines} open={previewMove??open?.i??null}/></FullScreen>}
       {sheet === "try" && <TryPiece def={{ ...def, name: name.trim() || "it" }} onClose={() => setSheet(null)} back={!!onUse} />}
       {sheet === "look" && (
         <FullScreen title="Pick a look" line={`How should your ${name.trim() || "piece"} look?`} onClose={() => setSheet(null)} narrow

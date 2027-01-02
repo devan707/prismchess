@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { useState } from 'react';
 import { Plus, Trash2 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
@@ -12,7 +13,7 @@ export function StepsEditor({ steps, again, onChange }: { steps: MoveStep[]; aga
   const index = Math.min(chosen, steps.length-1), step = steps[index];
   if (!step) return null;
   const update = (patch: Partial<MoveStep>) => onChange(steps.map((s,i) => i===index ? {...s,...patch} : s), again);
-  const add = () => { if (steps.length>=MAX_STEPS) return; onChange([...steps,{direction:{kind:'relative',rel:'any-perp'},distance:1,jumps:step.jumps,captures:true}],again); setChosen(steps.length); };
+  const add = () => { if (steps.length>=MAX_STEPS) return; const finite=steps.map(s=>s.distance==='unlimited'?{...s,distance:1}:s); if(steps.some(s=>s.distance==='unlimited')) toast.message('The first step is now 1 square. Only the last step can go any distance.'); onChange([...finite,{direction:{kind:'relative',rel:'any-perp'},distance:1,jumps:step.jumps,captures:true}],false); setChosen(steps.length); };
   const del = () => {
     const next=steps.filter((_,i)=>i!==index); if (!next.length) return;
     if (next[0].direction.kind!=='absolute') next[0]={...next[0],direction:{kind:'absolute',dir:'any-8'}};
@@ -38,7 +39,7 @@ export function StepsEditor({ steps, again, onChange }: { steps: MoveStep[]; aga
             <button type="button" className="pick text-xs" aria-pressed={steps.length===1?!step.exact:!!step.each} onClick={()=>update(steps.length===1?{exact:undefined,each:undefined}:{each:true})}>Up to</button>
             <button type="button" className="pick text-xs" aria-pressed={steps.length===1?!!step.exact:!step.each} onClick={()=>update(steps.length===1?{exact:true,each:undefined}:{each:undefined})}>Exactly</button>
           </div>
-          <p className="text-xs text-muted-foreground">Pieces in the way</p><div className="flex flex-wrap gap-1"><button type="button" className="pick text-xs" aria-pressed={!step.jumps} onClick={()=>update({jumps:false})}>Block</button><button type="button" className="pick text-xs" aria-pressed={step.jumps} onClick={()=>update({jumps:true})}>Jump</button></div>
+          <p className="text-xs text-muted-foreground">Pieces in the way</p><div className="flex flex-wrap gap-1"><button type="button" className="pick text-xs" aria-pressed={!step.jumps} onClick={()=>update({jumps:false,hop:undefined,over:undefined,whose:undefined})}>Block</button><button type="button" className="pick text-xs" aria-pressed={step.jumps} onClick={()=>update({jumps:true,hop:undefined,whose:undefined})}>Jump</button></div>
         </div>
       </div>
       {steps.length>1&&index<steps.length-1&&<div><p className="mb-1 text-xs text-muted-foreground">On this step's last square</p><label className="inline-flex min-h-11 items-center gap-2 text-sm mr-3"><input type="checkbox" checked={!!step.stop} onChange={e=>update({stop:e.target.checked||undefined})}/>May stop here</label><label className="inline-flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={!!step.take} onChange={e=>update({take:e.target.checked||undefined})}/>May take here</label></div>}

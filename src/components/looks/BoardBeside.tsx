@@ -32,15 +32,15 @@ export function BoardBeside({ board, rows, cols, children, bar, note, big }: Pro
       <div className="sticky top-[var(--bar,3.5rem)] z-20 -mx-3 space-y-2 border-b border-border bg-background px-3 sm:-mx-4 sm:px-4 py-2.5 beside:mx-0 beside:border-b-0 beside:bg-transparent beside:px-0">
         {bar}
         <div
-          className="mx-auto w-[min(100%,calc(var(--tall)*var(--shape)))] beside:w-[min(100%,40rem,calc((100svh-5.5rem)*var(--shape)))]"
+          className="mx-auto w-full"
           // A board with many rows needs more height, or its squares are too small to tap.
           style={{ "--shape": cols / rows, "--tall": big ? "48svh" : tall } as CSSProperties}
         >
-          <BoardViewport sizeControl={<select aria-label="Board size on screen" className="h-11 rounded-md border bg-background px-1 text-xs" value={size} onChange={e=>{setSize(e.target.value);localStorage.setItem("prism:board-view-size",e.target.value);}}>{["small","medium","large"].map(s=><option key={s} value={s}>{s.charAt(0).toUpperCase()+s.slice(1)}</option>)}</select>}>{board}</BoardViewport>
+          <BoardViewport viewportClassName="mx-auto w-[min(100%,calc(var(--tall)*var(--shape)))] beside:w-[min(100%,40rem,calc(var(--tall)*var(--shape)))]" sizeControl={<select aria-label="Board size on screen" className="h-11 rounded-md border bg-background px-1 text-xs" value={size} onChange={e=>{setSize(e.target.value);localStorage.setItem("prism:board-view-size",e.target.value);}}>{["small","medium","large"].map(s=><option key={s} value={s}>{s.charAt(0).toUpperCase()+s.slice(1)}</option>)}</select>}>{board}</BoardViewport>
         </div>
         {note}
       </div>
-      <div className="min-w-0 [&_button]:scroll-mt-[65svh] [&_input]:scroll-mt-[65svh] [&_select]:scroll-mt-[65svh] beside:[&_button]:scroll-mt-24 beside:[&_input]:scroll-mt-24 beside:[&_select]:scroll-mt-24 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4 beside:pt-2">
+      <div className="min-w-0 [&_button]:scroll-mt-[65svh] [&_input]:scroll-mt-[65svh] [&_select]:scroll-mt-[65svh] beside:[&_button]:scroll-mt-24 beside:[&_input]:scroll-mt-24 beside:[&_select]:scroll-mt-24 pb-[max(6rem,env(safe-area-inset-bottom))] pt-4 beside:pt-2">
         {children}
       </div>
     </div>

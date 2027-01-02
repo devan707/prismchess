@@ -68,3 +68,21 @@ test('three ordered actions and skipping one preserves a required action',()=>{
 test('queue and legal choices survive serialization between actions',()=>{
  const s=go(board({options:[way],abilities:[{does:'again',reach:'next',every:1,when:'after',order:1,count:2,must:true}]}),4,3);const copy=JSON.parse(JSON.stringify(s));expect(legalMovesFrom(copy,copy.pendingHand)).toEqual(legalMovesFrom(s,s.pendingHand!));
 });
+test('legacy follow-ups do not acquire an ordered queue',()=>{
+ const s=go(board({options:[way],abilities:[{does:'again',reach:'next',every:1,when:'after'}]}),4,3);expect(s.pendingUse).toBe(0);expect(s.pendingActions).toBeUndefined();
+});
+test('intermediate up-to distance offers each shorter landing, even without stop or capture',()=>{
+ const o={...way,steps:[{...way.steps[0],distance:3,each:true},{...way.steps[0],direction:{kind:'absolute' as const,dir:'E' as const}}]};const s=board({options:[o]});expect(coreSupports(s)).toBe(false);expect(legalMovesFrom(s,from).filter(m=>m.to.c===4).map(m=>m.to.r)).toEqual([4,5,6]);
+});
+test('two intermediate victims are both removed and recorded',()=>{
+ const o={...way,steps:[{...way.steps[0],take:true as const},{...way.steps[0],take:true as const},{...way.steps[0]}]};const s=board({options:[o]},[[4,3],[5,3]]);const m=legalMovesFrom(s,from).find(m=>m.to.r===6);expect(m?.took).toHaveLength(1);const n=applyMove(s,m!);expect(n.board[4][3]).toBeNull();expect(n.board[5][3]).toBeNull();
+});
+test('removing a move removes only its linked abilities, not other moves or global abilities',async()=>{
+ const {withoutLine}=await import('../src/game/sentences');const a={...line('own'),id:'a'},b={...line('own'),id:'b'},t=line('again',{moveIds:'a'}),g=line('magic');expect(withoutLine([a,b,t,g],0)).toEqual([b,g]);
+});
+test('very broad new step chains are rejected before enumeration',async()=>{
+ const {compileOption}=await import('../src/game/customMovement');const o={...way,steps:Array.from({length:6},()=>({...way.steps[0],direction:{kind:'absolute' as const,dir:'any-8' as const},distance:15,each:true}))};expect(compileOption(o).error).toContain('Narrow');
+});
+test('drawing a clockwise turn keeps that same shape in all starting directions',async()=>{
+ const {drawnSteps}=await import('../src/components/pieces/maker/DrawPath');const {compileOption}=await import('../src/game/customMovement');const fixed=drawnSteps([{r:4,c:4},{r:4,c:5},{r:5,c:5}],false),all=drawnSteps([{r:4,c:4},{r:4,c:5},{r:5,c:5}],true);expect(compileOption({...way,steps:fixed}).spec.leaps?.[0]).toMatchObject({dr:1,dc:1});expect(compileOption({...way,steps:all}).spec.leaps?.some(l=>l.dr===1&&l.dc===1)).toBe(true);
+});

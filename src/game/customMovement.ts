@@ -109,7 +109,14 @@ export interface CompiledOption {
 
 /** Compile a single MoveOption to a MovementSpec. Ignores per-step capture
  *  flags — the option-level `kind` controls capture behavior at runtime. */
+export const MAX_PATH_BRANCHES=8192;
+/** Bound newly authored segment branches before enumerating them. Legacy paths retain their meanings. */
+export function pathBranches(steps:MoveStep[]):number {
+ return steps.reduce((n,s,i)=>n*(s.direction.kind==='absolute'?(s.direction.dir==='any-8'?8:s.direction.dir.startsWith('any-')?4:1):s.direction.rel.startsWith('any-')?2:1)*((s.each||s.distance==='unlimited')?(s.distance==='unlimited'?15:s.distance):1),1);
+}
 export function compileOption(opt: MoveOption): CompiledOption {
+  if(opt.steps.some((s,i)=>s.stop||s.take||i<opt.steps.length-1&&s.each)&&pathBranches(opt.steps)>MAX_PATH_BRANCHES)return {spec:{},kind:opt.kind,condition:opt.condition,error:'This path branches too widely. Narrow its directions or distances.'};
+  if(opt.steps.length>1&&opt.steps.some(s=>s.hop||s.over))return {spec:{},kind:opt.kind,condition:opt.condition,error:"Hops that need a piece to jump over are single-step moves. Add another move instead."};
   const stepsAsCapturing = opt.steps.map((s) => ({ ...s, captures: true }));
   const c = compileMovement(stepsAsCapturing);
   if (c.error) return { spec: {}, kind: opt.kind, condition: opt.condition, error: c.error };

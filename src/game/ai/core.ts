@@ -1169,7 +1169,7 @@ export function coreSupports(state: GameState): boolean {
   for (const id of ids) {
     const d = state.registry[id];
     if (!d) return false;
-    if (d.options?.some(o=>o.steps.some(s=>s.stop||s.take)) || abilitiesOf(d).some(p=>p.moveIds||p.order||p.count||p.must)) return false;
+    if (d.options?.some(o=>o.steps.some((s,i)=>s.stop||s.take||i<o.steps.length-1&&s.each)) || abilitiesOf(d).some(p=>p.moveIds||p.order||p.count||p.must)) return false;
     if (d.royal && d.immobile) return false;
     const sp = d.special ? SPECIAL[d.special] : S_NONE;
     if (sp === undefined) return false;

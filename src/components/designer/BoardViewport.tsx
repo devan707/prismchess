@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { FIT, wheelZoom, zoomAt, type BoardView } from './board-view';
 
 /** View gestures are isolated from placing, cutting and marking squares. */
-export function BoardViewport({ children, sizeControl }: { children: ReactNode; sizeControl?: ReactNode }) {
+export function BoardViewport({ children, sizeControl, viewportClassName = "" }: { children: ReactNode; sizeControl?: ReactNode; viewportClassName?:string }) {
   const ref = useRef<HTMLDivElement>(null), live = useRef<BoardView>(FIT);
   const [view, setView] = useState(FIT), [hand, setHand] = useState(false);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -25,7 +25,7 @@ export function BoardViewport({ children, sizeControl }: { children: ReactNode; 
     if (b) put(zoomAt(live.current, live.current.zoom * by, b.width / 2, b.height / 2));
   };
   return <div className="space-y-1.5">
-    <div ref={ref} data-testid="board-viewport" className="relative overflow-hidden rounded-lg" style={{ touchAction: hand ? 'none' : 'pan-y' }}
+    <div ref={ref} data-testid="board-viewport" title="Pinch to zoom. Hold Ctrl while scrolling, or turn on Move view to pan and scroll-zoom." className={`relative overflow-hidden rounded-lg ${viewportClassName}`} style={{ touchAction: hand ? 'none' : 'pan-y' }}
       onPointerDownCapture={e => {
         pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (hand || pointers.current.size > 1) { e.preventDefault(); e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); }
@@ -48,7 +48,7 @@ export function BoardViewport({ children, sizeControl }: { children: ReactNode; 
       onClickCapture={e => { if (hand) { e.preventDefault(); e.stopPropagation(); } }}>
       <div style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.zoom})`, transformOrigin: '0 0' }}>{children}</div>
     </div>
-    <div className="flex items-center justify-center gap-1" role="group" aria-label="Board view">
+    <div className="flex flex-wrap items-center justify-center gap-1" role="group" aria-label="Board view">
       <Button type="button" variant="outline" className="h-11 w-11 px-0" aria-label="Zoom out" disabled={view.zoom <= .5} onClick={() => center(1/1.25)}>−</Button>
       <span className="min-w-12 text-center text-xs tabular-nums" role="status">{Math.round(view.zoom * 100)}%</span>
       <Button type="button" variant="outline" className="h-11 w-11 px-0" aria-label="Zoom in" disabled={view.zoom >= 6} onClick={() => center(1.25)}>+</Button>

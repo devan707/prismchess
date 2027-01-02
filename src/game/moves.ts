@@ -1735,6 +1735,7 @@ const shieldOf = (p: Piece | null) => (p?.shield ? { shield: p.shield } : {});
 
 export function applyMoveToBoard(board: Board, move: Move): Board {
   const b = moveOnBoard(board, move);
+  if(move.pathKey)clearTaken(b,board,move);
   if (move.mate && move.kind !== "teamCastle") {
     const all = matesOf(move).map(({ from, to }) => ({ from, to, piece: move.kind === "pair" ? asItsTwin(board, move, { from, to }) : b[from.r][from.c] }));
     for (const { from } of all) b[from.r][from.c] = null;
@@ -2201,7 +2202,7 @@ function actionsAfter(state:GameState,m:Move,board:Board):GameState["pendingActi
     const remaining=m.kind==="handPass"?0:queue.remaining-1;
     queue=remaining>0?{...queue,remaining}:{...queue,index:queue.index+1,remaining:queue.entries[queue.index+1]?.count??0};
   }else{
-    if(!m.from)return undefined;
+    if(!m.from || !list.some(p=>p.order!==undefined))return undefined;
     const entries=list.flatMap((p,use)=>(p.when === "take" || p.when === "after") && readyAt(m.piece,use) && (!p.moveIds||p.moveIds.includes(m.moveId??"")) && (p.when==="take"?!!m.captured:p.when==="after"?goes(m):false)?[{use,count:p.count??1,must:!!p.must,order:p.order??(use+1)}]:[]).sort((a,b)=>a.order-b.order);
     if(!entries.length)return undefined;
     queue={entries,index:0,remaining:entries[0].count,moveId:m.moveId};
@@ -2363,7 +2364,7 @@ function fallenAfter(state: GameState, move: Move): Corpse[] {
 function afterMove(state: GameState, move: Move, lastMove: boolean): GameState {
   const board = applyMoveToBoard(state.board, move);
   const actions=actionsAfter(state,move,board);
-  const advanced=!!state.pendingActions||abilitiesOf(state.registry[move.piece.id]).some(p=>p.order!==undefined);
+  const advanced=!!state.pendingActions||!!actions;
   const use=advanced ? actions?.entries[actions.index]?.use : hasWaiting(state) ? followUp(state, move, board) : undefined;
   const whole = use === undefined && endsTurn(state, move);
   // With more than one move in a turn, a check ends it: nobody takes a king with the second one.
