@@ -2,12 +2,14 @@ import { memo, startTransition, useCallback, useEffect, useRef, useState, useSyn
 import { Link } from "@tanstack/react-router";
 import { LiveBoard } from "@/components/community/LiveBoard";
 import { GameCover } from "@/components/GameCover";
-import { Play, Sparkles } from "@/components/icons";
+import { Images, Play, Sparkles } from "@/components/icons";
+import { ChallengeButton, useMyId } from "@/components/multiplayer/ChallengeButton";
 import { MakerLink } from "@/components/social/MakerLink";
 import { SocialRow } from "@/components/social/SocialRow";
 import { Button } from "@/components/ui/button";
 import type { Design, GameState } from "@/game/types";
 import type { FeedGameCard } from "@/lib/home-feed";
+import { canAsk } from "@/lib/maker-challenge";
 import { findPlayable, startOf } from "@/lib/playable";
 import { pageOf } from "@/lib/post";
 import { cn } from "@/lib/utils";
@@ -87,6 +89,8 @@ export const TryCard = memo(function TryCard({ game: g, at, which, put, onTry, o
   }, [set]);
   const keep = useCallback((s: GameState | null) => { if (s) games.set(g.id, s); else games.delete(g.id); setStarted(!!s); }, [g.id]);
 
+  const me = useMyId();
+  const maker = g.author && g.post.kind === "game" && canAsk(g.author.id) && g.author.id !== me ? g.author : null;
   const shown = open && set && ready;
   const spares = !!design && Object.values(design.reserves?.w ?? {}).some((n) => n > 0);
   // No taller than most of the screen, so a whole board fits between the bars.
@@ -133,8 +137,11 @@ export const TryCard = memo(function TryCard({ game: g, at, which, put, onTry, o
         </div>
       </div>
       <div className="flex items-center gap-2 px-3 pb-1 pt-2">
-        <Button asChild className="flex-1"><Link {...startOf(g.id)} aria-label={`Play the full game of ${g.post.name}`}>Play the full game</Link></Button>
-        <Button variant="outline" className={shown ? "" : "invisible"} onClick={() => onClose(at)}>Show cover</Button>
+        <Button asChild className={maker ? "min-w-0 flex-1 px-2" : "flex-1"}><Link {...startOf(g.id)} aria-label={`Play the full game of ${g.post.name}`}>Play the full game</Link></Button>
+        {maker && <ChallengeButton game={{ kind: "game", id: g.post.id }} name={g.post.name} maker={{ name: maker.display_name || maker.username }} from={pageOf(g.post)} variant="secondary" className="min-w-0 flex-1 px-2" />}
+        {maker
+          ? <Button variant="outline" size="icon" aria-label="Show cover" title="Show cover" className={cn("shrink-0", !shown && "invisible")} onClick={() => onClose(at)}><Images /></Button>
+          : <Button variant="outline" className={shown ? "" : "invisible"} onClick={() => onClose(at)}>Show cover</Button>}
       </div>
       <SocialRow post={g.post} given={g.counts} off={g.off} image={g.cover} />
     </article>

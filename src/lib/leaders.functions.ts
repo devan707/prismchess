@@ -30,7 +30,7 @@ export const getFastest = createServerFn({ method: "GET" })
     return readFastest(data.quest, data.level, data.by, (await playerHere())?.id ?? null);
   });
 
-/** Somebody has a page open. Only counted, see here_now in the database. */
+/** Somebody has a page open. Counted, and shown to whoever wants to challenge them. See here_now in the database. */
 export const imHere = createServerFn({ method: "POST" }).handler(async (): Promise<{ ok: true }> => {
   const [{ signedInUserId }, { visitorMark }, { supabaseAdmin }] = await Promise.all([import("./signed-in-user.server"), import("./rate-limit.server"), import("@/integrations/supabase/client.server")]);
   const { error } = await supabaseAdmin.rpc("im_here", { _who: (await signedInUserId()) ?? visitorMark() });

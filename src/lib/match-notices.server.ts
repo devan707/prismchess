@@ -25,10 +25,12 @@ interface Tell {
   matchId: string;
   /** Where the notice goes, when it isn't the game itself. */
   link?: string;
+  /** Someone is waiting for the answer this minute, so it stays on the screen longer. */
+  now?: boolean;
 }
 
 /** Tells one player. Never fails the step it belongs to. */
-export async function tellPlayer(userId: string | null | undefined, { kind, title, body, matchId, link = matchLink(matchId) }: Tell): Promise<void> {
+export async function tellPlayer(userId: string | null | undefined, { kind, title, body, matchId, link = matchLink(matchId), now }: Tell): Promise<void> {
   if (!userId) return;
   try {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
@@ -42,7 +44,7 @@ export async function tellPlayer(userId: string | null | undefined, { kind, titl
         .from("notifications").update({ read_at: new Date().toISOString() })
         .eq("user_id", userId).eq("link", matchLink(matchId)).in("kind", STAND).is("read_at", null);
     }
-    const { error } = await db.from("notifications").insert({ user_id: userId, kind, title, body, link, metadata: { match: matchId } });
+    const { error } = await db.from("notifications").insert({ user_id: userId, kind, title, body, link, metadata: { match: matchId, ...(now ? { now: true } : {}) } });
     if (error) throw new Error(error.message);
     const { sendPushBackground } = await import("./push.server");
     const payload: PushPayload = { title, body, url: link, tag: `match:${matchId}:${kind === "match_chat" ? "chat" : "state"}` };

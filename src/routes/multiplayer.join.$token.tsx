@@ -103,7 +103,7 @@ function JoinPage() {
         <p className="text-sm text-muted-foreground">
           {m?.state === "taken"
             ? "Someone else took the seat. You can still try the game yourself."
-            : "Invites last 7 days. Ask your friend for a new one, or have a look around."}
+            : "It was taken back, or nobody joined in time. Ask for a new one, or have a look around."}
         </p>
         <Button asChild className="w-full"><Link to="/">See the games</Link></Button>
       </Shell>

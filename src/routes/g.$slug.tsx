@@ -27,6 +27,7 @@ import { adminGameOfTheWeek, adminSetPublishedGameFlags, adminDeletePublishedGam
 import { AdminMenu, type AdminAction } from "@/components/admin/AdminMenu";
 import { PromoteAnnouncementDialog, type PromotionTarget } from "@/components/admin/PromoteAnnouncementDialog";
 import { startOf } from "@/lib/playable";
+import { canAsk } from "@/lib/maker-challenge";
 import type { Design } from "@/game/types";
 import { GameCover } from "@/components/GameCover";
 import { GateNote, HiddenNote } from "@/components/HiddenNote";
@@ -94,6 +95,8 @@ function SharedGamePage() {
   const editShared = useEditShared();
   const post = gamePost(game);
 
+  /** Someone else made it, and can be asked to play. */
+  const askable = !!author && meId !== game.author_id && canAsk(game.author_id);
   return (
     <AppShell title={game.name} back="/discover" width="cards">
       {meId === game.author_id && !game.cover_url && <div className="mb-4"><CoverNudge gameId={game.id} firstCoverAt={game.first_cover_at ?? null} /></div>}
@@ -166,8 +169,8 @@ function SharedGamePage() {
           ) : null}
 
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <Button asChild className={author && meId !== game.author_id ? "" : "col-span-2"}><Link {...startOf(`published:${game.slug}`)}><Play /> Play</Link></Button>
-            {author && meId !== game.author_id && <ChallengeButton game={{ kind: "game", id: game.id }} maker={{ name: author.display_name ?? author.username }} from={`/g/${game.slug}`} variant="secondary" className="min-w-0 px-2" />}
+            <Button asChild className={askable ? "" : "col-span-2"}><Link {...startOf(`published:${game.slug}`)}><Play /> Play</Link></Button>
+            {askable && <ChallengeButton game={{ kind: "game", id: game.id }} name={game.name} maker={{ name: author!.display_name ?? author!.username }} from={`/g/${game.slug}`} variant="secondary" className="min-w-0 px-2" />}
             <InviteButton name={game.name} design={game.design as unknown as Design} size="default" className="min-w-0 px-2" />
             <InviteButton name={game.name} design={game.design as unknown as Design} lobby size="default" className="min-w-0 px-2" />
           </div>

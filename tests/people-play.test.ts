@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { cleanSetup, withUsualClock } from "@/lib/chess-setup";
-import { meantFor } from "@/lib/maker-challenge";
+import { FORMER } from "@/lib/former";
+import { askLine, canAsk, isHere, meantFor } from "@/lib/maker-challenge";
+import { NPCS } from "@/lib/npcs";
 import { sitemap } from "@/lib/sitemap";
 import { answeredKeys, challengeMail, startMail, turnKey, turnMail } from "@/lib/turn-email";
 import { pickOfTheWeek, weekOf, type Candidate } from "@/lib/weekly-game";
@@ -56,4 +58,21 @@ test("the sitemap is one search engines can read", () => {
   const s = sitemap("https://www.prismchess.app", [{ path: "/" }, { path: "/g/a&b", changed: "2026-12-29T10:00:00Z" }]);
   expect(s).toContain("<loc>https://www.prismchess.app/</loc>");
   expect(s).toContain("<loc>https://www.prismchess.app/g/a&amp;b</loc><lastmod>2026-12-29</lastmod>");
+});
+
+test("a maker counts as online only while their page is open", () => {
+  const now = Date.parse("2027-01-02T12:00:00Z"), ago = (min: number) => new Date(now - min * 60_000).toISOString();
+  expect(isHere(ago(1), now)).toBe(true);
+  // A page speaks up every 2 minutes, so one that's open never drops out in between.
+  expect(isHere(ago(2.5), now)).toBe(true);
+  expect(isHere(ago(4), now)).toBe(false);
+  expect(isHere(null, now)).toBe(false);
+});
+
+test("the maker reads how fast the game is, and NPCs are never asked", () => {
+  expect(askLine("Royal Pawn", "10min")).toContain("right now. 10 minutes each");
+  expect(askLine("Royal Pawn", "3day")).toContain("3 days a move");
+  expect(canAsk(NPCS[0]!.id)).toBe(false);
+  expect(canAsk(FORMER)).toBe(false);
+  expect(canAsk("cf183f00-61c2-4b26-96fc-2090cccb20bf")).toBe(true);
 });

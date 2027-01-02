@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Bot, Play, SameDevice, UserPlus, Users } from "@/components/icons";
 import { HelpSwitches } from "@/components/chess/PlayPrefsForm";
+import { ChallengeButton, useMaker } from "@/components/multiplayer/ChallengeButton";
 import { InviteReady } from "@/components/multiplayer/InviteReady";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -60,6 +61,8 @@ export function SetupScreen({ game }: { game: PlayableGame }) {
     setPrefs(next);
     saveDefaultPrefs(next);
   };
+  const shared = game.id.startsWith("published:") ? game.id.slice("published:".length) : null;
+  const maker = useMaker(shared ? { kind: "game", id: shared } : null);
   const person = isElsewhere(setup.opponent);
   const same = setup.opponent === "same";
   const level = kind === "chess" ? setup.level : variantLevel(prefs.difficulty);
@@ -77,6 +80,9 @@ export function SetupScreen({ game }: { game: PlayableGame }) {
           columns={2}
           options={OPPONENTS.map(({ icon: Icon, ...o }) => ({ ...o, icon: <Icon aria-hidden className="h-6 w-6" /> }))}
         />
+        {shared && maker && (
+          <ChallengeButton game={{ kind: "game", id: shared }} name={game.name} maker={maker} from={game.page ?? "/lobby"} variant="secondary" className="min-h-12 w-full min-w-0" />
+        )}
         {same && (
           <div className="space-y-3">
             <p className="px-1 text-sm text-muted-foreground">

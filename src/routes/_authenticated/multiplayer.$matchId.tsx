@@ -56,6 +56,7 @@ import { hostedGame } from "@/lib/share-ask";
 import { TurnAlerts } from "@/components/prompts/TurnAlerts";
 import { YourMove } from "@/components/prompts/YourMove";
 import { meantFor } from "@/lib/maker-challenge";
+import { makeItSlow } from "@/lib/maker-challenge.functions";
 import { PresentCard } from "@/components/badges/PresentCard";
 import { usePresent } from "@/components/badges/usePresent";
 import { badgeOf, wasPlayed } from "@/lib/badges";
@@ -231,6 +232,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const putBackFn = useServerFn(putBackUp);
   const cancelFn = useServerFn(cancelChallenge);
   const backOutFn = useServerFn(backOut);
+  const slowFn = useServerFn(makeItSlow);
   const inviteLinkFn = useServerFn(getMyInviteLink);
 
   const [flipped] = useState(false);
@@ -529,6 +531,13 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't put it back. Try again."); }
     finally { await catchUp(); setPuttingBack(false); }
   };
+  const [slowing, setSlowing] = useState(false);
+  const handleSlow = async () => {
+    setSlowing(true);
+    try { await slowFn({ data: { matchId } }); toast.success("It's 3 days a move now. You don't have to wait here."); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "That didn't work. Try again."); }
+    finally { await catchUp(); setSlowing(false); }
+  };
   const withComputer = () => navigate(playVersusComputer({ id: `online:${matchId}`, name: match.design_name, design: match.design }));
 
   const comeBack = playingAsGuest ? "Open the invite link again to come back." : "Find it again under Your games.";
@@ -612,7 +621,9 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
               {leftUs && <p role="status" className="text-sm font-semibold">Your opponent backed out before the start. Your game is open again.</p>}
               <h2 className="title-card">{inLobby ? "Looking for a player" : asked ? `Waiting for ${asked.name}` : "Send this link to your friend"}</h2>
               <p className="text-xs text-muted-foreground">
-                {asked && !inLobby
+                {asked && !inLobby && !slow
+                  ? "They were online just now, and we told them. If they don't answer, play at 3 days a move instead: then you don't have to be here together."
+                  : asked && !inLobby
                   ? "We told them. If they haven't joined in a day, anyone can. You don't have to wait here."
                   : inLobby && slow
                   ? "Anyone can join in the next 7 days. You don't have to wait here."
@@ -621,6 +632,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
                   : "They tap it and play. You can close this page and come back."}
               </p>
             </div>
+            {asked && !inLobby && !slow && <Button variant="secondary" className="min-h-11 w-full" disabled={slowing} onClick={() => void handleSlow()}>{slowing ? "One moment…" : "Make it 3 days a move"}</Button>}
             {inviteUrl && !asked && <InviteLinkBox url={inviteUrl} gameName={match.design_name} snug />}
             <div className="grid auto-cols-fr grid-flow-col gap-2">
               {!standard && <GuideButton id={matchId} name={match.design_name} design={match.design} done="Done" />}

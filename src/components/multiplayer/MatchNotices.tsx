@@ -11,7 +11,7 @@ import { READY_MS } from "@/lib/ready-step";
 import { sfx } from "@/lib/sfx";
 
 const SHOWN_FOR = 15_000;
-/** They have this long to tap Ready, so the way there stays in reach. */
+/** They have this long to tap Ready, or someone waits for their answer, so the way there stays in reach. */
 const JOINED_FOR = READY_MS;
 
 /** News from a player's online games, wherever they are: someone joined, is ready, backed out
@@ -58,7 +58,7 @@ export function MatchNotices() {
       window.dispatchEvent(new Event(NOTICES_CHANGED));
       if (!n.kind.startsWith("match_") || !n.link) return;
       const link = n.link;
-      const about = (n.metadata as { match?: string } | null)?.match;
+      const { match: about, now } = (n.metadata ?? {}) as { match?: string; now?: boolean };
       if (lookingAt(link) || (about && lookingAt(`/multiplayer/${about}`))) return read(link);
       if (document.hidden) {
         seen.current.delete(n.id); // when they come back
@@ -68,7 +68,7 @@ export function MatchNotices() {
       toast(n.title, {
         id: game ? `game:${game}${n.kind === "match_chat" ? ":chat" : ""}` : n.id,
         description: n.body ?? undefined,
-        duration: n.kind === "match_joined" ? JOINED_FOR : SHOWN_FOR,
+        duration: n.kind === "match_joined" || now ? JOINED_FOR : SHOWN_FOR,
         action: { label: n.kind === "match_challenge" ? "See it" : game ? "Open" : "See games", onClick: () => open(link) },
       });
       const sound = SOUND_OF[n.kind];

@@ -63,7 +63,7 @@ import { momentTitle } from "@/lib/moment-words";
 import { ShareMineLine } from "@/components/designer/ShareAsk";
 import { mineOf } from "@/lib/share-ask";
 import { pageOf, postOfGame } from "@/lib/post";
-import { ChallengeButton, useMaker } from "@/components/multiplayer/ChallengeButton";
+import { ChallengeButton, ChallengeDialog, useMaker } from "@/components/multiplayer/ChallengeButton";
 import { useSocial, useViewer } from "@/lib/social-store";
 import { closeReminder, myProgress, reminderFits, type Progress } from "@/lib/get-started";
 import { recordSoloGame } from "@/lib/history.functions";
@@ -258,6 +258,7 @@ function GameView({ humanColor, me, both, turnBoard, setTurnBoard, difficulty, c
   const [reviewOpen, setReviewOpen] = useState(false);
   // Normal chess has its own review, and the chat beside it.
   const [talkOpen, setTalkOpen] = useState(false);
+  const [challenging, setChallenging] = useState(false);
   // tipsOn and showHints come from the parent (driven by profile defaults and the setup screen).
 
   const [enemyInspect, setEnemyInspect] = useState<boolean>(() => {
@@ -561,7 +562,9 @@ function GameView({ humanColor, me, both, turnBoard, setTurnBoard, difficulty, c
         )}
       </main>
 
-      {terminal && showEndModal && !reviewOpen && !talkOpen && !talking && overlayHost && createPortal(
+      {/* Instead of the window below, which covers everything. Closing it brings that one back. */}
+      {played && maker && <ChallengeDialog open={challenging} onOpenChange={setChallenging} game={{ kind: "game", id: played.id }} name={played.name} maker={maker} from={pageOf(played)} />}
+      {terminal && showEndModal && !reviewOpen && !talkOpen && !talking && !challenging && overlayHost && createPortal(
         <div
           className="fixed inset-0 z-[2147483647] flex items-center justify-center bg-background/80 backdrop-blur-sm p-4 pointer-events-auto touch-none"
           role="presentation"
@@ -602,7 +605,7 @@ function GameView({ humanColor, me, both, turnBoard, setTurnBoard, difficulty, c
               <div className="grid shrink-0 grid-cols-2 gap-2 px-5 pb-5">
                 <Button className="col-span-2" variant={present && !present.kept ? "outline" : "default"} autoFocus onClick={handleNewGame}><RefreshCw /> New game</Button>
                 {played && !standard && !both && maker !== undefined && (
-                  <ChallengeButton className="col-span-2 min-w-0" variant="secondary" game={{ kind: played.kind === "builtin" ? "builtin" : "game", id: played.id }} maker={maker} from={pageOf(played)} />
+                  <ChallengeButton className="col-span-2 min-w-0" variant="secondary" game={{ kind: played.kind === "builtin" ? "builtin" : "game", id: played.id }} name={played.name} maker={maker} from={pageOf(played)} onAsk={() => setChallenging(true)} />
                 )}
                 {canReview && (
                   <Button className={standard && !both ? "" : "col-span-2"} onClick={() => setReviewOpen(true)} variant="secondary">

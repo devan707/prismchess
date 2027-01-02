@@ -97,8 +97,9 @@ function PrivacyPage() {
           </li>
           <li>
             <strong>Who&rsquo;s online:</strong> while a page is open, we note your player number, or for a
-            visitor a one-way code made from the IP address, and the time. We only use it to count how many
-            people are here, and delete it after about an hour.
+            visitor a one-way code made from the IP address, and the time. We use it to count how many
+            people are here, and to tell a player who wants to challenge the maker of a game whether that maker
+            is online right now. We delete it after about an hour.
           </li>
           <li>
             <strong>The feed on Home:</strong> what you look at and like there is kept on your own device,
