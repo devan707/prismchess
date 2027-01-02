@@ -10,7 +10,7 @@ import { findPlayable, STANDARD_GAME, type PlayableGame } from "@/lib/playable";
 import { forgetGame } from "@/lib/recent-games";
 
 export const Route = createFileRoute("/start")({
-  head: () => ({ meta: [{ title: "Start a game · Prism Chess" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Start a game · Prism Chess" }, { name: "description", content: "Play a chess variant with the computer, a friend, or its maker on Prism Chess." }, { property: "og:title", content: "Start a game · Prism Chess" }, { property: "og:description", content: "Play a chess variant with the computer, a friend, or its maker on Prism Chess." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   validateSearch: (search: Record<string, unknown>) => ({ game: typeof search.game === "string" ? search.game : "" }),
   component: StartPage,
 });

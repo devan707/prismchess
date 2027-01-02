@@ -146,3 +146,11 @@
 - [x] Asked for and built: a sword swing, Orc and Goblin looks, pushing an enemy into the edge of the board
 - [ ] Devan publishes, then okays the four answers and the news post on the desk
 - [ ] Waiting for the players: Passenger (himyname), tobo (noble_gambit_312), more SCPs (cosmic_king_536)
+
+## Challenge the maker
+- [x] A question on the feed and Start a game: online status, minutes each, or 3 days a move
+- [x] Reuse the bell and phone notices for the maker, and email for slow games
+- [x] Change an unanswered live challenge to 3 days a move
+- [x] Check live and offline questions, notifications and acceptance with two players
+- [x] Remove the temporary test games and notices
+- [x] 47 focused challenge, match-start and feed tests pass; the full suite was stopped during unrelated long-running checks

@@ -336,6 +336,10 @@ export const joinMatch = createServerFn({ method: "POST" })
     // Two friends tapping the same link at once: only one gets the seat.
     if (!taken || taken.length === 0) throw new Error("Someone already took this game.");
 
+    // Taking the seat answers the invitation, so it never pops up again on Home.
+    await supabaseAdmin.from("notifications").update({ read_at: now }).eq("user_id", context.userId)
+      .eq("kind", "match_challenge").eq("metadata->>match", match.id).is("read_at", null);
+
     const joinerName = me?.display_name ?? me?.username ?? "Someone";
     const { tellPlayer } = await import("./match-notices.server");
     await tellPlayer(match.host_id, startsNow

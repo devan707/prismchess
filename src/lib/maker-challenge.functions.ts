@@ -28,17 +28,19 @@ export const makerOf = createServerFn({ method: "POST" })
 /** Whether the maker of a shared game is online right now. Only for players, and never across a block. */
 export const makerHere = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ game: z.string().uuid() }).parse(i))
+  .inputValidator((i: unknown) => z.object({ game: z.string().min(1).max(120) }).parse(i))
   .handler(async ({ data, context }): Promise<{ here: boolean }> => {
     const me = context.userId;
     if (context.claims.is_anonymous) return { here: false };
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    const { data: g } = await db.from("published_games").select("author_id").eq("id", data.game).eq("is_hidden", false).maybeSingle();
+    const byId = z.string().uuid().safeParse(data.game).success;
+    const { data: g } = await db.from("published_games").select("author_id").eq(byId ? "id" : "slug", data.game).eq("is_hidden", false).maybeSingle();
     if (!g || !canAsk(g.author_id)) return { here: false };
-    const [{ data: seen }, { data: block }] = await Promise.all([
+    const [{ data: seen, error: seenError }, { data: block, error: blockError }] = await Promise.all([
       db.from("here_now").select("seen_at").eq("who", g.author_id).maybeSingle(),
       db.from("blocks").select("blocker_id").or(`and(blocker_id.eq.${me},blocked_id.eq.${g.author_id}),and(blocker_id.eq.${g.author_id},blocked_id.eq.${me})`).limit(1),
     ]);
+    if (seenError || blockError) throw new Error("Couldn't check who is online.");
     return { here: !block?.length && isHere(seen?.seen_at) };
   });
 
@@ -82,6 +84,8 @@ export const playSomeone = createServerFn({ method: "POST" })
     const { data: blocks } = await db.from("blocks").select("blocker_id, blocked_id").or(`blocker_id.eq.${me},blocked_id.eq.${me}`);
     const blocked = new Set((blocks ?? []).flatMap((b) => [b.blocker_id, b.blocked_id]));
     const maker = data.maker && author && author !== me && !blocked.has(author) && canAsk(author) ? author : null;
+
+    if (data.maker && !maker) throw new Error("This maker isn't available to challenge.");
 
     let mine = same.filter((r) => r.host_id === me);
     if (maker && mine.length) {

@@ -104,6 +104,7 @@ export const TryCard = memo(function TryCard({ game: g, at, which, put, onTry, o
           {g.author ? <MakerLink maker={g.author} className="-my-1" /> : <p className="text-xs text-muted-foreground">By Prism Chess</p>}
         </div>
         <p className="flex shrink-0 flex-wrap justify-end gap-1 pt-0.5">
+          {maker && shown && <Button variant="outline" size="icon" aria-label="Show cover" title="Show cover" className="shrink-0" onClick={() => onClose(at)}><Images /></Button>}
           {g.tags.map((t) => <span key={t} className="rounded border border-foreground/15 px-1.5 py-0.5 text-[11px] font-medium text-foreground/80">{t}</span>)}
         </p>
       </div>
@@ -138,10 +139,8 @@ export const TryCard = memo(function TryCard({ game: g, at, which, put, onTry, o
       </div>
       <div className="flex items-center gap-2 px-3 pb-1 pt-2">
         <Button asChild className={maker ? "min-w-0 flex-1 px-2" : "flex-1"}><Link {...startOf(g.id)} aria-label={`Play the full game of ${g.post.name}`}>Play the full game</Link></Button>
-        {maker && <ChallengeButton game={{ kind: "game", id: g.post.id }} name={g.post.name} maker={{ name: maker.display_name || maker.username }} from={pageOf(g.post)} variant="secondary" className="min-w-0 flex-1 px-2" />}
-        {maker
-          ? <Button variant="outline" size="icon" aria-label="Show cover" title="Show cover" className={cn("shrink-0", !shown && "invisible")} onClick={() => onClose(at)}><Images /></Button>
-          : <Button variant="outline" className={shown ? "" : "invisible"} onClick={() => onClose(at)}>Show cover</Button>}
+        {maker && <ChallengeButton game={{ kind: "game", id: g.post.id }} name={g.post.name} maker={{ name: maker.display_name || maker.username }} from={pageOf(g.post)} compact variant="secondary" className="min-w-0 flex-1 px-2" />}
+        {!maker && <Button variant="outline" className={shown ? "" : "invisible"} onClick={() => onClose(at)}>Show cover</Button>}
       </div>
       <SocialRow post={g.post} given={g.counts} off={g.off} image={g.cover} />
     </article>

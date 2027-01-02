@@ -61,7 +61,10 @@ function useChallenge(game: ToPlay, maker: boolean, from: string) {
       for (;;) {
         const { id, how } = await play({ data: { game, maker, time, skip } });
         // Someone else can sit down a moment earlier. Then there may be another one, or we post it.
-        if (how === "join" && !(await join({ data: { matchId: id } }).then(() => true, () => false)) && skip.length < 5) { skip.push(id); continue; }
+        if (how === "join" && !(await join({ data: { matchId: id } }).then(() => true, () => false))) {
+          if (skip.length >= 5) throw new Error("Those games were just taken. Try again.");
+          skip.push(id); continue;
+        }
         if (how === "join") toast.success("Someone was waiting to play this. Your game is on.");
         await navigate({ to: "/multiplayer/$matchId", params: { matchId: id } });
         return;
@@ -84,17 +87,19 @@ interface Asking {
 }
 
 /** With a maker it asks how fast to play them. Without one it's one tap to a game at 3 days a move. */
-export function ChallengeButton({ game, name, maker, from, onAsk, ...button }: Asking & {
+export function ChallengeButton({ game, name, maker, from, onAsk, compact, ...button }: Asking & {
   maker?: { name: string } | null;
   /** The page opens the question itself. */
   onAsk?: () => void;
+  /** A compact caption for feed cards. The question still names the maker. */
+  compact?: boolean;
 } & Pick<React.ComponentProps<typeof Button>, "variant" | "size" | "className">) {
   const [open, setOpen] = useState(false);
   const { go, busy } = useChallenge(game, false, from);
   return (
     <>
       <Button type="button" {...button} disabled={!!busy} onClick={() => (!maker ? void go(SLOW_TIME) : onAsk ? onAsk() : setOpen(true))}>
-        <Swords /> <span className="truncate">{busy ? "One moment…" : maker ? `Challenge ${maker.name}` : "Play a person"}</span>
+        <Swords /> <span className={compact ? "whitespace-normal text-center leading-tight" : "truncate"}>{busy ? "One moment…" : maker ? compact ? "Challenge the maker" : `Challenge ${maker.name}` : "Play a person"}</span>
       </Button>
       {maker && !onAsk && <ChallengeDialog open={open} onOpenChange={setOpen} game={game} name={name} maker={maker} from={from} />}
     </>
@@ -143,7 +148,7 @@ function HowFast({ game, maker, from }: Asking & { maker: { name: string } }) {
     <div className="space-y-4">
       {here ? (
         <section className="space-y-2">
-          <p role="status" className="flex items-center gap-2 text-sm font-semibold"><span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full bg-success" /> {maker.name} is online now</p>
+          <p role="status" className="flex items-center gap-2 text-sm font-semibold"><span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full bg-board-legal" /> {maker.name} is online now</p>
           <p className="text-sm text-muted-foreground">Play right now, with this long each:</p>
           <div className="grid grid-cols-3 gap-2">
             {LIVE_TIMES.map((t) => <Button key={t} className="min-h-12 px-1" disabled={!!busy} onClick={() => void go(t)}>{busy === t ? "One moment…" : shortTimeControl(t)}</Button>)}
